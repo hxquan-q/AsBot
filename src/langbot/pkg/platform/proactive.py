@@ -490,6 +490,27 @@ _CATALOG: dict[str, dict] = {
         ],
         'source': None,
     },
+    'bizsystem': {
+        'level': 'limited',
+        'notes': [
+            {
+                'en_US': 'Only reaches a user while one of their questions is being answered on the page; '
+                'reminders and scheduled messages are not delivered.',
+                'zh_Hans': '只能在用户的提问正在页面上回复时送达；提醒和定时消息无法送达。',
+                'zh_Hant': '只能在使用者的提問正在頁面上回覆時送達；提醒和定時訊息無法送達。',
+                'ja_JP': 'ページ上でユーザーの質問に回答している間だけ届きます。'
+                'リマインダーや定期メッセージは届きません。',
+                'es_ES': 'Solo llega al usuario mientras se responde a una de sus preguntas en la página; '
+                'los recordatorios y los mensajes programados no se entregan.',
+                'ru_RU': 'Доходит до пользователя, только пока на странице идёт ответ на его вопрос; '
+                'напоминания и сообщения по расписанию не доставляются.',
+                'th_TH': 'ส่งถึงผู้ใช้ได้เฉพาะขณะที่กำลังตอบคำถามของผู้ใช้บนหน้าเว็บ การเตือนและข้อความตามกำหนดเวลาจะไม่ถูกส่ง',
+                'vi_VN': 'Chỉ đến được người dùng khi một câu hỏi của họ đang được trả lời trên trang; '
+                'lời nhắc và tin nhắn theo lịch không được gửi.',
+            },
+        ],
+        'source': None,
+    },
 }
 
 # Adapter names as bots store them -> catalog entry.

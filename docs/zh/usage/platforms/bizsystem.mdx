@@ -1,0 +1,134 @@
+---
+title: "业务系统内嵌"
+description: "把 LangBot 机器人嵌入自有业务系统（MES、ERP、CRM）：系统的登录用户在页面内直接对话，身份由该系统签发的令牌确认。"
+icon: "/images/platforms/bizsystem.svg"
+---
+
+`业务系统内嵌`适配器让**你自己系统里已登录的用户**直接和机器人对话。用户不需要 LangBot 账号：业务系统为当前登录用户签发一个短期令牌，页面带着它调用对话接口，机器人据此知道提问的人是谁。
+
+<Note>
+面向匿名访客的网站聊天组件请用[页面机器人](/zh/usage/platforms/webpage)；后端对后端、回复走回调地址的集成请用 [HTTP 通用接入](/zh/usage/platforms/http-bot)。
+</Note>
+
+## 工作原理
+
+```
+业务系统页面 ──(1) 向业务系统后端要令牌──► 业务系统（用私钥签发，RS256）
+业务系统页面 ──(2) 带令牌提问──────────► LangBot  /bots/<bot_uuid>/messages
+业务系统页面 ◄─(3) 同一个响应里流式返回回复── LangBot（校验令牌 → 聊天或 Agent）
+```
+
+私钥只保存在业务系统里，LangBot 只持有公钥。
+
+## 创建机器人
+
+打开 LangBot WebUI，进入**机器人 > 创建机器人**，平台/适配器选择`业务系统内嵌`，再把消息路由到一个**聊天**或 **Agent**。
+
+| 配置项 | 必填 | 说明 |
+|--------|------|------|
+| 令牌公钥 | 是 | PEM 格式的 RSA 公钥。 |
+| 令牌签发方 | 否 | 填写后，只接受 `iss` 等于此值的令牌。 |
+| 令牌受众 | 否 | 填写后，只接受 `aud` 包含此值的令牌。 |
+| 用户 ID 声明 | 否 | 存放用户 ID 的声明，默认 `sub`。 |
+| 用户姓名声明 | 否 | 存放显示名的声明，默认 `name`；缺失时显示用户 ID。 |
+
+保存并启用后，配置页显示**对话接口地址**，形如 `https://your-langbot/bots/<bot_uuid>`。用户的浏览器必须能访问这个地址。
+
+## 令牌要求
+
+- 算法必须是 **RS256**，必须带过期时间 `exp`。其他算法一律拒绝。
+- 有效期建议 10 到 15 分钟，快过期时由页面向业务系统换新。
+- 允许业务系统和 LangBot 之间有 30 秒以内的时钟偏差。
+
+```json
+{ "iss": "mes", "sub": "1001", "name": "张三", "exp": 1796313900 }
+```
+
+访问控制名单里用 `person_<用户 ID>` 指代一个用户，例如 `person_1001`。
+
+## 接口
+
+所有接口都在对话接口地址下，请求头带 `Authorization: Bearer <令牌>`。
+
+| 接口 | 作用 |
+|------|------|
+| `GET /session` | 返回机器人名称和令牌对应的用户：`{bot: {name}, user: {id, name}}`。 |
+| `POST /messages` | 请求体 `{"text": "..."}`，响应是回复流（SSE）。 |
+| `GET /messages?limit=50` | 当前对话的历史：`data.messages` 是从旧到新的列表，每条 `{id, role, text, time}`；`time` 是毫秒时间戳，`limit` 取 1 到 100。 |
+| `POST /reset` | 开始新对话。还没提问过的用户返回 `{reset: false}`。 |
+
+普通响应的格式是 `{code, msg, data}`，成功时 `code` 为 `0`。
+
+| HTTP 状态 | `code` | 含义 |
+|-----------|----------|------|
+| 401 | `unauthorized` | 令牌缺失、过期、签名或签发方不对。 |
+| 400 | `bad_request` | 请求体不是合法 JSON、缺少 `text`，或 `limit` 超出范围。 |
+| 413 | `too_large` | 请求体超过 64 KB，或 `text` 超过 8000 个字符。 |
+| 409 | `busy` | 回复还在生成时调用了 `/reset`。 |
+| 503 | `unavailable` | 机器人尚未就绪。 |
+
+### 回复流
+
+```
+event: accepted
+data: {"message_id": "in_3f2a..."}
+
+event: reply
+data: {"reply_id": "9df6...", "text": "MO-1 ", "final": false}
+
+event: reply
+data: {"reply_id": "9df6...", "text": "MO-1 已完工 80%。", "final": true}
+
+event: done
+data: {}
+```
+
+- `reply.text` 是**到目前为止的完整文本**，不是增量。页面按 `reply_id` 找到气泡并整体替换。
+- 一次提问可以有多条回复，每条的 `reply_id` 不同。
+- 流以一个 `done` 或一个 `error`（`{code, message}`）结束。
+- 每 15 秒会有一行以 `:` 开头的保活注释，忽略即可。
+- 回复内容是纯文本或 Markdown。
+
+### 页面示例
+
+```js
+async function ask(base, token, text, onReply) {
+  const response = await fetch(`${base}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  if (!response.ok) throw new Error((await response.json()).msg);
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value;
+    let end;
+    while ((end = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      if (block.startsWith(":")) continue; // keepalive
+      const [eventLine, dataLine] = block.split("\n");
+      const event = eventLine.slice(7);
+      const data = JSON.parse(dataLine.slice(6));
+      if (event === "reply") onReply(data); // replace the bubble keyed by data.reply_id
+      if (event === "error") throw new Error(data.message);
+      if (event === "done") return;
+    }
+  }
+}
+```
+
+## 行为说明
+
+- **回复还没结束时再次提问**：旧的回复流收到 `done`，后续回复都发到新的流上。Agent 向用户追问时，用户的回答就是这样接上的。
+- **用户中途离开页面**：回复会继续生成并写入对话。用户回来后，`GET /messages` 能读到完整答案。
+- **同一用户开多个标签页**：只有最后提问的那个标签页收到回复。
+
+## 限制
+
+- 目前只支持文本，不支持图片、文件和交互卡片。
+- 机器人不能主动给用户发消息，提醒和定时任务无法送达。

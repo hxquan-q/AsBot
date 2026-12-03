@@ -1,0 +1,109 @@
+apiVersion: v1
+kind: MessagePlatformAdapter
+
+metadata:
+  name: bizsystem
+  label:
+    en_US: Business System
+    zh_Hans: 业务系统内嵌
+    zh_Hant: 業務系統內嵌
+  description:
+    en_US: Embed the bot in your own business system (MES, ERP, CRM). Signed-in users of that system chat with it on its pages, identified by a token the system signs.
+    zh_Hans: 把机器人嵌入自有业务系统（MES、ERP、CRM）。该系统的登录用户在其页面内对话，身份由该系统签发的令牌确认。
+    zh_Hant: 將機器人嵌入自有業務系統（MES、ERP、CRM）。該系統的登入使用者在其頁面內對話，身分由該系統簽發的權杖確認。
+  icon: bizsystem.svg
+
+spec:
+  categories:
+    - protocol
+  help_links:
+    zh: https://langbot.app/docs/zh/usage/platforms/bizsystem
+    en: https://langbot.app/docs/en/usage/platforms/bizsystem
+    ja: https://langbot.app/docs/ja/usage/platforms/bizsystem
+  config:
+    - name: webhook_url
+      label:
+        en_US: Chat API Address
+        zh_Hans: 对话接口地址
+        zh_Hant: 對話介面位址
+      description:
+        en_US: The embedded chat page and your own pages call the routes under this address. It must be reachable from the user's browser.
+        zh_Hans: 内嵌对话页和你自己的页面调用此地址下的接口。用户的浏览器必须能访问它。
+        zh_Hant: 內嵌對話頁和你自己的頁面呼叫此位址下的介面。使用者的瀏覽器必須能存取它。
+      type: webhook-url
+      required: false
+      default: ""
+    - name: jwt_public_key
+      label:
+        en_US: Token Public Key
+        zh_Hans: 令牌公钥
+        zh_Hant: 權杖公鑰
+      description:
+        en_US: RSA public key in PEM format. The business system signs each user's token (RS256) with the matching private key, which never leaves that system.
+        zh_Hans: PEM 格式的 RSA 公钥。业务系统用对应的私钥为每个用户签发令牌（RS256），私钥只保存在业务系统内。
+        zh_Hant: PEM 格式的 RSA 公鑰。業務系統用對應的私鑰為每位使用者簽發權杖（RS256），私鑰只保存在業務系統內。
+      type: text
+      required: true
+      default: ""
+    - name: jwt_issuer
+      label:
+        en_US: Token Issuer
+        zh_Hans: 令牌签发方
+        zh_Hant: 權杖簽發方
+      description:
+        en_US: When set, a token is accepted only if its iss claim equals this value.
+        zh_Hans: 填写后，只接受 iss 声明等于此值的令牌。
+        zh_Hant: 填寫後，只接受 iss 宣告等於此值的權杖。
+      type: string
+      required: false
+      default: ""
+    - name: jwt_audience
+      label:
+        en_US: Token Audience
+        zh_Hans: 令牌受众
+        zh_Hant: 權杖受眾
+      description:
+        en_US: When set, a token is accepted only if its aud claim contains this value.
+        zh_Hans: 填写后，只接受 aud 声明包含此值的令牌。
+        zh_Hant: 填寫後，只接受 aud 宣告包含此值的權杖。
+      type: string
+      required: false
+      default: ""
+    - name: user_id_claim
+      label:
+        en_US: User ID Claim
+        zh_Hans: 用户 ID 声明
+        zh_Hant: 使用者 ID 宣告
+      description:
+        en_US: Token claim that holds the user's ID in the business system. Access control entries use this ID, for example person_1001.
+        zh_Hans: 令牌中存放业务系统用户 ID 的声明。访问控制名单使用这个 ID，例如 person_1001。
+        zh_Hant: 權杖中存放業務系統使用者 ID 的宣告。存取控制名單使用這個 ID，例如 person_1001。
+      type: string
+      required: false
+      default: "sub"
+    - name: user_name_claim
+      label:
+        en_US: User Name Claim
+        zh_Hans: 用户姓名声明
+        zh_Hant: 使用者姓名宣告
+      description:
+        en_US: Token claim that holds the user's display name.
+        zh_Hans: 令牌中存放用户显示名的声明。
+        zh_Hant: 權杖中存放使用者顯示名稱的宣告。
+      type: string
+      required: false
+      default: "name"
+
+  supported_events:
+    - message.received
+
+  supported_apis:
+    required:
+      - reply_message
+    optional:
+      - send_message
+
+execution:
+  python:
+    path: ./adapter.py
+    attr: BizSystemAdapter

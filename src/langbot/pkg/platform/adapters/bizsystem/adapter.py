@@ -1,0 +1,343 @@
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import time
+import traceback
+import typing
+import uuid
+
+import pydantic
+import quart
+
+import langbot_plugin.api.definition.abstract.platform.adapter as abstract_platform_adapter
+import langbot_plugin.api.definition.abstract.platform.event_logger as abstract_platform_logger
+from langbot_plugin.api.entities.builtin.platform import events as platform_events
+from langbot_plugin.api.entities.builtin.platform import message as platform_message
+from langbot_plugin.api.entities.builtin.platform.errors import NotSupportedError
+
+from langbot.pkg.agent.runner.transcript_store import TranscriptStore
+from langbot.pkg.platform.adapters.bizsystem.auth import TokenError, TokenVerifier
+from langbot.pkg.platform.adapters.bizsystem.event_converter import BizSystemEventConverter
+from langbot.pkg.platform.adapters.bizsystem.message_converter import BizSystemMessageConverter, transcript_text
+from langbot.pkg.platform.adapters.bizsystem.turns import Channel, Turn
+from langbot.pkg.platform.adapters.bizsystem.types import (
+    ADAPTER_NAME,
+    HISTORY_DEFAULT_LIMIT,
+    HISTORY_MAX_LIMIT,
+    MAX_BODY_BYTES,
+    MAX_TEXT_LENGTH,
+    BizSystemMessage,
+    Caller,
+)
+
+PRIVATE_TARGET_TYPES = ('person', 'private', 'friend')
+
+
+class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
+    """Chat endpoint for a business system that signs its own users in.
+
+    The host system (an MES, ERP, ...) issues a short-lived RS256 token for the
+    signed-in user. Its page, or the embedded chat page, calls the routes below
+    under ``/bots/<bot_uuid>/`` with that token as a bearer credential:
+
+    * ``GET  session``   who the token names and which bot answers
+    * ``POST messages``  send a message; the response is the SSE reply stream
+    * ``GET  messages``  the user's current conversation, oldest first
+    * ``POST reset``     start a new conversation
+    """
+
+    message_converter: BizSystemMessageConverter = BizSystemMessageConverter()
+    event_converter: BizSystemEventConverter = BizSystemEventConverter()
+
+    verifier: typing.Any = pydantic.Field(exclude=True)
+    runtime: typing.Any = pydantic.Field(default=None, exclude=True)
+    listeners: dict = pydantic.Field(default_factory=dict, exclude=True)
+    channels: dict = pydantic.Field(default_factory=dict, exclude=True)
+    listener_tasks: set = pydantic.Field(default_factory=set, exclude=True)
+
+    def __init__(self, config: dict, logger: abstract_platform_logger.AbstractEventLogger):
+        super().__init__(
+            config=config,
+            logger=logger,
+            bot_account_id=ADAPTER_NAME,
+            verifier=TokenVerifier(config),
+            listeners={},
+            channels={},
+            listener_tasks=set(),
+        )
+
+    def bind_runtime(self, runtime) -> None:
+        """Called by the bot manager with the RuntimeBot that owns this adapter."""
+        self.runtime = runtime
+
+    def get_supported_events(self) -> list[str]:
+        return ['message.received']
+
+    def get_supported_apis(self) -> list[str]:
+        return ['reply_message', 'send_message']
+
+    def register_listener(
+        self,
+        event_type: typing.Type[platform_events.Event],
+        callback: typing.Callable[
+            [platform_events.Event, abstract_platform_adapter.AbstractMessagePlatformAdapter], None
+        ],
+    ):
+        self.listeners[event_type] = callback
+
+    def unregister_listener(
+        self,
+        event_type: typing.Type[platform_events.Event],
+        callback: typing.Callable[
+            [platform_events.Event, abstract_platform_adapter.AbstractMessagePlatformAdapter], None
+        ],
+    ):
+        if self.listeners.get(event_type) is callback:
+            self.listeners.pop(event_type, None)
+
+    # -- inbound --------------------------------------------------------------
+
+    async def handle_unified_webhook(self, bot_uuid: str, path: str, request) -> typing.Any:
+        handler = {
+            ('GET', 'session'): self._get_session,
+            ('POST', 'messages'): self._post_message,
+            ('GET', 'messages'): self._get_messages,
+            ('POST', 'reset'): self._post_reset,
+        }.get((request.method, path.strip('/')))
+        if handler is None:
+            return _error(404, 'not_found', f'unknown route: {request.method} {path}')
+        try:
+            caller = self.verifier.verify(request.headers.get('Authorization'))
+        except TokenError as exc:
+            await self.logger.warning(f'bizsystem request rejected: {exc}')
+            return _error(401, 'unauthorized', str(exc))
+        return await handler(request, caller)
+
+    async def _get_session(self, request, caller: Caller):
+        return _ok(
+            {
+                'bot': {'name': self.runtime.bot_entity.name},
+                'user': {'id': caller.user_id, 'name': caller.user_name},
+            }
+        )
+
+    async def _post_message(self, request, caller: Caller):
+        body = await request.get_data()
+        if len(body) > MAX_BODY_BYTES:
+            return _error(413, 'too_large', f'request body exceeds {MAX_BODY_BYTES} bytes')
+        try:
+            data = json.loads(body)
+        except ValueError:
+            return _error(400, 'bad_request', 'body is not valid JSON')
+        text = data.get('text') if isinstance(data, dict) else None
+        if not isinstance(text, str) or not text.strip():
+            return _error(400, 'bad_request', 'text is required')
+        if len(text) > MAX_TEXT_LENGTH:
+            return _error(413, 'too_large', f'text exceeds {MAX_TEXT_LENGTH} characters')
+        listener = self.listeners.get(platform_events.EBAEvent)
+        if listener is None:
+            return _error(503, 'unavailable', 'the bot is not ready')
+
+        message = BizSystemMessage(message_id=f'in_{uuid.uuid4().hex}', text=text, caller=caller, timestamp=time.time())
+        event = await self.event_converter.target2yiri(message)
+        # Core sets this when it dispatches the event; a binding filter may already read it here.
+        event.bot_uuid = self.runtime.bot_entity.uuid
+        route, _ = self.runtime.diagnose_eba_event_binding(event, event.type)
+        channel = self.channels.setdefault(caller.user_id, Channel())
+        turn = channel.open(message.message_id, queued=bool(route) and route.get('target_type') == 'pipeline')
+        task = asyncio.create_task(self._run_listener(listener, event, turn))
+        self.listener_tasks.add(task)
+        task.add_done_callback(self.listener_tasks.discard)
+
+        response = quart.Response(self._stream(caller.user_id, channel, turn), content_type='text/event-stream')
+        response.headers['Cache-Control'] = 'no-cache, no-store'
+        response.headers['X-Accel-Buffering'] = 'no'
+        # A reply can take longer than Quart's default response timeout.
+        response.timeout = None
+        return response
+
+    async def _run_listener(self, listener, event: platform_events.MessageReceivedEvent, turn: Turn) -> None:
+        try:
+            await listener(event, self)
+        except Exception:
+            await self.logger.error(f'bizsystem event handling failed: {traceback.format_exc()}')
+            turn.fail('internal', 'the message could not be processed')
+        finally:
+            turn.listener_finished()
+
+    async def _stream(self, user_id: str, channel: Channel, turn: Turn) -> typing.AsyncIterator[str]:
+        try:
+            yield _sse('accepted', {'message_id': turn.message_id})
+            async for frame in turn.frames():
+                yield ': keepalive\n\n' if frame is None else _sse(*frame)
+        finally:
+            # Also reached when the client disconnects: later replies have nowhere to go.
+            channel.release(turn)
+            self._drop_idle_channel(user_id)
+
+    async def _get_messages(self, request, caller: Caller):
+        try:
+            limit = int(request.args.get('limit', HISTORY_DEFAULT_LIMIT))
+        except ValueError:
+            limit = 0
+        if not 1 <= limit <= HISTORY_MAX_LIMIT:
+            return _error(400, 'bad_request', f'limit must be between 1 and {HISTORY_MAX_LIMIT}')
+        # The conversation the model works from; a reset hides what came before it.
+        store = TranscriptStore(self.runtime.ap.persistence_mgr.get_db_engine())
+        items, *_ = await store.page_transcript(
+            _conversation_id(caller),
+            limit=limit,
+            bot_id=self.runtime.bot_entity.uuid,
+            workspace_id=self.runtime.execution_context.workspace_uuid,
+        )
+        messages = []
+        # Records arrive newest first; the chat reads oldest first. Tool calls and their results are not shown.
+        for item in reversed(items):
+            text = transcript_text(item)
+            if item['item_type'] == 'message' and item['role'] in ('user', 'assistant') and text:
+                messages.append(
+                    {
+                        'id': item['transcript_id'],
+                        'role': item['role'],
+                        'text': text,
+                        'time': item['created_at'] * 1000,
+                    }
+                )
+        return _ok({'messages': messages})
+
+    async def _post_reset(self, request, caller: Caller):
+        try:
+            await self.runtime.ap.monitoring_service.reset_session_context(
+                self.runtime.execution_context, self.runtime.bot_entity.uuid, _conversation_id(caller)
+            )
+        except LookupError:
+            # The user has not talked to this bot yet.
+            return _ok({'reset': False})
+        except RuntimeError as exc:
+            # reset_session_context refuses while a run of this conversation is in flight.
+            return _error(409, 'busy', str(exc))
+        return _ok({'reset': True})
+
+    # -- outbound -------------------------------------------------------------
+
+    def _open_turn(self, user_id: typing.Any) -> Turn | None:
+        """The reply stream of a user whose page is still connected."""
+        channel = self.channels.get(str(user_id))
+        return channel.open_turn if channel is not None else None
+
+    def _drop_idle_channel(self, user_id: str) -> None:
+        channel = self.channels.get(user_id)
+        if channel is not None and channel.idle:
+            del self.channels[user_id]
+
+    async def reply_message(
+        self,
+        message_source: platform_events.MessageEvent,
+        message: platform_message.MessageChain,
+        quote_origin: bool = False,
+    ) -> platform_events.MessageResult:
+        reply_id = f'out_{uuid.uuid4().hex}'
+        text = await self.message_converter.yiri2target(message)
+        turn = self._open_turn(message_source.sender.id)
+        # A user who left the page finds this reply in the conversation history (GET messages)
+        # when they return, so the run that produced it goes on instead of failing.
+        if turn is not None:
+            turn.reply(reply_id, text, final=True)
+        return platform_events.MessageResult(message_id=reply_id)
+
+    async def is_stream_output_supported(self) -> bool:
+        return True
+
+    async def create_message_card(self, message_id, event: platform_events.MessageEvent) -> bool:
+        # The reply stream needs no placeholder: the first chunk opens the reply.
+        return True
+
+    async def reply_message_chunk(
+        self,
+        message_source: platform_events.MessageEvent,
+        bot_message,
+        message: platform_message.MessageChain,
+        quote_origin: bool = False,
+        is_final: bool = False,
+    ) -> None:
+        field = bot_message.get if isinstance(bot_message, dict) else lambda name: getattr(bot_message, name, None)
+        text = await self.message_converter.yiri2target(message)
+        turn = self._open_turn(message_source.sender.id)
+        if turn is not None:
+            # A chunk that ends with tool calls is followed by more text for the same reply.
+            turn.reply(str(field('resp_message_id')), text, final=is_final and not field('tool_calls'))
+
+    async def send_message(
+        self,
+        target_type: str,
+        target_id: str,
+        message: platform_message.MessageChain,
+    ) -> platform_events.MessageResult:
+        """Push a message to a user who currently has a reply stream open.
+
+        Unlike a reply, a pushed message belongs to no run that records it, so it is refused
+        rather than dropped when nobody is connected to read it.
+        """
+        if target_type not in PRIVATE_TARGET_TYPES:
+            raise NotSupportedError(f'send_message:{target_type}')
+        text = await self.message_converter.yiri2target(message)
+        turn = self._open_turn(target_id)
+        if turn is None:
+            raise NotSupportedError('send_message: the user has no open reply stream')
+        reply_id = f'out_{uuid.uuid4().hex}'
+        turn.reply(reply_id, text, final=True)
+        return platform_events.MessageResult(message_id=reply_id)
+
+    @contextlib.asynccontextmanager
+    async def processing_indicator(self, target_type: str, target_id: str):
+        """Core wraps every processor run for a chat in this hook; it keeps the turn open."""
+        channel = self.channels.get(target_id) if target_type == 'person' else None
+        if channel is None:
+            yield
+            return
+        channel.enter_processing()
+        try:
+            yield
+        finally:
+            channel.exit_processing()
+            self._drop_idle_channel(target_id)
+
+    # -- lifecycle ------------------------------------------------------------
+
+    async def is_muted(self, group_id: int | None = None) -> bool:
+        return False
+
+    async def run_async(self):
+        await self.logger.info(f'{ADAPTER_NAME} adapter serving under the unified webhook route')
+        while True:
+            await asyncio.sleep(3600)
+
+    async def kill(self) -> bool:
+        tasks = list(self.listener_tasks)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        for channel in self.channels.values():
+            if channel.turn is not None:
+                channel.turn.close()
+        self.channels.clear()
+        return True
+
+
+def _ok(data: dict):
+    return quart.jsonify({'code': 0, 'msg': 'ok', 'data': data})
+
+
+def _error(status: int, code: str, message: str):
+    return quart.jsonify({'code': code, 'msg': message, 'data': None}), status
+
+
+def _sse(event: str, data: dict) -> str:
+    return f'event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n'
+
+
+def _conversation_id(caller: Caller) -> str:
+    """Core keys a private chat by its launcher: the host user."""
+    return f'person_{caller.user_id}'

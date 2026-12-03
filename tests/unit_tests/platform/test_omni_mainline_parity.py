@@ -29,13 +29,15 @@ from langbot_plugin.api.entities.builtin.platform import message as pm
 
 PLATFORM = Path(__file__).parents[3] / 'src/langbot/pkg/platform'
 OMNI_NAMES = sorted(p.parent.name for p in (PLATFORM / 'adapters').glob('*/manifest.yaml'))
+# Adapters that replace a legacy source. An adapter written without one has no options to carry over.
+PORTED_NAMES = [name for name in OMNI_NAMES if (PLATFORM / 'sources' / f'{name}.yaml').exists()]
 
 
 def chain(text):
     return pm.MessageChain([pm.Plain(text=text)])
 
 
-@pytest.mark.parametrize('name', OMNI_NAMES)
+@pytest.mark.parametrize('name', PORTED_NAMES)
 def test_omni_config_contains_mainline_options_and_help(name):
     legacy = yaml.safe_load((PLATFORM / 'sources' / f'{name}.yaml').read_text())['spec']
     omni = yaml.safe_load((PLATFORM / 'adapters' / name / 'manifest.yaml').read_text())['spec']

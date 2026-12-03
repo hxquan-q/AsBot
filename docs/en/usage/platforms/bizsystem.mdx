@@ -1,0 +1,134 @@
+---
+title: "Business System"
+description: "Embed a LangBot bot in your own business system (MES, ERP, CRM): signed-in users chat on its pages, identified by a token the system signs."
+icon: "/images/platforms/bizsystem.svg"
+---
+
+The `Business System` adapter lets **users who are already signed in to your own system** talk to a bot. They need no LangBot account: your system signs a short-lived token for the current user, the page sends it with every call, and the bot knows who is asking.
+
+<Note>
+For a chat widget that serves anonymous visitors, use [Page Bot](/en/usage/platforms/webpage). For backend-to-backend integration where replies go to a callback URL, use [HTTP Bot](/en/usage/platforms/http-bot).
+</Note>
+
+## How it works
+
+```
+Your page ──(1) asks your backend for a token──► Your system (signs with its private key, RS256)
+Your page ──(2) sends the question with the token──► LangBot  /bots/<bot_uuid>/messages
+Your page ◄─(3) replies stream back in the same response── LangBot (verifies the token → Chat or Agent)
+```
+
+The private key never leaves your system. LangBot holds only the public key.
+
+## Create the bot
+
+In the LangBot WebUI, open **Bots > Create Bot**, choose `Business System` as the platform/adapter, then route messages to a **Chat** or an **Agent**.
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| Token Public Key | Yes | RSA public key in PEM format. |
+| Token Issuer | No | When set, only tokens whose `iss` equals this value are accepted. |
+| Token Audience | No | When set, only tokens whose `aud` contains this value are accepted. |
+| User ID Claim | No | Claim that holds the user ID. Defaults to `sub`. |
+| User Name Claim | No | Claim that holds the display name. Defaults to `name`; the user ID is shown when it is missing. |
+
+After you save and enable the bot, its page shows the **Chat API Address**, such as `https://your-langbot/bots/<bot_uuid>`. The user's browser must be able to reach it.
+
+## Token requirements
+
+- The algorithm must be **RS256** and the token must carry `exp`. Every other algorithm is refused.
+- Keep the lifetime at 10 to 15 minutes and have the page fetch a new token before it expires.
+- A clock difference of up to 30 seconds between your system and LangBot is tolerated.
+
+```json
+{ "iss": "mes", "sub": "1001", "name": "张三", "exp": 1796313900 }
+```
+
+Access control lists name a user as `person_<user ID>`, for example `person_1001`.
+
+## API
+
+All routes are under the Chat API Address and take `Authorization: Bearer <token>`.
+
+| Route | Purpose |
+|-------|---------|
+| `GET /session` | The bot name and the user the token names: `{bot: {name}, user: {id, name}}`. |
+| `POST /messages` | Body `{"text": "..."}`. The response is the reply stream (SSE). |
+| `GET /messages?limit=50` | History of the current conversation: `data.messages` lists `{id, role, text, time}` items, oldest first. `time` is in epoch milliseconds; `limit` is 1 to 100. |
+| `POST /reset` | Starts a new conversation. Returns `{reset: false}` for a user who has not asked anything yet. |
+
+JSON responses have the form `{code, msg, data}`; `code` is `0` on success.
+
+| HTTP status | `code` | Meaning |
+|-------------|----------|---------|
+| 401 | `unauthorized` | The token is missing or expired, or its signature or issuer is wrong. |
+| 400 | `bad_request` | The body is not valid JSON, `text` is missing, or `limit` is out of range. |
+| 413 | `too_large` | The body exceeds 64 KB or `text` exceeds 8000 characters. |
+| 409 | `busy` | `/reset` was called while a reply was still being generated. |
+| 503 | `unavailable` | The bot is not ready yet. |
+
+### Reply stream
+
+```
+event: accepted
+data: {"message_id": "in_3f2a..."}
+
+event: reply
+data: {"reply_id": "9df6...", "text": "MO-1 ", "final": false}
+
+event: reply
+data: {"reply_id": "9df6...", "text": "MO-1 已完工 80%。", "final": true}
+
+event: done
+data: {}
+```
+
+- `reply.text` is **the whole text so far**, not a delta. Find the bubble by `reply_id` and replace its content.
+- One question can produce several replies, each with its own `reply_id`.
+- The stream ends with one `done` or one `error` (`{code, message}`).
+- A comment line starting with `:` arrives every 15 seconds as a keepalive. Ignore it.
+- Replies are plain text or Markdown.
+
+### Page example
+
+```js
+async function ask(base, token, text, onReply) {
+  const response = await fetch(`${base}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  if (!response.ok) throw new Error((await response.json()).msg);
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value;
+    let end;
+    while ((end = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      if (block.startsWith(":")) continue; // keepalive
+      const [eventLine, dataLine] = block.split("\n");
+      const event = eventLine.slice(7);
+      const data = JSON.parse(dataLine.slice(6));
+      if (event === "reply") onReply(data); // replace the bubble keyed by data.reply_id
+      if (event === "error") throw new Error(data.message);
+      if (event === "done") return;
+    }
+  }
+}
+```
+
+## Behavior
+
+- **Asking again before the reply ends**: the older stream receives `done` and later replies go to the new stream. This is how a user answers a question the Agent asked.
+- **Leaving the page mid-reply**: the reply keeps being generated and is written to the conversation. `GET /messages` returns the whole answer when the user comes back.
+- **Several tabs for one user**: only the tab that asked last receives replies.
+
+## Limits
+
+- Text only for now. Images, files and interactive cards are not supported.
+- The bot cannot write first: reminders and scheduled tasks are not delivered.

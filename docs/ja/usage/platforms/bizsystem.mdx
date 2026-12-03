@@ -1,0 +1,134 @@
+---
+title: "業務システム組み込み"
+description: "LangBot のボットを自社の業務システム（MES、ERP、CRM）に組み込みます。ログイン済みのユーザーがそのページ上で会話し、本人確認には業務システムが署名したトークンを使います。"
+icon: "/images/platforms/bizsystem.svg"
+---
+
+`業務システム組み込み`アダプターを使うと、**自社システムにログイン済みのユーザー**がそのままボットと会話できます。LangBot のアカウントは不要です。業務システムが現在のユーザーに短期トークンを発行し、ページがそれを付けて会話 API を呼び出すことで、ボットは質問者を識別します。
+
+<Note>
+匿名の訪問者向けチャットウィジェットには[ページボット](/ja/usage/platforms/webpage)を、返信をコールバック URL で受け取るサーバー間連携には [HTTP ボット](/ja/usage/platforms/http-bot)を使用してください。
+</Note>
+
+## 仕組み
+
+```
+業務システムのページ ──(1) バックエンドにトークンを要求──► 業務システム（秘密鍵で署名、RS256）
+業務システムのページ ──(2) トークン付きで質問を送信──► LangBot  /bots/<bot_uuid>/messages
+業務システムのページ ◄─(3) 同じレスポンスで返信をストリーミング── LangBot（トークン検証 → チャットまたは Agent）
+```
+
+秘密鍵は業務システムの外に出ません。LangBot が保持するのは公開鍵だけです。
+
+## ボットの作成
+
+LangBot WebUI で**ボット > ボットを作成**を開き、プラットフォーム/アダプターに`業務システム組み込み`を選択して、メッセージを**チャット**または **Agent** にルーティングします。
+
+| 設定項目 | 必須 | 説明 |
+|----------|------|------|
+| トークン公開鍵 | はい | PEM 形式の RSA 公開鍵。 |
+| トークン発行者 | いいえ | 設定すると、`iss` がこの値と一致するトークンだけを受け付けます。 |
+| トークン対象者 | いいえ | 設定すると、`aud` にこの値を含むトークンだけを受け付けます。 |
+| ユーザー ID クレーム | いいえ | ユーザー ID を格納するクレーム。既定値は `sub`。 |
+| ユーザー名クレーム | いいえ | 表示名を格納するクレーム。既定値は `name`。ない場合はユーザー ID を表示します。 |
+
+保存して有効化すると、設定ページに**会話 API アドレス**（例：`https://your-langbot/bots/<bot_uuid>`）が表示されます。ユーザーのブラウザからこのアドレスに到達できる必要があります。
+
+## トークンの要件
+
+- アルゴリズムは **RS256** のみで、有効期限 `exp` が必須です。その他のアルゴリズムはすべて拒否されます。
+- 有効期間は 10〜15 分を推奨します。期限が近づいたらページ側で新しいトークンを取得してください。
+- 業務システムと LangBot の時計のずれは 30 秒まで許容されます。
+
+```json
+{ "iss": "mes", "sub": "1001", "name": "张三", "exp": 1796313900 }
+```
+
+アクセス制御リストではユーザーを `person_<ユーザー ID>`（例：`person_1001`）で指定します。
+
+## API
+
+すべてのルートは会話 API アドレスの配下にあり、`Authorization: Bearer <トークン>` ヘッダーが必要です。
+
+| ルート | 役割 |
+|--------|------|
+| `GET /session` | ボット名とトークンが示すユーザーを返します：`{bot: {name}, user: {id, name}}`。 |
+| `POST /messages` | 本文は `{"text": "..."}`。レスポンスは返信ストリーム（SSE）です。 |
+| `GET /messages?limit=50` | 現在の会話の履歴：`data.messages` に `{id, role, text, time}` が古い順に並びます。`time` はミリ秒のエポック時刻、`limit` は 1〜100。 |
+| `POST /reset` | 新しい会話を開始します。まだ質問していないユーザーには `{reset: false}` を返します。 |
+
+JSON レスポンスの形式は `{code, msg, data}` で、成功時の `code` は `0` です。
+
+| HTTP ステータス | `code` | 意味 |
+|-----------------|----------|------|
+| 401 | `unauthorized` | トークンがない、期限切れ、または署名や発行者が正しくありません。 |
+| 400 | `bad_request` | 本文が正しい JSON でない、`text` がない、または `limit` が範囲外です。 |
+| 413 | `too_large` | 本文が 64 KB を超えるか、`text` が 8000 文字を超えています。 |
+| 409 | `busy` | 返信の生成中に `/reset` が呼び出されました。 |
+| 503 | `unavailable` | ボットの準備ができていません。 |
+
+### 返信ストリーム
+
+```
+event: accepted
+data: {"message_id": "in_3f2a..."}
+
+event: reply
+data: {"reply_id": "9df6...", "text": "MO-1 ", "final": false}
+
+event: reply
+data: {"reply_id": "9df6...", "text": "MO-1 已完工 80%。", "final": true}
+
+event: done
+data: {}
+```
+
+- `reply.text` は差分ではなく、**その時点までの全文**です。`reply_id` で吹き出しを特定し、内容を置き換えてください。
+- 1 つの質問に複数の返信が届くことがあり、それぞれ `reply_id` が異なります。
+- ストリームは 1 つの `done` または 1 つの `error`（`{code, message}`）で終了します。
+- 15 秒ごとに `:` で始まるキープアライブのコメント行が届きます。無視してください。
+- 返信はプレーンテキストまたは Markdown です。
+
+### ページの実装例
+
+```js
+async function ask(base, token, text, onReply) {
+  const response = await fetch(`${base}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  if (!response.ok) throw new Error((await response.json()).msg);
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value;
+    let end;
+    while ((end = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      if (block.startsWith(":")) continue; // keepalive
+      const [eventLine, dataLine] = block.split("\n");
+      const event = eventLine.slice(7);
+      const data = JSON.parse(dataLine.slice(6));
+      if (event === "reply") onReply(data); // replace the bubble keyed by data.reply_id
+      if (event === "error") throw new Error(data.message);
+      if (event === "done") return;
+    }
+  }
+}
+```
+
+## 動作
+
+- **返信が終わる前に再度質問した場合**：古いストリームは `done` を受け取り、以降の返信は新しいストリームに届きます。Agent からの質問にユーザーが答えるときもこの動作になります。
+- **返信の途中でページを離れた場合**：返信の生成は続き、会話に記録されます。ユーザーが戻ると `GET /messages` で回答全体を取得できます。
+- **同じユーザーが複数のタブを開いた場合**：最後に質問したタブだけが返信を受け取ります。
+
+## 制限
+
+- 現在はテキストのみに対応しています。画像、ファイル、インタラクティブカードには対応していません。
+- ボットから先にメッセージを送ることはできません。リマインダーや定期タスクは届きません。
