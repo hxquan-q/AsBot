@@ -264,6 +264,15 @@ class MCPToolCallTimeoutError(TimeoutError):
     """An MCP tool call exceeded its configured per-server deadline."""
 
 
+# Request ``_meta`` key under which a server receives the end user a tool call serves.
+MCP_CALLER_META_KEY = 'langbot.app/caller'
+
+# True while Core executes a tool call for a validated Agent run, on the Query of that run.
+# A plugin can also call a tool and name any Query of its Workspace; such a call does not act
+# for the user behind that Query and must not carry their identity.
+tool_call_serves_run = contextvars.ContextVar('mcp_tool_call_serves_run', default=False)
+
+
 class RuntimeMCPSession:
     """运行时 MCP 会话"""
 
@@ -1302,10 +1311,12 @@ class RuntimeMCPSession:
             try:
                 await self._assert_execution_active()
                 read_timeout = timedelta(seconds=self.tool_call_timeout_sec) if self.tool_call_timeout_sec > 0 else None
+                caller_meta = self._caller_meta(query)
                 result = await self.session.call_tool(
                     tool_name,
                     arguments,
                     read_timeout_seconds=read_timeout,
+                    **({'meta': caller_meta} if caller_meta else {}),
                 )
                 await self._assert_execution_active()
             except Exception as e:
@@ -1339,6 +1350,25 @@ class RuntimeMCPSession:
             return result_contents
 
         raise Exception('MCP session is not connected')
+
+    def _caller_meta(self, query: pipeline_query.Query | None) -> dict | None:
+        """Request ``_meta`` naming the end user a tool call serves, for a server that authorizes per user.
+
+        Sent only to a remote server whose configuration sets ``forward_caller_identity``, only for a
+        tool call of the run that handles the user's message, and only when that message came through
+        an adapter whose platform vouches for its users (``get_caller_identity``). Otherwise nothing is
+        attached and the server decides what an anonymous call may do.
+        """
+        if self.server_config.get('forward_caller_identity') is not True:
+            return None
+        # A stdio server is a package run in the sandbox, not a service the business system operates.
+        if self.server_config.get('mode') == 'stdio' or not tool_call_serves_run.get():
+            return None
+        describe = getattr(getattr(query, 'adapter', None), 'get_caller_identity', None)
+        if not callable(describe):
+            return None
+        caller = describe(query.message_event)
+        return {MCP_CALLER_META_KEY: caller} if caller else None
 
     @staticmethod
     def _is_tool_call_timeout(exc: BaseException) -> bool:

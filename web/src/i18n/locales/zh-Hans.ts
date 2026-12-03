@@ -3444,6 +3444,9 @@ const zhHans = {
     toolCallTimeout: '工具调用超时（秒）',
     toolCallTimeoutDescription:
       '单次工具调用的最长等待时间。设为 0 表示不限制，默认 300 秒。',
+    forwardCallerIdentity: '传递调用者身份',
+    forwardCallerIdentityDescription:
+      '每次工具调用都会告诉此服务器是在为哪位用户执行，并附上业务系统为该用户签发的令牌。仅对使用「业务系统内嵌」适配器的机器人生效。只对可以托付该令牌的服务器开启。',
     addArgument: '添加参数',
     addEnvVar: '添加环境变量',
     addHeader: '添加请求头',

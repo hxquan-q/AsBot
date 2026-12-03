@@ -3638,6 +3638,9 @@ const viVN = {
     toolCallTimeout: 'Thời gian chờ gọi công cụ (giây)',
     toolCallTimeoutDescription:
       'Thời gian chờ tối đa cho một lần gọi công cụ. Đặt 0 để không giới hạn. Mặc định là 300 giây.',
+    forwardCallerIdentity: 'Gửi danh tính người gọi',
+    forwardCallerIdentityDescription:
+      'Mỗi lần gọi công cụ, máy chủ này được cho biết đang phục vụ người dùng nào, kèm token mà hệ thống nghiệp vụ đã ký cho người dùng đó. Chỉ áp dụng cho bot dùng bộ chuyển đổi Business System. Chỉ bật cho máy chủ mà bạn tin tưởng giao token đó.',
     addArgument: 'Thêm tham số',
     addEnvVar: 'Thêm biến môi trường',
     addHeader: 'Thêm tiêu đề',

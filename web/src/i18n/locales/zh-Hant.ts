@@ -3439,6 +3439,9 @@ const zhHant = {
     toolCallTimeout: '工具呼叫逾時（秒）',
     toolCallTimeoutDescription:
       '單次工具呼叫的最長等待時間。設為 0 表示不限制，預設 300 秒。',
+    forwardCallerIdentity: '傳遞呼叫者身分',
+    forwardCallerIdentityDescription:
+      '每次工具呼叫都會告訴此伺服器是在為哪位使用者執行，並附上業務系統為該使用者簽發的權杖。僅對使用「業務系統內嵌」適配器的機器人生效。只對可以託付該權杖的伺服器開啟。',
     addArgument: '新增參數',
     addEnvVar: '新增環境變數',
     addHeader: '新增請求標頭',

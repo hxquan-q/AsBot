@@ -55,6 +55,7 @@ from ..core import app
 from ..utils import constants
 from ..agent.runner.session_registry import get_session_registry
 from ..provider.modelmgr.reasoning import model_with_reasoning_level
+from ..provider.tools.loaders import mcp as mcp_loader
 from ..agent.runner.config_resolver import RunnerConfigResolver
 from ..agent.runner import config_schema
 from ..agent.runner.platform_tools import execute_platform_tool, resolve_platform_api_call
@@ -1975,9 +1976,18 @@ class RuntimeConnectionHandler(handler.Handler):
                 }
                 if source_ref is not None:
                     execute_kwargs['source_ref'] = source_ref
-                result = await self.ap.tool_mgr.execute_func_call(
-                    **execute_kwargs,
+                # The call acts for the user behind the Query only when the Query is the validated
+                # run's own. One named in the action payload is the plugin's choice.
+                serves_run = mcp_loader.tool_call_serves_run.set(
+                    session is not None
+                    and (session.get('execution_query') is not None or session.get('query_id') is not None)
                 )
+                try:
+                    result = await self.ap.tool_mgr.execute_func_call(
+                        **execute_kwargs,
+                    )
+                finally:
+                    mcp_loader.tool_call_serves_run.reset(serves_run)
                 # Loaders may return Pydantic models (e.g. MCP list[ContentElement]);
                 # the action contract requires plain JSON values.
                 result = _serialize_plugin_api_result(result)

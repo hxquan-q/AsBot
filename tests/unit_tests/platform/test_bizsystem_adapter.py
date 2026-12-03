@@ -358,6 +358,10 @@ async def test_user_token_stays_on_the_host_side_of_the_event():
 
     event = received[0]
     legacy = event.to_legacy_event()
+    # The one way out: Core hands it to the MCP servers an administrator marked for it.
+    assert adapter.get_caller_identity(legacy) == {'user_id': '1001', 'user_name': '张三', 'token': user_token}
+    # A retried run gets an event Core rebuilt without the original request: nobody to name.
+    assert adapter.get_caller_identity(legacy.model_copy(update={'source_platform_object': None})) is None
     # Core excludes the native object where it serializes events; the token must stay out even where a dump does not.
     dumps = (
         event.model_dump(mode='json'),

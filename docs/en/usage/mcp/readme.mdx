@@ -96,6 +96,35 @@ Common fields:
 stdio MCP runs inside Box in network-only mode. Mounting a local host project via `box.host_path` is no longer supported; servers configured with `box.host_path` fail explicitly on startup. Use a package-based stdio command (`npx` / `uvx`) or a remote HTTP/SSE MCP server instead.
 </Warning>
 
+## Sending the Caller Identity to an MCP Server
+
+An MCP server that reads and writes business data (looking up documents, creating drafts) has to decide what a call may see and do by who is asking. Turn on **Send caller identity** in a remote MCP server's settings and LangBot names the current user in the `_meta` of every tool call:
+
+```json
+{
+  "method": "tools/call",
+  "params": {
+    "name": "get_receipt_notice",
+    "arguments": { "notice_no": "RN-2026-0012" },
+    "_meta": {
+      "langbot.app/caller": {
+        "user_id": "1001",
+        "user_name": "张三",
+        "token": "<the token the business system signed for this user>"
+      }
+    }
+  }
+}
+```
+
+- The field is sent only on tool calls a Chat or an Agent makes while it handles a message from the [Business System](../platforms/bizsystem) adapter. Messages from other platforms, a standalone "Use a tool" step in a workflow, a run retried or resumed from the monitoring page, and calls a plugin makes on its own do not carry it.
+- A call without the identity is for the MCP server to handle; it should refuse to read or write business data.
+- The MCP server must **verify the signature and expiry of `token`** and take the user from the token. `user_id` and `user_name` are copies for logging.
+- The token is the one that came with the user's message; it is not renewed during a turn. A turn can last several minutes, so give the token enough lifetime.
+- Turn it on only for a server you trust: a server that holds the token can act as that user in the business system.
+
+Through the API, set `extra_args.forward_caller_identity: true`.
+
 ## Share to LangBot Space
 
 A remote MCP server can be submitted to the marketplace with **Share to Space** on its detail page. Only remote servers can be shared for now.

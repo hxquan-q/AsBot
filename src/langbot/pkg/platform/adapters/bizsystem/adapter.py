@@ -303,6 +303,20 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         turn.reply(reply_id, text, final=True)
         return platform_events.MessageResult(message_id=reply_id)
 
+    def get_caller_identity(self, message_event: platform_events.MessageEvent) -> dict | None:
+        """The host user behind a message and the token the host system signed for them.
+
+        Core passes it to the MCP servers an administrator marked as receiving the caller's identity,
+        so a business MCP server can verify the token and act with that user's permissions.
+        """
+        request = message_event.source_platform_object
+        # A run retried or resumed from the monitoring page gets a rebuilt event: the request that
+        # carried the token is gone, so there is no identity to pass on.
+        if request is None:
+            return None
+        caller = request.caller
+        return {'user_id': caller.user_id, 'user_name': caller.user_name, 'token': caller.token}
+
     @contextlib.asynccontextmanager
     async def processing_indicator(self, target_type: str, target_id: str):
         """Core wraps every processor run for a chat in this hook; it keeps the turn open."""

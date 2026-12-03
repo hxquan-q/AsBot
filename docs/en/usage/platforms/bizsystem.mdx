@@ -122,6 +122,10 @@ async function ask(base, token, text, onReply) {
 }
 ```
 
+## Letting tools reach the business system as the current user
+
+When the Agent reads and writes business data through an [MCP server](/en/usage/mcp/readme), the business system has to know which user is acting. Turn on **Send caller identity** for that MCP server and LangBot hands it the token that came with the user's message on every tool call, for the server to verify. The request format and the rules are in "Sending the Caller Identity to an MCP Server" on the MCP server page.
+
 ## Behavior
 
 - **Asking again before the reply ends**: the older stream receives `done` and later replies go to the new stream. This is how a user answers a question the Agent asked.

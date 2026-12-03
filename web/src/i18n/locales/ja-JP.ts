@@ -3673,6 +3673,9 @@ const jaJP = {
     toolCallTimeout: 'ツール呼び出しタイムアウト（秒）',
     toolCallTimeoutDescription:
       '1 回のツール呼び出しの最大待機時間です。0 で無制限、既定値は 300 秒です。',
+    forwardCallerIdentity: '呼び出し元の ID を送信',
+    forwardCallerIdentityDescription:
+      'ツール呼び出しのたびに、どのユーザーのための実行かを、業務システムがそのユーザーに署名したトークンとともにこのサーバーへ伝えます。「業務システム組み込み」アダプターを使うボットにのみ適用されます。そのトークンを預けられるサーバーでのみ有効にしてください。',
     addArgument: '引数を追加',
     addEnvVar: '環境変数を追加',
     addHeader: 'ヘッダーを追加',

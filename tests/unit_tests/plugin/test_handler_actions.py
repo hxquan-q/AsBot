@@ -1485,6 +1485,55 @@ class TestAgentRunProxyActions:
         )
 
     @pytest.mark.asyncio
+    async def test_call_tool_serves_the_user_only_on_the_query_of_its_run(self, app):
+        """A tool call may carry the user's identity only when its Query comes from the validated run."""
+        from langbot.pkg.agent.runner.session_registry import get_session_registry
+        from langbot.pkg.provider.tools.loaders.mcp import tool_call_serves_run
+
+        run_id = 'run_proxy_call_tool_identity'
+        app.query_pool.cached_queries[904] = self.query()
+        served: list[bool] = []
+
+        async def execute(**kwargs):
+            served.append(tool_call_serves_run.get())
+            return {'ok': True}
+
+        app.tool_mgr.execute_func_call = AsyncMock(side_effect=execute)
+        registry = get_session_registry()
+        await registry.unregister(run_id)
+        await registry.register(
+            workspace_id='workspace-a',
+            run_id=run_id,
+            runner_id='plugin:test/runner/default',
+            query_id=904,
+            plugin_identity='test/runner',
+            resources=make_agent_resources(
+                tools=[{'tool_name': 'test/search', 'source': 'mcp', 'source_id': 'bound-mcp'}]
+            ),
+        )
+        call_tool = make_handler(app).actions[PluginToRuntimeAction.CALL_TOOL.value]
+
+        try:
+            for_the_run = await call_tool(
+                {
+                    'run_id': run_id,
+                    'caller_plugin_identity': 'test/runner',
+                    'tool_name': 'test/search',
+                    'parameters': {'q': 'langbot'},
+                }
+            )
+            # A plugin outside any run names the same Query: the user's run is still going.
+            named_by_plugin = await call_tool(
+                {'tool_name': 'test/search', 'tool_parameters': {'q': 'langbot'}, 'query_id': 904}
+            )
+        finally:
+            await registry.unregister(run_id)
+
+        assert (for_the_run.code, named_by_plugin.code) == (0, 0)
+        assert served == [True, False]
+        assert tool_call_serves_run.get() is False
+
+    @pytest.mark.asyncio
     async def test_get_tool_detail_passes_frozen_source_ref(self, app):
         """GET_TOOL_DETAIL resolves only the implementation frozen for the run."""
         from langbot.pkg.agent.runner.session_registry import get_session_registry

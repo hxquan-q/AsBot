@@ -3658,6 +3658,9 @@ const enUS = {
     toolCallTimeout: 'Tool call timeout (seconds)',
     toolCallTimeoutDescription:
       'Maximum wait for one tool call. Set to 0 for no timeout. Defaults to 300 seconds.',
+    forwardCallerIdentity: 'Send caller identity',
+    forwardCallerIdentityDescription:
+      'Each tool call tells this server which user it serves, with the token their business system signed. Applies to bots that use the Business System adapter. Turn it on only for a server you trust with that token.',
     addArgument: 'Add Argument',
     addEnvVar: 'Add Environment Variable',
     addHeader: 'Add Header',

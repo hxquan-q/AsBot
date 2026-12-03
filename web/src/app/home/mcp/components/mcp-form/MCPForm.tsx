@@ -38,6 +38,7 @@ import {
   SelectItem,
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -479,6 +480,7 @@ const getFormSchema = (t: TFunction) =>
         .positive({ message: t('mcp.timeoutMustBePositive') })
         .default(300),
       url: z.string().optional(),
+      forward_caller_identity: z.boolean().default(false),
       command: z.string().optional(),
       args: z.array(z.object({ value: z.string() })).optional(),
       extra_args: z
@@ -512,6 +514,7 @@ const getFormSchema = (t: TFunction) =>
     });
 
 type FormValues = z.infer<ReturnType<typeof getFormSchema>> & {
+  forward_caller_identity: boolean;
   timeout: number;
   tool_call_timeout_sec: number;
   ssereadtimeout: number;
@@ -572,6 +575,7 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
       name: '',
       mode: 'remote',
       url: '',
+      forward_caller_identity: false,
       command: '',
       args: [],
       timeout: 30,
@@ -657,6 +661,7 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
         name: '',
         mode: 'remote',
         url: '',
+        forward_caller_identity: false,
         command: '',
         args: [],
         timeout: 30,
@@ -736,6 +741,7 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
         name: server.name.replace(/__/g, '/'),
         mode: isRemote ? 'remote' : 'stdio',
         url: '',
+        forward_caller_identity: false,
         command: '',
         args: [],
         timeout: 30,
@@ -758,6 +764,9 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
 
       if (isRemote) {
         formValues.url = server.extra_args.url;
+        formValues.forward_caller_identity =
+          'forward_caller_identity' in server.extra_args &&
+          server.extra_args.forward_caller_identity === true;
         if (typeof server.extra_args.timeout === 'number') {
           formValues.timeout = server.extra_args.timeout;
         }
@@ -834,6 +843,9 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
             headers,
             timeout: value.timeout,
             tool_call_timeout_sec: value.tool_call_timeout_sec,
+            ...(value.forward_caller_identity
+              ? { forward_caller_identity: true }
+              : {}),
           },
         };
       } else {
@@ -930,6 +942,9 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
           headers: Object.fromEntries(
             formExtraArgs.map((arg) => [arg.key, arg.value]),
           ),
+          ...(form.getValues('forward_caller_identity')
+            ? { forward_caller_identity: true }
+            : {}),
         };
       } else {
         extraArgsData = {
@@ -1218,6 +1233,27 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
                     />
                   </FormControl>
                   <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="forward_caller_identity"
+              render={({ field }) => (
+                <FormItem className="flex items-start justify-between gap-4">
+                  <div className="space-y-1">
+                    <FormLabel>{t('mcp.forwardCallerIdentity')}</FormLabel>
+                    <FormDescription>
+                      {t('mcp.forwardCallerIdentityDescription')}
+                    </FormDescription>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
                 </FormItem>
               )}
             />
