@@ -46,6 +46,49 @@ LangBot WebUI で**ボット > ボットを作成**を開き、プラットフ�
 
 アクセス制御リストではユーザーを `person_<ユーザー ID>`（例：`person_1001`）で指定します。
 
+## 埋め込みチャットページ
+
+LangBot にはチャットページが付属しています。業務システムのページに `<iframe>` で埋め込むだけで使え、チャット画面を自作する必要はありません：
+
+```
+https://your-langbot/embed/chat/<bot_uuid>
+```
+
+チャットページ自体は誰もログインさせません。外側のページにトークンを要求し、外側のページがログイン中のユーザーのトークンを渡します：
+
+```html
+<iframe id="assistant" src="https://your-langbot/embed/chat/<bot_uuid>"></iframe>
+<script>
+  const LANGBOT = "https://your-langbot";
+  const chat = document.getElementById("assistant");
+
+  window.addEventListener("message", async (event) => {
+    if (event.source !== chat.contentWindow || event.origin !== LANGBOT) return;
+    if (event.data.type === "bizsystem.token_request") {
+      const token = await fetchTokenForCurrentUser(); // 業務システムのバックエンドからトークンを取得
+      chat.contentWindow.postMessage({ type: "bizsystem.token", token }, LANGBOT);
+    }
+  });
+</script>
+```
+
+| メッセージ | 方向 | 意味 |
+|------------|------|------|
+| `{type: "bizsystem.token_request"}` | チャットページ → 外側のページ | トークンが必要：ページを開いたとき、期限が近いとき、拒否されたとき。 |
+| `{type: "bizsystem.token", token}` | 外側のページ → チャットページ | ログイン中のユーザーのトークン。要求のたびに新しく発行します。 |
+| `{type: "bizsystem.open_link", url}` | チャットページ → 外側のページ | ユーザーが返信内のリンクをクリックした。アドレスに `?links=host` があるときだけ送信されます。 |
+
+外側のページが 10 秒以内に応答しない場合、チャットページはログイン情報を取得できなかったと表示します。
+
+| アドレスのパラメータ | 効果 |
+|----------------------|------|
+| `links=host` | 返信内のリンクを外側のページに渡します。業務システム内で伝票をそのまま開く場合などに使います。指定しない場合は新しいタブで開きます。 |
+| `theme=dark` | ダーク表示。既定はライトです。 |
+
+チャットページは返信内の画像を表示しません。
+
+チャット画面を自作する場合は、以下の API を直接呼び出してください。
+
 ## API
 
 すべてのルートは会話 API アドレスの配下にあり、`Authorization: Bearer <トークン>` ヘッダーが必要です。

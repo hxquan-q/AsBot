@@ -7047,5 +7047,31 @@ const enUS = {
       private_url: 'Internal URL',
     },
   },
+  embedChat: {
+    connecting: 'Connecting…',
+    notEmbedded: 'Open this chat from inside your business system.',
+    noToken: 'Your business system did not provide your sign-in. Try again.',
+    signedOut:
+      'Your sign-in has expired. Sign in to your business system again.',
+    botUnavailable: 'This assistant is not available right now.',
+    loadFailed:
+      'The chat could not be loaded. Check your network and try again.',
+    retry: 'Try again',
+    newChat: 'New chat',
+    greeting: 'Hello, {{name}}',
+    greetingHint: 'Tell me what you want to look up or get done.',
+    placeholder: 'Ask a question. Enter to send, Shift+Enter for a new line',
+    send: 'Send',
+    working: 'Working on it',
+    noReply: 'No reply came back this time. Try again.',
+    replyTimeout: 'The reply took too long. Try again.',
+    replyFailed: 'Something went wrong with this message. Try again.',
+    requestFailed: 'That did not go through. Check your network and try again.',
+    disconnected:
+      'The connection dropped. The reply will appear in this chat once it is ready.',
+    refresh: 'Refresh',
+    busy: 'The last message is still being answered. Start a new chat once it finishes.',
+    tooLong: 'That message is too long. Shorten it and send again.',
+  },
 };
 export default enUS;

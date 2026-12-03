@@ -1,0 +1,86 @@
+/* Replies are Markdown; these rules fit the shared .markdown-body to a chat column. */
+.reply:global(.markdown-body) {
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.reply:global(.markdown-body) :is(p, ul, ol, blockquote, pre, table) {
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+.reply:global(.markdown-body) :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 16px;
+  margin-bottom: 8px;
+  padding: 0;
+  border: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.reply:global(.markdown-body) > :first-child {
+  margin-top: 0;
+}
+.reply:global(.markdown-body) > :last-child {
+  margin-bottom: 0;
+}
+.reply:global(.markdown-body) :is(ul, ol) {
+  padding-left: 1.5em;
+}
+.reply:global(.markdown-body) li + li {
+  margin-top: 4px;
+}
+.reply:global(.markdown-body) pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--muted);
+  font-size: 13px;
+}
+.reply:global(.markdown-body) table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  font-size: 13px;
+}
+.reply:global(.markdown-body) :is(th, td) {
+  padding: 6px 10px;
+}
+
+.composer {
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+.composer:focus-within {
+  border-color: color-mix(in srgb, #2288ee 50%, var(--border));
+}
+
+.working span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  animation: embed-chat-working 1.2s ease-in-out infinite;
+}
+.working span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.working span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes embed-chat-working {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working span {
+    animation: none;
+    opacity: 0.6;
+  }
+}

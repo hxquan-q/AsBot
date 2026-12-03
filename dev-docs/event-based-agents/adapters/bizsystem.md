@@ -69,6 +69,18 @@ event: done       data: {}
 - A turn with no reply frame for 600 seconds ends with `error timeout`.
 - If the user leaves the page mid-run, the run goes on and its replies are not streamed. Core still writes the answer to the conversation, so `GET messages` returns it when the user comes back.
 
+## Embedded chat page
+
+`web/src/app/embed/chat/` is the WebUI route `/embed/chat/<bot_uuid>`, registered outside the login layout. A business system embeds it in an iframe and it talks to the routes above.
+
+- It holds no credential of its own. It posts `bizsystem.token_request` to `window.parent` and accepts `bizsystem.token` only from that window. It asks again when the token it holds expires within 30 seconds and once after a 401.
+- With `?links=host` a clicked link is posted as `bizsystem.open_link` to the origin that supplied the token; otherwise it opens in a new tab.
+- Replies render as Markdown without images: a reply is written by a model that read business data, and an image address would send data out when the reply is shown.
+- `?theme=dark` selects the dark appearance, light otherwise. `web/src/main.tsx` hands that choice to the `ThemeProvider` for `/embed/` addresses, so neither the WebUI theme preference stored in the browser nor the device color scheme applies: the page sits inside another product's page.
+- If the reply stream ends without `done` or `error`, the page offers to refresh, which reads `GET messages`.
+
+Wire constants and the stream parser are in `protocol.ts`, covered by `web/tests/unit/embed-chat-protocol.test.mjs`.
+
 ## Events
 
 | Event | Notes |

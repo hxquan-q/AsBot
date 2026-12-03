@@ -7141,5 +7141,34 @@ const esES = {
       private_url: 'URL interna',
     },
   },
+  embedChat: {
+    connecting: 'Conectando…',
+    notEmbedded: 'Abre este chat desde tu sistema de gestión.',
+    noToken:
+      'Tu sistema de gestión no ha facilitado tu sesión. Vuelve a intentarlo.',
+    signedOut:
+      'Tu sesión ha caducado. Vuelve a iniciar sesión en tu sistema de gestión.',
+    botUnavailable: 'Este asistente no está disponible en este momento.',
+    loadFailed:
+      'No se ha podido cargar el chat. Comprueba la red y vuelve a intentarlo.',
+    retry: 'Reintentar',
+    newChat: 'Nuevo chat',
+    greeting: 'Hola, {{name}}',
+    greetingHint: 'Dime qué quieres consultar o hacer.',
+    placeholder:
+      'Escribe tu pregunta. Enter para enviar, Mayús+Enter para salto de línea',
+    send: 'Enviar',
+    working: 'Trabajando en ello',
+    noReply: 'Esta vez no ha llegado respuesta. Vuelve a intentarlo.',
+    replyTimeout: 'La respuesta ha tardado demasiado. Vuelve a intentarlo.',
+    replyFailed: 'Ha habido un problema con este mensaje. Vuelve a intentarlo.',
+    requestFailed:
+      'No se ha podido completar. Comprueba la red y vuelve a intentarlo.',
+    disconnected:
+      'Se ha cortado la conexión. La respuesta aparecerá en este chat cuando esté lista.',
+    refresh: 'Actualizar',
+    busy: 'El último mensaje aún se está respondiendo. Inicia un nuevo chat cuando termine.',
+    tooLong: 'El mensaje es demasiado largo. Acórtalo y vuelve a enviarlo.',
+  },
 };
 export default esES;

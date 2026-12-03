@@ -46,6 +46,49 @@ After you save and enable the bot, its page shows the **Chat API Address**, such
 
 Access control lists name a user as `person_<user ID>`, for example `person_1001`.
 
+## Embedded chat page
+
+LangBot ships a chat page that your system embeds in an `<iframe>`, so you do not have to build a chat UI:
+
+```
+https://your-langbot/embed/chat/<bot_uuid>
+```
+
+The chat page signs nobody in. It asks the page around it for a token, and that page hands over the token of its signed-in user:
+
+```html
+<iframe id="assistant" src="https://your-langbot/embed/chat/<bot_uuid>"></iframe>
+<script>
+  const LANGBOT = "https://your-langbot";
+  const chat = document.getElementById("assistant");
+
+  window.addEventListener("message", async (event) => {
+    if (event.source !== chat.contentWindow || event.origin !== LANGBOT) return;
+    if (event.data.type === "bizsystem.token_request") {
+      const token = await fetchTokenForCurrentUser(); // ask your backend for a token
+      chat.contentWindow.postMessage({ type: "bizsystem.token", token }, LANGBOT);
+    }
+  });
+</script>
+```
+
+| Message | Direction | Meaning |
+|---------|-----------|---------|
+| `{type: "bizsystem.token_request"}` | Chat page → your page | A token is needed: when the page opens, when the token is about to expire, and when it was refused. |
+| `{type: "bizsystem.token", token}` | Your page → chat page | The token of the signed-in user. Sign a new one for every request. |
+| `{type: "bizsystem.open_link", url}` | Chat page → your page | The user clicked a link in a reply. Sent only when the address has `?links=host`. |
+
+If your page does not answer within 10 seconds, the chat page says it could not get the sign-in.
+
+| Address parameter | Effect |
+|-------------------|--------|
+| `links=host` | Links in replies are handed to your page, for example to open a document inside your system. Without it they open in a new tab. |
+| `theme=dark` | Dark appearance. Light is the default. |
+
+The chat page does not show images in replies.
+
+To build your own chat UI instead, call the API below.
+
 ## API
 
 All routes are under the Chat API Address and take `Authorization: Bearer <token>`.

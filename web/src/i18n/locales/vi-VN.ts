@@ -7003,5 +7003,32 @@ const viVN = {
       private_url: 'URL nội bộ',
     },
   },
+  embedChat: {
+    connecting: 'Đang kết nối…',
+    notEmbedded:
+      'Hãy mở cuộc trò chuyện này từ bên trong hệ thống nghiệp vụ của bạn.',
+    noToken:
+      'Hệ thống nghiệp vụ chưa cung cấp thông tin đăng nhập của bạn. Hãy thử lại.',
+    signedOut:
+      'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại vào hệ thống nghiệp vụ.',
+    botUnavailable: 'Trợ lý này hiện chưa sẵn sàng.',
+    loadFailed: 'Không tải được cuộc trò chuyện. Hãy kiểm tra mạng và thử lại.',
+    retry: 'Thử lại',
+    newChat: 'Cuộc trò chuyện mới',
+    greeting: 'Xin chào, {{name}}',
+    greetingHint: 'Hãy cho tôi biết bạn muốn tra cứu hoặc xử lý việc gì.',
+    placeholder: 'Nhập câu hỏi. Enter để gửi, Shift+Enter để xuống dòng',
+    send: 'Gửi',
+    working: 'Đang xử lý',
+    noReply: 'Lần này chưa nhận được câu trả lời. Hãy thử lại.',
+    replyTimeout: 'Chờ câu trả lời quá lâu. Hãy thử lại.',
+    replyFailed: 'Đã xảy ra lỗi khi xử lý tin nhắn này. Hãy thử lại.',
+    requestFailed: 'Yêu cầu chưa thành công. Hãy kiểm tra mạng và thử lại.',
+    disconnected:
+      'Kết nối bị gián đoạn. Câu trả lời sẽ xuất hiện trong cuộc trò chuyện này khi sẵn sàng.',
+    refresh: 'Làm mới',
+    busy: 'Tin nhắn trước vẫn đang được trả lời. Hãy bắt đầu cuộc trò chuyện mới sau khi hoàn tất.',
+    tooLong: 'Tin nhắn quá dài. Hãy rút gọn rồi gửi lại.',
+  },
 };
 export default viVN;

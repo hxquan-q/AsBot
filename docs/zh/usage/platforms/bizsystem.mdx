@@ -46,6 +46,49 @@ icon: "/images/platforms/bizsystem.svg"
 
 访问控制名单里用 `person_<用户 ID>` 指代一个用户，例如 `person_1001`。
 
+## 内嵌对话页
+
+LangBot 自带一个对话页面，业务系统用 `<iframe>` 嵌进自己的页面即可，不用自己做对话界面：
+
+```
+https://your-langbot/embed/chat/<bot_uuid>
+```
+
+对话页自己不登录任何人。它向外层页面要令牌，外层页面把当前登录用户的令牌交给它：
+
+```html
+<iframe id="assistant" src="https://your-langbot/embed/chat/<bot_uuid>"></iframe>
+<script>
+  const LANGBOT = "https://your-langbot";
+  const chat = document.getElementById("assistant");
+
+  window.addEventListener("message", async (event) => {
+    if (event.source !== chat.contentWindow || event.origin !== LANGBOT) return;
+    if (event.data.type === "bizsystem.token_request") {
+      const token = await fetchTokenForCurrentUser(); // 向业务系统后端要令牌
+      chat.contentWindow.postMessage({ type: "bizsystem.token", token }, LANGBOT);
+    }
+  });
+</script>
+```
+
+| 消息 | 方向 | 含义 |
+|------|------|------|
+| `{type: "bizsystem.token_request"}` | 对话页 → 外层页面 | 需要令牌：页面打开时、令牌快过期时、令牌被拒绝时。 |
+| `{type: "bizsystem.token", token}` | 外层页面 → 对话页 | 当前登录用户的令牌。每次请求都重新签发一个。 |
+| `{type: "bizsystem.open_link", url}` | 对话页 → 外层页面 | 用户点了回复里的链接。只在地址带 `?links=host` 时发送。 |
+
+外层页面 10 秒内没有应答，对话页会提示没有拿到登录信息。
+
+| 地址参数 | 作用 |
+|----------|------|
+| `links=host` | 回复里的链接交给外层页面打开，例如在业务系统里直接打开一张单据。不带时在新标签页打开。 |
+| `theme=dark` | 深色外观。默认浅色。 |
+
+对话页不显示回复里的图片。
+
+想自己做对话界面时，直接调用下面的接口。
+
 ## 接口
 
 所有接口都在对话接口地址下，请求头带 `Authorization: Bearer <令牌>`。
