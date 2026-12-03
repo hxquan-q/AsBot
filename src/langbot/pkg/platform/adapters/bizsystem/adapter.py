@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import json
 import time
 import traceback
@@ -33,6 +34,11 @@ from langbot.pkg.platform.adapters.bizsystem.types import (
 )
 
 PRIVATE_TARGET_TYPES = ('person', 'private', 'friend')
+
+# Set in the task that runs the event listener for a message. A processor that starts inside that
+# call answers the message directly; one that starts anywhere else is the Pipeline lane of a
+# message the listener only queued.
+_in_listener: contextvars.ContextVar[bool] = contextvars.ContextVar('bizsystem_in_listener', default=False)
 
 
 class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
@@ -159,6 +165,7 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         return response
 
     async def _run_listener(self, listener, event: platform_events.MessageReceivedEvent, turn: Turn) -> None:
+        _in_listener.set(True)
         try:
             await listener(event, self)
         except Exception:
@@ -229,8 +236,14 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
 
     def _drop_idle_channel(self, user_id: str) -> None:
         channel = self.channels.get(user_id)
-        if channel is not None and channel.idle:
+        if channel is None:
+            return
+        if channel.idle:
             del self.channels[user_id]
+        elif channel.turn is None and not channel.processing:
+            # Only a queued message keeps the channel, and nothing may ever start its lane
+            # (the Pipeline was deleted, the message was dropped): look again when that wait is over.
+            asyncio.get_running_loop().call_later(channel.lane_wait_seconds, self._drop_idle_channel, user_id)
 
     async def reply_message(
         self,
@@ -297,7 +310,7 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         if channel is None:
             yield
             return
-        channel.enter_processing()
+        channel.enter_processing(lane=not _in_listener.get())
         try:
             yield
         finally:

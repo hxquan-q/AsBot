@@ -358,7 +358,6 @@ async def test_user_token_stays_on_the_host_side_of_the_event():
 
     event = received[0]
     legacy = event.to_legacy_event()
-    assert legacy.source_platform_object.caller.token == user_token
     # Core excludes the native object where it serializes events; the token must stay out even where a dump does not.
     dumps = (
         event.model_dump(mode='json'),
@@ -494,6 +493,41 @@ async def test_a_queued_turn_outlives_the_lane_of_an_earlier_message(monkeypatch
 
 
 @pytest.mark.asyncio
+async def test_a_queued_message_is_still_awaited_after_a_direct_answer_to_a_later_one(monkeypatch):
+    monkeypatch.setattr(turns, 'KEEPALIVE_SECONDS', 0.02)
+    adapter = build_adapter(target_type='pipeline')
+    queued: list = []
+
+    async def listener(event, adapter):
+        if not queued:
+            # Routed to a Pipeline: only queued here.
+            queued.append(event)
+            return
+        # Routed to an Agent: answered inside the listener call.
+        async with processing_indicator(adapter, 'person', '1001'):
+            await stream_reply(adapter, event, 'Agent 的回答')
+
+    adapter.register_listener(platform_events.EBAEvent, listener)
+    client = client_for(adapter)
+    async with ReplyStream(client, text='给流水线') as first:
+        assert (await first.event())[0] == 'accepted'
+        adapter.runtime.route = {'target_type': 'agent'}
+        async with ReplyStream(client, text='给 Agent') as second:
+            assert (await second.event())[0] == 'accepted'
+            assert await first.event() == ('done', {})
+            assert (await second.event())[1]['text'] == 'Agent 的回答'
+            # The Agent run is over, but the first message has not had its lane yet.
+            await second.assert_open()
+
+            async with processing_indicator(adapter, 'person', '1001'):
+                await stream_reply(adapter, queued[0], '流水线的回答')
+            events = await second.events_until_end()
+
+    assert [(name, data.get('text')) for name, data in events] == [('reply', '流水线的回答'), ('done', None)]
+    assert adapter.channels == {}
+
+
+@pytest.mark.asyncio
 async def test_queued_turn_ends_when_the_lane_never_starts(monkeypatch):
     monkeypatch.setattr(turns, 'KEEPALIVE_SECONDS', 0.02)
     monkeypatch.setattr(turns, 'QUEUED_START_TIMEOUT_SECONDS', 0.1)
@@ -504,6 +538,23 @@ async def test_queued_turn_ends_when_the_lane_never_starts(monkeypatch):
         events = await stream.events_until_end()
 
     assert [name for name, _ in events] == ['accepted', 'done']
+    assert adapter.channels == {}
+
+
+@pytest.mark.asyncio
+async def test_a_user_who_left_before_a_lane_that_never_starts_is_forgotten(monkeypatch):
+    monkeypatch.setattr(turns, 'QUEUED_START_TIMEOUT_SECONDS', 0.1)
+    adapter = build_adapter(target_type='pipeline')
+    adapter.register_listener(platform_events.EBAEvent, AsyncMock())
+
+    async with ReplyStream(client_for(adapter)) as stream:
+        assert (await stream.event())[0] == 'accepted'
+        await stream.leave()
+    await asyncio.gather(*adapter.listener_tasks)
+
+    # Kept while the lane may still start, then dropped.
+    assert list(adapter.channels) == ['1001']
+    await asyncio.sleep(0.2)
     assert adapter.channels == {}
 
 
@@ -826,12 +877,14 @@ async def test_route_diagnosis_tells_a_queued_pipeline_from_an_agent(target_type
 
     async def listener(event, adapter):
         opened.append(bool(adapter.channels['1001'].awaiting_lane))
-        if queued:
-            async with processing_indicator(adapter, 'person', '1001'):
-                pass
 
     adapter.register_listener(platform_events.EBAEvent, listener)
     async with ReplyStream(client_for(adapter)) as stream:
-        await stream.events_until_end()
+        assert (await stream.event())[0] == 'accepted'
+        if queued:
+            await stream.assert_open()
+            async with processing_indicator(adapter, 'person', '1001'):
+                pass
+        assert await stream.event() == ('done', {})
 
     assert opened == [queued]

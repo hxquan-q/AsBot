@@ -34,7 +34,7 @@ class Turn:
         self._pending: dict[str, dict] = {}
         self._error: dict | None = None
         self._wake = asyncio.Event()
-        self._listener_done_at: float | None = None
+        self._listener_done = False
         self._last_frame_at = time.monotonic()
 
     def reply(self, reply_id: str, text: str, final: bool) -> None:
@@ -53,32 +53,22 @@ class Turn:
         self._wake.set()
 
     def listener_finished(self) -> None:
-        self._listener_done_at = time.monotonic()
+        self._listener_done = True
         self.settle()
 
     def settle(self) -> None:
         """Close once nothing can reply any more."""
-        if self._listener_done_at is None or self.channel.processing or self.channel.awaiting_lane:
+        if not self._listener_done or self.channel.processing or self.channel.awaiting_lane:
             return
         self.close()
 
     def _overdue(self) -> bool:
         """End a turn that nothing will close."""
-        now = time.monotonic()
-        if (
-            self.channel.awaiting_lane
-            and self._listener_done_at is not None
-            and not self.channel.processing
-            and now - max(self._listener_done_at, self.channel.idle_since) >= QUEUED_START_TIMEOUT_SECONDS
-        ):
-            # Answered before the Pipeline lane (a command, a discard), or the lane is saturated.
-            self.channel.awaiting_lane = 0
-            self.close()
-            return True
-        if now - self._last_frame_at >= TURN_IDLE_TIMEOUT_SECONDS:
+        # The wait for a Pipeline lane may have run out.
+        self.settle()
+        if not self.closed and time.monotonic() - self._last_frame_at >= TURN_IDLE_TIMEOUT_SECONDS:
             self.fail('timeout', 'no reply within the time limit')
-            return True
-        return False
+        return self.closed
 
     async def frames(self) -> typing.AsyncIterator[Frame | None]:
         """Yield reply frames, ``None`` as a keepalive, then one terminal ``done`` or ``error``."""
@@ -104,18 +94,35 @@ class Channel:
     def __init__(self) -> None:
         self.turn: Turn | None = None
         self.processing = 0
-        # Messages the listener only queued for a Pipeline and whose lane has not started. Core
-        # does not say which message a lane works on, so they are counted: lanes of one user
-        # start in the order the messages arrived.
-        self.awaiting_lane = 0
+        self._awaiting_lane = 0
+        # When the user last had no processor working: the wait for a lane is measured from here.
         self.idle_since = time.monotonic()
+
+    @property
+    def awaiting_lane(self) -> int:
+        """Messages the listener only queued for a Pipeline and whose lane has not started.
+
+        Core does not say which message a lane works on, so they are counted. A lane that has not
+        started within the start timeout, with no processor working for the user, is not waited
+        for any longer: the message was answered before the lane (a command), merged into another
+        message, or dropped.
+        """
+        if self._awaiting_lane and not self.processing and self.lane_wait_seconds == 0:
+            self._awaiting_lane = 0
+        return self._awaiting_lane
+
+    @property
+    def lane_wait_seconds(self) -> float:
+        """Time left before a lane that has not started is given up."""
+        return max(0.0, QUEUED_START_TIMEOUT_SECONDS - (time.monotonic() - self.idle_since))
 
     def open(self, message_id: str, queued: bool) -> Turn:
         """Start the turn of a new message; an older open turn ends and hands over."""
         if self.turn is not None:
             self.turn.close()
         if queued:
-            self.awaiting_lane += 1
+            self._awaiting_lane += 1
+            self.idle_since = time.monotonic()
         self.turn = Turn(self, message_id)
         return self.turn
 
@@ -130,10 +137,11 @@ class Channel:
         """The turn whose response stream is still connected, if any."""
         return self.turn if self.turn is not None and not self.turn.closed else None
 
-    def enter_processing(self) -> None:
+    def enter_processing(self, lane: bool) -> None:
+        """A processor starts working for the user; ``lane`` when it is the Pipeline lane of a queued message."""
         self.processing += 1
-        if self.awaiting_lane:
-            self.awaiting_lane -= 1
+        if lane and self._awaiting_lane:
+            self._awaiting_lane -= 1
 
     def exit_processing(self) -> None:
         self.processing -= 1

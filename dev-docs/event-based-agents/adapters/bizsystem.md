@@ -65,7 +65,7 @@ event: done       data: {}
 
 - Each user has one channel. A new message supersedes the user's open turn: the older stream gets `done` and later replies go to the newest stream. This is how a user answers a question the Agent asked, or steers a running turn.
 - A turn closes when the listener has returned and no processor is working for the user. Core reports processor activity through the adapter's `processing_indicator` hook.
-- A message routed to a Pipeline is only queued by the listener, so the turn also waits for the lane to start. Core does not tell the adapter which message a lane works on, so the channel counts the queued messages of the user and every lane start takes one off; a turn stays open while the count is above zero. If no lane has started after 30 seconds the count is cleared and the turn ends with `done`.
+- A message routed to a Pipeline is only queued by the listener, so the turn also waits for the lane to start. Core does not tell the adapter which message a lane works on, so the channel counts the queued messages of the user and every lane start takes one off; a turn stays open while the count is above zero. A processor that starts inside the listener call (an Agent run, a Workflow) answers its message directly and leaves the count alone; the adapter tells the two apart with a context variable set in the listener task. If no lane has started after 30 seconds with no processor working for the user, the count is cleared and the turn ends with `done`.
 - A turn with no reply frame for 600 seconds ends with `error timeout`.
 - If the user leaves the page mid-run, the run goes on and its replies are not streamed. Core still writes the answer to the conversation, so `GET messages` returns it when the user comes back.
 
