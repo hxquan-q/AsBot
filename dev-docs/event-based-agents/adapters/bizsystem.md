@@ -91,6 +91,14 @@ Streaming replies are always supported (`create_message_card`, `reply_message_ch
 
 The verified `Caller` (user ID, name, raw token) travels in `event.source_platform_object`. The token field is excluded from serialization and `repr`, so it stays out of event dumps, plugin payloads, monitoring rows and logs even where a call site does not exclude the native object.
 
+The token leaves Core in one place. `get_caller_identity(message_event)` returns `{user_id, user_name, token}`, and the MCP loader (`RuntimeMCPSession._caller_meta`) sends it as the request `_meta['langbot.app/caller']` of a tool call. All of these must hold, otherwise the call goes out unchanged:
+
+- the server is remote and its configuration sets `forward_caller_identity`;
+- the tool call is made for a validated Agent run on the Query of that run (`tool_call_serves_run`, set by the `call_tool` action). A plugin that names a Query in the action payload does not act for the user behind it;
+- `query.adapter` has `get_caller_identity` and it returns an identity. A run retried or resumed from the monitoring page has a rebuilt event without the original request, so it returns `None`.
+
+A workflow's standalone tool step and an Agent step that only collects its answer build their own Query without the adapter, so they send no identity. The token is the one the message arrived with and is not renewed during a run.
+
 ## Conversation history
 
 `GET messages` reads the `TranscriptStore`, the conversation the model works from (`conversation_id = person_<user id>`, scoped by bot and workspace). `POST reset` calls `MonitoringService.reset_session_context`; the store then hides records older than the reset. Tool calls and tool results are not returned.

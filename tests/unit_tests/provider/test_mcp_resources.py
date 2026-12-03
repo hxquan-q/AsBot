@@ -24,6 +24,7 @@ from langbot.pkg.provider.tools.loaders.mcp import (
     MCPSessionStatus,
     MCPToolCallTimeoutError,
     RuntimeMCPSession,
+    tool_call_serves_run,
 )
 from langbot.pkg.workspace.errors import WorkspaceGenerationMismatchError
 
@@ -202,6 +203,65 @@ async def test_invoke_mcp_tool_uses_configurable_request_timeout():
         {'quality': 'high'},
         read_timeout_seconds=timedelta(seconds=900),
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    'server_flag,mode,serves_run,adapter_identity,forwarded',
+    [
+        (True, 'remote', True, 'known', True),
+        (False, 'remote', True, 'known', False),
+        ('true', 'remote', True, 'known', False),
+        (True, 'stdio', True, 'known', False),
+        (True, 'remote', False, 'known', False),
+        (True, 'remote', True, 'unsupported', False),
+        (True, 'remote', True, 'unknown', False),
+    ],
+    ids=[
+        'asked-and-known',
+        'not-asked',
+        'flag-must-be-a-boolean',
+        'never-to-a-stdio-server',
+        'query-named-by-a-plugin',
+        'adapter-names-no-caller',
+        'message-without-a-caller',
+    ],
+)
+async def test_invoke_mcp_tool_names_the_caller_only_to_a_server_that_asks(
+    server_flag, mode, serves_run, adapter_identity, forwarded
+):
+    session = RuntimeMCPSession(
+        'biz',
+        {'uuid': 'srv-1', 'mode': mode, 'tool_call_timeout_sec': 0, 'forward_caller_identity': server_flag},
+        True,
+        _app(),
+        TEST_EXECUTION_CONTEXT,
+    )
+    session.session = SimpleNamespace(call_tool=AsyncMock(return_value=_tool_result()))
+    identity = {'user_id': '1001', 'user_name': 'Zhang San', 'token': 'signed-by-the-host'}
+    seen: list = []
+
+    def get_caller_identity(message_event):
+        seen.append(message_event)
+        return identity if adapter_identity == 'known' else None
+
+    adapter = (
+        SimpleNamespace()
+        if adapter_identity == 'unsupported'
+        else SimpleNamespace(get_caller_identity=get_caller_identity)
+    )
+    query = SimpleNamespace(adapter=adapter, message_event='the-message', variables={})
+
+    tool_call_serves_run.set(serves_run)
+    await session.invoke_mcp_tool('read_document', {'bill_no': 'SL-1'}, query=query)
+
+    # The key is a wire contract with business MCP servers.
+    expected = {'meta': {'langbot.app/caller': identity}} if forwarded else {}
+    session.session.call_tool.assert_awaited_once_with(
+        'read_document', {'bill_no': 'SL-1'}, read_timeout_seconds=None, **expected
+    )
+    if not forwarded and adapter_identity == 'known':
+        assert seen == []
 
 
 @pytest.mark.asyncio

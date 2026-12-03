@@ -1084,6 +1084,8 @@ export interface MCPServerExtraArgsRemote {
   headers?: Record<string, string>;
   timeout?: number;
   tool_call_timeout_sec?: number;
+  // Send the end user of each tool call to this server in the request _meta.
+  forward_caller_identity?: boolean;
 }
 
 export enum MCPSessionStatus {

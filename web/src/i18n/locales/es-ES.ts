@@ -3712,6 +3712,9 @@ const esES = {
     toolCallTimeout: 'Tiempo de espera de herramienta (segundos)',
     toolCallTimeoutDescription:
       'Espera máxima para una llamada de herramienta. Use 0 para no limitar. El valor predeterminado es 300 segundos.',
+    forwardCallerIdentity: 'Enviar la identidad del usuario',
+    forwardCallerIdentityDescription:
+      'Cada llamada a una herramienta indica a este servidor para qué usuario se ejecuta, junto con el token que su sistema de negocio firmó. Se aplica a los bots que usan el adaptador Business System. Actívalo solo para un servidor al que puedas confiar ese token.',
     addArgument: 'Añadir argumento',
     addEnvVar: 'Añadir variable de entorno',
     addHeader: 'Añadir encabezado',

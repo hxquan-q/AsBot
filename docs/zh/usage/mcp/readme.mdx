@@ -96,6 +96,35 @@ stdio MCP 由 Box Runtime 托管，连接前 LangBot 会：
 stdio MCP 运行在纯网络 Box 模式下，不再支持通过 `box.host_path` 挂载宿主机项目目录；配置了 `box.host_path` 的服务会在启动时明确报错。请改用 `npx` / `uvx` 等包命令，或改用远程 HTTP/SSE MCP 服务。
 </Warning>
 
+## 把调用者身份传给 MCP 服务器
+
+读写业务数据的 MCP 服务器（查单据、建草稿）要按“谁在问”决定能看什么、能做什么。在远程 MCP 服务器的配置里打开**传递调用者身份**后，LangBot 在每次工具调用的 `_meta` 里带上当前用户：
+
+```json
+{
+  "method": "tools/call",
+  "params": {
+    "name": "get_receipt_notice",
+    "arguments": { "notice_no": "RN-DEMO-0001" },
+    "_meta": {
+      "langbot.app/caller": {
+        "user_id": "1001",
+        "user_name": "张三",
+        "token": "<业务系统为该用户签发的令牌>"
+      }
+    }
+  }
+}
+```
+
+- 只有聊天或 Agent 在处理[业务系统内嵌](../platforms/bizsystem)适配器进来的消息时发起的工具调用才带这个字段。其他平台的消息、工作流里单独的“使用工具”步骤、在监控页重试或继续的运行、插件自行发起的调用都不带。
+- 不带身份的调用由 MCP 服务器自己处理，建议一律拒绝读写业务数据。
+- MCP 服务器要**校验 `token` 的签名和有效期**，以令牌里的用户为准。`user_id` 和 `user_name` 只是方便记录日志的副本。
+- 令牌是用户提问时带的那一个，一轮对话中途不会更新。一轮对话可能持续几分钟，令牌的有效期要留够。
+- 只对你信任的服务器打开：拿到令牌的服务器可以在业务系统里代表该用户操作。
+
+通过 API 配置时，对应 `extra_args.forward_caller_identity: true`。
+
 ## 分享到 LangBot Space
 
 远程 MCP 服务器可以在详情页点击「分享到 Space」投稿到扩展市场，目前只支持远程模式。
