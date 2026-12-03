@@ -332,7 +332,7 @@ space:
     models_gateway_api_url: 'https://api.langbot.cloud/v1'
     oauth_authorize_url: 'https://space.langbot.app/auth/authorize'
     disable_models_service: false
-    disable_telemetry: false
+    disable_telemetry: true
 ```
 
 ## 設定グループの説明
@@ -409,16 +409,16 @@ Docker では統一された `BOX__*` 環境変数を `langbot` サービスに�
 
 ## 任意のテレメトリ
 
-既定で有効ですが、無効にできます。
+既定で無効ですが、有効にできます。
 
-`data/config.yaml` の既存の `space` セクションで次を設定し、他の設定を保持したうえで LangBot を再起動します。
+このスイッチは製品テレメトリ（ハートビートと実行記録を含む）およびアンケート取得を制御します。テレメトリを有効にするには、`data/config.yaml` の既存の `space` セクションで次を設定し、他の設定を保持したうえで LangBot を再起動します。
 
 ```yaml
 space:
-  disable_telemetry: true
+  disable_telemetry: false
 ```
 
-このスイッチは製品テレメトリ（ハートビートと実行記録を含む）およびアンケート取得を無効にします。引用符を付けず YAML の真偽値を使用してください。既定の有効状態に戻すには `false` に変更し、再起動します。Cloud の Plugin Runtime 運用状態の送信は、別の設定 `plugin.runtime_ops.enabled` で制御します。
+引用符を付けず YAML の真偽値を使用してください。`true` にするかキーを省略すると無効になります。以前のリリースで生成された設定ファイルには `disable_telemetry: false` が既に書かれている場合があり、アップグレード後も送信が続きます。無効にするには `true` に変更し、再起動します。Cloud の Plugin Runtime 運用状態の送信は、別の設定 `plugin.runtime_ops.enabled` で制御します。
 
 環境変数 `SPACE__DISABLE_TELEMETRY` が設定されている場合、起動時にファイルの設定を上書きするため、併せて変更または削除してください。コンテナの環境変数を変更する場合はコンテナを再作成します。Cloud ではインスタンスの運用者が設定し、そのインスタンスの全ワークスペースに適用されます。Bot の動作や、メッセージングプラットフォーム、モデル提供者、プラグイン自体のプライバシー設定は変更しません。
 

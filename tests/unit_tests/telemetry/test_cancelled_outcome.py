@@ -14,7 +14,11 @@ CONTEXT = types.SimpleNamespace(instance_uuid='instance-1', workspace_uuid='work
 
 class FakeManager:
     def __init__(self):
-        self.telemetry_config = {'url': 'https://space.example.test', 'execution_trace': 'all'}
+        self.telemetry_config = {
+            'url': 'https://space.example.test',
+            'disable_telemetry': False,
+            'execution_trace': 'all',
+        }
         self.sent: list[dict] = []
 
     async def send(self, payload: dict) -> bool:

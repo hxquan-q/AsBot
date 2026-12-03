@@ -448,7 +448,11 @@ class _RecordingTelemetrySender:
     """Telemetry sender stand-in that keeps every payload it was handed."""
 
     def __init__(self):
-        self.telemetry_config = {'url': 'https://space.example.test', 'execution_trace': 'all'}
+        self.telemetry_config = {
+            'url': 'https://space.example.test',
+            'disable_telemetry': False,
+            'execution_trace': 'all',
+        }
         self.sent: list[dict] = []
 
     async def send(self, payload: dict) -> bool:

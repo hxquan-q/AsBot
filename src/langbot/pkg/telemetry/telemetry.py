@@ -62,7 +62,7 @@ class TelemetryManager:
             cfg = self.telemetry_config
             if not cfg:
                 return
-            if cfg.get('disable_telemetry', False):
+            if cfg.get('disable_telemetry', True):
                 return
             server = cfg.get('url', '')
             if not server:

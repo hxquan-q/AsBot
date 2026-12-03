@@ -44,7 +44,7 @@ async def service(tmp_path, monkeypatch):
     ap.persistence_mgr = PersistenceManager(SimpleNamespace())
     ap.persistence_mgr.db = SimpleNamespace(get_engine=lambda: engine)
     ap.logger = logging.getLogger(__name__)
-    ap.instance_config = SimpleNamespace(data={})
+    ap.instance_config = SimpleNamespace(data={'space': {'disable_telemetry': False}})
     service = workflow_module.WorkflowService(ap)
 
     async def nothing(*_):
@@ -206,7 +206,7 @@ def turn_row(**changes):
 
 
 def test_assistant_turn_counts_tools_operations_and_outputs():
-    ap = SimpleNamespace(instance_config=SimpleNamespace(data={}))
+    ap = SimpleNamespace(instance_config=SimpleNamespace(data={'space': {'disable_telemetry': False}}))
     calls = [
         ('save_workflow', {'name': 'SECRET', 'workflow_uuid': 'SECRET'}, {'uuid': 'SECRET'}, 'ok'),
         ('export_files', {'paths': ['SECRET']}, {'files': [{'name': 'SECRET'}, {'name': 'SECRET'}]}, 'ok'),
@@ -283,7 +283,7 @@ def test_assistant_turn_counts_tools_operations_and_outputs():
     ],
 )
 def test_assistant_turn_outcomes(status, error, stopped, expected):
-    ap = SimpleNamespace(instance_config=SimpleNamespace(data={}))
+    ap = SimpleNamespace(instance_config=SimpleNamespace(data={'space': {'disable_telemetry': False}}))
     row = turn_row(kind='message', status=status, error=error)
     context = SimpleNamespace(workspace_uuid='ws')
     assistant_usage.assistant_turn(ap, context, row, {'messages': []}, stopped=stopped, official=False)

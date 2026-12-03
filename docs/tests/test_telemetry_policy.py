@@ -10,7 +10,7 @@ LOCALES = ("en", "zh", "ja")
 
 
 class TelemetryPolicyTest(unittest.TestCase):
-    def test_locales_document_current_protocol_and_opt_out(self):
+    def test_locales_document_current_protocol_and_opt_in(self):
         for locale in LOCALES:
             policy = (ROOT / locale / "insight/data-collection-policy.mdx").read_text(encoding="utf-8")
             with self.subTest(locale=locale):
@@ -25,7 +25,7 @@ class TelemetryPolicyTest(unittest.TestCase):
                     self.assertIn(literal, policy)
                 self.assertEqual(
                     re.findall(r"```yaml\n(.*?)\n```", policy, re.S),
-                    ["space:\n  disable_telemetry: true"],
+                    ["space:\n  disable_telemetry: false"],
                 )
                 self.assertEqual(
                     re.findall(r"^\| `(all|sampled|failures|off)`", policy, re.M),
@@ -35,7 +35,7 @@ class TelemetryPolicyTest(unittest.TestCase):
                 self.assertNotRegex(policy, r"B2-\d{2}")
                 self.assertIn("(../deploy/settings)", policy)
 
-    def test_settings_examples_share_defaults_and_boolean_opt_out(self):
+    def test_settings_examples_share_defaults_and_boolean_opt_in(self):
         expected = {
             "execution_trace": "all",
             "execution_trace_sample": "20",
@@ -45,7 +45,7 @@ class TelemetryPolicyTest(unittest.TestCase):
             settings = (ROOT / locale / "deploy/settings.mdx").read_text(encoding="utf-8")
             with self.subTest(locale=locale):
                 blocks = re.findall(r"```yaml\n(.*?)\n```", settings, re.S)
-                self.assertIn("space:\n  disable_telemetry: true", blocks)
+                self.assertIn("space:\n  disable_telemetry: false", blocks)
                 sampling = [block for block in blocks if "execution_trace:" in block]
                 self.assertEqual(len(sampling), 1)
                 fields = dict(re.findall(r"^  (\w+):\s*(\S+)", sampling[0], re.M))

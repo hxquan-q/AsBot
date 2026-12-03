@@ -62,7 +62,7 @@ class TestPayloadSanitization:
         mock_app.logger = Mock()
 
         manager = telemetry.TelemetryManager(mock_app)
-        manager.telemetry_config = {'url': 'https://example.com'}
+        manager.telemetry_config = {'url': 'https://example.com', 'disable_telemetry': False}
 
         captured_payloads = []
 
@@ -89,7 +89,7 @@ class TestPayloadSanitization:
         mock_app.logger = Mock()
 
         manager = telemetry.TelemetryManager(mock_app)
-        manager.telemetry_config = {'url': 'https://example.com'}
+        manager.telemetry_config = {'url': 'https://example.com', 'disable_telemetry': False}
 
         captured_payloads = []
 
@@ -126,7 +126,7 @@ class TestPayloadSanitization:
 @pytest.mark.parametrize('suffix', ['', '/'], ids=['bare-url', 'trailing-slash'])
 async def test_configured_space_receives_one_normalized_telemetry_request(suffix):
     app = Mock()
-    app.instance_config.data = {'space': {'url': f'https://example.invalid{suffix}'}}
+    app.instance_config.data = {'space': {'url': f'https://example.invalid{suffix}', 'disable_telemetry': False}}
     manager = get_telemetry_module().TelemetryManager(app)
     await manager.initialize()
     requests = []
@@ -157,7 +157,7 @@ class TestHTTPScenarios:
         mock_app.logger = Mock()
 
         manager = telemetry.TelemetryManager(mock_app)
-        manager.telemetry_config = {'url': 'https://example.com'}
+        manager.telemetry_config = {'url': 'https://example.com', 'disable_telemetry': False}
 
         mock_response = Mock(
             status_code=200, text='{"code": 0, "msg": "success"}', json=Mock(return_value={'code': 0, 'msg': 'success'})
@@ -186,7 +186,7 @@ class TestHTTPScenarios:
         mock_app.logger = Mock()
 
         manager = telemetry.TelemetryManager(mock_app)
-        manager.telemetry_config = {'url': 'https://example.com'}
+        manager.telemetry_config = {'url': 'https://example.com', 'disable_telemetry': False}
 
         mock_response = Mock(
             status_code=500, text='Internal Server Error', json=Mock(return_value={'code': 500, 'msg': 'error'})
@@ -213,7 +213,7 @@ class TestHTTPScenarios:
         mock_app.logger = Mock()
 
         manager = telemetry.TelemetryManager(mock_app)
-        manager.telemetry_config = {'url': 'https://example.com'}
+        manager.telemetry_config = {'url': 'https://example.com', 'disable_telemetry': False}
 
         mock_response = Mock(
             status_code=200,
@@ -243,7 +243,7 @@ class TestHTTPScenarios:
         mock_app.logger = Mock()
 
         manager = telemetry.TelemetryManager(mock_app)
-        manager.telemetry_config = {'url': 'https://example.com'}
+        manager.telemetry_config = {'url': 'https://example.com', 'disable_telemetry': False}
 
         import asyncio
 
@@ -271,7 +271,7 @@ class TestHTTPScenarios:
         mock_app.logger = Mock()
 
         manager = telemetry.TelemetryManager(mock_app)
-        manager.telemetry_config = {'url': 'https://example.com'}
+        manager.telemetry_config = {'url': 'https://example.com', 'disable_telemetry': False}
 
         async def mock_post_error(url, json):
             raise httpx.ConnectError('Connection failed')
@@ -298,7 +298,7 @@ class TestHTTPScenarios:
         mock_app.logger.debug = Mock(side_effect=Exception('Logger failed'))
 
         manager = telemetry.TelemetryManager(mock_app)
-        manager.telemetry_config = {'url': 'https://example.com'}
+        manager.telemetry_config = {'url': 'https://example.com', 'disable_telemetry': False}
 
         async def mock_post_error(url, json):
             raise Exception('Unexpected error')
@@ -320,7 +320,7 @@ class TestTelemetryManagedRuntimeAuthentication:
         mock_app = Mock()
         mock_app.logger = Mock()
         manager = telemetry.TelemetryManager(mock_app)
-        manager.telemetry_config = {'url': 'https://example.com'}
+        manager.telemetry_config = {'url': 'https://example.com', 'disable_telemetry': False}
         captured = {}
 
         async def mock_post(url, json, headers):
@@ -353,7 +353,7 @@ class TestAuthenticatedWorkspaceReporter:
         mock_app.space_service = Mock()
         mock_app.space_service.get_valid_access_token = AsyncMock(return_value='refreshed-workspace-owner-token')
         manager = telemetry.TelemetryManager(mock_app)
-        manager.telemetry_config = {'url': 'https://example.com'}
+        manager.telemetry_config = {'url': 'https://example.com', 'disable_telemetry': False}
 
         response = Mock(status_code=200, text='')
         response.json = Mock(return_value={'code': 0})

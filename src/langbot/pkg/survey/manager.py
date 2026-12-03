@@ -97,7 +97,7 @@ class SurveyManager:
 
     def _is_space_configured(self) -> bool:
         space_config = self.ap.instance_config.data.get('space', {})
-        if space_config.get('disable_telemetry', False):
+        if space_config.get('disable_telemetry', True):
             return False
         return bool(self._space_url)
 

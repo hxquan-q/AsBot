@@ -65,7 +65,7 @@ def make_ap(counters):
 
 
 def trace_config(**overrides):
-    config = {'url': 'https://space.example.test', 'execution_trace': 'all'}
+    config = {'url': 'https://space.example.test', 'disable_telemetry': False, 'execution_trace': 'all'}
     config.update(overrides)
     return config
 
@@ -845,7 +845,9 @@ class TestFailureOnlyTrace:
     def test_failure_without_stages_still_uploads(self):
         _, execution = get_modules()
         # failures mode: nodes are not reported, but a broken chain always is.
-        _, counters = make_counters({'url': 'https://space.example.test', 'execution_trace': 'failures'})
+        _, counters = make_counters(
+            {'url': 'https://space.example.test', 'disable_telemetry': False, 'execution_trace': 'failures'}
+        )
         ap = make_ap(counters)
         try:
             with execution.ingress(ap, 'completed', CONTEXT, execution_id='exec-empty'):

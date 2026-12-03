@@ -40,6 +40,7 @@ def make_app():
         'database': {'use': 'postgresql'},
         'vdb': {'use': 'chroma'},
         'box': {'enabled': True, 'backend': 'nsjail'},
+        'space': {'disable_telemetry': False},
     }
 
     # persistence counts

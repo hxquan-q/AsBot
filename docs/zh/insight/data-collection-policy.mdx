@@ -3,7 +3,7 @@ title: "数据收集政策"
 description: "可选遥测、执行链路、数据范围与关闭方法"
 ---
 
-LangBot 向 `space.url` 配置的 LangBot Space 服务（默认为 `https://space.langbot.app`）发送产品遥测，用于了解使用情况和改进可靠性。**遥测默认开启，可以关闭。** 以下说明对应 4.11 当前的执行遥测协议（`schema: 2`）；旧版本数据另见下文。
+LangBot 向 `space.url` 配置的 LangBot Space 服务（默认为 `https://space.langbot.app`）发送产品遥测，用于了解使用情况和改进可靠性。**遥测默认关闭，可以开启。** 以下说明对应 4.11 当前的执行遥测协议（`schema: 2`）；旧版本数据另见下文。
 
 ## 执行遥测
 
@@ -74,16 +74,16 @@ Space 仍兼容旧版本的 `query` 和 `feature_execution` 数据。旧查询�
 
 关闭遥测会停止后续上报，但不会删除服务端已有记录。如需处理历史数据，请联系 [hello@langbot.app](mailto:hello@langbot.app) 或所用 Space 的管理员。
 
-## 关闭遥测
+## 开启与关闭遥测
 
-在 `data/config.yaml` 的现有 `space` 节点中设置以下值，保留其他配置，然后重启 LangBot：
+此开关统一控制本页所述产品遥测和问卷获取。要开启遥测，在 `data/config.yaml` 的现有 `space` 节点中设置以下值，保留其他配置，然后重启 LangBot：
 
 ```yaml
 space:
-  disable_telemetry: true
+  disable_telemetry: false
 ```
 
-此开关统一关闭本页所述产品遥测，并关闭问卷获取。使用 YAML 布尔值，不要加引号。恢复默认开启状态时，改回 `false` 并重启。
+使用 YAML 布尔值，不要加引号。设为 `true` 或不写该键即为关闭。旧版本生成的配置文件可能已写有 `disable_telemetry: false`，升级后仍会上报；需要关闭时改为 `true` 并重启。
 
 如果部署设置了 `SPACE__DISABLE_TELEMETRY`，该环境变量会在启动时覆盖文件设置；请同时修改或移除它。容器环境变量改变后需要重新创建容器。Cloud 由实例运维方配置，对该实例所有工作区生效。此设置不影响机器人正常运行，也不修改消息平台、模型提供商或插件自身的隐私设置。
 

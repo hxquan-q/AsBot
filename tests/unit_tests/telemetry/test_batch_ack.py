@@ -21,7 +21,7 @@ from langbot.pkg.telemetry.telemetry import TelemetryManager
 async def test_batch_requires_complete_ack(ack, expected):
     app = Mock()
     manager = TelemetryManager(app)
-    manager.telemetry_config = {'url': 'https://telemetry.test'}
+    manager.telemetry_config = {'url': 'https://telemetry.test', 'disable_telemetry': False}
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(lambda request: httpx.Response(200, json={'code': 0, 'data': ack}))
     ) as client:

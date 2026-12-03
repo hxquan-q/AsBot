@@ -5,7 +5,7 @@ from langbot.pkg.telemetry import execution, message_policy, trace, usage
 
 
 def test_commands_and_discarded_policy_suppress_private_dimensions(monkeypatch):
-    ap = SimpleNamespace(instance_config=SimpleNamespace(data={'space': {}}))
+    ap = SimpleNamespace(instance_config=SimpleNamespace(data={'space': {'disable_telemetry': False}}))
     context = SimpleNamespace(workspace_uuid='ws')
     inc, record = Mock(), Mock()
     monkeypatch.setattr(usage, 'inc', inc)

@@ -59,7 +59,7 @@ def ap(request):
         )
 
     return SimpleNamespace(
-        instance_config=SimpleNamespace(data={'space': {}}),
+        instance_config=SimpleNamespace(data={'space': {'disable_telemetry': False}}),
         persistence_mgr=SimpleNamespace(mode=request.param, execute_async=AsyncMock()),
         deployment=SimpleNamespace(multi_workspace_enabled=True),
         entitlement_resolver=SimpleNamespace(

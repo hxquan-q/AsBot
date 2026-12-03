@@ -27,7 +27,7 @@ def create_mock_app():
     mock_app = Mock()
     mock_app.logger = Mock()
     mock_app.instance_config = Mock()
-    mock_app.instance_config.data = {'space': {'url': 'https://space.example.com'}}
+    mock_app.instance_config.data = {'space': {'url': 'https://space.example.com', 'disable_telemetry': False}}
     mock_app.persistence_mgr = AsyncMock()
     mock_app.persistence_mgr.execute_async = AsyncMock()
     mock_app.workspace_service.instance_uuid = 'instance-test'
@@ -66,7 +66,7 @@ class TestSurveyManagerInit:
         """Test that trailing slash is stripped from URL."""
         survey_module = get_survey_module()
         mock_app = create_mock_app()
-        mock_app.instance_config.data = {'space': {'url': 'https://space.example.com/'}}
+        mock_app.instance_config.data = {'space': {'url': 'https://space.example.com/', 'disable_telemetry': False}}
         mock_app.persistence_mgr.execute_async = AsyncMock(return_value=scalar_result())
 
         manager = survey_module.SurveyManager(mock_app)
@@ -363,7 +363,9 @@ class TestPendingSurvey:
 async def test_survey_write_checks_actual_transport_and_pending_state(monkeypatch, operation, status):
     survey_module = get_survey_module()
     app = create_mock_app()
-    app.instance_config.data = {} if status is None else {'space': {'url': 'https://space.example.invalid/'}}
+    app.instance_config.data = (
+        {} if status is None else {'space': {'url': 'https://space.example.invalid/', 'disable_telemetry': False}}
+    )
     app.persistence_mgr.execute_async.return_value = scalar_result()
     manager = survey_module.SurveyManager(app)
     await manager.initialize()

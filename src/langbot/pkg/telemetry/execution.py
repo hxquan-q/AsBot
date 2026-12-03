@@ -438,7 +438,7 @@ class ExecutionCounters:
             cfg = self.manager.telemetry_config
         except Exception:
             return False
-        return bool(cfg) and not cfg.get('disable_telemetry', False) and bool(cfg.get('url'))
+        return bool(cfg) and not cfg.get('disable_telemetry', True) and bool(cfg.get('url'))
 
     def _ensure_loop(self) -> None:
         if self.task is None or self.task.done():

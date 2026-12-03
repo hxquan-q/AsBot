@@ -20,7 +20,7 @@ def reset_usage():
 
 @pytest.fixture
 def ap():
-    return SimpleNamespace(instance_config=SimpleNamespace(data={'space': {}}))
+    return SimpleNamespace(instance_config=SimpleNamespace(data={'space': {'disable_telemetry': False}}))
 
 
 def test_whitelist_and_normalization(ap):

@@ -332,7 +332,7 @@ space:
     models_gateway_api_url: 'https://api.langbot.cloud/v1'
     oauth_authorize_url: 'https://space.langbot.app/auth/authorize'
     disable_models_service: false
-    disable_telemetry: false
+    disable_telemetry: true
 ```
 
 ## 配置分组说明
@@ -445,16 +445,16 @@ Docker 部署中，统一把 `BOX__*` 环境变量设置在 `langbot` 服务上�
 
 ## 可选遥测
 
-遥测默认开启，可以关闭。
+遥测默认关闭，可以开启。
 
-在 `data/config.yaml` 的现有 `space` 节点中设置以下值，保留其他配置，然后重启 LangBot：
+此开关统一控制产品遥测（包括心跳和执行记录）和问卷获取。要开启遥测，在 `data/config.yaml` 的现有 `space` 节点中设置以下值，保留其他配置，然后重启 LangBot：
 
 ```yaml
 space:
-  disable_telemetry: true
+  disable_telemetry: false
 ```
 
-此开关统一关闭产品遥测（包括心跳和执行记录），并关闭问卷获取。使用 YAML 布尔值，不要加引号。恢复默认开启状态时，改回 `false` 并重启。Cloud 的 Plugin Runtime 运维健康上报由独立的 `plugin.runtime_ops.enabled` 控制。
+使用 YAML 布尔值，不要加引号。设为 `true` 或不写该键即为关闭。旧版本生成的配置文件可能已写有 `disable_telemetry: false`，升级后仍会上报；需要关闭时改为 `true` 并重启。Cloud 的 Plugin Runtime 运维健康上报由独立的 `plugin.runtime_ops.enabled` 控制。
 
 如果部署设置了 `SPACE__DISABLE_TELEMETRY`，该环境变量会在启动时覆盖文件设置；请同时修改或移除它。容器环境变量改变后需要重新创建容器。Cloud 由实例运维方配置，对该实例所有工作区生效。此设置不影响机器人正常运行，也不修改消息平台、模型提供商或插件自身的隐私设置。
 

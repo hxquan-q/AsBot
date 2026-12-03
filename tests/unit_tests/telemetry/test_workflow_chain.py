@@ -145,7 +145,7 @@ async def test_real_scheduled_run_reports_its_chain(tmp_path, monkeypatch):
     ap.persistence_mgr = PersistenceManager(SimpleNamespace())
     ap.persistence_mgr.db = SimpleNamespace(get_engine=lambda: engine)
     ap.logger = logging.getLogger(__name__)
-    ap.instance_config = SimpleNamespace(data={})
+    ap.instance_config = SimpleNamespace(data={'space': {'disable_telemetry': False}})
     service = service_module.WorkflowService(ap)
 
     async def no_issues(*_):

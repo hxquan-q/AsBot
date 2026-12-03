@@ -132,7 +132,9 @@ async def env(tmp_path, monkeypatch):
     space = _Space()
     pusher = _Pusher()
     ap = SimpleNamespace(
-        instance_config=SimpleNamespace(data={'alerts': {'enabled': True}, 'api': {}}),
+        instance_config=SimpleNamespace(
+            data={'alerts': {'enabled': True}, 'api': {}, 'space': {'disable_telemetry': False}}
+        ),
         persistence_mgr=_Persistence(engine),
         email_service=email,
         space_service=space,

@@ -10,7 +10,9 @@ from langbot.pkg.survey import manager as survey_module
 def make_app(*, configured=True):
     return SimpleNamespace(
         logger=Mock(),
-        instance_config=SimpleNamespace(data={'space': {'url': 'https://space.example'}} if configured else {}),
+        instance_config=SimpleNamespace(
+            data={'space': {'url': 'https://space.example', 'disable_telemetry': False}} if configured else {}
+        ),
         persistence_mgr=SimpleNamespace(),
         workspace_service=SimpleNamespace(instance_uuid='instance-1'),
         user_service=SimpleNamespace(

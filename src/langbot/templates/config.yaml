@@ -564,9 +564,9 @@ space:
     disable_models_service: false
     # Skip the startup release-list request when running without Space access.
     disable_release_check: false
-    # Optional telemetry is enabled by default. Set true to disable usage,
+    # Optional telemetry is disabled by default. Set false to enable usage,
     # heartbeat and execution reporting; restart after changing this setting.
-    disable_telemetry: false
+    disable_telemetry: true
     # Per-event execution traces: off | failures | sampled | all.
     # Every eligible execution is reported by default: one record per workflow
     # node plus one terminal chain record. 'failures' keeps only broken chains;

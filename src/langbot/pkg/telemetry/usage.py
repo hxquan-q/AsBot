@@ -165,7 +165,7 @@ install_source = contextvars.ContextVar('usage_install_source', default=None)
 
 def enabled(ap) -> bool:
     try:
-        return not ap.instance_config.data.get('space', {}).get('disable_telemetry', False)
+        return not ap.instance_config.data.get('space', {}).get('disable_telemetry', True)
     except Exception:
         return False
 

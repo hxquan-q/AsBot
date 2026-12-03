@@ -21,7 +21,9 @@ TEST_CONTEXT = ExecutionContext(
 class FakeTelemetryManager:
     def __init__(self, config=None):
         self.telemetry_config = (
-            {'url': 'https://space.example.test', 'execution_trace': 'all'} if config is None else config
+            {'url': 'https://space.example.test', 'disable_telemetry': False, 'execution_trace': 'all'}
+            if config is None
+            else config
         )
         self.sent: list[dict] = []
 
@@ -240,7 +242,9 @@ async def test_unrouted_events_never_upload_in_any_mode(monkeypatch, edition, mo
     from langbot.pkg.utils import constants
 
     monkeypatch.setattr(constants, 'edition', edition)
-    bot, manager, counters = make_bot(routes, config={'url': 'https://space.example.test', 'execution_trace': mode})
+    bot, manager, counters = make_bot(
+        routes, config={'url': 'https://space.example.test', 'disable_telemetry': False, 'execution_trace': mode}
+    )
     bot._dispatch_eba_message_to_pipeline = AsyncMock()
     await bot._handle_platform_event(message_received_event(), FakeAdapter())
     await assert_no_upload(counters, manager)
@@ -254,6 +258,7 @@ async def test_matched_target_failure_is_retained_even_after_root_success(mode):
         [business_route()],
         config={
             'url': 'https://space.example.test',
+            'disable_telemetry': False,
             'execution_trace': mode,
             'execution_trace_sample': 100000,
         },
@@ -376,7 +381,9 @@ async def test_unmatched_subscription_cannot_admit_event(kind):
     ],
 )
 async def test_matched_subscription_keeps_failed_timeout_and_cancelled_execution(failure, outcome):
-    bot, manager, counters = make_bot([], config={'url': 'https://space.example.test', 'execution_trace': 'failures'})
+    bot, manager, counters = make_bot(
+        [], config={'url': 'https://space.example.test', 'disable_telemetry': False, 'execution_trace': 'failures'}
+    )
     install_processor(bot)
 
     async def run(*args, **kwargs):
@@ -491,7 +498,9 @@ async def test_pending_gate_blocks_nested_and_rpc_records_and_failure_fallback()
 async def test_independent_debug_entry_still_reports(origin):
     from langbot.pkg.telemetry import execution
 
-    bot, manager, counters = make_bot([], config={'url': 'https://space.example.test', 'execution_trace': 'failures'})
+    bot, manager, counters = make_bot(
+        [], config={'url': 'https://space.example.test', 'disable_telemetry': False, 'execution_trace': 'failures'}
+    )
     with execution.ingress(
         bot.ap,
         context=TEST_CONTEXT,
@@ -647,7 +656,7 @@ def test_agent_event_keeps_image_file_and_voice_attachments():
 async def test_binding_to_deleted_pipeline_fails_visibly_instead_of_queueing():
     bot, manager, counters = make_bot(
         [business_route(target_type='pipeline', target_uuid='deleted-pipeline', event_pattern='message.received')],
-        config={'url': 'https://space.example.test', 'execution_trace': 'all'},
+        config={'url': 'https://space.example.test', 'disable_telemetry': False, 'execution_trace': 'all'},
     )
     bot.ap.pipeline_mgr = SimpleNamespace(get_pipeline_by_uuid=AsyncMock(return_value=None))
     bot._dispatch_eba_message_to_pipeline = AsyncMock()

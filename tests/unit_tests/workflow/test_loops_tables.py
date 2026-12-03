@@ -382,7 +382,10 @@ def test_observed_step_keeps_its_kind():
     from langbot.pkg.api.http.service.workflow import WorkflowService
     from langbot.pkg.telemetry import usage
 
-    ap = SimpleNamespace(instance_config=SimpleNamespace(data={}), logger=logging.getLogger(__name__))
+    ap = SimpleNamespace(
+        instance_config=SimpleNamespace(data={'space': {'disable_telemetry': False}}),
+        logger=logging.getLogger(__name__),
+    )
     service = WorkflowService(ap)
     service._observe_run('observed', 'wf', 'run', 'schedule', [{'node_type': 'loop', 'status': 'completed'}], None, 1)
     batch = usage.take_batch('observed')
@@ -393,7 +396,7 @@ def test_observed_step_keeps_its_kind():
 def test_workflow_usage_counters():
     from langbot.pkg.telemetry import usage
 
-    ap = SimpleNamespace(instance_config=SimpleNamespace(data={}))
+    ap = SimpleNamespace(instance_config=SimpleNamespace(data={'space': {'disable_telemetry': False}}))
     usage._workspaces.pop('ws-usage', None)
     usage.inc(ap, 'ws-usage', 'workflow.run', trigger='schedule', outcome='failed')
     usage.inc(ap, 'ws-usage', 'workflow.run', trigger='bogus', outcome='ok')

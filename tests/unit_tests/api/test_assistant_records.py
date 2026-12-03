@@ -333,7 +333,7 @@ async def test_turns_approvals_and_feedback_reach_telemetry_without_content(stac
     from langbot.pkg.telemetry import usage
 
     service, records, ap, provider, execute = stack
-    ap.instance_config = SimpleNamespace(data={})
+    ap.instance_config = SimpleNamespace(data={'space': {'disable_telemetry': False}})
     binding = SimpleNamespace(instance_uuid='instance')
     ap.workspace_service = SimpleNamespace(get_execution_binding=AsyncMock(return_value=binding))
     ap.pipeline_service = SimpleNamespace(create_pipeline=AsyncMock(return_value='SECRET-uuid'))
