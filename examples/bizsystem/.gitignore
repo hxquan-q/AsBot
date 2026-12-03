@@ -1,0 +1,2 @@
+# Signing key the mock MES creates on first run.
+mock-mes-key.pem

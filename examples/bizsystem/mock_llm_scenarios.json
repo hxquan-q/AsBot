@@ -1,0 +1,15 @@
+{
+  "mock-mes-iqc": {
+    "steps": [
+      {"tool_calls": [{"name": "get_receipt_notice", "arguments": {"notice_no": "RN-DEMO-0001"}}]},
+      {
+        "expect_tool_output": "DM-0001",
+        "tool_calls": [{"name": "create_iqc_draft", "arguments": {"notice_no": "RN-DEMO-0001"}}]
+      },
+      {
+        "expect_tool_output": "IQC-RN-DEMO-0001",
+        "content": "收料通知 **RN-DEMO-0001** 已到货待检：演示供应商甲，DM-0001 演示零件，500 件。\n\n我已生成 IQC 检验单草稿 **IQC-RN-DEMO-0001**，按抽样规则抽检 50 件。草稿还没有提交。\n\n[打开草稿核对并提交](http://127.0.0.1:8930/#/iqc/IQC-RN-DEMO-0001)"
+      }
+    ]
+  }
+}

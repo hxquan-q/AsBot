@@ -131,6 +131,7 @@ Unit tests: `tests/unit_tests/platform/test_bizsystem_adapter.py`. They cover to
 End to end, 2026-12-04, Windows 11, Python 3.13: real Core (`python -m langbot`, SQLite), real Plugin Runtime (`lbp rt`), the in-tree `plugins/Runner/LocalAgent`, and `tools.runners.mock_llm` as the model provider, driven over HTTP:
 
 - Agent route: streamed reply, history, reset, a second user's isolation, the 401/400/404 cases, CORS preflight with `Authorization`, a slow stream, and a client that leaves mid-run and returns.
-- Pipeline route: streamed reply, history, reset.
+- Pipeline route: streamed reply, history, reset, and two messages sent 50 ms apart (the second stream stays open and carries both answers).
+- Embedded chat page and identity forwarding, in a browser against `examples/bizsystem/mock_mes.py` with its scripted model: the page gets the token from the host page, the Agent calls the mock MES's MCP server, the server verifies the forwarded token and creates the draft as that user, the reply link opens the form in the host page, and a second user gets their own conversation and identity. Also: opened outside an iframe, a host that never answers the token request, a 401 followed by a new token, a reply stream that ends without `done`, a message that cannot be sent, and both appearances under a dark device color scheme.
 
-Not verified: Linux, PostgreSQL, a reverse proxy in front of the SSE response, and more than one Core instance.
+Not verified: Linux, PostgreSQL, a reverse proxy in front of the SSE response, more than one Core instance, a real model, and a real MES.
