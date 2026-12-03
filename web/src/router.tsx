@@ -38,8 +38,20 @@ const SkillsPage = React.lazy(() => import('@/app/home/skills/page'));
 const PluginPagesPage = React.lazy(
   () => import('@/app/home/plugin-pages/page'),
 );
+const EmbedChatPage = React.lazy(() => import('@/app/embed/chat/page'));
 
 export const router = createBrowserRouter([
+  {
+    // Chat page a business system embeds in an iframe. Its users are signed in
+    // by that system, so it sits outside the LangBot layout and login.
+    path: '/embed/chat/:botUuid',
+    element: (
+      <Suspense fallback={<PageLoading />}>
+        <EmbedChatPage />
+      </Suspense>
+    ),
+    errorElement: <ErrorPage />,
+  },
   {
     element: <RootLayout />,
     errorElement: <ErrorPage />,
