@@ -8,9 +8,10 @@ export const TOKEN_REPLY = 'bizsystem.token';
 /** With `?links=host`, a clicked link is handed over as `{ type, url }`. */
 export const OPEN_LINK = 'bizsystem.open_link';
 
-// Ask for a new token this long before the current one expires, so a request
-// does not carry a token that runs out on the way.
-const TOKEN_MARGIN_SECONDS = 30;
+// Ask for a new token this long before the current one expires. A question's
+// token is forwarded to MCP servers for the whole turn and is not renewed
+// mid-turn, so it must outlast an Agent turn, not only the request.
+const TOKEN_MARGIN_SECONDS = 300;
 
 export interface Session {
   bot: { name: string };

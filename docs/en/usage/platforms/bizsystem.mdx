@@ -37,7 +37,7 @@ After you save and enable the bot, its page shows the **Chat API Address**, such
 ## Token requirements
 
 - The algorithm must be **RS256** and the token must carry `exp`. Every other algorithm is refused.
-- Keep the lifetime at 10 to 15 minutes and have the page fetch a new token before it expires.
+- Keep the lifetime at 10 to 15 minutes; it must be longer than 5 minutes. The chat page asks your page for a new token when less than 5 minutes are left, so every question goes out with a token valid for at least 5 more minutes, and the Agent uses it for every tool call of that turn.
 - A clock difference of up to 30 seconds between your system and LangBot is tolerated.
 
 ```json

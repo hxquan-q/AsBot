@@ -20,6 +20,8 @@ test('a token is sent only while it has time left', () => {
   // Expired, or about to expire on the way to the server.
   assert.equal(tokenIsFresh(token({ exp: NOW - 1 }), NOW), false);
   assert.equal(tokenIsFresh(token({ exp: NOW + 10 }), NOW), false);
+  // Too little left to cover the tool calls of a whole turn.
+  assert.equal(tokenIsFresh(token({ exp: NOW + 200 }), NOW), false);
 });
 
 test('a token whose expiry cannot be read is renewed', () => {
