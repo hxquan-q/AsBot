@@ -50,7 +50,7 @@ mutagen sync flush asbot    # 立即同步一次
 ~/devbox/dev.sh reset-data       # 删除开发数据，下次 start 重新从部署复制
 ```
 
-第一次 `start` 会从部署复制管理员账号、演示机器人和已安装的 LocalAgent，再把其中的 MCP 和模型地址改指开发用的模拟服务。在本机浏览器里打开开发栈要走 SSH 端口转发：
+第一次 `start` 会从部署复制管理员账号、演示机器人和已安装的 LocalAgent，再把其中的 MCP 和模型地址改指开发用的模拟服务。部署的演示 Agent 自 2026-12-05 起用真实模型，模型地址不指向模拟 LLM，所以之后复制出来的开发数据也调用真实模型，会消耗令牌。在本机浏览器里打开开发栈要走 SSH 端口转发：
 
 ```powershell
 ssh -N -L 3000:127.0.0.1:3000 -L 8931:127.0.0.1:8931 asbot-dev
@@ -80,7 +80,7 @@ git push origin master
 4. pytest：`tools/ci_core_tests.py` 按改动选用例，另跑 security suite；改了 `tools/` 再跑 `tools/tests`。
 5. 安全扫描：gitleaks 扫本次推送的提交；bandit 扫改动的源码，只拦高危；pip-audit 和 pnpm audit 只报告，不拦。
 6. 部署：vite build，替换 WebUI，按改动重启服务，等待健康检查。
-7. e2e：对部署栈跑一期闭环。
+7. e2e：对部署栈跑一期闭环。演示 Agent 用真实模型，每次消耗少量令牌；模型的回答不固定，e2e 失败时先看日志里的模型回复和调用的工具，确认是不是模型没有调用 `create_iqc_draft`。
 
 日志最后一行是结果：`CI PASS`；检查阶段失败是 `CI FAIL(<阶段>) 未部署`；部署或 e2e 失败会回滚到上一个提交，显示 `CI FAIL(<阶段>) 已回滚`。最近一次结果在 `~/devbox/ci/last.json`，日志在 `~/devbox/ci/logs/`。
 
