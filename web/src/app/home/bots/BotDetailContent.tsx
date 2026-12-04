@@ -20,6 +20,7 @@ import BotForm, {
 import { BotLogListComponent } from '@/app/home/bots/components/bot-log/view/BotLogListComponent';
 import BotSessionMonitor from '@/app/home/bots/components/bot-session/BotSessionMonitor';
 import WxoaMenuEditor from '@/app/home/bots/components/bot-menu/WxoaMenuEditor';
+import BotEmployeesPanel from '@/app/home/bots/components/bot-employees/BotEmployeesPanel';
 import { MENU_PUBLISH_ACTION } from '@/app/home/bots/components/bot-menu/wxoa-menu-model';
 import type { BotSessionMonitorHandle } from '@/app/home/bots/components/bot-session/BotSessionMonitor';
 import { httpClient } from '@/app/infra/http/HttpClient';
@@ -33,6 +34,7 @@ import {
   Trash2,
   Loader2,
   PanelBottom,
+  UserCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -72,10 +74,14 @@ export default function BotDetailContent({ id }: { id: string }) {
   const requestedTab = searchParams.get('tab');
   // Adapters that can publish a custom menu (WeChat Official Account) get a menu tab.
   const [supportsMenu, setSupportsMenu] = useState(false);
+  const [bot, setBot] = useState<Bot | null>(null);
+  // Business System bots are assigned to the employees their host system signs in.
+  const showEmployees = canViewMonitoring && bot?.adapter === 'bizsystem';
   const activeTab =
     !isCreateMode &&
     ((canViewMonitoring && ['logs', 'sessions'].includes(requestedTab || '')) ||
-      (supportsMenu && requestedTab === 'menu'))
+      (supportsMenu && requestedTab === 'menu') ||
+      (showEmployees && requestedTab === 'employees'))
       ? requestedTab!
       : 'config';
   const setActiveTab = (tab: string) =>
@@ -92,7 +98,6 @@ export default function BotDetailContent({ id }: { id: string }) {
   const [basicInfoOpen, setBasicInfoOpen] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [bot, setBot] = useState<Bot | null>(null);
   const [isRefreshingSessions, setIsRefreshingSessions] = useState(false);
   const sessionMonitorRef = useRef<BotSessionMonitorHandle>(null);
   const botFormRef = useRef<BotFormHandle>(null);
@@ -367,6 +372,12 @@ export default function BotDetailContent({ id }: { id: string }) {
                   {t('wxoaMenu.tab')}
                 </TabsTrigger>
               )}
+              {showEmployees && (
+                <TabsTrigger value="employees" className="gap-1.5">
+                  <UserCheck className="size-3.5" />
+                  {t('bots.employees.tab')}
+                </TabsTrigger>
+              )}
               {canViewMonitoring && (
                 <TabsTrigger value="logs" className="gap-1.5">
                   <FileText className="size-3.5" />
@@ -438,6 +449,27 @@ export default function BotDetailContent({ id }: { id: string }) {
                 botName={bot?.name || ''}
                 enabled={botEnabled}
                 canManage={canManage}
+              />
+            </TabsContent>
+          )}
+
+          {/* Tab: Employees */}
+          {showEmployees && (
+            <TabsContent
+              value="employees"
+              className="mt-4 min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden"
+            >
+              <BotEmployeesPanel
+                botId={id}
+                canManage={canManage}
+                employeeAccess={
+                  bot?.adapter_config && typeof bot.adapter_config === 'object'
+                    ? String(
+                        (bot.adapter_config as Record<string, unknown>)
+                          .employee_access || 'all',
+                      )
+                    : undefined
+                }
               />
             </TabsContent>
           )}

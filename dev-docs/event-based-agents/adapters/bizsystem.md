@@ -31,6 +31,7 @@ It is a new adapter with no legacy source. The two existing web entries do not c
 | `jwt_audience` | No | When set, the token's `aud` must contain it. |
 | `user_id_claim` | No | Claim holding the user ID. Default `sub`. |
 | `user_name_claim` | No | Claim holding the display name. Default `name`; falls back to the user ID. |
+| `employee_access` | No | `all` (default) answers every verified user; `assigned` answers only employees assigned to the bot. Any value other than `all` admits assigned employees only. |
 
 Tokens must be RS256 and carry `exp`. Clock difference of up to 30 seconds is tolerated. Any other algorithm is refused, including HS256 signed with the public key text.
 
@@ -44,8 +45,9 @@ All routes are under `/bots/<bot_uuid>/` and take `Authorization: Bearer <token>
 | `POST messages` | Body `{"text": "..."}`. The response is the reply stream (SSE). |
 | `GET messages?limit=` | The user's current conversation: `data.messages` lists `{id, role, text, time}` items, oldest first. `limit` 1 to 100, default 50. |
 | `POST reset` | Starts a new conversation. `{reset: true}`, or `{reset: false}` when the user has not written yet. |
+| `GET available-bots` | `data.bots` lists `{uuid, name, description}` of the bots the user may open (see below). |
 
-JSON responses use `{code, msg, data}`. Errors: `unauthorized` 401, `bad_request` 400, `too_large` 413 (body over 64 KB or text over 8000 characters), `not_found` 404, `busy` 409 (reset while a run is working), `unavailable` 503.
+JSON responses use `{code, msg, data}`. Errors: `unauthorized` 401, `not_assigned` 403, `bad_request` 400, `too_large` 413 (body over 64 KB or text over 8000 characters), `not_found` 404, `busy` 409 (reset while a run is working), `unavailable` 503.
 
 ### Reply stream
 
@@ -68,6 +70,17 @@ event: done       data: {}
 - A message routed to a Pipeline is only queued by the listener, so the turn also waits for the lane to start. Core does not tell the adapter which message a lane works on, so the channel counts the queued messages of the user and every lane start takes one off; a turn stays open while the count is above zero. A processor that starts inside the listener call (an Agent run, a Workflow) answers its message directly and leaves the count alone; the adapter tells the two apart with a context variable set in the listener task. If no lane has started after 30 seconds with no processor working for the user, the count is cleared and the turn ends with `done`.
 - A turn with no reply frame for 600 seconds ends with `error timeout`.
 - If the user leaves the page mid-run, the run goes on and its replies are not streamed. Core still writes the answer to the conversation, so `GET messages` returns it when the user comes back.
+
+## Employees and assignment
+
+Every request whose token verifies registers the caller in `bizsystem_employees` (Workspace, user ID, name, first and last visit) before the route runs; an upsert refreshes the name and the last visit. `bizsystem_employee_bots` holds which bot is assigned to which employee. Both are tenant tables with the Workspace RLS policy (migration `0067_bizsystem_employees`). An assignment row references the employee and the bot with composite `(workspace_uuid, ...)` foreign keys, so it can only name an employee and a bot of its own Workspace, and it goes away with either.
+
+- With `employee_access: assigned`, `session`, `messages` and `reset` answer 403 `not_assigned` unless the bot is assigned to the caller. The listener is never called for such a user.
+- `GET available-bots` is never blocked by assignment. It walks the enabled `bizsystem` bots of the Workspace and keeps those whose own verifier accepts the same token (another bot may trust another business system, or read the user ID from another claim) and that admit the user ID that verifier extracts.
+- Management goes through Workspace operations `bot.employees.list` (resource view), `bot.employees.assign` and `bot.employees.unassign` (resource manage), exposure `none`, served over HTTP as `GET /api/v1/platform/bots/<bot_uuid>/employees` and `PUT`/`DELETE .../employees/<user_id>`. Assigning refuses a bot whose adapter is not `bizsystem` (400 `invalid_input`) and a user who never signed in (404).
+- The WebUI shows an Employees tab on `bizsystem` bots (`web/src/app/home/bots/components/bot-employees/`). The embedded chat page maps 403 to `embedChat.notAssigned`.
+
+The `person_<id>` access-control lists still apply on top of this; assignment decides whether the bot answers the user at all.
 
 ## Embedded chat page
 
@@ -123,10 +136,14 @@ The monitoring message projection (`MonitoringService.get_messages`) is not used
 - No proactive messages: reminders and scheduled sends reach nobody (`proactive.py` lists the adapter as `limited`).
 - One open reply stream per user per bot. A second browser tab supersedes the first.
 - Turn state is in process memory. Several Core instances behind one address need sticky routing per user.
+- Employees are keyed by Workspace and user ID only. The `bizsystem` bots of one Workspace are expected to trust the same business system and user ID claim; a user ID that two systems both issue is one employee.
+- `available-bots` lists a bot by its stored `enable` flag and assignment. It does not check that the bot loaded, nor the Pipeline access-control lists.
 
 ## Verification
 
-Unit tests: `tests/unit_tests/platform/test_bizsystem_adapter.py`. They cover token checks, request validation, the stream protocol, queued Pipeline turns, take-over, timeouts, a client leaving, `kill`, and history and reset against the real `TranscriptStore` and `MonitoringService` on SQLite.
+Unit tests: `tests/unit_tests/platform/test_bizsystem_adapter.py`. They cover token checks, request validation, the stream protocol, queued Pipeline turns, take-over, timeouts, a client leaving, `kill`, history and reset against the real `TranscriptStore` and `MonitoringService` on SQLite, and employee registration, assignment enforcement and `available-bots` against the real `BotService` on SQLite.
+
+Migration `0067_bizsystem_employees` on PostgreSQL 16, 2026-12-04: tables match the ORM, RLS is enabled and forced with the Workspace policy, a non-owner role sees and writes only its Workspace's rows, the composite foreign keys reject a bot or employee of another Workspace and cascade on bot deletion, and downgrade/upgrade is repeatable.
 
 End to end, 2026-12-04, Windows 11, Python 3.13: real Core (`python -m langbot`, SQLite), real Plugin Runtime (`lbp rt`), the in-tree `plugins/Runner/LocalAgent`, and `tools.runners.mock_llm` as the model provider, driven over HTTP:
 
@@ -134,4 +151,4 @@ End to end, 2026-12-04, Windows 11, Python 3.13: real Core (`python -m langbot`,
 - Pipeline route: streamed reply, history, reset, and two messages sent 50 ms apart (the second stream stays open and carries both answers).
 - Embedded chat page and identity forwarding, in a browser against `examples/bizsystem/mock_mes.py` with its scripted model: the page gets the token from the host page, the Agent calls the mock MES's MCP server, the server verifies the forwarded token and creates the draft as that user, the reply link opens the form in the host page, and a second user gets their own conversation and identity. Also: opened outside an iframe, a host that never answers the token request, a 401 followed by a new token, a reply stream that ends without `done`, a message that cannot be sent, and both appearances under a dark device color scheme.
 
-Not verified: Linux, PostgreSQL, a reverse proxy in front of the SSE response, more than one Core instance, a real model, and a real MES.
+Not verified: Linux, PostgreSQL beyond migration `0067`, a reverse proxy in front of the SSE response, more than one Core instance, a real model, and a real MES.

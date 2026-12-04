@@ -93,6 +93,29 @@ spec:
       type: string
       required: false
       default: "name"
+    - name: employee_access
+      label:
+        en_US: Who Can Use This Bot
+        zh_Hans: 哪些员工可以使用
+        zh_Hant: 哪些員工可以使用
+      description:
+        en_US: Every signed-in user is registered as an employee on their first visit. With "Assigned employees only", the bot answers only the employees you assign it to on its Employees tab; others see that the bot is not assigned to them.
+        zh_Hans: 登录用户第一次进入时会自动登记为员工。选择“仅已分配的员工”后，机器人只回复在其“员工”标签页里分配了它的员工；其他人会看到自己未被分配这个机器人。
+        zh_Hant: 登入使用者第一次進入時會自動登記為員工。選擇「僅已分配的員工」後，機器人只回覆在其「員工」分頁裡分配了它的員工；其他人會看到自己未被分配這個機器人。
+      type: select
+      required: false
+      default: all
+      options:
+        - name: all
+          label:
+            en_US: All signed-in users
+            zh_Hans: 所有登录用户
+            zh_Hant: 所有登入使用者
+        - name: assigned
+          label:
+            en_US: Assigned employees only
+            zh_Hans: 仅已分配的员工
+            zh_Hant: 僅已分配的員工
 
   supported_events:
     - message.received

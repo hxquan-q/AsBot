@@ -462,6 +462,9 @@ _BINDINGS = (
     ('bot.admins.list', 'bot_service', 'bot', 'BotService', 'get_bot_admins', 'RESOURCE_VIEW', False),
     ('bot.admins.add', 'bot_service', 'bot', 'BotService', 'add_bot_admin', 'RESOURCE_MANAGE', True),
     ('bot.admins.delete', 'bot_service', 'bot', 'BotService', 'delete_bot_admin', 'RESOURCE_MANAGE', True),
+    ('bot.employees.list', 'bot_service', 'bot', 'BotService', 'get_bot_employees', 'RESOURCE_VIEW', False),
+    ('bot.employees.assign', 'bot_service', 'bot', 'BotService', 'assign_bot_employee', 'RESOURCE_MANAGE', True),
+    ('bot.employees.unassign', 'bot_service', 'bot', 'BotService', 'unassign_bot_employee', 'RESOURCE_MANAGE', True),
     (
         'knowledge.base.list',
         'knowledge_service',

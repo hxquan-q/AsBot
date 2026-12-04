@@ -2439,6 +2439,23 @@ const zhHans = {
       configureAdmins: '配置管理员',
       removeAdminTitle: '移除管理员权限',
     },
+    employees: {
+      tab: '员工',
+      description:
+        '业务系统的用户第一次打开其中任意一个机器人时会自动登记在这里。打开开关，即把这个机器人分配给该员工。',
+      openToAll:
+        '这个机器人目前回复所有登录用户。在配置里把“哪些员工可以使用”改为“仅已分配的员工”后，分配才会生效。',
+      search: '按姓名或用户 ID 搜索',
+      name: '姓名',
+      userId: '用户 ID',
+      lastSeen: '最近访问',
+      assigned: '已分配',
+      assignTo: '把这个机器人分配给 {{name}}',
+      empty: '还没有员工。员工第一次从业务系统打开机器人后会出现在这里。',
+      noMatch: '没有匹配的员工。',
+      loadError: '加载员工失败',
+      assignError: '更新分配失败',
+    },
   },
   agents: {
     layout: {
@@ -6689,6 +6706,7 @@ const zhHans = {
     noToken: '没有从业务系统拿到你的登录信息，请重试。',
     signedOut: '登录已过期，请重新登录业务系统。',
     botUnavailable: '这个助手暂时不可用。',
+    notAssigned: '这个助手还没有分配给你，请联系管理员开通。',
     loadFailed: '对话加载失败，请检查网络后重试。',
     retry: '重试',
     newChat: '新对话',

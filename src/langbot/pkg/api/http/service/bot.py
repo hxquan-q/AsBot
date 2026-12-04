@@ -14,7 +14,8 @@ from ....command.permissions import PERMISSION_FIELDS, normalize_permissions
 from ....entity.persistence import agent as persistence_agent
 from ....entity.persistence import bot as persistence_bot
 from ....entity.persistence import pipeline as persistence_pipeline
-from ....persistence.dialect import is_unique_violation
+from ....entity.persistence.bizsystem import BizSystemEmployee, BizSystemEmployeeBot
+from ....persistence.dialect import is_unique_violation, upsert_insert
 from ....workspace.errors import WorkspaceNotFoundError
 from .bot_errors import BotApplyError, bot_error_message
 from .tenant import TenantContext, require_workspace_uuid, scope_statement
@@ -1925,6 +1926,123 @@ class BotService:
                     persistence_bot.BotAdmin.id == admin_id,
                 ),
                 persistence_bot.BotAdmin,
+                context,
+            )
+        )
+
+    # ============ Business system employees ============
+    # Users of a host business system (the ``bizsystem`` adapter) are registered on
+    # their first visit. A bot whose ``employee_access`` is ``assigned`` answers only
+    # the employees assigned to it here.
+
+    async def register_bizsystem_employee(self, context: TenantContext, user_id: str, user_name: str) -> None:
+        """Record a user the business system signed in, refreshing the name and the last visit."""
+        # Timestamps are naive UTC like the rest of the schema, whatever the database time zone.
+        now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+        statement = upsert_insert(self.ap.persistence_mgr, BizSystemEmployee).values(
+            workspace_uuid=require_workspace_uuid(context),
+            user_id=user_id,
+            user_name=user_name,
+            first_seen_at=now,
+            last_seen_at=now,
+        )
+        await self.ap.persistence_mgr.execute_async(
+            statement.on_conflict_do_update(
+                index_elements=[BizSystemEmployee.workspace_uuid, BizSystemEmployee.user_id],
+                set_={'user_name': statement.excluded.user_name, 'last_seen_at': statement.excluded.last_seen_at},
+            )
+        )
+
+    async def is_bizsystem_employee_assigned(self, context: TenantContext, bot_uuid: str, user_id: str) -> bool:
+        result = await self.ap.persistence_mgr.execute_async(
+            scope_statement(
+                sqlalchemy.select(BizSystemEmployeeBot.id).where(
+                    BizSystemEmployeeBot.bot_uuid == bot_uuid,
+                    BizSystemEmployeeBot.user_id == user_id,
+                ),
+                BizSystemEmployeeBot,
+                context,
+            ).limit(1)
+        )
+        return result.first() is not None
+
+    async def _require_bizsystem_bot(self, context: TenantContext, bot_uuid: str) -> None:
+        bot = await self.get_bot(context, bot_uuid, include_secret=False)
+        if bot is None:
+            raise WorkspaceNotFoundError('Bot not found')
+        if bot['adapter'] != 'bizsystem':
+            raise ApplicationAPIException(
+                ApplicationAPIError('invalid_input', 'Only Business System bots are assigned to employees', 400)
+            )
+
+    async def get_bot_employees(self, context: TenantContext, bot_uuid: str) -> list[dict]:
+        """Every registered employee of the Workspace, and whether this bot is assigned to them."""
+        await self._require_bizsystem_bot(context, bot_uuid)
+        assignment = sqlalchemy.and_(
+            BizSystemEmployeeBot.workspace_uuid == BizSystemEmployee.workspace_uuid,
+            BizSystemEmployeeBot.user_id == BizSystemEmployee.user_id,
+            BizSystemEmployeeBot.bot_uuid == bot_uuid,
+        )
+        result = await self.ap.persistence_mgr.execute_async(
+            scope_statement(
+                sqlalchemy.select(
+                    BizSystemEmployee.user_id,
+                    BizSystemEmployee.user_name,
+                    BizSystemEmployee.first_seen_at,
+                    BizSystemEmployee.last_seen_at,
+                    BizSystemEmployeeBot.id.is_not(None).label('assigned'),
+                )
+                .outerjoin(BizSystemEmployeeBot, assignment)
+                .order_by(BizSystemEmployee.last_seen_at.desc()),
+                BizSystemEmployee,
+                context,
+            )
+        )
+        return [
+            {
+                'user_id': row.user_id,
+                'user_name': row.user_name,
+                'first_seen_at': row.first_seen_at.isoformat(),
+                'last_seen_at': row.last_seen_at.isoformat(),
+                'assigned': bool(row.assigned),
+            }
+            for row in result.all()
+        ]
+
+    async def assign_bot_employee(self, context: TenantContext, bot_uuid: str, user_id: str) -> None:
+        """Let a registered employee use the bot. Assigning twice changes nothing."""
+        await self._require_bizsystem_bot(context, bot_uuid)
+        registered = await self.ap.persistence_mgr.execute_async(
+            scope_statement(
+                sqlalchemy.select(BizSystemEmployee.id).where(BizSystemEmployee.user_id == user_id),
+                BizSystemEmployee,
+                context,
+            )
+        )
+        if registered.first() is None:
+            raise WorkspaceNotFoundError('Employee not found')
+        statement = upsert_insert(self.ap.persistence_mgr, BizSystemEmployeeBot).values(
+            workspace_uuid=require_workspace_uuid(context), user_id=user_id, bot_uuid=bot_uuid
+        )
+        await self.ap.persistence_mgr.execute_async(
+            statement.on_conflict_do_nothing(
+                index_elements=[
+                    BizSystemEmployeeBot.workspace_uuid,
+                    BizSystemEmployeeBot.user_id,
+                    BizSystemEmployeeBot.bot_uuid,
+                ]
+            )
+        )
+
+    async def unassign_bot_employee(self, context: TenantContext, bot_uuid: str, user_id: str) -> None:
+        await self._require_bizsystem_bot(context, bot_uuid)
+        await self.ap.persistence_mgr.execute_async(
+            scope_statement(
+                sqlalchemy.delete(BizSystemEmployeeBot).where(
+                    BizSystemEmployeeBot.bot_uuid == bot_uuid,
+                    BizSystemEmployeeBot.user_id == user_id,
+                ),
+                BizSystemEmployeeBot,
                 context,
             )
         )

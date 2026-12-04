@@ -48,10 +48,15 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
     signed-in user. Its page, or the embedded chat page, calls the routes below
     under ``/bots/<bot_uuid>/`` with that token as a bearer credential:
 
-    * ``GET  session``   who the token names and which bot answers
-    * ``POST messages``  send a message; the response is the SSE reply stream
-    * ``GET  messages``  the user's current conversation, oldest first
-    * ``POST reset``     start a new conversation
+    * ``GET  session``         who the token names and which bot answers
+    * ``POST messages``        send a message; the response is the SSE reply stream
+    * ``GET  messages``        the user's current conversation, oldest first
+    * ``POST reset``           start a new conversation
+    * ``GET  available-bots``  the Business System bots of this Workspace the user may open
+
+    Every verified user is registered as an employee of the Workspace. When
+    ``employee_access`` is ``assigned``, the bot answers only the employees an
+    administrator assigned it to; any other user gets 403 ``not_assigned``.
     """
 
     message_converter: BizSystemMessageConverter = BizSystemMessageConverter()
@@ -106,12 +111,14 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
     # -- inbound --------------------------------------------------------------
 
     async def handle_unified_webhook(self, bot_uuid: str, path: str, request) -> typing.Any:
+        route = (request.method, path.strip('/'))
         handler = {
             ('GET', 'session'): self._get_session,
             ('POST', 'messages'): self._post_message,
             ('GET', 'messages'): self._get_messages,
             ('POST', 'reset'): self._post_reset,
-        }.get((request.method, path.strip('/')))
+            ('GET', 'available-bots'): self._get_available_bots,
+        }.get(route)
         if handler is None:
             return _error(404, 'not_found', f'unknown route: {request.method} {path}')
         try:
@@ -119,7 +126,40 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         except TokenError as exc:
             await self.logger.warning(f'bizsystem request rejected: {exc}')
             return _error(401, 'unauthorized', str(exc))
+        await self.runtime.ap.bot_service.register_bizsystem_employee(
+            self.runtime.execution_context, caller.user_id, caller.user_name
+        )
+        # Listing the bots a user may open is allowed through any bot that accepts the token.
+        if route != ('GET', 'available-bots') and not await self._admits(
+            self.runtime.bot_entity.uuid, self.config, caller.user_id
+        ):
+            return _error(403, 'not_assigned', 'this bot is not assigned to the user')
         return await handler(request, caller)
+
+    async def _admits(self, bot_uuid: str, config: dict, user_id: str) -> bool:
+        """Whether the bot with this adapter config answers the user."""
+        # Only the default ``all`` admits everyone; any other value admits assigned employees only.
+        if str(config.get('employee_access') or 'all') == 'all':
+            return True
+        return await self.runtime.ap.bot_service.is_bizsystem_employee_assigned(
+            self.runtime.execution_context, bot_uuid, user_id
+        )
+
+    async def _get_available_bots(self, request, caller: Caller):
+        bots = []
+        service = self.runtime.ap.bot_service
+        for bot in await service.get_bots(self.runtime.execution_context, include_secret=True):
+            if bot['adapter'] != ADAPTER_NAME or not bot['enable']:
+                continue
+            # A bot is usable only if it accepts this very token: another bot may trust
+            # a different business system, or name the user by another claim.
+            try:
+                user = TokenVerifier(bot['adapter_config']).verify(f'Bearer {caller.token}')
+            except (ValueError, TokenError):
+                continue
+            if await self._admits(bot['uuid'], bot['adapter_config'], user.user_id):
+                bots.append({'uuid': bot['uuid'], 'name': bot['name'], 'description': bot['description']})
+        return _ok({'bots': bots})
 
     async def _get_session(self, request, caller: Caller):
         return _ok(
