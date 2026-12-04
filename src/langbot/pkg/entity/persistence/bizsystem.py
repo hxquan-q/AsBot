@@ -57,3 +57,98 @@ class BizSystemEmployeeBot(Base):
             ondelete='CASCADE',
         ),
     )
+
+
+class BizSystemAssistant(Base):
+    """An employee's personal assistant: their own bot and the Pipeline that answers it.
+
+    An employee configures it on the embedded assistant page of a Business System bot
+    (the host bot), whose adapter config enables the feature and sets the monthly token limit.
+    """
+
+    __tablename__ = 'bizsystem_assistants'
+
+    id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True, autoincrement=True)
+    workspace_uuid = sqlalchemy.Column(
+        sqlalchemy.String(36),
+        sqlalchemy.ForeignKey('workspaces.uuid', ondelete='CASCADE'),
+        nullable=False,
+    )
+    host_bot_uuid = sqlalchemy.Column(sqlalchemy.String(255), nullable=False)
+    user_id = sqlalchemy.Column(sqlalchemy.String(255), nullable=False)
+    bot_uuid = sqlalchemy.Column(sqlalchemy.String(255), nullable=False)
+    pipeline_uuid = sqlalchemy.Column(sqlalchemy.String(255), nullable=False)
+    created_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=False, server_default=sqlalchemy.func.now())
+
+    __table_args__ = (
+        sqlalchemy.UniqueConstraint('workspace_uuid', 'host_bot_uuid', 'user_id', name='uq_bizsystem_assistant'),
+        sqlalchemy.UniqueConstraint('workspace_uuid', 'bot_uuid', name='uq_bizsystem_assistant_bot'),
+        sqlalchemy.ForeignKeyConstraint(
+            ['workspace_uuid', 'user_id'],
+            ['bizsystem_employees.workspace_uuid', 'bizsystem_employees.user_id'],
+            name='fk_bizsystem_assistants_employee',
+            ondelete='CASCADE',
+        ),
+        sqlalchemy.ForeignKeyConstraint(
+            ['workspace_uuid', 'host_bot_uuid'],
+            ['bots.workspace_uuid', 'bots.uuid'],
+            name='fk_bizsystem_assistants_host_bot',
+            ondelete='CASCADE',
+        ),
+        sqlalchemy.ForeignKeyConstraint(
+            ['workspace_uuid', 'bot_uuid'],
+            ['bots.workspace_uuid', 'bots.uuid'],
+            name='fk_bizsystem_assistants_bot',
+            ondelete='CASCADE',
+        ),
+    )
+
+
+class BizSystemAssistantMCPServer(Base):
+    """A remote MCP server an employee connected to their personal assistant."""
+
+    __tablename__ = 'bizsystem_assistant_mcp_servers'
+
+    id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True, autoincrement=True)
+    workspace_uuid = sqlalchemy.Column(
+        sqlalchemy.String(36),
+        sqlalchemy.ForeignKey('workspaces.uuid', ondelete='CASCADE'),
+        nullable=False,
+    )
+    assistant_id = sqlalchemy.Column(
+        sqlalchemy.Integer,
+        sqlalchemy.ForeignKey('bizsystem_assistants.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    server_uuid = sqlalchemy.Column(
+        sqlalchemy.String(255),
+        sqlalchemy.ForeignKey('mcp_servers.uuid', ondelete='CASCADE'),
+        nullable=False,
+        unique=True,
+    )
+    # The name the employee gave it; the MCP server itself has a generated name.
+    label = sqlalchemy.Column(sqlalchemy.String(255), nullable=False)
+    created_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=False, server_default=sqlalchemy.func.now())
+
+
+class BizSystemAssistantUsage(Base):
+    """Tokens a personal assistant's model calls used in one calendar month."""
+
+    __tablename__ = 'bizsystem_assistant_usage'
+
+    id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True, autoincrement=True)
+    workspace_uuid = sqlalchemy.Column(
+        sqlalchemy.String(36),
+        sqlalchemy.ForeignKey('workspaces.uuid', ondelete='CASCADE'),
+        nullable=False,
+    )
+    assistant_id = sqlalchemy.Column(
+        sqlalchemy.Integer,
+        sqlalchemy.ForeignKey('bizsystem_assistants.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    # 'YYYY-MM' in the server's local time.
+    month = sqlalchemy.Column(sqlalchemy.String(7), nullable=False)
+    total_tokens = sqlalchemy.Column(sqlalchemy.BigInteger, nullable=False, server_default='0')
+
+    __table_args__ = (sqlalchemy.UniqueConstraint('assistant_id', 'month', name='uq_bizsystem_assistant_usage'),)

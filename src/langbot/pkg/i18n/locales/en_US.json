@@ -192,5 +192,9 @@
   "Resumed {count} reminder(s)": "Resumed {count} reminder(s)",
   "You can only manage reminders you set yourself": "You can only manage reminders you set yourself",
   "No such reminder in this chat": "No such reminder in this chat",
-  "Usage: {command} [list | cancel <id|all> | off | on]": "Usage: {command} [list | cancel <id|all> | off | on]"
+  "Usage: {command} [list | cancel <id|all> | off | on]": "Usage: {command} [list | cancel <id|all> | off | on]",
+  "This assistant has used its monthly limit of {limit} tokens. It works again next month.": "This assistant has used its monthly limit of {limit} tokens. It works again next month.",
+  "Personal assistants are turned off. Ask your administrator.": "Personal assistants are turned off. Ask your administrator.",
+  "This assistant is paused: its owner is no longer assigned to its business system bot. Ask your administrator.": "This assistant is paused: its owner is no longer assigned to its business system bot. Ask your administrator.",
+  "{name} (personal assistant)": "{name} (personal assistant)"
 }

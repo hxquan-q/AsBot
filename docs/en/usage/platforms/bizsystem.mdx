@@ -32,6 +32,8 @@ In the LangBot WebUI, open **Bots > Create Bot**, choose `Business System` as th
 | User ID Claim | No | Claim that holds the user ID. Defaults to `sub`. |
 | User Name Claim | No | Claim that holds the display name. Defaults to `name`; the user ID is shown when it is missing. |
 | Who Can Use This Bot | No | `All signed-in users` (default) or `Assigned employees only`. See [Employees and assignment](#employees-and-assignment). |
+| Personal Assistants | No | Lets employees set up their own personal assistant. Off by default. See [Personal assistants](#personal-assistants). |
+| Monthly Tokens per Assistant | No | Shown when personal assistants are on. Tokens each assistant may use per calendar month. Defaults to 1000000; `0` means no limit. |
 
 After you save and enable the bot, its page shows the **Chat API Address**, such as `https://your-langbot/bots/<bot_uuid>`. The user's browser must be able to reach it.
 
@@ -185,6 +187,61 @@ async function ask(base, token, text, onReply) {
 }
 ```
 
+## Personal assistants
+
+With **Personal Assistants** on, every employee who may use the bot can set up an assistant of their own on the assistant page:
+
+- Pick one of the models the company configured and write a system prompt. Employees never see the model's provider or keys.
+- Pick skills from the company skill library. Employees cannot upload skills.
+- Scan a QR code to connect their personal WeChat. From then on, a private WeChat chat talks to the assistant.
+- Add their own remote MCP servers (an `http://` or `https://` address on the public internet, at most 10 per assistant). Only this employee's assistant uses them; the company's other Pipelines do not see them. Before every connection the address is checked again to still be public.
+
+Each employee has at most one assistant per Business System bot. Assistants use the company's models and count toward **Monthly Tokens per Assistant**. Once the tokens are used up, the assistant replies in WeChat that the monthly limit is reached, until the next month. An assistant also stops answering, and says why in WeChat, when:
+
+- an administrator turns **Personal Assistants** off;
+- the bot admits assigned employees only and the assistant's owner is not one of them. It answers again once the owner is assigned.
+
+### Assistant page
+
+Your system embeds the assistant page with an `<iframe>`. It asks for tokens exactly like the [embedded chat page](#embedded-chat-page), with the same messages:
+
+```
+https://your-langbot/embed/assistant/<bot_uuid>
+```
+
+Give employees a "My assistant" entry in your system that opens this page. The assistant is created the first time an employee saves the settings; WeChat and MCP servers can be added after that.
+
+### What administrators see
+
+- The bot's **Employees** tab shows whether each employee has an assistant, whether it is running, and the tokens it used this month.
+- Each assistant consists of a personal WeChat bot, a Pipeline and the MCP servers the employee added. They appear in the bot, Pipeline and MCP lists: the bot and Pipeline are named after the employee, the MCP servers' names start with `bizsystem-assistant-`. Do not change or delete them there; let the employee change them on the assistant page.
+- LangBot tells an employee's MCP server by the `bizsystem-assistant-` at the start of its name: company Pipelines that use "all MCP servers" do not see it. Remove that prefix and company Pipelines use the employee's server; give a company MCP server a name with that prefix and company Pipelines no longer see it.
+- Assistant conversations appear in monitoring like those of any other bot.
+- Deleting a Business System bot deletes its employees' assistants with their WeChat bots, Pipelines and MCP servers. Deleting an assistant's WeChat bot from the bot list deletes that assistant's Pipeline and MCP servers too; the employee then saves the settings on the assistant page again.
+
+### Assistant API
+
+To build your own assistant page, call these routes. They sit under the Chat API Address, take `Authorization: Bearer <token>`, and use the response format and error codes of the [API](#api).
+
+| Route | Purpose |
+|-------|---------|
+| `GET /assistant` | Everything the assistant page shows: `{enabled, assistant, models, skills, usage}`. `assistant` is `null` until the employee first saves the settings. `usage` is `{month, used, limit}`; a `limit` of `0` means no limit. |
+| `POST /assistant` | Body `{"model_uuid": "...", "system_prompt": "...", "skills": ["..."]}`. The first call creates the assistant; later calls change it. |
+| `POST /assistant/wechat/login` | Start connecting WeChat. Returns `{status, qr_data_url, error}`; `qr_data_url` is the QR code image, `null` until it is ready. |
+| `GET /assistant/wechat/login` | Progress of that login. `status` goes `pending`, `waiting` (for the scan), then ends as `success`, `error` or `cancelled`; it is `none` when no login is in progress. `error` is `expired` (the QR code expired) or `login_failed`. |
+| `POST /assistant/wechat/cancel` | Cancel the login in progress. |
+| `POST /assistant/wechat/unbind` | Disconnect WeChat; the assistant stops answering. |
+| `POST /assistant/mcp` | Body `{"label": "...", "url": "https://...", "headers": {"Authorization": "..."}}`. `headers` is optional. |
+| `POST /assistant/mcp/delete` | Body `{"id": 3}`, with an `id` from the `mcp_servers` that `GET /assistant` returns. |
+
+| HTTP status | `code` | Meaning |
+|-------------|--------|---------|
+| 403 | `assistant_disabled` | Personal assistants are off for this bot. |
+| 404 | `no_assistant` | The employee has not saved assistant settings yet. |
+| 404 | `not_found` | The MCP server to delete does not belong to this assistant. |
+| 409 | `too_many` | The assistant already has 10 MCP servers. |
+| 429 | `busy` | Too many WeChat logins are in progress. Try again later. |
+
 ## Letting tools reach the business system as the current user
 
 When the Agent reads and writes business data through an [MCP server](/en/usage/mcp/readme), the business system has to know which user is acting. Turn on **Send caller identity** for that MCP server and LangBot hands it the token that came with the user's message on every tool call, for the server to verify. The request format and the rules are in "Sending the Caller Identity to an MCP Server" on the MCP server page.
@@ -199,3 +256,5 @@ When the Agent reads and writes business data through an [MCP server](/en/usage/
 
 - Text only for now. Images, files and interactive cards are not supported.
 - The bot cannot write first: reminders and scheduled tasks are not delivered.
+- Personal assistants cannot run code, handle files or set reminders. In WeChat an assistant does not know which employee of your system it talks to, so it cannot read business data as that employee.
+- When the WeChat login expires, the assistant stops answering and the employee connects WeChat again on the assistant page. A LangBot restart interrupts a QR code login in progress; start it again.

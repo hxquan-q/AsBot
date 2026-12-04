@@ -2614,6 +2614,11 @@ const jaJP = {
       noMatch: '一致する従業員がいません。',
       loadError: '従業員を読み込めませんでした',
       assignError: '割り当てを更新できませんでした',
+      assistant: 'パーソナルアシスタント',
+      noAssistant: '未作成',
+      assistantEnabled: '有効',
+      assistantDisabled: '無効',
+      monthTokens: '今月 {{tokens}} トークン使用',
     },
   },
   agents: {
@@ -7094,6 +7099,115 @@ const jaJP = {
     refresh: '更新',
     busy: '前のメッセージにまだ返信中です。終わってから新しいチャットを始めてください。',
     tooLong: 'メッセージが長すぎます。短くしてから送信してください。',
+  },
+  embedAssistant: {
+    title: 'マイアシスタント',
+    connecting: '読み込み中…',
+    notEmbedded: 'このページは業務システムの画面から開いてください。',
+    noToken:
+      '業務システムからログイン情報を取得できませんでした。もう一度お試しください。',
+    signedOut:
+      'ログインの有効期限が切れました。業務システムにログインし直してください。',
+    notAssigned:
+      'このページを利用する権限がありません。管理者に利用を依頼してください。',
+    unavailable: 'このページは現在利用できません。',
+    disabled:
+      'パーソナルアシスタントは無効になっています。管理者に有効化を依頼してください。',
+    loadFailed:
+      'ページを読み込めませんでした。ネットワークを確認して、もう一度お試しください。',
+    network:
+      'サーバーに接続できませんでした。ネットワークを確認して、もう一度お試しください。',
+    requestFailed: '処理できませんでした。もう一度お試しください。',
+    retry: '再試行',
+    saveFirst: '先に上のアシスタント設定を保存してください。',
+    usage: {
+      title: 'トークン使用量',
+      month: '今月（{{month}}）',
+      ofLimit: '{{limit}} トークン中 {{used}} トークン使用',
+      noLimit: '{{used}} トークン使用（上限なし）',
+      exhausted: '今月のトークン上限に達しました。来月から再び利用できます。',
+    },
+    settings: {
+      title: 'アシスタント設定',
+      description:
+        'アシスタントが使うモデルを選び、振る舞いを指示し、使えるスキルを選んでください。',
+      model: 'モデル',
+      modelPlaceholder: 'モデルを選択',
+      noModels:
+        '利用できる社内モデルがまだありません。管理者にお問い合わせください。',
+      prompt: '指示',
+      promptPlaceholder:
+        '例：私の製造指図の進捗確認を手伝ってください。回答は簡潔に。',
+      skills: 'スキル',
+      noSkills: '利用できる社内スキルはまだありません。',
+      create: 'アシスタントを作成',
+      save: '保存',
+      created: 'アシスタントの準備ができました。',
+      saved: '保存しました。',
+      badRequest:
+        '一部の設定が受け付けられませんでした。モデルとスキルを選び直してから保存してください。',
+    },
+    wechat: {
+      title: 'WeChat',
+      description:
+        '個人の WeChat を連携すると、WeChat でアシスタントと会話できます。',
+      status: {
+        unbound: '未連携',
+        running: '接続済み',
+        error: '接続エラー',
+        stopped: '停止中',
+      },
+      bind: 'WeChat を連携',
+      rebind: '再連携',
+      unbind: '連携を解除',
+      preparing: 'QR コードを準備しています…',
+      scan: 'WeChat でこの QR コードをスキャンし、スマートフォンで確認してください。',
+      qrAlt: 'WeChat ログイン用 QR コード',
+      bound: 'WeChat を連携しました。',
+      unbindDone: 'WeChat の連携を解除しました。',
+      expired:
+        'スキャンされる前に QR コードの有効期限が切れました。もう一度お試しください。',
+      failed: 'WeChat へのログインに失敗しました。もう一度お試しください。',
+      busy: '進行中の WeChat ログインが多すぎます。数分後にもう一度お試しください。',
+      unbindTitle: 'WeChat の連携を解除しますか？',
+      unbindDescription:
+        'もう一度連携するまで、アシスタントは WeChat で返信しなくなります。',
+    },
+    mcp: {
+      title: 'MCP サーバー',
+      description:
+        '自分のリモート MCP サーバーを接続して、アシスタントが使えるツールを増やせます。',
+      refresh: '更新',
+      none: 'MCP サーバーはまだありません。',
+      status: {
+        connecting: '接続中',
+        connected: '接続済み',
+        error: 'エラー',
+      },
+      tools: 'ツール：{{n}} 個',
+      remove: '{{name}} を削除',
+      add: 'MCP サーバーを追加',
+      label: '名前',
+      labelPlaceholder: '例：マイノート',
+      url: 'URL',
+      headers: 'リクエストヘッダー（任意）',
+      headersHint:
+        '1 行に 1 つ、「名前: 値」の形式で入力します。値は秘密として保存され、再表示されません。',
+      submit: '追加',
+      added:
+        'MCP サーバーを追加しました。接続まで少し時間がかかる場合があります。',
+      removed: 'MCP サーバーを削除しました。',
+      badHeaders:
+        'ヘッダーは 1 行に 1 つ、「名前: 値」の形式で入力してください。',
+      badRequest:
+        'このサーバーは受け付けられませんでした。名前、URL（公開されている HTTP または HTTPS のアドレス）、ヘッダーを確認してください。',
+      tooMany: '接続できる MCP サーバーは最大 10 個です。',
+      gone: 'この MCP サーバーはすでに削除されています。',
+      removeTitle: '{{name}} を削除しますか？',
+      removeDescription:
+        'アシスタントはこのサーバーのツールを使えなくなります。',
+      removeConfirm: '削除',
+    },
   },
 };
 export default jaJP;

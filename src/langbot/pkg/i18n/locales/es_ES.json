@@ -192,5 +192,9 @@
   "Resumed {count} reminder(s)": "Recordatorios reanudados: {count}",
   "You can only manage reminders you set yourself": "Solo puedes gestionar los recordatorios que creaste",
   "No such reminder in this chat": "No existe ese recordatorio en este chat",
-  "Usage: {command} [list | cancel <id|all> | off | on]": "Uso: {command} [list | cancel <id|all> | off | on]"
+  "Usage: {command} [list | cancel <id|all> | off | on]": "Uso: {command} [list | cancel <id|all> | off | on]",
+  "This assistant has used its monthly limit of {limit} tokens. It works again next month.": "Este asistente ha usado su límite mensual de {limit} tokens. Volverá a funcionar el próximo mes.",
+  "Personal assistants are turned off. Ask your administrator.": "Los asistentes personales están desactivados. Consulta a tu administrador.",
+  "This assistant is paused: its owner is no longer assigned to its business system bot. Ask your administrator.": "Este asistente está en pausa: su propietario ya no está asignado a su bot del sistema de negocio. Consulta a tu administrador.",
+  "{name} (personal assistant)": "{name} (asistente personal)"
 }

@@ -192,5 +192,9 @@
   "Resumed {count} reminder(s)": "{count} 件のリマインダーを再開しました",
   "You can only manage reminders you set yourself": "自分で設定したリマインダーのみ管理できます",
   "No such reminder in this chat": "このチャットにそのリマインダーはありません",
-  "Usage: {command} [list | cancel <id|all> | off | on]": "使い方：{command} [list | cancel <ID|all> | off | on]"
+  "Usage: {command} [list | cancel <id|all> | off | on]": "使い方：{command} [list | cancel <ID|all> | off | on]",
+  "This assistant has used its monthly limit of {limit} tokens. It works again next month.": "このアシスタントは今月のトークン上限（{limit}）に達しました。来月から再び使えます。",
+  "Personal assistants are turned off. Ask your administrator.": "パーソナルアシスタントは無効になっています。管理者にお問い合わせください。",
+  "This assistant is paused: its owner is no longer assigned to its business system bot. Ask your administrator.": "このアシスタントは停止中です。所有者が業務システムのボットに割り当てられなくなりました。管理者にお問い合わせください。",
+  "{name} (personal assistant)": "{name}（パーソナルアシスタント）"
 }

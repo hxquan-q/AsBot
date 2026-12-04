@@ -39,6 +39,9 @@ const PluginPagesPage = React.lazy(
   () => import('@/app/home/plugin-pages/page'),
 );
 const EmbedChatPage = React.lazy(() => import('@/app/embed/chat/page'));
+const EmbedAssistantPage = React.lazy(
+  () => import('@/app/embed/assistant/page'),
+);
 
 export const router = createBrowserRouter([
   {
@@ -48,6 +51,16 @@ export const router = createBrowserRouter([
     element: (
       <Suspense fallback={<PageLoading />}>
         <EmbedChatPage />
+      </Suspense>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  {
+    // Personal assistant settings the same business system embeds.
+    path: '/embed/assistant/:botUuid',
+    element: (
+      <Suspense fallback={<PageLoading />}>
+        <EmbedAssistantPage />
       </Suspense>
     ),
     errorElement: <ErrorPage />,

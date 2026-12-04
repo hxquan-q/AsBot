@@ -192,5 +192,9 @@
   "Resumed {count} reminder(s)": "Возобновлено напоминаний: {count}",
   "You can only manage reminders you set yourself": "Вы можете управлять только своими напоминаниями",
   "No such reminder in this chat": "В этом чате нет такого напоминания",
-  "Usage: {command} [list | cancel <id|all> | off | on]": "Использование: {command} [list | cancel <id|all> | off | on]"
+  "Usage: {command} [list | cancel <id|all> | off | on]": "Использование: {command} [list | cancel <id|all> | off | on]",
+  "This assistant has used its monthly limit of {limit} tokens. It works again next month.": "Этот ассистент исчерпал месячный лимит в {limit} токенов. Он снова заработает в следующем месяце.",
+  "Personal assistants are turned off. Ask your administrator.": "Персональные ассистенты отключены. Обратитесь к администратору.",
+  "This assistant is paused: its owner is no longer assigned to its business system bot. Ask your administrator.": "Этот ассистент приостановлен: его владелец больше не назначен на бота бизнес-системы. Обратитесь к администратору.",
+  "{name} (personal assistant)": "{name} (персональный ассистент)"
 }

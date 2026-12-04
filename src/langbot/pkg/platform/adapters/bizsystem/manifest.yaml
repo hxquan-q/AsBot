@@ -116,6 +116,34 @@ spec:
             en_US: Assigned employees only
             zh_Hans: 仅已分配的员工
             zh_Hant: 僅已分配的員工
+    - name: personal_assistant
+      label:
+        en_US: Personal Assistants
+        zh_Hans: 个人助手
+        zh_Hant: 個人助手
+      description:
+        en_US: Lets employees who may use this bot set up a personal assistant on the assistant page. They connect their own WeChat, pick a company model and company skills, and add remote MCP servers. Assistants use the company's models and count toward the monthly token limit below.
+        zh_Hans: 允许能使用这个机器人的员工在助手页面配置个人助手：接入自己的微信、选择公司模型和公司技能、添加远程 MCP 服务器。个人助手使用公司的模型，并计入下方的每月令牌额度。
+        zh_Hant: 允許能使用這個機器人的員工在助手頁面設定個人助手：接入自己的微信、選擇公司模型和公司技能、新增遠端 MCP 伺服器。個人助手使用公司的模型，並計入下方的每月權杖額度。
+      type: boolean
+      required: false
+      default: false
+    - name: assistant_monthly_tokens
+      label:
+        en_US: Monthly Tokens per Assistant
+        zh_Hans: 每个助手每月令牌额度
+        zh_Hant: 每個助手每月權杖額度
+      description:
+        en_US: Tokens each personal assistant may use per calendar month. Once used up, the assistant replies that the monthly limit is reached until next month. 0 means no limit.
+        zh_Hans: 每个个人助手每个自然月可用的令牌数。用完后助手会回复本月额度已用完，直到下个月。0 表示不限制。
+        zh_Hant: 每個個人助手每個自然月可用的權杖數。用完後助手會回覆本月額度已用完，直到下個月。0 表示不限制。
+      type: integer
+      required: false
+      default: 1000000
+      show_if:
+        field: personal_assistant
+        operator: eq
+        value: true
 
   supported_events:
     - message.received

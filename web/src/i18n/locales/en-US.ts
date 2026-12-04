@@ -2604,6 +2604,11 @@ const enUS = {
       noMatch: 'No employee matches your search.',
       loadError: 'Failed to load employees',
       assignError: 'Failed to update the assignment',
+      assistant: 'Personal assistant',
+      noAssistant: 'Not set up',
+      assistantEnabled: 'Enabled',
+      assistantDisabled: 'Disabled',
+      monthTokens: '{{tokens}} tokens this month',
     },
   },
   agents: {
@@ -7092,6 +7097,110 @@ const enUS = {
     refresh: 'Refresh',
     busy: 'The last message is still being answered. Start a new chat once it finishes.',
     tooLong: 'That message is too long. Shorten it and send again.',
+  },
+  embedAssistant: {
+    title: 'My assistant',
+    connecting: 'Loading…',
+    notEmbedded: 'Open this page from inside your business system.',
+    noToken: 'Your business system did not provide your sign-in. Try again.',
+    signedOut:
+      'Your sign-in has expired. Sign in to your business system again.',
+    notAssigned:
+      "This page isn't available to you. Ask your administrator for access.",
+    unavailable: 'This page is not available right now.',
+    disabled:
+      'Personal assistants are turned off. Ask your administrator to turn them on.',
+    loadFailed:
+      'The page could not be loaded. Check your network and try again.',
+    network: 'Could not reach the server. Check your network and try again.',
+    requestFailed: 'That did not go through. Try again.',
+    retry: 'Try again',
+    saveFirst: 'Save your assistant settings above first.',
+    usage: {
+      title: 'Token usage',
+      month: 'This month ({{month}})',
+      ofLimit: '{{used}} of {{limit}} tokens used',
+      noLimit: '{{used}} tokens used, no limit',
+      exhausted:
+        "Your assistant has used up this month's tokens. It works again next month.",
+    },
+    settings: {
+      title: 'Assistant settings',
+      description:
+        'Choose the model your assistant uses, tell it how to behave and pick the skills it may use.',
+      model: 'Model',
+      modelPlaceholder: 'Choose a model',
+      noModels: 'No company model is available yet. Ask your administrator.',
+      prompt: 'Instructions',
+      promptPlaceholder:
+        'For example: You help me follow up on my production orders. Keep answers short.',
+      skills: 'Skills',
+      noSkills: 'No company skill is available yet.',
+      create: 'Create assistant',
+      save: 'Save',
+      created: 'Your assistant is ready.',
+      saved: 'Saved.',
+      badRequest:
+        'Some settings were not accepted. Choose the model and skills again, then save.',
+    },
+    wechat: {
+      title: 'WeChat',
+      description:
+        'Bind your personal WeChat to chat with your assistant there.',
+      status: {
+        unbound: 'Not bound',
+        running: 'Connected',
+        error: 'Connection failed',
+        stopped: 'Stopped',
+      },
+      bind: 'Bind WeChat',
+      rebind: 'Bind again',
+      unbind: 'Unbind',
+      preparing: 'Preparing the QR code…',
+      scan: 'Scan this QR code with WeChat and confirm on your phone.',
+      qrAlt: 'WeChat login QR code',
+      bound: 'WeChat is bound.',
+      unbindDone: 'WeChat is unbound.',
+      expired: 'The QR code expired before it was scanned. Try again.',
+      failed: 'WeChat sign-in failed. Try again.',
+      busy: 'Too many WeChat sign-ins are in progress. Try again in a few minutes.',
+      unbindTitle: 'Unbind WeChat?',
+      unbindDescription:
+        'Your assistant stops answering in WeChat until you bind an account again.',
+    },
+    mcp: {
+      title: 'MCP servers',
+      description:
+        'Connect your own remote MCP servers to give your assistant more tools.',
+      refresh: 'Refresh',
+      none: 'No MCP server yet.',
+      status: {
+        connecting: 'Connecting',
+        connected: 'Connected',
+        error: 'Error',
+      },
+      tools: 'Tools: {{n}}',
+      remove: 'Remove {{name}}',
+      add: 'Add an MCP server',
+      label: 'Name',
+      labelPlaceholder: 'For example: My notes',
+      url: 'URL',
+      headers: 'Request headers (optional)',
+      headersHint:
+        'One per line, as Name: value. They are kept secret and not shown again.',
+      submit: 'Add',
+      added: 'MCP server added. It may take a moment to connect.',
+      removed: 'MCP server removed.',
+      badHeaders: 'Write each header on its own line as Name: value.',
+      badRequest:
+        'This server was not accepted. Check the name, the URL (a public HTTP or HTTPS address) and the headers.',
+      tooMany: 'You can connect at most 10 MCP servers.',
+      gone: 'This MCP server was already removed.',
+      removeTitle: 'Remove {{name}}?',
+      removeDescription:
+        'Your assistant can no longer use the tools of this server.',
+      removeConfirm: 'Remove',
+    },
   },
 };
 export default enUS;

@@ -192,5 +192,9 @@
   "Resumed {count} reminder(s)": "Đã tiếp tục {count} lời nhắc",
   "You can only manage reminders you set yourself": "Bạn chỉ có thể quản lý lời nhắc do chính bạn đặt",
   "No such reminder in this chat": "Không có lời nhắc này trong cuộc trò chuyện",
-  "Usage: {command} [list | cancel <id|all> | off | on]": "Cách dùng: {command} [list | cancel <id|all> | off | on]"
+  "Usage: {command} [list | cancel <id|all> | off | on]": "Cách dùng: {command} [list | cancel <id|all> | off | on]",
+  "This assistant has used its monthly limit of {limit} tokens. It works again next month.": "Trợ lý này đã dùng hết hạn mức {limit} token của tháng. Trợ lý sẽ hoạt động lại vào tháng sau.",
+  "Personal assistants are turned off. Ask your administrator.": "Trợ lý cá nhân đang bị tắt. Hãy liên hệ quản trị viên.",
+  "This assistant is paused: its owner is no longer assigned to its business system bot. Ask your administrator.": "Trợ lý này đang tạm dừng: chủ sở hữu không còn được phân công cho bot hệ thống nghiệp vụ. Hãy liên hệ quản trị viên.",
+  "{name} (personal assistant)": "{name} (trợ lý cá nhân)"
 }

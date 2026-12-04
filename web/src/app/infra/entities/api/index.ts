@@ -495,6 +495,12 @@ export interface BizSystemEmployee {
   first_seen_at: string;
   last_seen_at: string;
   assigned: boolean;
+  /** The employee's personal assistant under this bot, if they set one up. */
+  assistant: {
+    bot_uuid: string;
+    bot_enabled: boolean;
+    month_tokens: number;
+  } | null;
 }
 
 export interface BotCommandProcessorBinding {

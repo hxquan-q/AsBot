@@ -1,17 +1,11 @@
-import { getBackendBaseUrl } from '@/app/infra/http/backendUrl';
+import { TokenClient } from '../token-client';
 import {
   ChatMessage,
   OPEN_LINK,
   Session,
   StreamEvent,
-  TOKEN_REPLY,
-  TOKEN_REQUEST,
   takeStreamEvents,
-  tokenIsFresh,
 } from './protocol';
-
-// How long the embedding page has to answer a token request.
-const TOKEN_WAIT_MS = 10_000;
 
 /** A request the chat cannot complete; `code` selects the message shown. */
 export class ChatError extends Error {
@@ -44,68 +38,25 @@ const STATUS_CODES: Record<number, ChatError['code']> = {
  * The chat holds no credential of its own: every token comes from that page.
  */
 export class ChatClient {
-  private token = '';
-  // Origin of the page that supplied the token; links go only there.
-  private hostOrigin = '';
-  private waiting: ((token: string) => void)[] = [];
-  private readonly base: string;
+  private readonly tokens: TokenClient;
 
   constructor(
     botUuid: string,
     private readonly host: Window,
   ) {
-    this.base = `${getBackendBaseUrl()}/bots/${botUuid}`;
-    window.addEventListener('message', this.onMessage);
+    this.tokens = new TokenClient(
+      botUuid,
+      host,
+      (reason) => new ChatError(reason),
+    );
   }
 
   close() {
-    window.removeEventListener('message', this.onMessage);
-  }
-
-  private onMessage = (event: MessageEvent) => {
-    // Only the page that embeds the chat may name the user.
-    if (event.source !== this.host || event.data?.type !== TOKEN_REPLY) return;
-    if (typeof event.data.token !== 'string') return;
-    this.token = event.data.token;
-    this.hostOrigin = event.origin;
-    this.waiting.splice(0).forEach((resolve) => resolve(this.token));
-  };
-
-  private freshToken(renew: boolean): Promise<string> {
-    if (!renew && tokenIsFresh(this.token, Date.now() / 1000)) {
-      return Promise.resolve(this.token);
-    }
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.waiting = this.waiting.filter((entry) => entry !== deliver);
-        reject(new ChatError('no_token'));
-      }, TOKEN_WAIT_MS);
-      const deliver = (token: string) => {
-        clearTimeout(timer);
-        resolve(token);
-      };
-      this.waiting.push(deliver);
-      // The request names no user and carries no secret, so any embedding
-      // origin may receive it.
-      this.host.postMessage({ type: TOKEN_REQUEST }, '*');
-    });
+    this.tokens.close();
   }
 
   private async request(path: string, init: RequestInit): Promise<Response> {
-    const send = async (renew: boolean) => {
-      const token = await this.freshToken(renew);
-      try {
-        return await fetch(`${this.base}/${path}`, {
-          ...init,
-          headers: { ...init.headers, Authorization: `Bearer ${token}` },
-        });
-      } catch {
-        throw new ChatError('network');
-      }
-    };
-    let response = await send(false);
-    // The token may have been revoked or rotated early: ask once for another.
-    if (response.status === 401) response = await send(true);
+    const response = await this.tokens.request(path, init);
     if (!response.ok) {
       throw new ChatError(STATUS_CODES[response.status] ?? 'failed');
     }
@@ -159,6 +110,7 @@ export class ChatClient {
 
   /** Hand a link in a reply to the embedding page instead of opening it. */
   openLink(url: string) {
-    this.host.postMessage({ type: OPEN_LINK, url }, this.hostOrigin);
+    // Links go only to the page that supplied the token.
+    this.host.postMessage({ type: OPEN_LINK, url }, this.tokens.hostOrigin);
   }
 }

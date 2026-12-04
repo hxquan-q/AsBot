@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Info, Loader2 } from 'lucide-react';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import type { BizSystemEmployee } from '@/app/infra/entities/api';
+import { Badge } from '@/components/ui/badge';
 import { ClearableInput } from '@/components/ui/clearable-input';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -117,6 +118,7 @@ export default function BotEmployeesPanel({
               <TableHead>{t('bots.employees.name')}</TableHead>
               <TableHead>{t('bots.employees.userId')}</TableHead>
               <TableHead>{t('bots.employees.lastSeen')}</TableHead>
+              <TableHead>{t('bots.employees.assistant')}</TableHead>
               <TableHead className="w-24 text-right">
                 {t('bots.employees.assigned')}
               </TableHead>
@@ -133,6 +135,35 @@ export default function BotEmployeesPanel({
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {formatDateTime(parseUTCTimestamp(employee.last_seen_at))}
+                </TableCell>
+                <TableCell>
+                  {employee.assistant ? (
+                    <div className="flex flex-col items-start gap-1">
+                      <Badge
+                        variant={
+                          employee.assistant.bot_enabled
+                            ? 'default'
+                            : 'secondary'
+                        }
+                      >
+                        {t(
+                          employee.assistant.bot_enabled
+                            ? 'bots.employees.assistantEnabled'
+                            : 'bots.employees.assistantDisabled',
+                        )}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {t('bots.employees.monthTokens', {
+                          tokens:
+                            employee.assistant.month_tokens.toLocaleString(),
+                        })}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {t('bots.employees.noAssistant')}
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell className="text-right">
                   <Switch
