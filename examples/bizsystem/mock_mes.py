@@ -240,8 +240,10 @@ PAGE = """<!doctype html>
   header { display: flex; align-items: center; gap: 16px; padding: 0 20px; background: #1e3a5f; color: #fff; }
   header strong { font-size: 16px; }
   header label { margin-left: auto; opacity: .85; }
+  header button { padding: 3px 12px; background: rgba(255, 255, 255, .15); }
   select { font: inherit; padding: 2px 6px; border-radius: 4px; border: 0; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; min-height: 0; }
+  main.wide { grid-template-columns: minmax(0, 1fr) 640px; }
   .work { padding: 20px; overflow: auto; display: grid; gap: 16px; align-content: start; }
   section { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px 16px; }
   h2 { margin: 0 0 10px; font-size: 14px; }
@@ -270,8 +272,9 @@ PAGE = """<!doctype html>
 <header>
   <strong>模拟 MES</strong><span>来料检验</span>
   <label>当前登录 <select id="user"></select></label>
+  <button id="assistant" type="button" hidden>我的助手</button>
 </header>
-<main>
+<main id="main">
   <div class="work">
     <section id="form-section" hidden>
       <h2>IQC 检验单 <small id="form-no"></small></h2>
@@ -325,15 +328,26 @@ let openDraft = null;
 const bot = new URLSearchParams(location.search).get('bot');
 // links=host: the chat page hands link clicks to this page instead of opening a new tab.
 const chatUrl = CONFIG.chat_origin + '/embed/chat/' + bot + '?links=host';
+// The employee's own assistant settings, shown in the same frame (the bot must enable personal assistants).
+const assistantUrl = CONFIG.chat_origin + '/embed/assistant/' + bot;
+let showAssistant = false;
 $('setup').hidden = Boolean(bot);
 chat.hidden = !bot;
+$('assistant').hidden = !bot;
+
+function load() {
+  chat.src = showAssistant ? assistantUrl : chatUrl;
+  $('main').classList.toggle('wide', showAssistant);
+  $('assistant').textContent = showAssistant ? '返回对话' : '我的助手';
+}
 
 for (const [id, name] of Object.entries(CONFIG.users)) userSelect.add(new Option(name, id));
-// Each MES user has their own conversation: switching user reloads the chat.
-userSelect.onchange = () => { if (bot) chat.src = chatUrl; };
-if (bot) chat.src = chatUrl;
+// Each MES user has their own conversation and assistant: switching user reloads the frame.
+userSelect.onchange = () => { if (bot) load(); };
+$('assistant').onclick = () => { showAssistant = !showAssistant; load(); };
+if (bot) load();
 
-// The chat page asks for a token when it loads and before the one it holds expires.
+// The embedded page asks for a token when it loads and before the one it holds expires.
 window.addEventListener('message', async (event) => {
   if (event.source !== chat.contentWindow || event.origin !== CONFIG.chat_origin) return;
   if (event.data.type === 'bizsystem.token_request') {
