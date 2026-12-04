@@ -48,6 +48,11 @@ the **MCP calls** table lists each tool call with the user it served. Switch
 the signed-in user at the top right to see that every user has their own
 conversation and identity.
 
+When the bot has **Personal Assistants** on, **我的助手** at the top right opens
+the signed-in user's own assistant settings in the side panel
+(`/embed/assistant/<bot uuid>`): bind a personal WeChat account, pick a model
+and skills, and add their own MCP servers.
+
 Options: `--langbot` (LangBot address as your browser reaches it, default
 `http://127.0.0.1:5300`), `--host`, `--port` (default `8930`), `--public-url`.
 
