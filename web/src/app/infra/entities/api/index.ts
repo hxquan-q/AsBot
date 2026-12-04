@@ -488,6 +488,15 @@ export interface Bot {
   adapter_runtime_values?: object;
 }
 
+/** A business system user registered by a Business System bot (naive UTC times). */
+export interface BizSystemEmployee {
+  user_id: string;
+  user_name: string;
+  first_seen_at: string;
+  last_seen_at: string;
+  assigned: boolean;
+}
+
 export interface BotCommandProcessorBinding {
   processor_uuid: string;
   enabled: boolean;

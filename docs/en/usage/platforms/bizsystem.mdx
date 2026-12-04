@@ -31,8 +31,24 @@ In the LangBot WebUI, open **Bots > Create Bot**, choose `Business System` as th
 | Token Audience | No | When set, only tokens whose `aud` contains this value are accepted. |
 | User ID Claim | No | Claim that holds the user ID. Defaults to `sub`. |
 | User Name Claim | No | Claim that holds the display name. Defaults to `name`; the user ID is shown when it is missing. |
+| Who Can Use This Bot | No | `All signed-in users` (default) or `Assigned employees only`. See [Employees and assignment](#employees-and-assignment). |
 
 After you save and enable the bot, its page shows the **Chat API Address**, such as `https://your-langbot/bots/<bot_uuid>`. The user's browser must be able to reach it.
+
+## Employees and assignment
+
+The first time a user of your system calls any `Business System` bot with a valid token, they are registered as an employee of the Workspace. Every later call refreshes their name and last visit time.
+
+The **Employees** tab on the bot's page lists every registered employee. Switch on an employee's row to assign the bot to them. Assignments take effect only when the bot's **Who Can Use This Bot** is `Assigned employees only`:
+
+- `All signed-in users` (default): every user with a valid token can chat; assignments change nothing.
+- `Assigned employees only`: only employees the bot is assigned to can chat. Anyone else gets 403 `not_assigned` from `/session`, `/messages` and `/reset`, and the embedded chat page tells them the assistant is not assigned to them.
+
+Employees appear in the list only after their first visit. When you roll out, you can keep `All signed-in users` until your employees are registered and switch afterwards.
+
+All `Business System` bots of a Workspace share one employee list, keyed by user ID. Connect them to the same business system and the same user ID claim: the same user ID coming from two systems counts as one employee.
+
+Viewing the list requires the resource view permission; changing assignments requires the resource manage permission.
 
 ## Token requirements
 
@@ -44,7 +60,7 @@ After you save and enable the bot, its page shows the **Chat API Address**, such
 { "iss": "mes", "sub": "1001", "name": "张三", "exp": 1796313900 }
 ```
 
-Access control lists name a user as `person_<user ID>`, for example `person_1001`.
+Access control lists name a user as `person_<user ID>`, for example `person_1001`. To assign bots to employees, see [Employees and assignment](#employees-and-assignment).
 
 ## Embedded chat page
 
@@ -99,12 +115,16 @@ All routes are under the Chat API Address and take `Authorization: Bearer <token
 | `POST /messages` | Body `{"text": "..."}`. The response is the reply stream (SSE). |
 | `GET /messages?limit=50` | History of the current conversation: `data.messages` lists `{id, role, text, time}` items, oldest first. `time` is in epoch milliseconds; `limit` is 1 to 100. |
 | `POST /reset` | Starts a new conversation. Returns `{reset: false}` for a user who has not asked anything yet. |
+| `GET /available-bots` | The bots the user may open: `data.bots` lists `{uuid, name, description}` items. |
+
+`GET /available-bots` can be called under the address of any `Business System` bot in the Workspace, and that bot's assignments do not block it. It lists the enabled `Business System` bots of the Workspace that accept the same token and let the user in. Whether a bot lets the user in follows [Employees and assignment](#employees-and-assignment) only; access control lists are not considered. Your system can use it to decide which assistants to offer, then build each embedded chat page address from its `uuid`.
 
 JSON responses have the form `{code, msg, data}`; `code` is `0` on success.
 
 | HTTP status | `code` | Meaning |
 |-------------|----------|---------|
 | 401 | `unauthorized` | The token is missing or expired, or its signature or issuer is wrong. |
+| 403 | `not_assigned` | The bot admits assigned employees only, and it is not assigned to this user. |
 | 400 | `bad_request` | The body is not valid JSON, `text` is missing, or `limit` is out of range. |
 | 413 | `too_large` | The body exceeds 64 KB or `text` exceeds 8000 characters. |
 | 409 | `busy` | `/reset` was called while a reply was still being generated. |

@@ -2622,6 +2622,24 @@ const esES = {
       configureAdmins: 'Gestionar administradores',
       removeAdminTitle: 'Quitar administrador',
     },
+    employees: {
+      tab: 'Empleados',
+      description:
+        'Los usuarios de tu sistema de negocio se registran aquí la primera vez que abren cualquiera de sus bots. Activa a los empleados que pueden usar este bot.',
+      openToAll:
+        'Este bot responde ahora a todos los usuarios con sesión iniciada. Las asignaciones se aplican cuando cambias "Who Can Use This Bot" a "Assigned employees only" en la configuración.',
+      search: 'Buscar por nombre o ID de usuario',
+      name: 'Nombre',
+      userId: 'ID de usuario',
+      lastSeen: 'Última visita',
+      assigned: 'Asignado',
+      assignTo: 'Asignar este bot a {{name}}',
+      empty:
+        'Aún no hay empleados. Aparecen aquí después de abrir un bot por primera vez desde el sistema de negocio.',
+      noMatch: 'Ningún empleado coincide con la búsqueda.',
+      loadError: 'No se pudieron cargar los empleados',
+      assignError: 'No se pudo actualizar la asignación',
+    },
   },
   agents: {
     layout: {
@@ -7149,6 +7167,8 @@ const esES = {
     signedOut:
       'Tu sesión ha caducado. Vuelve a iniciar sesión en tu sistema de gestión.',
     botUnavailable: 'Este asistente no está disponible en este momento.',
+    notAssigned:
+      'Este asistente no se te ha asignado. Pide acceso a tu administrador.',
     loadFailed:
       'No se ha podido cargar el chat. Comprueba la red y vuelve a intentarlo.',
     retry: 'Reintentar',

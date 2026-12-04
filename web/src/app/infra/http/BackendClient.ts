@@ -60,6 +60,7 @@ import {
   ApiRespPlatformBots,
   ApiRespPlatformBot,
   Bot,
+  BizSystemEmployee,
   ApiRespPlugins,
   ApiRespPlugin,
   ApiRespPluginConfig,
@@ -1132,6 +1133,24 @@ export class BackendClient extends BaseHttpClient {
 
   public deleteBotAdmin(botId: string, adminId: number): Promise<object> {
     return this.delete(`/api/v1/platform/bots/${botId}/admins/${adminId}`);
+  }
+
+  public getBotEmployees(
+    botId: string,
+  ): Promise<{ employees: BizSystemEmployee[] }> {
+    return this.get(`/api/v1/platform/bots/${botId}/employees`);
+  }
+
+  public assignBotEmployee(botId: string, userId: string): Promise<object> {
+    return this.put(
+      `/api/v1/platform/bots/${botId}/employees/${encodeURIComponent(userId)}`,
+    );
+  }
+
+  public unassignBotEmployee(botId: string, userId: string): Promise<object> {
+    return this.delete(
+      `/api/v1/platform/bots/${botId}/employees/${encodeURIComponent(userId)}`,
+    );
   }
 
   public getBotLogs(

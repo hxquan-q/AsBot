@@ -2587,6 +2587,24 @@ const enUS = {
       configureAdmins: 'Manage Admins',
       removeAdminTitle: 'Remove admin',
     },
+    employees: {
+      tab: 'Employees',
+      description:
+        'Users of your business system are registered here the first time they open any of its bots. Switch on the employees who may use this bot.',
+      openToAll:
+        'This bot currently answers every signed-in user. Assignments take effect after you set "Who Can Use This Bot" to "Assigned employees only" in the configuration.',
+      search: 'Search by name or user ID',
+      name: 'Name',
+      userId: 'User ID',
+      lastSeen: 'Last visit',
+      assigned: 'Assigned',
+      assignTo: 'Assign this bot to {{name}}',
+      empty:
+        'No employee yet. Employees appear here after they first open a bot from the business system.',
+      noMatch: 'No employee matches your search.',
+      loadError: 'Failed to load employees',
+      assignError: 'Failed to update the assignment',
+    },
   },
   agents: {
     layout: {
@@ -7054,6 +7072,8 @@ const enUS = {
     signedOut:
       'Your sign-in has expired. Sign in to your business system again.',
     botUnavailable: 'This assistant is not available right now.',
+    notAssigned:
+      "This assistant isn't assigned to you. Ask your administrator for access.",
     loadFailed:
       'The chat could not be loaded. Check your network and try again.',
     retry: 'Try again',

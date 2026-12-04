@@ -2597,6 +2597,24 @@ const jaJP = {
       configureAdmins: '管理者を管理',
       removeAdminTitle: '管理者を解除',
     },
+    employees: {
+      tab: '従業員',
+      description:
+        '業務システムのユーザーは、そのボットのいずれかを初めて開いたときにここへ自動登録されます。スイッチをオンにすると、このボットをその従業員に割り当てます。',
+      openToAll:
+        'このボットは現在、サインインしたすべてのユーザーに応答します。設定の「Who Can Use This Bot」を「Assigned employees only」にすると割り当てが有効になります。',
+      search: '名前またはユーザー ID で検索',
+      name: '名前',
+      userId: 'ユーザー ID',
+      lastSeen: '最終アクセス',
+      assigned: '割り当て',
+      assignTo: 'このボットを {{name}} に割り当てる',
+      empty:
+        'まだ従業員がいません。業務システムからボットを初めて開いた従業員がここに表示されます。',
+      noMatch: '一致する従業員がいません。',
+      loadError: '従業員を読み込めませんでした',
+      assignError: '割り当てを更新できませんでした',
+    },
   },
   agents: {
     layout: {
@@ -7054,6 +7072,8 @@ const jaJP = {
     signedOut:
       'ログインの有効期限が切れました。業務システムにログインし直してください。',
     botUnavailable: 'このアシスタントは現在利用できません。',
+    notAssigned:
+      'このアシスタントはまだあなたに割り当てられていません。管理者に利用を依頼してください。',
     loadFailed:
       'チャットを読み込めませんでした。ネットワークを確認して、もう一度お試しください。',
     retry: '再試行',

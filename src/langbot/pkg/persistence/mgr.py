@@ -116,6 +116,8 @@ _ALEMBIC_TENANT_TABLES = {
     'scheduled_task_runs',
     'scheduled_task_run_targets',
     'scheduled_workspace_counters',
+    'bizsystem_employees',
+    'bizsystem_employee_bots',
     'langbot_vectors',
     'directory_projection_states',
     'directory_projection_inbox',

@@ -109,6 +109,8 @@ TENANT_TABLE_COLUMNS: dict[str, str] = {
     'scheduled_task_runs': 'workspace_uuid',
     'scheduled_task_run_targets': 'workspace_uuid',
     'scheduled_workspace_counters': 'workspace_uuid',
+    'bizsystem_employees': 'workspace_uuid',
+    'bizsystem_employee_bots': 'workspace_uuid',
 }
 
 DIRECTORY_PROJECTION_TABLE_COLUMNS: dict[str, str] = {

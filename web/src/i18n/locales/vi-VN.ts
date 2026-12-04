@@ -2574,6 +2574,24 @@ const viVN = {
       configureAdmins: 'Quản lý quản trị viên',
       removeAdminTitle: 'Gỡ quản trị viên',
     },
+    employees: {
+      tab: 'Nhân viên',
+      description:
+        'Người dùng của hệ thống nghiệp vụ được đăng ký tại đây khi lần đầu mở bất kỳ bot nào của hệ thống. Bật công tắc cho những nhân viên được dùng bot này.',
+      openToAll:
+        'Bot này hiện trả lời mọi người dùng đã đăng nhập. Việc giao chỉ có hiệu lực sau khi bạn đặt "Who Can Use This Bot" thành "Assigned employees only" trong cấu hình.',
+      search: 'Tìm theo tên hoặc ID người dùng',
+      name: 'Tên',
+      userId: 'ID người dùng',
+      lastSeen: 'Truy cập gần nhất',
+      assigned: 'Đã giao',
+      assignTo: 'Giao bot này cho {{name}}',
+      empty:
+        'Chưa có nhân viên. Nhân viên sẽ xuất hiện ở đây sau lần đầu mở bot từ hệ thống nghiệp vụ.',
+      noMatch: 'Không có nhân viên phù hợp.',
+      loadError: 'Không tải được danh sách nhân viên',
+      assignError: 'Không cập nhật được việc giao',
+    },
   },
   agents: {
     layout: {
@@ -7012,6 +7030,8 @@ const viVN = {
     signedOut:
       'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại vào hệ thống nghiệp vụ.',
     botUnavailable: 'Trợ lý này hiện chưa sẵn sàng.',
+    notAssigned:
+      'Trợ lý này chưa được giao cho bạn. Hãy liên hệ quản trị viên để được cấp quyền.',
     loadFailed: 'Không tải được cuộc trò chuyện. Hãy kiểm tra mạng và thử lại.',
     retry: 'Thử lại',
     newChat: 'Cuộc trò chuyện mới',

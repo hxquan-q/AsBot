@@ -2435,6 +2435,23 @@ const zhHant = {
       configureAdmins: '設定管理員',
       removeAdminTitle: '移除管理員權限',
     },
+    employees: {
+      tab: '員工',
+      description:
+        '業務系統的使用者第一次開啟其中任一個機器人時會自動登記在這裡。開啟開關，即把這個機器人分配給該員工。',
+      openToAll:
+        '這個機器人目前回覆所有登入使用者。在設定裡把「哪些員工可以使用」改為「僅已分配的員工」後，分配才會生效。',
+      search: '依姓名或使用者 ID 搜尋',
+      name: '姓名',
+      userId: '使用者 ID',
+      lastSeen: '最近造訪',
+      assigned: '已分配',
+      assignTo: '把這個機器人分配給 {{name}}',
+      empty: '還沒有員工。員工第一次從業務系統開啟機器人後會出現在這裡。',
+      noMatch: '沒有符合的員工。',
+      loadError: '載入員工失敗',
+      assignError: '更新分配失敗',
+    },
   },
   agents: {
     layout: {
@@ -6684,6 +6701,7 @@ const zhHant = {
     noToken: '沒有從業務系統取得你的登入資訊，請重試。',
     signedOut: '登入已過期，請重新登入業務系統。',
     botUnavailable: '這個助手暫時無法使用。',
+    notAssigned: '這個助手尚未分配給你，請聯絡管理員開通。',
     loadFailed: '對話載入失敗，請檢查網路後重試。',
     retry: '重試',
     newChat: '新對話',

@@ -22,11 +22,13 @@ const BLOCKED_TEXT: Record<string, string> = {
   not_embedded: 'embedChat.notEmbedded',
   no_token: 'embedChat.noToken',
   unauthorized: 'embedChat.signedOut',
+  not_assigned: 'embedChat.notAssigned',
   unavailable: 'embedChat.botUnavailable',
 };
 
 const SEND_ERROR_TEXT: Record<string, string> = {
   unauthorized: 'embedChat.signedOut',
+  not_assigned: 'embedChat.notAssigned',
   no_token: 'embedChat.noToken',
   unavailable: 'embedChat.botUnavailable',
   too_large: 'embedChat.tooLong',

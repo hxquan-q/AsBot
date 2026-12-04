@@ -19,6 +19,7 @@ export class ChatError extends Error {
     public code:
       | 'no_token'
       | 'unauthorized'
+      | 'not_assigned'
       | 'unavailable'
       | 'busy'
       | 'too_large'
@@ -31,6 +32,7 @@ export class ChatError extends Error {
 
 const STATUS_CODES: Record<number, ChatError['code']> = {
   401: 'unauthorized',
+  403: 'not_assigned',
   404: 'unavailable',
   503: 'unavailable',
   409: 'busy',

@@ -124,8 +124,15 @@ git merge upstream/master
 | 业务系统内嵌适配器的登记 | `pkg/platform/proactive.py`、`docs/docs.json`、`docs/*/usage/platforms/readme.mdx`、`docs/sitemap-alternates.xml`、适配器索引 |
 | MCP 传调用者身份 | `pkg/provider/tools/loaders/mcp.py`、`pkg/plugin/handler.py`、WebUI `MCPForm.tsx`、`web/src/app/infra/entities/api/index.ts`、`docs/*/usage/mcp/readme.mdx` |
 | 内嵌对话页的入口 | `web/src/router.tsx`、`web/src/main.tsx`、`web/src/i18n/locales/` 的 8 个文件 |
+| 员工登记和分配 | `pkg/api/http/service/bot.py`、`pkg/api/http/controller/groups/platform/bots.py`、`pkg/api/application/service_operations.py` 和 `operation_docs.py`、`pkg/persistence/tenant_uow.py` 和 `mgr.py`、WebUI `BotDetailContent.tsx`、`BackendClient.ts`、`web/src/app/infra/entities/api/index.ts`、`web/src/i18n/locales/` 的 8 个文件 |
 | 依赖升级 | `web/package.json`、`web/pnpm-lock.yaml` |
 
-我们新增的部分上游没有，不会冲突：`pkg/platform/adapters/bizsystem/`、`docs/*/usage/platforms/bizsystem.mdx`、`web/src/app/embed/`、`web/tests/unit/`、`examples/bizsystem/`、`dev-docs/digital-employee/`。
+我们新增的部分上游没有，不会冲突：`pkg/platform/adapters/bizsystem/`、`pkg/entity/persistence/bizsystem.py`、`docs/*/usage/platforms/bizsystem.mdx`、`web/src/app/embed/`、`web/src/app/home/bots/components/bot-employees/`、`web/tests/unit/`、`examples/bizsystem/`、`dev-docs/digital-employee/`。
+
+数据库迁移和上游共用一条 Alembic 链：我们的 `0067_bizsystem_employees` 接在上游的 `0066_workflow_last_wait` 后面。上游以后新增的迁移也会接在 0066 后面，合并后就有两个 head，Core 启动时升级到 `head` 会失败。合并上游后在容器里跑下面的测试，报两个 head 时照 `0007_merge_agent_mcp_heads.py` 的写法加一个只合并、不改表的迁移：
+
+```bash
+uv run pytest tests/integration/persistence/test_migrations.py -q -k one_head
+```
 
 上游的 `plugins/`、`sdk/`、`skills/`、`docs/`、`packaging/`、`pkg/platform/sources/`、`.github/workflows/` 等目录保留不删：删了每次合并上游都会冲突，测试和 CI 也引用它们。GitHub 上这个 fork 禁用了 Actions，上游的 workflow 不会运行。
