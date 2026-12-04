@@ -192,5 +192,9 @@
   "Resumed {count} reminder(s)": "เปิดการเตือนอีกครั้ง {count} รายการ",
   "You can only manage reminders you set yourself": "คุณจัดการได้เฉพาะการเตือนที่คุณตั้งไว้เอง",
   "No such reminder in this chat": "ไม่พบการเตือนนี้ในแชตนี้",
-  "Usage: {command} [list | cancel <id|all> | off | on]": "วิธีใช้: {command} [list | cancel <id|all> | off | on]"
+  "Usage: {command} [list | cancel <id|all> | off | on]": "วิธีใช้: {command} [list | cancel <id|all> | off | on]",
+  "This assistant has used its monthly limit of {limit} tokens. It works again next month.": "ผู้ช่วยนี้ใช้โทเค็นครบโควตารายเดือน {limit} โทเค็นแล้ว จะใช้งานได้อีกครั้งในเดือนหน้า",
+  "Personal assistants are turned off. Ask your administrator.": "ผู้ช่วยส่วนตัวถูกปิดอยู่ โปรดติดต่อผู้ดูแลระบบ",
+  "This assistant is paused: its owner is no longer assigned to its business system bot. Ask your administrator.": "ผู้ช่วยนี้ถูกหยุดชั่วคราว เนื่องจากเจ้าของไม่ได้รับมอบหมายให้ใช้บอทของระบบธุรกิจอีกต่อไป โปรดติดต่อผู้ดูแลระบบ",
+  "{name} (personal assistant)": "{name} (ผู้ช่วยส่วนตัว)"
 }

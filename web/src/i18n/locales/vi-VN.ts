@@ -2591,6 +2591,11 @@ const viVN = {
       noMatch: 'Không có nhân viên phù hợp.',
       loadError: 'Không tải được danh sách nhân viên',
       assignError: 'Không cập nhật được việc giao',
+      assistant: 'Trợ lý cá nhân',
+      noAssistant: 'Chưa thiết lập',
+      assistantEnabled: 'Đang bật',
+      assistantDisabled: 'Đã tắt',
+      monthTokens: 'Tháng này: {{tokens}} token',
     },
   },
   agents: {
@@ -7049,6 +7054,111 @@ const viVN = {
     refresh: 'Làm mới',
     busy: 'Tin nhắn trước vẫn đang được trả lời. Hãy bắt đầu cuộc trò chuyện mới sau khi hoàn tất.',
     tooLong: 'Tin nhắn quá dài. Hãy rút gọn rồi gửi lại.',
+  },
+  embedAssistant: {
+    title: 'Trợ lý của tôi',
+    connecting: 'Đang tải…',
+    notEmbedded: 'Hãy mở trang này từ bên trong hệ thống nghiệp vụ của bạn.',
+    noToken:
+      'Hệ thống nghiệp vụ chưa cung cấp thông tin đăng nhập của bạn. Hãy thử lại.',
+    signedOut:
+      'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại vào hệ thống nghiệp vụ.',
+    notAssigned:
+      'Bạn không có quyền dùng trang này. Hãy liên hệ quản trị viên để được cấp quyền.',
+    unavailable: 'Trang này hiện không khả dụng.',
+    disabled:
+      'Tính năng trợ lý cá nhân đang tắt. Hãy nhờ quản trị viên bật lên.',
+    loadFailed: 'Không tải được trang. Hãy kiểm tra mạng rồi thử lại.',
+    network: 'Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.',
+    requestFailed: 'Thao tác chưa thành công. Hãy thử lại.',
+    retry: 'Thử lại',
+    saveFirst: 'Hãy lưu cài đặt trợ lý ở phía trên trước.',
+    usage: {
+      title: 'Lượng token đã dùng',
+      month: 'Tháng này ({{month}})',
+      ofLimit: 'Đã dùng {{used}} / {{limit}} token',
+      noLimit: 'Đã dùng {{used}} token, không giới hạn',
+      exhausted:
+        'Trợ lý đã dùng hết token của tháng này. Trợ lý sẽ hoạt động lại vào tháng sau.',
+    },
+    settings: {
+      title: 'Cài đặt trợ lý',
+      description:
+        'Chọn mô hình cho trợ lý, hướng dẫn cách trợ lý làm việc và chọn các kỹ năng trợ lý được dùng.',
+      model: 'Mô hình',
+      modelPlaceholder: 'Chọn mô hình',
+      noModels:
+        'Công ty chưa có mô hình nào dùng được. Hãy liên hệ quản trị viên.',
+      prompt: 'Hướng dẫn',
+      promptPlaceholder:
+        'Ví dụ: Giúp tôi theo dõi các lệnh sản xuất của tôi. Trả lời ngắn gọn.',
+      skills: 'Kỹ năng',
+      noSkills: 'Công ty chưa có kỹ năng nào dùng được.',
+      create: 'Tạo trợ lý',
+      save: 'Lưu',
+      created: 'Trợ lý của bạn đã sẵn sàng.',
+      saved: 'Đã lưu.',
+      badRequest:
+        'Một số cài đặt không được chấp nhận. Hãy chọn lại mô hình và kỹ năng rồi lưu.',
+    },
+    wechat: {
+      title: 'WeChat',
+      description:
+        'Liên kết WeChat cá nhân để trò chuyện với trợ lý ngay trên WeChat.',
+      status: {
+        unbound: 'Chưa liên kết',
+        running: 'Đã kết nối',
+        error: 'Kết nối thất bại',
+        stopped: 'Đã dừng',
+      },
+      bind: 'Liên kết WeChat',
+      rebind: 'Liên kết lại',
+      unbind: 'Hủy liên kết',
+      preparing: 'Đang chuẩn bị mã QR…',
+      scan: 'Quét mã QR này bằng WeChat rồi xác nhận trên điện thoại.',
+      qrAlt: 'Mã QR đăng nhập WeChat',
+      bound: 'Đã liên kết WeChat.',
+      unbindDone: 'Đã hủy liên kết WeChat.',
+      expired: 'Mã QR đã hết hạn trước khi được quét. Hãy thử lại.',
+      failed: 'Đăng nhập WeChat không thành công. Hãy thử lại.',
+      busy: 'Có quá nhiều lượt đăng nhập WeChat đang diễn ra. Hãy thử lại sau vài phút.',
+      unbindTitle: 'Hủy liên kết WeChat?',
+      unbindDescription:
+        'Trợ lý sẽ ngừng trả lời trên WeChat cho đến khi bạn liên kết lại một tài khoản.',
+    },
+    mcp: {
+      title: 'Máy chủ MCP',
+      description:
+        'Kết nối máy chủ MCP từ xa của riêng bạn để trợ lý có thêm công cụ.',
+      refresh: 'Làm mới',
+      none: 'Chưa có máy chủ MCP nào.',
+      status: {
+        connecting: 'Đang kết nối',
+        connected: 'Đã kết nối',
+        error: 'Lỗi',
+      },
+      tools: 'Công cụ: {{n}}',
+      remove: 'Xóa {{name}}',
+      add: 'Thêm máy chủ MCP',
+      label: 'Tên',
+      labelPlaceholder: 'Ví dụ: Ghi chú của tôi',
+      url: 'URL',
+      headers: 'Header của yêu cầu (không bắt buộc)',
+      headersHint:
+        'Mỗi dòng một header, dạng Tên: giá trị. Các header được giữ bí mật và không hiển thị lại.',
+      submit: 'Thêm',
+      added: 'Đã thêm máy chủ MCP. Có thể mất một lúc để kết nối.',
+      removed: 'Đã xóa máy chủ MCP.',
+      badHeaders: 'Hãy viết mỗi header trên một dòng riêng, dạng Tên: giá trị.',
+      badRequest:
+        'Máy chủ này không được chấp nhận. Hãy kiểm tra tên, URL (địa chỉ HTTP hoặc HTTPS công khai) và các header.',
+      tooMany: 'Bạn chỉ có thể kết nối tối đa 10 máy chủ MCP.',
+      gone: 'Máy chủ MCP này đã bị xóa trước đó.',
+      removeTitle: 'Xóa {{name}}?',
+      removeDescription:
+        'Trợ lý sẽ không thể dùng các công cụ của máy chủ này nữa.',
+      removeConfirm: 'Xóa',
+    },
   },
 };
 export default viVN;

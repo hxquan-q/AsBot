@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import contextvars
+import dataclasses
 import json
 import time
 import traceback
@@ -19,6 +20,7 @@ from langbot_plugin.api.entities.builtin.platform import message as platform_mes
 from langbot_plugin.api.entities.builtin.platform.errors import NotSupportedError
 
 from langbot.pkg.agent.runner.transcript_store import TranscriptStore
+from langbot.pkg.api.http.service.bizsystem_assistant import AssistantError, admits_everyone
 from langbot.pkg.platform.adapters.bizsystem.auth import TokenError, TokenVerifier
 from langbot.pkg.platform.adapters.bizsystem.event_converter import BizSystemEventConverter
 from langbot.pkg.platform.adapters.bizsystem.message_converter import BizSystemMessageConverter, transcript_text
@@ -53,6 +55,18 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
     * ``GET  messages``        the user's current conversation, oldest first
     * ``POST reset``           start a new conversation
     * ``GET  available-bots``  the Business System bots of this Workspace the user may open
+
+    When ``personal_assistant`` is on, the user also configures their own assistant here
+    (see ``BizSystemAssistantService``):
+
+    * ``GET  assistant``               the user's assistant, the company models and skills, usage
+    * ``POST assistant``               create the assistant or change its model, prompt and skills
+    * ``POST assistant/wechat/login``  start binding a WeChat account; returns the QR code
+    * ``GET  assistant/wechat/login``  the state of that login
+    * ``POST assistant/wechat/cancel`` stop it
+    * ``POST assistant/wechat/unbind`` forget the WeChat account and stop the assistant
+    * ``POST assistant/mcp``           connect a remote MCP server
+    * ``POST assistant/mcp/delete``    remove one
 
     Every verified user is registered as an employee of the Workspace. When
     ``employee_access`` is ``assigned``, the bot answers only the employees an
@@ -118,6 +132,14 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
             ('GET', 'messages'): self._get_messages,
             ('POST', 'reset'): self._post_reset,
             ('GET', 'available-bots'): self._get_available_bots,
+            ('GET', 'assistant'): self._get_assistant,
+            ('POST', 'assistant'): self._post_assistant,
+            ('POST', 'assistant/wechat/login'): self._post_wechat_login,
+            ('GET', 'assistant/wechat/login'): self._get_wechat_login,
+            ('POST', 'assistant/wechat/cancel'): self._post_wechat_cancel,
+            ('POST', 'assistant/wechat/unbind'): self._post_wechat_unbind,
+            ('POST', 'assistant/mcp'): self._post_assistant_mcp,
+            ('POST', 'assistant/mcp/delete'): self._post_assistant_mcp_delete,
         }.get(route)
         if handler is None:
             return _error(404, 'not_found', f'unknown route: {request.method} {path}')
@@ -138,8 +160,7 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
 
     async def _admits(self, bot_uuid: str, config: dict, user_id: str) -> bool:
         """Whether the bot with this adapter config answers the user."""
-        # Only the default ``all`` admits everyone; any other value admits assigned employees only.
-        if str(config.get('employee_access') or 'all') == 'all':
+        if admits_everyone(config):
             return True
         return await self.runtime.ap.bot_service.is_bizsystem_employee_assigned(
             self.runtime.execution_context, bot_uuid, user_id
@@ -161,6 +182,62 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
                 bots.append({'uuid': bot['uuid'], 'name': bot['name'], 'description': bot['description']})
         return _ok({'bots': bots})
 
+    # -- personal assistant ---------------------------------------------------
+
+    async def _assistant_call(self, operation: str, caller: Caller, *args):
+        """Run a ``BizSystemAssistantService`` operation for the caller under this host bot."""
+        # The assistant's own bot and Pipeline are resolved under this context, which a
+        # context bound to this host bot would refuse.
+        context = dataclasses.replace(self.runtime.execution_context, bot_uuid=None)
+        service = self.runtime.ap.bizsystem_assistant_service
+        try:
+            data = await getattr(service, operation)(
+                context, self.runtime.bot_entity.uuid, self.config, caller.user_id, *args
+            )
+        except AssistantError as exc:
+            return _error(exc.status, exc.code, exc.message)
+        return _ok(data if data is not None else {})
+
+    async def _get_assistant(self, request, caller: Caller):
+        return await self._assistant_call('overview', caller)
+
+    async def _post_assistant(self, request, caller: Caller):
+        data, failure = await _read_json(request)
+        if failure is not None:
+            return failure
+        if not isinstance(data, dict):
+            return _error(400, 'bad_request', 'body must be a JSON object')
+        return await self._assistant_call('save', caller, caller.user_name, data)
+
+    async def _post_wechat_login(self, request, caller: Caller):
+        return await self._assistant_call('start_wechat_login', caller)
+
+    async def _get_wechat_login(self, request, caller: Caller):
+        return await self._assistant_call('wechat_login_status', caller)
+
+    async def _post_wechat_cancel(self, request, caller: Caller):
+        return await self._assistant_call('cancel_wechat_login', caller)
+
+    async def _post_wechat_unbind(self, request, caller: Caller):
+        return await self._assistant_call('unbind_wechat', caller)
+
+    async def _post_assistant_mcp(self, request, caller: Caller):
+        data, failure = await _read_json(request)
+        if failure is not None:
+            return failure
+        if not isinstance(data, dict):
+            return _error(400, 'bad_request', 'body must be a JSON object')
+        return await self._assistant_call('add_mcp_server', caller, data)
+
+    async def _post_assistant_mcp_delete(self, request, caller: Caller):
+        data, failure = await _read_json(request)
+        if failure is not None:
+            return failure
+        server_id = data.get('id') if isinstance(data, dict) else None
+        if not isinstance(server_id, int) or isinstance(server_id, bool):
+            return _error(400, 'bad_request', 'id must be an integer')
+        return await self._assistant_call('delete_mcp_server', caller, server_id)
+
     async def _get_session(self, request, caller: Caller):
         return _ok(
             {
@@ -170,13 +247,9 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         )
 
     async def _post_message(self, request, caller: Caller):
-        body = await request.get_data()
-        if len(body) > MAX_BODY_BYTES:
-            return _error(413, 'too_large', f'request body exceeds {MAX_BODY_BYTES} bytes')
-        try:
-            data = json.loads(body)
-        except ValueError:
-            return _error(400, 'bad_request', 'body is not valid JSON')
+        data, failure = await _read_json(request)
+        if failure is not None:
+            return failure
         text = data.get('text') if isinstance(data, dict) else None
         if not isinstance(text, str) or not text.strip():
             return _error(400, 'bad_request', 'text is required')
@@ -399,6 +472,17 @@ def _ok(data: dict):
 
 def _error(status: int, code: str, message: str):
     return quart.jsonify({'code': code, 'msg': message, 'data': None}), status
+
+
+async def _read_json(request) -> tuple[typing.Any, typing.Any]:
+    """The request's JSON body and None, or None and the error response."""
+    body = await request.get_data()
+    if len(body) > MAX_BODY_BYTES:
+        return None, _error(413, 'too_large', f'request body exceeds {MAX_BODY_BYTES} bytes')
+    try:
+        return json.loads(body), None
+    except ValueError:
+        return None, _error(400, 'bad_request', 'body is not valid JSON')
 
 
 def _sse(event: str, data: dict) -> str:

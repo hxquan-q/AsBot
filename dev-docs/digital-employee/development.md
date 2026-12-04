@@ -4,7 +4,7 @@
 
 ## 这个仓库是什么
 
-AsBot 是 [LangBot](https://github.com/langbot-app/LangBot) 的 fork，在它上面做数字员工中台和管理平台：每家客户随 MES 私有化部署一套，平台以内嵌页接入 MES，通过 MCP 读写业务系统。一期只做一条闭环，范围和对接约定见[一期 MES 接入规格](phase-1-mes-integration.md)。
+AsBot 是 [LangBot](https://github.com/langbot-app/LangBot) 的 fork，在它上面做数字员工中台和管理平台：每家客户随 MES 私有化部署一套，平台以内嵌页接入 MES，通过 MCP 读写业务系统。一期只做一条闭环，范围和对接约定见[一期 MES 接入规格](phase-1-mes-integration.md)；员工自己配置的个人助手见[个人助手设计](personal-assistant.md)。
 
 仓库在 GitHub 上是公开的。凭据、服务器地址、CI 和运维脚本都不进仓库：它们在开发容器的 `~/devbox/` 下，本机另有一份备份和交接资料（`E:\dev\AsBot-handoff`，见其中的 README）。
 
@@ -125,11 +125,12 @@ git merge upstream/master
 | MCP 传调用者身份 | `pkg/provider/tools/loaders/mcp.py`、`pkg/plugin/handler.py`、WebUI `MCPForm.tsx`、`web/src/app/infra/entities/api/index.ts`、`docs/*/usage/mcp/readme.mdx` |
 | 内嵌对话页的入口 | `web/src/router.tsx`、`web/src/main.tsx`、`web/src/i18n/locales/` 的 8 个文件 |
 | 员工登记和分配 | `pkg/api/http/service/bot.py`、`pkg/api/http/controller/groups/platform/bots.py`、`pkg/api/application/service_operations.py` 和 `operation_docs.py`、`pkg/persistence/tenant_uow.py` 和 `mgr.py`、WebUI `BotDetailContent.tsx`、`BackendClient.ts`、`web/src/app/infra/entities/api/index.ts`、`web/src/i18n/locales/` 的 8 个文件 |
+| 员工个人助手 | `pkg/provider/tools/loaders/mcp.py`、`pkg/api/http/service/monitoring.py` 和 `bot.py`、`pkg/api/application/operation_docs.py`（以及据它生成的 `sdk/src/langbot_plugin/api/proxies/workspace_domains.py`，冲突时重新生成）、`pkg/core/app.py`、`pkg/core/stages/build_app.py`、`pkg/persistence/tenant_uow.py` 和 `mgr.py`、`pkg/i18n/locales/` 的 8 个文件、WebUI `router.tsx`、`web/src/app/infra/entities/api/index.ts`、`web/src/i18n/locales/` 的 8 个文件 |
 | 依赖升级 | `web/package.json`、`web/pnpm-lock.yaml` |
 
-我们新增的部分上游没有，不会冲突：`pkg/platform/adapters/bizsystem/`、`pkg/entity/persistence/bizsystem.py`、`docs/*/usage/platforms/bizsystem.mdx`、`web/src/app/embed/`、`web/src/app/home/bots/components/bot-employees/`、`web/tests/unit/`、`examples/bizsystem/`、`dev-docs/digital-employee/`。
+我们新增的部分上游没有，不会冲突：`pkg/platform/adapters/bizsystem/`、`pkg/entity/persistence/bizsystem.py`、`pkg/api/http/service/bizsystem_assistant.py`、`pkg/pipeline/ratelimit/assistant_quota.py`、`docs/*/usage/platforms/bizsystem.mdx`、`web/src/app/embed/`、`web/src/app/home/bots/components/bot-employees/`、`web/tests/unit/`、`examples/bizsystem/`、`dev-docs/digital-employee/`。
 
-数据库迁移和上游共用一条 Alembic 链：我们的 `0067_bizsystem_employees` 接在上游的 `0066_workflow_last_wait` 后面。上游以后新增的迁移也会接在 0066 后面，合并后就有两个 head，Core 启动时升级到 `head` 会失败。合并上游后在容器里跑下面的测试，报两个 head 时照 `0007_merge_agent_mcp_heads.py` 的写法加一个只合并、不改表的迁移：
+数据库迁移和上游共用一条 Alembic 链：我们的 `0067_bizsystem_employees` 接在上游的 `0066_workflow_last_wait` 后面，`0068_bizsystem_assistants` 再接在 0067 后面。上游以后新增的迁移也会接在 0066 后面，合并后就有两个 head，Core 启动时升级到 `head` 会失败。合并上游后在容器里跑下面的测试，报两个 head 时照 `0007_merge_agent_mcp_heads.py` 的写法加一个只合并、不改表的迁移：
 
 ```bash
 uv run pytest tests/integration/persistence/test_migrations.py -q -k one_head

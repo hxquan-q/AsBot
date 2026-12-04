@@ -3641,7 +3641,7 @@ class BotDomain:
         )
 
     async def delete(self, *, bot_uuid: str) -> OperationResult[None]:
-        "bot.delete: Permanently remove a chat bot from the workspace. Prerequisites: Call bot.list to obtain bot_uuid. Side effect: Irreversible removal of bot and its adapter credentials.\nParameters (Python -> wire): bot_uuid -> bot_uuid."
+        "bot.delete: Permanently remove a chat bot from the workspace. Prerequisites: Call bot.list to obtain bot_uuid. Side effect: Irreversible removal of bot and its adapter credentials. Deleting a Business System bot also deletes its employees' personal assistants; deleting a personal assistant's bot also deletes its Pipeline and MCP servers.\nParameters (Python -> wire): bot_uuid -> bot_uuid."
         arguments: BotDeleteArguments = {"bot_uuid": bot_uuid}
         return cast(
             OperationResult[None], await self._workspace.call("bot.delete", **arguments)

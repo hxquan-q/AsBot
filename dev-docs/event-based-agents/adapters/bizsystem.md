@@ -32,6 +32,8 @@ It is a new adapter with no legacy source. The two existing web entries do not c
 | `user_id_claim` | No | Claim holding the user ID. Default `sub`. |
 | `user_name_claim` | No | Claim holding the display name. Default `name`; falls back to the user ID. |
 | `employee_access` | No | `all` (default) answers every verified user; `assigned` answers only employees assigned to the bot. Any value other than `all` admits assigned employees only. |
+| `personal_assistant` | No | Boolean, default `false`. Enables the `assistant*` routes below. Only `true` enables them. |
+| `assistant_monthly_tokens` | No | Integer, default `1000000`; `0` means no limit. Shown only when `personal_assistant` is on. |
 
 Tokens must be RS256 and carry `exp`. Clock difference of up to 30 seconds is tolerated. Any other algorithm is refused, including HS256 signed with the public key text.
 
@@ -81,6 +83,12 @@ Every request whose token verifies registers the caller in `bizsystem_employees`
 - The WebUI shows an Employees tab on `bizsystem` bots (`web/src/app/home/bots/components/bot-employees/`). The embedded chat page maps 403 to `embedChat.notAssigned`.
 
 The `person_<id>` access-control lists still apply on top of this; assignment decides whether the bot answers the user at all.
+
+## Personal assistants
+
+With `personal_assistant` on, a caller who passes the assignment check can configure their own assistant through `GET/POST assistant`, `assistant/wechat/{login,cancel,unbind}` and `assistant/mcp[/delete]`. The adapter only parses the request and maps `AssistantError` to its status and code; `BizSystemAssistantService` (`pkg/api/http/service/bizsystem_assistant.py`) does the work. It is called with the bot's execution context with `bot_uuid` cleared, because the assistant's bot and Pipeline are other resources of the same Workspace. Design, ownership tables and limits: [`dev-docs/digital-employee/personal-assistant.md`](../../digital-employee/personal-assistant.md). The WebUI page is `web/src/app/embed/assistant/` (route `/embed/assistant/<bot_uuid>`), using the same token handshake as the embedded chat page. The admin Employees list (`bot.employees.list`) carries each employee's `assistant` summary.
+
+The assignment check in `_admits` and the `RequireAssistantQuota` stage share `admits_everyone`: when the owner of an assistant is no longer assigned to a bot that admits assigned employees only, the assistant stops answering in WeChat as well. `BotService.delete_bot` hands the deletion to `BizSystemAssistantService.delete_bot`, so deleting a Business System bot deletes its assistants' bots, Pipelines and MCP servers, and deleting an assistant's bot deletes its Pipeline and MCP servers.
 
 ## Embedded chat page
 
@@ -141,7 +149,7 @@ The monitoring message projection (`MonitoringService.get_messages`) is not used
 
 ## Verification
 
-Unit tests: `tests/unit_tests/platform/test_bizsystem_adapter.py`. They cover token checks, request validation, the stream protocol, queued Pipeline turns, take-over, timeouts, a client leaving, `kill`, history and reset against the real `TranscriptStore` and `MonitoringService` on SQLite, and employee registration, assignment enforcement and `available-bots` against the real `BotService` on SQLite.
+Unit tests: `tests/unit_tests/platform/test_bizsystem_adapter.py`. They cover token checks, request validation, the stream protocol, queued Pipeline turns, take-over, timeouts, a client leaving, `kill`, history and reset against the real `TranscriptStore` and `MonitoringService` on SQLite, and employee registration, assignment enforcement and `available-bots` against the real `BotService` on SQLite. The personal assistant routes, the `BizSystemAssistantService` (setup, rollback, ownership, MCP isolation, per-connect URL checks for personal MCP servers, concurrent additions, monthly usage, owner reassignment, host and assistant bot deletion) and the `RequireAssistantQuota` stage are covered in the same file on SQLite.
 
 Migration `0067_bizsystem_employees` on PostgreSQL 16, 2026-12-04: tables match the ORM, RLS is enabled and forced with the Workspace policy, a non-owner role sees and writes only its Workspace's rows, the composite foreign keys reject a bot or employee of another Workspace and cascade on bot deletion, and downgrade/upgrade is repeatable.
 

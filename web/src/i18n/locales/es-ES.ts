@@ -2639,6 +2639,11 @@ const esES = {
       noMatch: 'Ningún empleado coincide con la búsqueda.',
       loadError: 'No se pudieron cargar los empleados',
       assignError: 'No se pudo actualizar la asignación',
+      assistant: 'Asistente personal',
+      noAssistant: 'Sin configurar',
+      assistantEnabled: 'Activado',
+      assistantDisabled: 'Desactivado',
+      monthTokens: '{{tokens}} tokens este mes',
     },
   },
   agents: {
@@ -7189,6 +7194,114 @@ const esES = {
     refresh: 'Actualizar',
     busy: 'El último mensaje aún se está respondiendo. Inicia un nuevo chat cuando termine.',
     tooLong: 'El mensaje es demasiado largo. Acórtalo y vuelve a enviarlo.',
+  },
+  embedAssistant: {
+    title: 'Mi asistente',
+    connecting: 'Cargando…',
+    notEmbedded: 'Abre esta página desde tu sistema de gestión.',
+    noToken:
+      'Tu sistema de gestión no proporcionó tu inicio de sesión. Inténtalo de nuevo.',
+    signedOut:
+      'Tu sesión ha caducado. Vuelve a iniciar sesión en tu sistema de gestión.',
+    notAssigned:
+      'No tienes acceso a esta página. Pide acceso a tu administrador.',
+    unavailable: 'Esta página no está disponible en este momento.',
+    disabled:
+      'Los asistentes personales están desactivados. Pide a tu administrador que los active.',
+    loadFailed:
+      'No se pudo cargar la página. Revisa tu conexión e inténtalo de nuevo.',
+    network:
+      'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.',
+    requestFailed: 'No se pudo completar. Inténtalo de nuevo.',
+    retry: 'Reintentar',
+    saveFirst: 'Primero guarda la configuración del asistente de arriba.',
+    usage: {
+      title: 'Uso de tokens',
+      month: 'Este mes ({{month}})',
+      ofLimit: '{{used}} de {{limit}} tokens usados',
+      noLimit: '{{used}} tokens usados, sin límite',
+      exhausted:
+        'Tu asistente ha agotado los tokens de este mes. Volverá a funcionar el mes que viene.',
+    },
+    settings: {
+      title: 'Configuración del asistente',
+      description:
+        'Elige el modelo que usa tu asistente, indícale cómo comportarse y selecciona las habilidades que puede usar.',
+      model: 'Modelo',
+      modelPlaceholder: 'Elige un modelo',
+      noModels:
+        'Todavía no hay ningún modelo de la empresa disponible. Consulta a tu administrador.',
+      prompt: 'Instrucciones',
+      promptPlaceholder:
+        'Por ejemplo: Ayúdame a dar seguimiento a mis órdenes de producción. Responde de forma breve.',
+      skills: 'Habilidades',
+      noSkills: 'Todavía no hay ninguna habilidad de la empresa disponible.',
+      create: 'Crear asistente',
+      save: 'Guardar',
+      created: 'Tu asistente está listo.',
+      saved: 'Guardado.',
+      badRequest:
+        'Algunos ajustes no se aceptaron. Vuelve a elegir el modelo y las habilidades y guarda.',
+    },
+    wechat: {
+      title: 'WeChat',
+      description:
+        'Vincula tu WeChat personal para chatear allí con tu asistente.',
+      status: {
+        unbound: 'Sin vincular',
+        running: 'Conectado',
+        error: 'Error de conexión',
+        stopped: 'Detenido',
+      },
+      bind: 'Vincular WeChat',
+      rebind: 'Volver a vincular',
+      unbind: 'Desvincular',
+      preparing: 'Preparando el código QR…',
+      scan: 'Escanea este código QR con WeChat y confirma en tu teléfono.',
+      qrAlt: 'Código QR de inicio de sesión de WeChat',
+      bound: 'WeChat está vinculado.',
+      unbindDone: 'WeChat se ha desvinculado.',
+      expired: 'El código QR caducó antes de escanearse. Inténtalo de nuevo.',
+      failed: 'No se pudo iniciar sesión en WeChat. Inténtalo de nuevo.',
+      busy: 'Hay demasiados inicios de sesión de WeChat en curso. Inténtalo de nuevo en unos minutos.',
+      unbindTitle: '¿Desvincular WeChat?',
+      unbindDescription:
+        'Tu asistente dejará de responder en WeChat hasta que vuelvas a vincular una cuenta.',
+    },
+    mcp: {
+      title: 'Servidores MCP',
+      description:
+        'Conecta tus propios servidores MCP remotos para darle más herramientas a tu asistente.',
+      refresh: 'Actualizar',
+      none: 'Todavía no hay ningún servidor MCP.',
+      status: {
+        connecting: 'Conectando',
+        connected: 'Conectado',
+        error: 'Error',
+      },
+      tools: 'Herramientas: {{n}}',
+      remove: 'Quitar {{name}}',
+      add: 'Añadir un servidor MCP',
+      label: 'Nombre',
+      labelPlaceholder: 'Por ejemplo: Mis notas',
+      url: 'URL',
+      headers: 'Cabeceras de la solicitud (opcional)',
+      headersHint:
+        'Una por línea, como Nombre: valor. Se guardan en secreto y no se vuelven a mostrar.',
+      submit: 'Añadir',
+      added: 'Servidor MCP añadido. Puede tardar un momento en conectarse.',
+      removed: 'Servidor MCP quitado.',
+      badHeaders:
+        'Escribe cada cabecera en su propia línea como Nombre: valor.',
+      badRequest:
+        'No se aceptó este servidor. Revisa el nombre, la URL (una dirección HTTP o HTTPS pública) y las cabeceras.',
+      tooMany: 'Puedes conectar como máximo 10 servidores MCP.',
+      gone: 'Este servidor MCP ya se había quitado.',
+      removeTitle: '¿Quitar {{name}}?',
+      removeDescription:
+        'Tu asistente ya no podrá usar las herramientas de este servidor.',
+      removeConfirm: 'Quitar',
+    },
   },
 };
 export default esES;

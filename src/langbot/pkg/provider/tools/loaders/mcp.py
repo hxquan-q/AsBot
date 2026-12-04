@@ -42,6 +42,7 @@ from ....workspace.errors import WorkspaceError, WorkspaceInvariantError
 import langbot_plugin.api.entities.builtin.resource.tool as resource_tool
 import langbot_plugin.api.entities.builtin.provider.message as provider_message
 from ....entity.persistence import mcp as persistence_mcp
+from ....utils.outbound_url import assert_safe_outbound_url
 from .mcp_stdio import (
     BoxStdioSessionRuntime,
     MCPServerBoxConfig as MCPServerBoxConfig,  # noqa: F401 - public re-export
@@ -267,6 +268,13 @@ class MCPToolCallTimeoutError(TimeoutError):
 # Request ``_meta`` key under which a server receives the end user a tool call serves.
 MCP_CALLER_META_KEY = 'langbot.app/caller'
 
+# Name prefix of the MCP servers business system employees connect to their personal
+# assistants. Such a server serves only a Pipeline that binds it by UUID; it is never part
+# of "all MCP servers", so an employee's server cannot reach company Agents and Pipelines.
+# Its URL must stay public, so it is checked on every connect. Redirects need no check: the
+# MCP SDK follows only those that stay on the endpoint's origin, whatever the httpx client says.
+PERSONAL_MCP_SERVER_PREFIX = 'bizsystem-assistant-'
+
 # True while Core executes a tool call for a validated Agent run, on the Query of that run.
 # A plugin can also call a tool and name any Query of its Workspace; such a call does not act
 # for the user behind that Query and must not carry their identity.
@@ -476,6 +484,10 @@ class RuntimeMCPSession:
     async def _init_box_stdio_server(self):
         await self._box_stdio_runtime.initialize()
 
+    def _is_personal(self) -> bool:
+        """Whether a business system employee, not an administrator, added this server."""
+        return self.server_name.startswith(PERSONAL_MCP_SERVER_PREFIX)
+
     async def _init_sse_server(self):
         trust_env = self._remote_http_trust_env()
 
@@ -602,6 +614,9 @@ class RuntimeMCPSession:
         try:
             await self._assert_execution_active()
             self._reconnect_event.clear()
+            if self._is_personal():
+                # Checked again on each connect: the name may resolve elsewhere since it was added.
+                await asyncio.to_thread(assert_safe_outbound_url, str(self.server_config.get('url', '')))
             if self.server_config['mode'] == 'stdio':
                 await self._init_stdio_python_server()
             elif self.server_config['mode'] == 'remote':
@@ -2324,6 +2339,13 @@ class MCPLoader(loader.ToolLoader):
         v = getattr(query, 'variables', None) or {}
         return v.get('_pipeline_bound_mcp_servers', None)
 
+    @staticmethod
+    def _visible(session: RuntimeMCPSession, bound_mcp_servers: list[str] | None) -> bool:
+        """Whether a caller bound to these servers (None: all of them) may use the session."""
+        if bound_mcp_servers is not None:
+            return session.server_uuid in bound_mcp_servers
+        return not session.server_name.startswith(PERSONAL_MCP_SERVER_PREFIX)
+
     def _eligible_sessions_for_bound(
         self,
         context: TenantContext,
@@ -2337,7 +2359,7 @@ class MCPLoader(loader.ToolLoader):
                 continue
             if session.session is None:
                 continue
-            if bound_mcp_servers is not None and session.server_uuid not in bound_mcp_servers:
+            if not self._visible(session, bound_mcp_servers):
                 continue
             out.append(session)
         return out
@@ -2491,12 +2513,7 @@ class MCPLoader(loader.ToolLoader):
         all_functions: list[resource_tool.LLMTool] = []
 
         for session in self._sessions_for_context(context):
-            # If bound_mcp_servers is specified, only include tools from those servers
-            if bound_mcp_servers is not None:
-                if session.server_uuid in bound_mcp_servers:
-                    all_functions.extend(session.get_tools())
-            else:
-                # If no bound servers specified, include all tools
+            if self._visible(session, bound_mcp_servers):
                 all_functions.extend(session.get_tools())
 
         if include_resource_tools and self._eligible_resource_sessions_for_bound(context, bound_mcp_servers):
@@ -2515,7 +2532,7 @@ class MCPLoader(loader.ToolLoader):
         items: list[dict[str, typing.Any]] = []
 
         for session in self._sessions_for_context(context):
-            if bound_mcp_servers is not None and session.server_uuid not in bound_mcp_servers:
+            if not self._visible(session, bound_mcp_servers):
                 continue
             for tool in session.get_tools():
                 items.append(
@@ -2565,7 +2582,7 @@ class MCPLoader(loader.ToolLoader):
         sessions = (
             [self._session_by_source_id(context, source_id)]
             if source_id is not None
-            else self._sessions_for_context(context)
+            else [s for s in self._sessions_for_context(context) if self._visible(s, None)]
         )
         for session in sessions:
             if session is None:
@@ -2592,7 +2609,7 @@ class MCPLoader(loader.ToolLoader):
         sessions = (
             [self._session_by_source_id(context, source_id)]
             if source_id is not None
-            else self._sessions_for_context(context)
+            else [s for s in self._sessions_for_context(context) if self._visible(s, None)]
         )
         for session in sessions:
             if session is None:
@@ -2638,10 +2655,11 @@ class MCPLoader(loader.ToolLoader):
                 raise ToolExecutionDeniedError(name, 'MCP resource agent reads are disabled')
             return await self._invoke_mcp_read_resource(parameters, query)
 
+        bound_mcp_servers = self._get_bound_mcp_from_query(query)
         sessions = (
             [self._session_by_source_id(execution_context, source_id)]
             if source_id is not None
-            else self._sessions_for_context(execution_context)
+            else [s for s in self._sessions_for_context(execution_context) if self._visible(s, bound_mcp_servers)]
         )
         for session in sessions:
             if session is None:

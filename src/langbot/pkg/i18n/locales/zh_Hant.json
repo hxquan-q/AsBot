@@ -192,5 +192,9 @@
   "Resumed {count} reminder(s)": "已恢復 {count} 條提醒",
   "You can only manage reminders you set yourself": "你只能管理自己設定的提醒",
   "No such reminder in this chat": "本會話沒有這條提醒",
-  "Usage: {command} [list | cancel <id|all> | off | on]": "用法：{command} [list | cancel <編號|all> | off | on]"
+  "Usage: {command} [list | cancel <id|all> | off | on]": "用法：{command} [list | cancel <編號|all> | off | on]",
+  "This assistant has used its monthly limit of {limit} tokens. It works again next month.": "這個助手本月的 {limit} 權杖額度已用完，下個月恢復。",
+  "Personal assistants are turned off. Ask your administrator.": "個人助手已關閉，請聯絡管理員。",
+  "This assistant is paused: its owner is no longer assigned to its business system bot. Ask your administrator.": "該助手已暫停：所屬員工已不再分配到對應的業務系統機器人。請聯絡管理員。",
+  "{name} (personal assistant)": "{name}（個人助手）"
 }

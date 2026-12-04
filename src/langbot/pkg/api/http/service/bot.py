@@ -1477,6 +1477,16 @@ class BotService:
 
     async def delete_bot(self, context: TenantContext, bot_uuid: str) -> None:
         """Delete bot"""
+        # A business system bot takes its employees' personal assistants with it, and an
+        # assistant's bot its Pipeline and MCP servers. The service is absent from the bare
+        # Applications that upstream tests build.
+        assistants = getattr(self.ap, 'bizsystem_assistant_service', None)
+        if assistants is not None:
+            await assistants.delete_bot(context, bot_uuid, self._delete_bot)
+        else:
+            await self._delete_bot(context, bot_uuid)
+
+    async def _delete_bot(self, context: TenantContext, bot_uuid: str) -> None:
         result = await self.ap.persistence_mgr.execute_async(
             scope_statement(
                 sqlalchemy.delete(persistence_bot.Bot).where(persistence_bot.Bot.uuid == bot_uuid),
@@ -1998,6 +2008,7 @@ class BotService:
                 context,
             )
         )
+        assistants = await self.ap.bizsystem_assistant_service.summaries(context, bot_uuid)
         return [
             {
                 'user_id': row.user_id,
@@ -2005,6 +2016,7 @@ class BotService:
                 'first_seen_at': row.first_seen_at.isoformat(),
                 'last_seen_at': row.last_seen_at.isoformat(),
                 'assigned': bool(row.assigned),
+                'assistant': assistants.get(row.user_id),
             }
             for row in result.all()
         ]

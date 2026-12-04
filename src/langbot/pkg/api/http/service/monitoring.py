@@ -792,6 +792,10 @@ class MonitoringService(ExecutionDetailsMixin):
         await self.ap.persistence_mgr.execute_async(
             sqlalchemy.insert(persistence_monitoring.MonitoringLLMCall).values(call_data)
         )
+        # A business system employee's personal assistant counts its tokens against a monthly limit.
+        assistants = getattr(self.ap, 'bizsystem_assistant_service', None)
+        if assistants is not None and bot_id:
+            await assistants.record_usage(context, bot_id, call_data['total_tokens'])
         if status == 'error':
             self._observe_alert(
                 workspace_uuid,

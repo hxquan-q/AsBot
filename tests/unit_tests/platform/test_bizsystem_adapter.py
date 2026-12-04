@@ -13,7 +13,7 @@ import pathlib
 import time
 import uuid
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import jwt
 import pytest
@@ -28,22 +28,41 @@ from langbot.pkg.agent.runner.reply_stream import ReplyStreamRequest, ReplyStrea
 from langbot.pkg.agent.runner.transcript_store import TranscriptStore
 from langbot.pkg.api.application.contracts import ApplicationAPIException
 from langbot.pkg.api.context import ExecutionContext
+from langbot.pkg.api.http.service import bizsystem_assistant
+from langbot.pkg.api.http.service.bizsystem_assistant import AssistantError, BizSystemAssistantService, current_month
 from langbot.pkg.api.http.service.bot import BotService
 from langbot.pkg.api.http.service.monitoring import MonitoringService
+from langbot.pkg.api.secrets import redact_secrets
 from langbot.pkg.discover.engine import Component
 from langbot.pkg.entity.persistence.agent_run import AgentRun
 from langbot.pkg.entity.persistence.base import Base
+from langbot.pkg.entity.persistence.bizsystem import (
+    BizSystemAssistant,
+    BizSystemAssistantMCPServer,
+    BizSystemAssistantUsage,
+    BizSystemEmployee,
+    BizSystemEmployeeBot,
+)
 from langbot.pkg.entity.persistence.bot import Bot
+from langbot.pkg.entity.persistence.mcp import MCPServer
 from langbot.pkg.entity.persistence.monitoring import MonitoringSession
+from langbot.pkg.entity.persistence.pipeline import LegacyPipeline
 from langbot.pkg.entity.persistence.workspace import Workspace
+from langbot.pkg.i18n import language_scope
+from langbot.pkg.persistence.databases.sqlite import _enable_foreign_keys
 from langbot.pkg.persistence.mgr import PersistenceManager
+from langbot.pkg.pipeline import entities as pipeline_entities
+from langbot.pkg.pipeline.ratelimit.assistant_quota import AssistantQuota
 from langbot.pkg.platform.adapters.bizsystem import turns
 from langbot.pkg.platform.adapters.bizsystem.adapter import BizSystemAdapter
 from langbot.pkg.platform.adapters.bizsystem.message_converter import transcript_text
 from langbot.pkg.platform.botmgr import RuntimeBot
 from langbot.pkg.platform.processing_indicator import processing_indicator
+from langbot.pkg.provider.tools.loaders.mcp import PERSONAL_MCP_SERVER_PREFIX, MCPLoader, RuntimeMCPSession
+from langbot.pkg.utils.outbound_url import UnsafeOutboundUrlError
 from langbot.pkg.workspace.errors import WorkspaceNotFoundError
 from langbot_plugin.api.definition.abstract.platform.event_logger import AbstractEventLogger
+from langbot_plugin.api.entities.builtin.pipeline.query import Query
 from langbot_plugin.api.entities.builtin.platform import entities as platform_entities
 from langbot_plugin.api.entities.builtin.platform import events as platform_events
 from langbot_plugin.api.entities.builtin.platform import message as platform_message
@@ -917,9 +936,11 @@ async def employees(tmp_path):
                 bot_row('web-bot', '网页助手', adapter='websocket'),
             ],
         )
-    service = BotService(SimpleNamespace(persistence_mgr=CorePersistence(engine)))
+    ap = SimpleNamespace(persistence_mgr=CorePersistence(engine))
+    service = ap.bot_service = BotService(ap)
+    ap.bizsystem_assistant_service = BizSystemAssistantService(ap)
     adapter = build_adapter(employee_access='assigned')
-    adapter.runtime.ap = SimpleNamespace(bot_service=service)
+    adapter.runtime.ap = ap
     yield adapter, service
     await engine.dispose()
 
@@ -1032,3 +1053,618 @@ async def test_route_diagnosis_tells_a_queued_pipeline_from_an_agent(target_type
         assert await stream.event() == ('done', {})
 
     assert opened == [queued]
+
+
+# -- personal assistants -------------------------------------------------------
+
+LOCAL_AGENT = 'plugin:langbot-team/LocalAgent/default'
+HOST_CONFIG = {'jwt_public_key': PUBLIC_KEY, 'personal_assistant': True, 'assistant_monthly_tokens': 100}
+# Pipeline stages validate the generation; the services only read the Workspace.
+CONTEXT = ExecutionContext(instance_uuid='instance', workspace_uuid=WORKSPACE, placement_generation=1)
+
+
+def test_personal_mcp_servers_reach_only_the_pipelines_bound_to_them():
+    personal = SimpleNamespace(server_uuid='personal', server_name=f'{PERSONAL_MCP_SERVER_PREFIX}1-abcd1234')
+    company = SimpleNamespace(server_uuid='company', server_name='ERP')
+    # A Pipeline that uses every server never gets an employee's server.
+    assert MCPLoader._visible(company, None)
+    assert not MCPLoader._visible(personal, None)
+    # An assistant's Pipeline is bound to its own servers only.
+    assert MCPLoader._visible(personal, ['personal'])
+    assert not MCPLoader._visible(company, ['personal'])
+
+
+def test_personal_assistants_are_off_by_default_and_the_limit_is_not_a_secret():
+    manifest = yaml.safe_load((SOURCE_ROOT / MANIFEST).read_text(encoding='utf-8'))
+    fields = {field['name']: field for field in manifest['spec']['config']}
+    assert fields['personal_assistant']['default'] is False
+    assert fields['assistant_monthly_tokens']['default'] == 1_000_000
+    # The bot list masks secret-looking keys; administrators must still see the limit.
+    redacted = redact_secrets({'assistant_monthly_tokens': 100, 'token': 'wechat-token'})
+    assert redacted['assistant_monthly_tokens'] == 100
+    assert redacted['token'] != 'wechat-token'
+
+
+def assistant_operations() -> SimpleNamespace:
+    """A BizSystemAssistantService whose operations only record their calls."""
+    names = (
+        'overview',
+        'save',
+        'start_wechat_login',
+        'wechat_login_status',
+        'cancel_wechat_login',
+        'unbind_wechat',
+        'add_mcp_server',
+        'delete_mcp_server',
+    )
+    return SimpleNamespace(**{name: AsyncMock(return_value=None) for name in names})
+
+
+@pytest.mark.asyncio
+async def test_assistant_routes_act_for_the_token_user_under_the_host_bot():
+    adapter = build_adapter(personal_assistant=True)
+    service = adapter.runtime.ap.bizsystem_assistant_service = assistant_operations()
+    service.overview.return_value = {'enabled': True}
+    client = client_for(adapter)
+
+    response = await client.get(f'/bots/{BOT_UUID}/assistant', headers=bearer())
+    assert response.status_code == 200
+    assert (await response.get_json())['data'] == {'enabled': True}
+    context, host_bot_uuid, host_config, user_id = service.overview.await_args.args
+    # The assistant's bot and Pipeline are not the host bot, so the context is not bound to it.
+    assert (context.workspace_uuid, context.bot_uuid) == (WORKSPACE, None)
+    assert (host_bot_uuid, user_id, host_config['personal_assistant']) == (BOT_UUID, '1001', True)
+
+    settings = {'model_uuid': 'model-1', 'system_prompt': '只回答生产问题', 'skills': ['weekly-report']}
+    mcp = {'label': 'ERP', 'url': 'https://mcp.example.com/mcp'}
+    for method, path, operation, body, extra in (
+        ('POST', 'assistant', 'save', settings, ('张三', settings)),
+        ('POST', 'assistant/wechat/login', 'start_wechat_login', None, ()),
+        ('GET', 'assistant/wechat/login', 'wechat_login_status', None, ()),
+        ('POST', 'assistant/wechat/cancel', 'cancel_wechat_login', None, ()),
+        ('POST', 'assistant/wechat/unbind', 'unbind_wechat', None, ()),
+        ('POST', 'assistant/mcp', 'add_mcp_server', mcp, (mcp,)),
+        ('POST', 'assistant/mcp/delete', 'delete_mcp_server', {'id': 3}, (3,)),
+    ):
+        response = await client.open(f'/bots/{BOT_UUID}/{path}', method=method, headers=bearer(), json=body)
+        assert response.status_code == 200, path
+        assert (await response.get_json())['data'] == {}
+        assert getattr(service, operation).await_args.args[1:] == (BOT_UUID, adapter.config, '1001', *extra)
+
+
+@pytest.mark.asyncio
+async def test_assistant_routes_reject_bad_input_and_report_service_refusals():
+    adapter = build_adapter(personal_assistant=True)
+    service = adapter.runtime.ap.bizsystem_assistant_service = assistant_operations()
+    client = client_for(adapter)
+
+    for path, body in (
+        ('assistant', ['not', 'an', 'object']),
+        ('assistant/mcp/delete', {'id': '3'}),
+        ('assistant/mcp/delete', {'id': True}),
+    ):
+        response = await client.post(f'/bots/{BOT_UUID}/{path}', headers=bearer(), json=body)
+        assert response.status_code == 400, body
+    service.save.assert_not_awaited()
+    service.delete_mcp_server.assert_not_awaited()
+
+    service.add_mcp_server.side_effect = AssistantError(409, 'too_many', 'an assistant connects at most 10 MCP servers')
+    response = await client.post(f'/bots/{BOT_UUID}/assistant/mcp', headers=bearer(), json={'label': 'ERP'})
+    assert response.status_code == 409
+    assert (await response.get_json())['code'] == 'too_many'
+
+
+@pytest.fixture
+async def assistant_db(tmp_path):
+    """Core's persistence on SQLite with a host bot that enables personal assistants and one employee."""
+    engine = create_async_engine(f'sqlite+aiosqlite:///{tmp_path / "assistants.db"}')
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(
+            sa.insert(Workspace).values(
+                uuid=WORKSPACE, instance_uuid='instance', name='Workspace', slug='workspace', source='cloud_projection'
+            )
+        )
+        await conn.execute(sa.insert(Bot).values(**{**bot_row(BOT_UUID, '车间助手'), 'adapter_config': HOST_CONFIG}))
+        await conn.execute(
+            sa.insert(BizSystemEmployee).values(workspace_uuid=WORKSPACE, user_id='1001', user_name='张三')
+        )
+    ap = SimpleNamespace(persistence_mgr=CorePersistence(engine))
+    ap.bot_service = BotService(ap)
+    ap.bizsystem_assistant_service = BizSystemAssistantService(ap)
+    yield ap
+    await engine.dispose()
+
+
+async def add_assistant(ap) -> None:
+    """Employee 1001's assistant as a finished setup leaves it: its bot waits for a WeChat login."""
+    await ap.persistence_mgr.execute_async(
+        sa.insert(Bot).values(
+            **bot_row('assistant-bot', '张三 (personal assistant)', adapter='openclaw-weixin', enable=False)
+        )
+    )
+    await ap.persistence_mgr.execute_async(
+        sa.insert(BizSystemAssistant).values(
+            workspace_uuid=WORKSPACE,
+            host_bot_uuid=BOT_UUID,
+            user_id='1001',
+            bot_uuid='assistant-bot',
+            pipeline_uuid='assistant-pipeline',
+        )
+    )
+
+
+async def set_host_config(ap, **config) -> None:
+    await ap.persistence_mgr.execute_async(
+        sa.update(Bot).where(Bot.uuid == BOT_UUID).values(adapter_config={**HOST_CONFIG, **config})
+    )
+
+
+def company_library(ap) -> None:
+    ap.llm_model_service = SimpleNamespace(
+        get_llm_models=AsyncMock(return_value=[{'uuid': 'model-1', 'name': 'Company model', 'api_keys': ['secret']}])
+    )
+    ap.skill_service = SimpleNamespace(
+        list_skills=AsyncMock(return_value=[{'name': 'weekly-report', 'display_name': '周报', 'description': '写周报'}])
+    )
+
+
+@pytest.mark.asyncio
+async def test_an_assistant_stops_at_its_monthly_token_limit(assistant_db):
+    ap = assistant_db
+    service = ap.bizsystem_assistant_service
+    await add_assistant(ap)
+    # An administrator's copy of an assistant's Pipeline keeps the stage but belongs to no one.
+    assert await service.check_quota(CONTEXT, 'other-pipeline') is None
+    assert await service.check_quota(CONTEXT, 'assistant-pipeline') is None
+
+    await service.record_usage(CONTEXT, 'assistant-bot', 60)
+    # The host bot's own calls are the company's, not the assistant's.
+    await service.record_usage(CONTEXT, BOT_UUID, 500)
+    assert await service.check_quota(CONTEXT, 'assistant-pipeline') is None
+    await service.record_usage(CONTEXT, 'assistant-bot', 40)
+    exhausted = {'reason': 'exhausted', 'limit': 100, 'used': 100}
+    assert await service.check_quota(CONTEXT, 'assistant-pipeline') == exhausted
+
+    # The administrator's settings apply to the next message.
+    await set_host_config(ap, assistant_monthly_tokens=0)
+    assert await service.check_quota(CONTEXT, 'assistant-pipeline') is None
+    await set_host_config(ap, personal_assistant=False)
+    assert await service.check_quota(CONTEXT, 'assistant-pipeline') == {'reason': 'disabled'}
+
+
+@pytest.mark.asyncio
+async def test_tokens_of_earlier_months_do_not_count(assistant_db):
+    ap = assistant_db
+    await add_assistant(ap)
+    assistant_id = (await ap.persistence_mgr.execute_async(sa.select(BizSystemAssistant.id))).scalar()
+    await ap.persistence_mgr.execute_async(
+        sa.insert(BizSystemAssistantUsage).values(
+            workspace_uuid=WORKSPACE, assistant_id=assistant_id, month='2000-01', total_tokens=5000
+        )
+    )
+    assert await ap.bizsystem_assistant_service.check_quota(CONTEXT, 'assistant-pipeline') is None
+
+
+@pytest.mark.asyncio
+async def test_the_quota_stage_tells_the_employee_why_the_assistant_stopped(assistant_db):
+    ap = assistant_db
+    await add_assistant(ap)
+    stage = AssistantQuota(ap)
+    event = platform_events.FriendMessage(
+        sender=platform_entities.Friend(id='wxid_employee', nickname='张三', remark=None),
+        message_chain=platform_message.MessageChain([platform_message.Plain(text='写周报')]),
+        time=time.time(),
+    )
+    query = Query.model_construct(
+        bot_uuid='assistant-bot', pipeline_uuid='assistant-pipeline', message_event=event, session=None
+    )
+    query._execution_context = CONTEXT
+    result = await stage.process(query, 'RequireAssistantQuota')
+    assert result.result_type == pipeline_entities.ResultType.CONTINUE
+
+    await ap.bizsystem_assistant_service.record_usage(CONTEXT, 'assistant-bot', 100)
+    with language_scope('zh_Hans'):
+        result = await stage.process(query, 'RequireAssistantQuota')
+    assert result.result_type == pipeline_entities.ResultType.INTERRUPT
+    assert result.user_notice == '这个助手本月的 100 令牌额度已用完，下个月恢复。'
+    assert result.structured_error['error_code'] == 'assistant_monthly_tokens_exhausted'
+
+    await set_host_config(ap, employee_access='assigned', assistant_monthly_tokens=0)
+    result = await stage.process(query, 'RequireAssistantQuota')
+    assert result.structured_error['error_code'] == 'assistant_owner_not_assigned'
+
+    await set_host_config(ap, personal_assistant=False)
+    result = await stage.process(query, 'RequireAssistantQuota')
+    assert result.user_notice == 'Personal assistants are turned off. Ask your administrator.'
+
+
+@pytest.mark.asyncio
+async def test_administrators_see_each_employees_assistant(assistant_db):
+    ap = assistant_db
+    await add_assistant(ap)
+    await ap.bizsystem_assistant_service.record_usage(CONTEXT, 'assistant-bot', 30)
+    listed = await ap.bot_service.get_bot_employees(CONTEXT, BOT_UUID)
+    assert [(e['user_id'], e['assistant']) for e in listed] == [
+        ('1001', {'bot_uuid': 'assistant-bot', 'bot_enabled': False, 'month_tokens': 30})
+    ]
+
+
+@pytest.mark.asyncio
+async def test_the_page_shows_the_assistant_and_its_usage(assistant_db):
+    ap = assistant_db
+    service = ap.bizsystem_assistant_service
+    company_library(ap)
+    assert (await service.overview(CONTEXT, BOT_UUID, HOST_CONFIG, '1001'))['assistant'] is None
+
+    await add_assistant(ap)
+    local_agent = {'model': {'primary': 'model-1'}, 'prompt': [{'role': 'system', 'content': '只回答生产问题'}]}
+    ap.pipeline_service = SimpleNamespace(
+        get_pipeline=AsyncMock(
+            return_value={
+                'config': {'ai': {'runner_config': {LOCAL_AGENT: local_agent}}},
+                'extensions_preferences': {'skills': ['weekly-report']},
+            }
+        )
+    )
+    await service.record_usage(CONTEXT, 'assistant-bot', 30)
+    overview = await service.overview(CONTEXT, BOT_UUID, HOST_CONFIG, '1001')
+    assert overview['assistant'] == {
+        'bot_uuid': 'assistant-bot',
+        'model_uuid': 'model-1',
+        'system_prompt': '只回答生产问题',
+        'skills': ['weekly-report'],
+        'wechat': {'status': 'unbound'},
+        'mcp_servers': [],
+    }
+    # Employees see model names only, never provider settings.
+    assert overview['models'] == [{'uuid': 'model-1', 'name': 'Company model'}]
+    assert overview['skills'] == [{'name': 'weekly-report', 'display_name': '周报', 'description': '写周报'}]
+    assert overview['usage'] == {'month': current_month(), 'used': 30, 'limit': 100}
+    disabled = await service.overview(CONTEXT, BOT_UUID, {'personal_assistant': False}, '1001')
+    assert disabled['enabled'] is False
+
+
+def assistant_factory(ap) -> None:
+    """Pipeline and bot services that build an assistant's resources as real rows."""
+
+    async def create_pipeline(context, data):
+        await ap.persistence_mgr.execute_async(
+            sa.insert(LegacyPipeline).values(
+                uuid='assistant-pipeline',
+                workspace_uuid=WORKSPACE,
+                name=data['name'],
+                description='',
+                for_version='test',
+                stages=['Old'],
+                config=data['config'],
+            )
+        )
+        return 'assistant-pipeline'
+
+    async def create_bot(context, data):
+        await ap.persistence_mgr.execute_async(
+            sa.insert(Bot).values(
+                uuid='assistant-bot',
+                workspace_uuid=WORKSPACE,
+                name=data['name'],
+                description='',
+                adapter=data['adapter'],
+                adapter_config=data['adapter_config'],
+                enable=data['enable'],
+            )
+        )
+        return 'assistant-bot'
+
+    ap.pipeline_service = SimpleNamespace(
+        get_default_pipeline_config=AsyncMock(
+            return_value={'ai': {'runner_config': {LOCAL_AGENT: {'box-enabled': True}}}}
+        ),
+        create_pipeline=AsyncMock(side_effect=create_pipeline),
+        configure_local_agent=AsyncMock(),
+        update_pipeline_extensions=AsyncMock(),
+        delete_pipeline=AsyncMock(),
+        get_pipeline=AsyncMock(return_value={'extensions_preferences': {'skills': ['weekly-report']}}),
+    )
+    ap.bot_service = SimpleNamespace(create_bot=AsyncMock(side_effect=create_bot), delete_bot=AsyncMock())
+
+
+@pytest.mark.asyncio
+async def test_saving_sets_up_the_assistant_once_then_changes_it(assistant_db):
+    ap = assistant_db
+    service = ap.bizsystem_assistant_service
+    company_library(ap)
+    assistant_factory(ap)
+    settings = {
+        'model_uuid': 'model-1',
+        'system_prompt': '只回答生产问题',
+        'skills': ['weekly-report', 'weekly-report'],
+    }
+    await service.save(CONTEXT, BOT_UUID, HOST_CONFIG, '1001', '张三', settings)
+
+    pipeline = ap.pipeline_service.create_pipeline.await_args.args[1]
+    assert pipeline['name'] == '张三 (personal assistant)'
+    assert pipeline['config']['ai']['runner_config'][LOCAL_AGENT]['box-enabled'] is False
+    stages = (await ap.persistence_mgr.execute_async(sa.select(LegacyPipeline.stages))).scalar()
+    assert stages.index('RequireAssistantQuota') + 1 == stages.index('RequireRateLimitOccupancy')
+    ap.pipeline_service.configure_local_agent.assert_awaited_once_with(
+        CONTEXT, 'assistant-pipeline', 'model-1', '只回答生产问题', []
+    )
+    extensions = ap.pipeline_service.update_pipeline_extensions.await_args.kwargs
+    assert extensions['bound_plugins'] == [{'author': 'langbot-team', 'name': 'LocalAgent'}]
+    assert (extensions['bound_skills'], extensions['bound_mcp_servers']) == (['weekly-report'], [])
+    assert not any(extensions[key] for key in ('enable_all_plugins', 'enable_all_mcp_servers', 'enable_all_skills'))
+    bot = ap.bot_service.create_bot.await_args.args[1]
+    # The bot waits for the employee's WeChat login and answers private chats through the Pipeline.
+    assert (bot['adapter'], bot['enable'], bot['adapter_config']['token']) == ('openclaw-weixin', False, '')
+    assert bot['event_bindings'][0]['target_uuid'] == 'assistant-pipeline'
+    row = (await ap.persistence_mgr.execute_async(sa.select(BizSystemAssistant))).one()
+    assert (row.host_bot_uuid, row.user_id, row.bot_uuid) == (BOT_UUID, '1001', 'assistant-bot')
+
+    await service.save(CONTEXT, BOT_UUID, HOST_CONFIG, '1001', '张三', {**settings, 'skills': []})
+    assert ap.pipeline_service.create_pipeline.await_count == 1
+    assert ap.pipeline_service.update_pipeline_extensions.await_args.kwargs['bound_skills'] == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    'settings',
+    [
+        {'model_uuid': 'provider-model'},
+        {'model_uuid': 'model-1', 'skills': ['uploaded-skill']},
+        {'model_uuid': 'model-1', 'skills': 'weekly-report'},
+        {'model_uuid': 'model-1', 'system_prompt': 3},
+    ],
+)
+async def test_saving_accepts_only_company_models_and_skills(assistant_db, settings):
+    ap = assistant_db
+    company_library(ap)
+    assistant_factory(ap)
+    with pytest.raises(AssistantError) as raised:
+        await ap.bizsystem_assistant_service.save(CONTEXT, BOT_UUID, HOST_CONFIG, '1001', '张三', settings)
+    assert raised.value.status == 400
+    ap.pipeline_service.create_pipeline.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_a_failed_setup_leaves_no_half_built_assistant(assistant_db):
+    ap = assistant_db
+    company_library(ap)
+    assistant_factory(ap)
+    ap.bot_service.create_bot.side_effect = ValueError('bot limit reached')
+    with pytest.raises(ValueError):
+        await ap.bizsystem_assistant_service.save(
+            CONTEXT, BOT_UUID, HOST_CONFIG, '1001', '张三', {'model_uuid': 'model-1'}
+        )
+    ap.pipeline_service.delete_pipeline.assert_awaited_once_with(CONTEXT, 'assistant-pipeline')
+    assert (await ap.persistence_mgr.execute_async(sa.select(BizSystemAssistant))).first() is None
+
+
+@pytest.mark.asyncio
+async def test_employees_connect_their_own_public_mcp_servers(assistant_db, monkeypatch):
+    ap = assistant_db
+    service = ap.bizsystem_assistant_service
+    await add_assistant(ap)
+    ap.pipeline_service = SimpleNamespace(
+        update_pipeline_extensions=AsyncMock(),
+        get_pipeline=AsyncMock(return_value={'extensions_preferences': {'skills': ['weekly-report']}}),
+    )
+    ap.mcp_service = SimpleNamespace(
+        create_mcp_server=AsyncMock(return_value='server-1'), delete_mcp_server=AsyncMock()
+    )
+
+    for body in (
+        {'label': 'Router', 'url': 'http://192.168.1.1/mcp'},
+        {'label': 'ERP', 'url': 5},
+        {'url': 'https://mcp.example.com'},
+    ):
+        with pytest.raises(AssistantError) as raised:
+            await service.add_mcp_server(CONTEXT, BOT_UUID, HOST_CONFIG, '1001', body)
+        assert raised.value.status == 400, body
+    ap.mcp_service.create_mcp_server.assert_not_awaited()
+
+    # Name resolution is not part of this test.
+    monkeypatch.setattr(bizsystem_assistant, 'assert_safe_outbound_url', lambda url: None)
+    body = {'label': ' ERP ', 'url': 'https://mcp.example.com/mcp', 'headers': {'Authorization': 'Bearer employee'}}
+    await service.add_mcp_server(CONTEXT, BOT_UUID, HOST_CONFIG, '1001', body)
+    server = ap.mcp_service.create_mcp_server.await_args.args[1]
+    # The prefix keeps the server out of every Pipeline that is not bound to it.
+    assert server['name'].startswith(PERSONAL_MCP_SERVER_PREFIX)
+    assert (server['mode'], server['extra_args']['url']) == ('remote', 'https://mcp.example.com/mcp')
+    extensions = ap.pipeline_service.update_pipeline_extensions.await_args.kwargs
+    assert (extensions['bound_mcp_servers'], extensions['bound_skills']) == (['server-1'], ['weekly-report'])
+    row = (await ap.persistence_mgr.execute_async(sa.select(BizSystemAssistantMCPServer))).one()
+    assert (row.server_uuid, row.label) == ('server-1', 'ERP')
+
+    with pytest.raises(AssistantError) as raised:
+        await service.delete_mcp_server(CONTEXT, BOT_UUID, HOST_CONFIG, '1001', row.id + 1)
+    assert raised.value.status == 404
+    await service.delete_mcp_server(CONTEXT, BOT_UUID, HOST_CONFIG, '1001', row.id)
+    assert ap.pipeline_service.update_pipeline_extensions.await_args.kwargs['bound_mcp_servers'] == []
+    ap.mcp_service.delete_mcp_server.assert_awaited_once_with(CONTEXT, 'server-1')
+
+
+@pytest.mark.asyncio
+async def test_only_the_employee_with_an_assistant_can_change_it(assistant_db):
+    service = assistant_db.bizsystem_assistant_service
+    await add_assistant(assistant_db)
+    with pytest.raises(AssistantError) as raised:
+        await service.unbind_wechat(CONTEXT, BOT_UUID, HOST_CONFIG, '1002')
+    assert (raised.value.status, raised.value.code) == (404, 'no_assistant')
+    with pytest.raises(AssistantError) as raised:
+        await service.unbind_wechat(CONTEXT, BOT_UUID, {'personal_assistant': False}, '1001')
+    assert (raised.value.status, raised.value.code) == (403, 'assistant_disabled')
+
+
+@pytest.mark.asyncio
+async def test_an_owner_no_longer_assigned_to_the_host_bot_stops_their_assistant(assistant_db):
+    ap = assistant_db
+    service = ap.bizsystem_assistant_service
+    await add_assistant(ap)
+    await set_host_config(ap, employee_access='assigned')
+    assert await service.check_quota(CONTEXT, 'assistant-pipeline') == {'reason': 'not_assigned'}
+
+    await ap.persistence_mgr.execute_async(
+        sa.insert(BizSystemEmployeeBot).values(workspace_uuid=WORKSPACE, user_id='1001', bot_uuid=BOT_UUID)
+    )
+    assert await service.check_quota(CONTEXT, 'assistant-pipeline') is None
+
+
+@pytest.mark.asyncio
+async def test_concurrent_additions_stay_within_the_mcp_server_limit(assistant_db, monkeypatch):
+    ap = assistant_db
+    service = ap.bizsystem_assistant_service
+    await add_assistant(ap)
+    assistant_id = (await ap.persistence_mgr.execute_async(sa.select(BizSystemAssistant.id))).scalar()
+    for n in range(bizsystem_assistant.MAX_MCP_SERVERS - 1):
+        await ap.persistence_mgr.execute_async(
+            sa.insert(BizSystemAssistantMCPServer).values(
+                workspace_uuid=WORKSPACE, assistant_id=assistant_id, server_uuid=f'existing-{n}', label=f'{n}'
+            )
+        )
+    created = []
+
+    async def create_mcp_server(context, data):
+        # Take as long as a real creation, so the other addition counts the servers meanwhile.
+        await asyncio.sleep(0.05)
+        created.append(f'new-{len(created)}')
+        return created[-1]
+
+    ap.mcp_service = SimpleNamespace(
+        create_mcp_server=AsyncMock(side_effect=create_mcp_server), delete_mcp_server=AsyncMock()
+    )
+    ap.pipeline_service = SimpleNamespace(
+        update_pipeline_extensions=AsyncMock(), get_pipeline=AsyncMock(return_value={'extensions_preferences': {}})
+    )
+    monkeypatch.setattr(bizsystem_assistant, 'assert_safe_outbound_url', lambda url: None)
+    body = {'label': 'ERP', 'url': 'https://mcp.example.com/mcp'}
+
+    results = await asyncio.gather(
+        service.add_mcp_server(CONTEXT, BOT_UUID, HOST_CONFIG, '1001', body),
+        service.add_mcp_server(CONTEXT, BOT_UUID, HOST_CONFIG, '1001', body),
+        return_exceptions=True,
+    )
+    # Either may come first; the other finds the limit reached.
+    refused = [result for result in results if result is not None]
+    assert len(refused) == 1 and isinstance(refused[0], AssistantError) and refused[0].code == 'too_many'
+    assert created == ['new-0']
+    bound = ap.pipeline_service.update_pipeline_extensions.await_args.kwargs['bound_mcp_servers']
+    assert len(bound) == bizsystem_assistant.MAX_MCP_SERVERS
+
+
+@pytest.mark.asyncio
+async def test_unbinding_wechat_stops_a_login_in_progress(assistant_db):
+    ap = assistant_db
+    service = ap.bizsystem_assistant_service
+    await add_assistant(ap)
+    assistant_id = (await ap.persistence_mgr.execute_async(sa.select(BizSystemAssistant.id))).scalar()
+    login = asyncio.create_task(asyncio.sleep(60))
+    service._wechat_logins[(WORKSPACE, assistant_id)] = {'task': login, 'created_at': time.time()}
+    ap.bot_service.update_bot = AsyncMock()
+
+    await service.unbind_wechat(CONTEXT, BOT_UUID, HOST_CONFIG, '1001')
+
+    # Otherwise a QR code scanned afterwards would bind the account again.
+    with pytest.raises(asyncio.CancelledError):
+        await login
+    assert service._wechat_logins == {}
+    assert ap.bot_service.update_bot.await_args.args[2]['enable'] is False
+
+
+async def add_assistant_with_mcp_server(ap) -> None:
+    """An assistant with one MCP server, on a database that enforces foreign keys as Core's
+    SQLite does, so deleting a row runs its ON DELETE CASCADE."""
+    engine = ap.persistence_mgr.get_db_engine()
+    sa.event.listen(engine.sync_engine, 'connect', _enable_foreign_keys)
+    # Connections pooled before the listener do not enforce them.
+    await engine.dispose()
+    await add_assistant(ap)
+    assistant_id = (await ap.persistence_mgr.execute_async(sa.select(BizSystemAssistant.id))).scalar()
+    await ap.persistence_mgr.execute_async(
+        sa.insert(MCPServer).values(
+            uuid='server-1', workspace_uuid=WORKSPACE, name=f'{PERSONAL_MCP_SERVER_PREFIX}1', mode='remote'
+        )
+    )
+    await ap.persistence_mgr.execute_async(
+        sa.insert(BizSystemAssistantMCPServer).values(
+            workspace_uuid=WORKSPACE, assistant_id=assistant_id, server_uuid='server-1', label='ERP'
+        )
+    )
+
+
+async def assistant_rows(ap) -> list:
+    """The assistant and MCP ownership rows left."""
+    return [
+        *(await ap.persistence_mgr.execute_async(sa.select(BizSystemAssistant.id))).all(),
+        *(await ap.persistence_mgr.execute_async(sa.select(BizSystemAssistantMCPServer.id))).all(),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_deleting_the_host_bot_deletes_its_assistants(assistant_db):
+    ap = assistant_db
+    await add_assistant_with_mcp_server(ap)
+    ap.mcp_service = SimpleNamespace(delete_mcp_server=AsyncMock())
+    # The administrator may have deleted the assistant's Pipeline already.
+    ap.pipeline_service = SimpleNamespace(delete_pipeline=AsyncMock(side_effect=WorkspaceNotFoundError('gone')))
+    ap.platform_mgr = SimpleNamespace(remove_bot=AsyncMock())
+
+    await ap.bot_service.delete_bot(CONTEXT, BOT_UUID)
+
+    ap.mcp_service.delete_mcp_server.assert_awaited_once_with(CONTEXT, 'server-1')
+    ap.pipeline_service.delete_pipeline.assert_awaited_once_with(CONTEXT, 'assistant-pipeline')
+    assert [call.args[1] for call in ap.platform_mgr.remove_bot.await_args_list] == ['assistant-bot', BOT_UUID]
+    assert (await ap.persistence_mgr.execute_async(sa.select(Bot.uuid))).all() == []
+    assert await assistant_rows(ap) == []
+
+
+@pytest.mark.asyncio
+async def test_deleting_an_assistant_bot_deletes_its_pipeline_and_mcp_servers(assistant_db):
+    ap = assistant_db
+    await add_assistant_with_mcp_server(ap)
+    calls = []
+    ap.mcp_service = SimpleNamespace(delete_mcp_server=AsyncMock(side_effect=lambda c, u: calls.append(('mcp', u))))
+    ap.pipeline_service = SimpleNamespace(
+        delete_pipeline=AsyncMock(side_effect=lambda c, u: calls.append(('pipeline', u)))
+    )
+    ap.platform_mgr = SimpleNamespace(remove_bot=AsyncMock(side_effect=lambda c, u: calls.append(('bot', u))))
+
+    # An administrator deletes the assistant's bot from the bot list.
+    await ap.bot_service.delete_bot(CONTEXT, 'assistant-bot')
+
+    # The Pipeline goes last: it cannot be deleted while a bot still routes to it.
+    assert calls == [('mcp', 'server-1'), ('bot', 'assistant-bot'), ('pipeline', 'assistant-pipeline')]
+    assert (await ap.persistence_mgr.execute_async(sa.select(Bot.uuid))).scalars().all() == [BOT_UUID]
+    # The employee can set up a new assistant: nothing of the old one is left.
+    assert await assistant_rows(ap) == []
+
+
+def personal_session(name: str) -> RuntimeMCPSession:
+    """A remote MCP session whose Workspace placement is current."""
+    ap = SimpleNamespace(
+        logger=Mock(),
+        workspace_service=SimpleNamespace(
+            get_execution_binding=AsyncMock(return_value=SimpleNamespace(instance_uuid=CONTEXT.instance_uuid))
+        ),
+    )
+    return RuntimeMCPSession(
+        name, {'uuid': 'server-1', 'mode': 'remote', 'url': 'http://127.0.0.1:9/mcp', 'timeout': 1}, True, ap, CONTEXT
+    )
+
+
+@pytest.mark.asyncio
+async def test_personal_mcp_servers_are_checked_on_every_connect(monkeypatch):
+    connected = []
+
+    async def connect(self):
+        connected.append(self.server_name)
+        raise RuntimeError('connect')
+
+    monkeypatch.setattr(RuntimeMCPSession, '_init_remote_server', connect)
+    # The address an employee's server resolves to may change after it was added.
+    with pytest.raises(UnsafeOutboundUrlError):
+        await personal_session(f'{PERSONAL_MCP_SERVER_PREFIX}1-abcd1234')._lifecycle_loop()
+    # Administrators' servers may live in the own network.
+    with pytest.raises(RuntimeError, match='connect'):
+        await personal_session('ERP')._lifecycle_loop()
+    assert connected == ['ERP']
