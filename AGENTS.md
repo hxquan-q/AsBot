@@ -4,6 +4,13 @@ This file guides code agents working in the LangBot main repository. `CLAUDE.md`
 
 Read `ARCHITECTURE.md` before non-trivial backend, frontend, runtime, plugin, Box, MCP, persistence, or SDK (`sdk/`) changes. This file is the working checklist; `ARCHITECTURE.md` is the system map.
 
+## AsBot Fork
+
+This checkout is AsBot, a fork of LangBot that builds a digital-employee platform embedded in customers' MES. Read [`dev-docs/digital-employee/development.md`](dev-docs/digital-employee/development.md) before working here: it covers the dev container and Mutagen sync, the push-triggered CI, and merging upstream LangBot. In short:
+
+- The GitHub repository is public. Credentials, server addresses and the CI/ops scripts stay out of it.
+- Commit and push only from the dev container's checkout. The `upstream` remote is read-only.
+- Keep upstream directories in place so upstream merges stay clean; fork-specific design notes go in `dev-docs/digital-employee/`.
 ## Repository Layout
 
 This is a monorepo: Core, WebUI, public docs, the plugin SDK, official plugins and agent skills share one checkout but not one release.
