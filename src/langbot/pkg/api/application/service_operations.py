@@ -466,6 +466,15 @@ _BINDINGS = (
     ('bot.employees.assign', 'bot_service', 'bot', 'BotService', 'assign_bot_employee', 'RESOURCE_MANAGE', True),
     ('bot.employees.unassign', 'bot_service', 'bot', 'BotService', 'unassign_bot_employee', 'RESOURCE_MANAGE', True),
     (
+        'workbench.accounts.create',
+        'workbench_account_service',
+        'workbench_account',
+        'WorkbenchAccountService',
+        'create_account',
+        'MEMBER_INVITE',
+        True,
+    ),
+    (
         'knowledge.base.list',
         'knowledge_service',
         'knowledge',

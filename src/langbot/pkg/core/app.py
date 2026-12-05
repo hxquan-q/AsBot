@@ -35,6 +35,7 @@ from ..api.http.service import workflow as workflow_service
 from ..api.http.service import agent as agent_service
 from ..api.http.service import bot as bot_service
 from ..api.http.service import bizsystem_assistant as bizsystem_assistant_service
+from ..api.http.service import workbench_account as workbench_account_service
 from ..api.http.service import knowledge as knowledge_service
 from ..api.http.service import mcp as mcp_service
 from ..api.http.service import apikey as apikey_service
@@ -216,6 +217,8 @@ class Application:
     bot_service: bot_service.BotService = None
 
     bizsystem_assistant_service: bizsystem_assistant_service.BizSystemAssistantService = None
+
+    workbench_account_service: workbench_account_service.WorkbenchAccountService = None
 
     knowledge_service: knowledge_service.KnowledgeService = None
 

@@ -129,6 +129,10 @@ DOMAINS: dict[str, dict] = {
         'label': {'zh_Hans': '网页钩子', 'en_US': 'Webhook'},
         'summary': 'Manage incoming webhooks for external integrations and event triggers.',
     },
+    'workbench': {
+        'label': {'zh_Hans': '员工工作台', 'en_US': 'Employee Workbench'},
+        'summary': 'Create the accounts business system employees sign in to the employee workbench with.',
+    },
     'workspace': {
         'label': {'zh_Hans': '工作区', 'en_US': 'Workspace'},
         'summary': 'Manage workspace metadata, membership invitations, and collaboration roles.',

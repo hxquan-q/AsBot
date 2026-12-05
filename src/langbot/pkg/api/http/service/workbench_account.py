@@ -1,0 +1,292 @@
+"""Accounts business system employees sign in to the employee workbench with.
+
+An employee account is a LangBot account that belongs to no Workspace. The employee record of
+the local Workspace points at it, and every workbench request finds the employee through that
+link again, so removing the link or disabling the account takes effect on the next request.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import secrets
+import time
+import typing
+import uuid
+
+import argon2
+import sqlalchemy
+
+from ....core import app
+from ....entity.persistence import bot as persistence_bot
+from ....entity.persistence.bizsystem import BizSystemAssistant, BizSystemEmployee, BizSystemEmployeeBot
+from ....persistence.dialect import upsert_insert
+from ....platform.adapters.bizsystem.types import ADAPTER_NAME
+from ....utils import bounded_executor
+from ....workspace.collaboration import normalize_email
+from .bizsystem_assistant import admits_everyone, assistant_enabled
+from .tenant import TenantContext, require_workspace_uuid, scope_statement
+from .totp import TotpRequiredError
+from .workbench_run import WorkbenchError
+
+# Failed logins per employee ID within one window; then every login is refused until it ends.
+MAX_FAILURES = 5
+FAILURE_WINDOW_SECONDS = 15 * 60
+MIN_PASSWORD_LENGTH = 8
+MAX_TEXT_LENGTH = 255
+ACCOUNT_EMAIL_DOMAIN = 'employee.invalid'
+
+
+@dataclasses.dataclass(frozen=True)
+class WorkbenchEmployee:
+    workspace_uuid: str
+    user_id: str
+    user_name: str
+
+
+def _text(value: typing.Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip() or len(value) > MAX_TEXT_LENGTH:
+        raise WorkbenchError(400, 'bad_request', f'{field} must be 1 to {MAX_TEXT_LENGTH} characters')
+    return value
+
+
+class WorkbenchAccountService:
+    ap: app.Application
+
+    def __init__(self, ap: app.Application) -> None:
+        self.ap = ap
+        # employee ID -> (monotonic start of the failure window, failures in it). Process-local:
+        # only one Core process serves the workbench.
+        self._failures: dict[str, tuple[float, int]] = {}
+        self._pruned_at = time.monotonic()
+
+    def _require_local(self) -> None:
+        deployment_mode = getattr(getattr(self.ap, 'deployment', None), 'mode', 'oss')
+        if deployment_mode == 'cloud' or self.ap.workspace_service.policy.multi_workspace_enabled:
+            raise WorkbenchError(400, 'not_supported', 'employee accounts are available in local mode only')
+
+    async def _local_workspace_uuid(self) -> str:
+        return (await self.ap.workspace_service.get_local_execution_binding()).workspace_uuid
+
+    # -- accounts --------------------------------------------------------------
+
+    async def create_account(
+        self,
+        context: TenantContext,
+        user_id: str,
+        user_name: str | None = None,
+        password: str | None = None,
+    ) -> dict:
+        """Create the account an employee signs in with, and the employee record if it is missing.
+
+        The generated password is returned once and never stored in clear text.
+        """
+        self._require_local()
+        workspace_uuid = require_workspace_uuid(context)
+        _text(user_id, 'user_id')
+        if user_name is not None:
+            user_name = _text(user_name, 'user_name').strip()
+        generated = password is None
+        if generated:
+            password = secrets.token_urlsafe(12)
+        elif len(password) < MIN_PASSWORD_LENGTH:
+            raise WorkbenchError(400, 'bad_request', f'password must be at least {MIN_PASSWORD_LENGTH} characters')
+
+        user_service = self.ap.user_service
+        hashed_password = await user_service._hash_password(password)
+        email = normalize_email(f'{uuid.uuid4()}@{ACCOUNT_EMAIL_DOMAIN}')
+        persistence = self.ap.persistence_mgr
+        employee = (BizSystemEmployee.workspace_uuid == workspace_uuid, BizSystemEmployee.user_id == user_id)
+        async with persistence.tenant_write_uow(workspace_uuid, operation='workbench.accounts.create') as uow:
+            existing = (
+                await persistence.execute_async(sqlalchemy.select(BizSystemEmployee.account_uuid).where(*employee))
+            ).first()
+            if existing is None:
+                if user_name is None:
+                    raise WorkbenchError(400, 'bad_request', 'user_name is required for a new employee')
+                await persistence.execute_async(
+                    upsert_insert(persistence, BizSystemEmployee)
+                    .values(workspace_uuid=workspace_uuid, user_id=user_id, user_name=user_name)
+                    .on_conflict_do_nothing(
+                        index_elements=[BizSystemEmployee.workspace_uuid, BizSystemEmployee.user_id]
+                    )
+                )
+            elif existing.account_uuid is not None:
+                raise WorkbenchError(409, 'account_exists', 'the employee already has an account')
+
+            account = user_service._new_account(email, hashed_password)
+            uow.session.add(account)
+            await uow.flush()
+            # Conditional, so a concurrent request that linked another account first wins and this
+            # one rolls back together with the account it inserted.
+            linked_name = (
+                await persistence.execute_async(
+                    sqlalchemy.update(BizSystemEmployee)
+                    .where(*employee, BizSystemEmployee.account_uuid.is_(None))
+                    .values(account_uuid=account.uuid)
+                    .returning(BizSystemEmployee.user_name)
+                )
+            ).scalar_one_or_none()
+            if linked_name is None:
+                raise WorkbenchError(409, 'account_exists', 'the employee already has an account')
+
+        result = {'user_id': user_id, 'user_name': linked_name}
+        if generated:
+            result['password'] = password
+        return result
+
+    # -- login -----------------------------------------------------------------
+
+    def _check_attempts(self, user_id: str, now: float) -> None:
+        if now - self._pruned_at >= FAILURE_WINDOW_SECONDS:
+            self._failures = {
+                key: entry for key, entry in self._failures.items() if now - entry[0] < FAILURE_WINDOW_SECONDS
+            }
+            self._pruned_at = now
+        entry = self._failures.get(user_id)
+        if entry is None:
+            return
+        if now - entry[0] >= FAILURE_WINDOW_SECONDS:
+            del self._failures[user_id]
+        elif entry[1] >= MAX_FAILURES:
+            raise WorkbenchError(429, 'too_many_attempts', 'too many failed logins, try again later')
+
+    def _failed_login(self, user_id: str, now: float) -> WorkbenchError:
+        started_at, failures = self._failures.get(user_id, (now, 0))
+        self._failures[user_id] = (started_at, failures + 1)
+        return WorkbenchError(401, 'invalid_credentials', 'the employee ID or password is incorrect')
+
+    async def login(self, payload: typing.Any) -> dict:
+        """Sign an employee in with their employee ID and password; returns the account JWT."""
+        self._require_local()
+        if not isinstance(payload, dict):
+            raise WorkbenchError(400, 'bad_request', 'body must be a JSON object')
+        user_id = payload.get('user_id')
+        password = payload.get('password')
+        if not isinstance(user_id, str) or not user_id or not isinstance(password, str) or not password:
+            raise WorkbenchError(400, 'bad_request', 'user_id and password are required')
+
+        now = time.monotonic()
+        self._check_attempts(user_id, now)
+        workspace_uuid = await self._local_workspace_uuid()
+        async with self.ap.persistence_mgr.tenant_scope(workspace_uuid):
+            employee = (
+                await self.ap.persistence_mgr.execute_async(
+                    scope_statement(
+                        sqlalchemy.select(BizSystemEmployee.user_name, BizSystemEmployee.account_uuid).where(
+                            BizSystemEmployee.user_id == user_id
+                        ),
+                        BizSystemEmployee,
+                        workspace_uuid,
+                    )
+                )
+            ).first()
+        if employee is None or employee.account_uuid is None:
+            raise self._failed_login(user_id, now)
+        account = await self.ap.user_service.get_user_by_uuid(employee.account_uuid)
+        if account is None:
+            raise self._failed_login(user_id, now)
+
+        try:
+            token = await self.ap.user_service.authenticate(account.user, password, None)
+        except TotpRequiredError:
+            raise WorkbenchError(
+                403, 'second_factor_unsupported', 'the workbench does not support a second sign-in factor'
+            ) from None
+        except bounded_executor.BlockingWorkCapacityError:
+            raise WorkbenchError(503, 'busy', 'sign-in is busy, try again shortly') from None
+        except (argon2.exceptions.VerifyMismatchError, ValueError):
+            # Unknown account, no password, disabled account or wrong password.
+            raise self._failed_login(user_id, now) from None
+        return {'token': token, 'employee': {'user_id': user_id, 'user_name': employee.user_name}}
+
+    # -- the signed-in employee ------------------------------------------------
+
+    async def current_employee(self, account) -> WorkbenchEmployee:
+        """The employee of the local Workspace whose account is ``account``."""
+        self._require_local()
+        workspace_uuid = await self._local_workspace_uuid()
+        async with self.ap.persistence_mgr.tenant_scope(workspace_uuid):
+            row = (
+                await self.ap.persistence_mgr.execute_async(
+                    scope_statement(
+                        sqlalchemy.select(BizSystemEmployee.user_id, BizSystemEmployee.user_name).where(
+                            BizSystemEmployee.account_uuid == account.uuid
+                        ),
+                        BizSystemEmployee,
+                        workspace_uuid,
+                    )
+                )
+            ).first()
+        if row is None:
+            raise WorkbenchError(403, 'not_employee', 'the account is not an employee')
+        return WorkbenchEmployee(workspace_uuid=workspace_uuid, user_id=row.user_id, user_name=row.user_name)
+
+    async def usable_bots(self, employee: WorkbenchEmployee) -> list[dict]:
+        """Digital employees the employee may use, then their own personal assistants; each by name."""
+        workspace_uuid = employee.workspace_uuid
+        execute = self.ap.persistence_mgr.execute_async
+        Bot = persistence_bot.Bot
+        async with self.ap.persistence_mgr.tenant_scope(workspace_uuid):
+            bots = (
+                await execute(
+                    scope_statement(
+                        sqlalchemy.select(Bot.uuid, Bot.name, Bot.description, Bot.adapter_config).where(
+                            Bot.adapter == ADAPTER_NAME, Bot.enable.is_(True)
+                        ),
+                        Bot,
+                        workspace_uuid,
+                    )
+                )
+            ).all()
+            assigned = set(
+                (
+                    await execute(
+                        scope_statement(
+                            sqlalchemy.select(BizSystemEmployeeBot.bot_uuid).where(
+                                BizSystemEmployeeBot.user_id == employee.user_id
+                            ),
+                            BizSystemEmployeeBot,
+                            workspace_uuid,
+                        )
+                    )
+                ).scalars()
+            )
+            assistants = (
+                await execute(
+                    scope_statement(
+                        sqlalchemy.select(BizSystemAssistant.host_bot_uuid, Bot.uuid, Bot.name, Bot.description)
+                        .join(
+                            Bot,
+                            sqlalchemy.and_(
+                                Bot.workspace_uuid == BizSystemAssistant.workspace_uuid,
+                                Bot.uuid == BizSystemAssistant.bot_uuid,
+                            ),
+                        )
+                        .where(BizSystemAssistant.user_id == employee.user_id),
+                        BizSystemAssistant,
+                        workspace_uuid,
+                    )
+                )
+            ).all()
+
+        # Enabled Business System bots that answer this employee; they also host the assistants.
+        admitted = {bot.uuid: bot for bot in bots if admits_everyone(bot.adapter_config) or bot.uuid in assigned}
+        digital_employees = sorted(admitted.values(), key=lambda bot: bot.name)
+        own_assistants = sorted(
+            (
+                row
+                for row in assistants
+                if row.host_bot_uuid in admitted and assistant_enabled(admitted[row.host_bot_uuid].adapter_config)
+            ),
+            key=lambda row: row.name,
+        )
+        return [_bot_item(bot, 'digital_employee') for bot in digital_employees] + [
+            _bot_item(row, 'assistant') for row in own_assistants
+        ]
+
+    async def may_use(self, employee: WorkbenchEmployee, bot_uuid: str) -> bool:
+        return any(bot['uuid'] == bot_uuid for bot in await self.usable_bots(employee))
+
+
+def _bot_item(row, kind: str) -> dict:
+    return {'uuid': row.uuid, 'name': row.name, 'description': row.description, 'kind': kind}

@@ -29,6 +29,7 @@ from ...api.http.service import agent as agent_service
 from ...api.http.service import schedule as schedule_service
 from ...api.http.service import bot as bot_service
 from ...api.http.service import bizsystem_assistant as bizsystem_assistant_service
+from ...api.http.service import workbench_account as workbench_account_service
 from ...api.http.service import knowledge as knowledge_service
 from ...api.http.service import mcp as mcp_service
 from ...api.http.service import apikey as apikey_service
@@ -142,6 +143,7 @@ class BuildAppStage(stage.BootingStage):
         ap.bot_service = bot_service_inst
 
         ap.bizsystem_assistant_service = bizsystem_assistant_service.BizSystemAssistantService(ap)
+        ap.workbench_account_service = workbench_account_service.WorkbenchAccountService(ap)
 
         knowledge_service_inst = knowledge_service.KnowledgeService(ap)
         ap.knowledge_service = knowledge_service_inst

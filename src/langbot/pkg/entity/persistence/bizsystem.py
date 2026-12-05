@@ -23,8 +23,18 @@ class BizSystemEmployee(Base):
     user_name = sqlalchemy.Column(sqlalchemy.String(255), nullable=False, server_default='')
     first_seen_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=False, server_default=sqlalchemy.func.now())
     last_seen_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=False, server_default=sqlalchemy.func.now())
+    # The account the employee signs in to the employee workbench with. It is not a
+    # member of any Workspace.
+    account_uuid = sqlalchemy.Column(
+        sqlalchemy.String(36),
+        sqlalchemy.ForeignKey('users.uuid', ondelete='SET NULL', name='fk_bizsystem_employees_account'),
+        nullable=True,
+    )
 
-    __table_args__ = (sqlalchemy.UniqueConstraint('workspace_uuid', 'user_id', name='uq_bizsystem_employee'),)
+    __table_args__ = (
+        sqlalchemy.UniqueConstraint('workspace_uuid', 'user_id', name='uq_bizsystem_employee'),
+        sqlalchemy.Index('uq_bizsystem_employee_account', 'account_uuid', unique=True),
+    )
 
 
 class BizSystemEmployeeBot(Base):
