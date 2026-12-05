@@ -603,6 +603,15 @@ class BizSystemAssistantService:
             # The ownership row goes with the server (ON DELETE CASCADE).
             await self.ap.mcp_service.delete_mcp_server(context, row.server_uuid)
 
+    async def assistant_bot_uuid(self, context: TenantContext, host_bot_uuid: str, user_id: str) -> str | None:
+        """The bot of the employee's assistant under this host bot; None if they have none."""
+        assistant = await self._assistant(
+            context,
+            BizSystemAssistant.host_bot_uuid == host_bot_uuid,
+            BizSystemAssistant.user_id == user_id,
+        )
+        return assistant.bot_uuid if assistant is not None else None
+
     # -- quota -------------------------------------------------------------------
 
     async def check_quota(self, context: TenantContext, pipeline_uuid: str) -> dict | None:
