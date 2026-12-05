@@ -42,6 +42,19 @@ const EmbedChatPage = React.lazy(() => import('@/app/embed/chat/page'));
 const EmbedAssistantPage = React.lazy(
   () => import('@/app/embed/assistant/page'),
 );
+const WorkbenchLoginPage = React.lazy(
+  () => import('@/app/workbench/login/page'),
+);
+const WorkbenchLayout = React.lazy(() => import('@/app/workbench/layout'));
+const WorkbenchHomePage = React.lazy(() => import('@/app/workbench/page'));
+const WorkbenchTasksPage = React.lazy(
+  () => import('@/app/workbench/tasks/page'),
+);
+const WorkbenchBotsPage = React.lazy(() => import('@/app/workbench/bots/page'));
+
+function lazyPage(page: React.ReactNode) {
+  return <Suspense fallback={<PageLoading />}>{page}</Suspense>;
+}
 
 export const router = createBrowserRouter([
   {
@@ -64,6 +77,24 @@ export const router = createBrowserRouter([
       </Suspense>
     ),
     errorElement: <ErrorPage />,
+  },
+  {
+    // Employee workbench. MES employees sign in with their own workbench
+    // accounts, so it sits outside the LangBot layout and login.
+    path: '/workbench/login',
+    element: lazyPage(<WorkbenchLoginPage />),
+    errorElement: <ErrorPage />,
+  },
+  {
+    path: '/workbench',
+    element: lazyPage(<WorkbenchLayout />),
+    errorElement: <ErrorPage />,
+    children: [
+      { index: true, element: lazyPage(<WorkbenchHomePage />) },
+      { path: 'tasks', element: lazyPage(<WorkbenchTasksPage />) },
+      { path: 'tasks/:taskUuid', element: lazyPage(<WorkbenchTasksPage />) },
+      { path: 'bots', element: lazyPage(<WorkbenchBotsPage />) },
+    ],
   },
   {
     element: <RootLayout />,

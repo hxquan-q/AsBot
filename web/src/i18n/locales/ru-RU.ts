@@ -1,6 +1,7 @@
 import wxoaMenu from './wxoa-menu/ru-RU';
 import slackSetup from './slack-setup/ru-RU';
 import pipelineMigration from './pipeline-migration/ru-RU';
+import workbench from './workbench/ru-RU';
 import pluginPermissions from './plugin-permissions/ru-RU';
 import pluginCompat from './plugin-compat/ru-RU';
 import pluginWebhooks from './plugin-webhooks/ru-RU';
@@ -853,6 +854,7 @@ const ruRU = {
   slackSetup,
   wxoaMenu,
   pipelineMigration,
+  workbench,
   schedules: {
     title: 'Расписания',
     description:

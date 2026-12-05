@@ -1,0 +1,174 @@
+import { getBackendBaseUrl } from '@/app/infra/http/backendUrl';
+import type { WorkbenchTurn } from './turns';
+
+// Separate from the admin session so both can live in one browser.
+const TOKEN_KEY = 'workbench_token';
+const BASE_PATH = '/api/v1/workbench';
+// 503 codes that leave the token valid; the request is tried again.
+const RETRY_CODES = new Set(['authentication_unavailable', 'busy']);
+const MAX_ATTEMPTS = 3;
+
+export interface WorkbenchEmployee {
+  user_id: string;
+  user_name: string;
+}
+
+export interface WorkbenchBot {
+  uuid: string;
+  name: string;
+  description: string;
+  kind: 'digital_employee' | 'assistant';
+}
+
+export interface WorkbenchTask {
+  uuid: string;
+  bot_uuid: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HistoryPage {
+  turns: WorkbenchTurn[];
+  next_before: string | null;
+}
+
+/** A failed request; `code` is the server's error code, which selects the text shown. */
+export class WorkbenchError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const tokenListeners = new Set<() => void>();
+
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+/** Called when the token is set or cleared; a cleared token means "go to the workbench login". */
+export function subscribeToken(listener: () => void): () => void {
+  tokenListeners.add(listener);
+  return () => {
+    tokenListeners.delete(listener);
+  };
+}
+
+function setToken(token: string | null) {
+  if (token === getToken()) return;
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+  tokenListeners.forEach((listener) => listener());
+}
+
+/** Send a request with the employee token; resolves only with a 2xx response. */
+export async function workbenchFetch(
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    const headers = new Headers(init.headers);
+    const token = getToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const response = await fetch(`${getBackendBaseUrl()}${BASE_PATH}${path}`, {
+      ...init,
+      headers,
+    });
+    if (response.ok) return response;
+    if (response.status === 401) setToken(null);
+    const body = await response.json();
+    if (
+      response.status === 503 &&
+      RETRY_CODES.has(body.code) &&
+      attempt < MAX_ATTEMPTS
+    ) {
+      const seconds = Number(response.headers.get('Retry-After') ?? 1);
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      continue;
+    }
+    throw new WorkbenchError(response.status, String(body.code), body.msg);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown) {
+  const response = await workbenchFetch(
+    path,
+    body === undefined
+      ? { method }
+      : {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+  );
+  return (await response.json()).data as T;
+}
+
+export async function login(
+  userId: string,
+  password: string,
+): Promise<WorkbenchEmployee> {
+  const data = await call<{ token: string; employee: WorkbenchEmployee }>(
+    'POST',
+    '/auth/login',
+    { user_id: userId, password },
+  );
+  setToken(data.token);
+  return data.employee;
+}
+
+/** There is no logout endpoint; dropping the token is enough. */
+export function logout() {
+  setToken(null);
+}
+
+export function getMe() {
+  return call<WorkbenchEmployee>('GET', '/me');
+}
+
+export async function listBots() {
+  return (await call<{ bots: WorkbenchBot[] }>('GET', '/bots')).bots;
+}
+
+export async function listTasks() {
+  return (await call<{ tasks: WorkbenchTask[] }>('GET', '/tasks')).tasks;
+}
+
+export function createTask(botUuid: string) {
+  return call<WorkbenchTask>('POST', '/tasks', { bot_uuid: botUuid });
+}
+
+export function getTask(taskUuid: string) {
+  return call<WorkbenchTask>('GET', `/tasks/${taskUuid}`);
+}
+
+export function renameTask(taskUuid: string, title: string) {
+  return call<WorkbenchTask>('PATCH', `/tasks/${taskUuid}`, { title });
+}
+
+export async function deleteTask(taskUuid: string): Promise<void> {
+  await call('DELETE', `/tasks/${taskUuid}`);
+}
+
+/** Stop the task's run; false when nothing was running. */
+export async function cancelTask(taskUuid: string) {
+  return (
+    await call<{ cancelled: boolean }>('POST', `/tasks/${taskUuid}/cancel`)
+  ).cancelled;
+}
+
+/** One page of turns, newest page first, oldest turn first within the page. */
+export function getHistory(taskUuid: string, before?: string, limit?: number) {
+  const query = new URLSearchParams();
+  if (before) query.set('before', before);
+  if (limit) query.set('limit', String(limit));
+  const search = query.toString();
+  return call<HistoryPage>(
+    'GET',
+    `/tasks/${taskUuid}/history${search ? `?${search}` : ''}`,
+  );
+}

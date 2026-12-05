@@ -1,6 +1,7 @@
 import wxoaMenu from './wxoa-menu/es-ES';
 import slackSetup from './slack-setup/es-ES';
 import pipelineMigration from './pipeline-migration/es-ES';
+import workbench from './workbench/es-ES';
 import pluginPermissions from './plugin-permissions/es-ES';
 import pluginCompat from './plugin-compat/es-ES';
 import pluginWebhooks from './plugin-webhooks/es-ES';
@@ -857,6 +858,7 @@ const esES = {
   slackSetup,
   wxoaMenu,
   pipelineMigration,
+  workbench,
   schedules: {
     title: 'Tareas programadas',
     description:

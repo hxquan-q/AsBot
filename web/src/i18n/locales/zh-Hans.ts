@@ -1,6 +1,7 @@
 import slackSetup from './slack-setup/zh-Hans';
 import wxoaMenu from './wxoa-menu/zh-Hans';
 import pipelineMigration from './pipeline-migration/zh-Hans';
+import workbench from './workbench/zh-Hans';
 import pluginPermissions from './plugin-permissions/zh-Hans';
 import pluginCompat from './plugin-compat/zh-Hans';
 import pluginWebhooks from './plugin-webhooks/zh-Hans';
@@ -798,6 +799,7 @@ const zhHans = {
     },
   },
   pipelineMigration,
+  workbench,
   schedules: {
     title: '定时任务',
     description: '按时间让 Agent 执行、发送消息或启动工作流。',

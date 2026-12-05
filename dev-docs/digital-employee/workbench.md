@@ -355,7 +355,10 @@ class WorkbenchAccountService:
 - 路由 `/workbench`，放在 `RootLayout` 外面。用自己的 fetch 客户端和 localStorage 键，不用 `BaseHttpClient`，所以管理员会话和员工会话能在同一个浏览器里共存。
 - 实时和历史用同一个函数把帧合成对话轮次，工具步骤复用 `web/src/app/home/agents/components/debug-execution.ts` 的 `executionSteps`。发消息时先在本地建 `{text, frames: []}`，收到一行就追加一帧。
 - 事件流挂在应用层的模块 store 里，不挂在任务页面上（A6）。有运行在跑时，关页面前弹提示。刷新会停掉运行，刷新后从历史里看到停止前的部分文字，结尾是 `error/cancelled`。
-- 界面用什么组件另行确定，本节只约定数据层。
+- 页面：`/workbench/login` 登录，`/workbench` 首页，`/workbench/bots` 数字员工列表，`/workbench/tasks/:taskUuid` 任务对话。
+- 组件照搬成熟的开源实现，不自己画：登录页取 shadcn/ui 的 login-03 区块，外壳取 sidebar-07，另加 shadcn 的 field 组件；对话取 assistant-ui（thread、tool-fallback、tool-group、reasoning、markdown-text），用 `useExternalStoreRuntime` 接上面的数据层。assistant-ui 的文件放在 `web/src/components/assistant-ui/`，带它的 MIT 许可；它的样式放在同目录的 `assistant-ui.css`，`global.css` 里只加一行引入。不改上游 `components/ui/` 里已有的文件。
+- 员工看到的文字都在 `web/src/i18n/locales/workbench/`，8 种语言。
+- 运行失败时按错误码显示提示，不展示供应商或插件的原始报错；`cancelled` 显示“已停止”。历史回放同样显示。
 
 ### 不在第 1 步
 

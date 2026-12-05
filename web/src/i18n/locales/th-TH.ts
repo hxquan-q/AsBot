@@ -1,6 +1,7 @@
 import wxoaMenu from './wxoa-menu/th-TH';
 import slackSetup from './slack-setup/th-TH';
 import pipelineMigration from './pipeline-migration/th-TH';
+import workbench from './workbench/th-TH';
 import pluginPermissions from './plugin-permissions/th-TH';
 import pluginCompat from './plugin-compat/th-TH';
 import pluginWebhooks from './plugin-webhooks/th-TH';
@@ -831,6 +832,7 @@ const thTH = {
   slackSetup,
   wxoaMenu,
   pipelineMigration,
+  workbench,
   schedules: {
     title: 'ตารางเวลา',
     description: 'รัน Agent ส่งข้อความ และเริ่มเวิร์กโฟลว์ตามกำหนดเวลา',
