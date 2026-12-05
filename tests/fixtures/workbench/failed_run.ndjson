@@ -1,0 +1,2 @@
+{"kind": "result", "data": {"type": "run.failed", "data": {"code": "runner.llm_error", "retryable": true}, "sequence": 1, "timestamp": null, "run_id": "6e89de2f-f526-4b4d-9523-f6df3d92f980", "usage": null}}
+{"kind": "error", "code": "runner.llm_error", "msg": "Agent runner execution failed."}
