@@ -1,46 +1,75 @@
-"""Run channel of the employee workbench: one NDJSON stream per message of a task."""
+"""Tasks of the employee workbench: one NDJSON stream per message of a task."""
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
 import json
+import typing
 
 import quart
 
 from .. import group
-from ...service.workbench_run import WorkbenchError, WorkbenchRunService
+from ...service.workbench_run import WorkbenchError
+from ...service.workbench_task import WorkbenchTaskService
 
 # A blank line keeps proxies from closing a stream while the model thinks.
 KEEPALIVE_SECONDS = 15
+ACCOUNT = group.AuthType.ACCOUNT_TOKEN
 
 
 @group.group_class('workbench', '/api/v1/workbench')
 class WorkbenchRouterGroup(group.RouterGroup):
     async def initialize(self) -> None:
         # Runs in progress are known only to this one service.
-        self.service = WorkbenchRunService(self.ap)
+        self.service = WorkbenchTaskService(self.ap)
 
-        # The business system token in Authorization signs the employee in, not a LangBot login.
-        @self.route('/tasks/<task_uuid>/messages', methods=['POST'], auth_type=group.AuthType.NONE)
-        async def send_message(task_uuid: str):
-            try:
-                run = await self.service.send(
-                    quart.request.headers.get('Authorization'), task_uuid, await quart.request.get_json(silent=True)
-                )
-            except WorkbenchError as exc:
-                return self.http_status(exc.status, exc.code, exc.message)
-            return _stream_response(run)
+        @self.route('/tasks', methods=['GET', 'POST'], auth_type=ACCOUNT)
+        async def tasks(account):
+            if quart.request.method == 'GET':
+                return await self._serve(account, self.service.list_tasks)
+            payload = await quart.request.get_json(silent=True)
+            return await self._serve(account, lambda employee: self.service.create(employee, payload))
 
-        @self.route('/tasks/<task_uuid>/cancel', methods=['POST'], auth_type=group.AuthType.NONE)
-        async def cancel(task_uuid: str):
-            try:
-                cancelled = await self.service.cancel(
-                    quart.request.headers.get('Authorization'), task_uuid, await quart.request.get_json(silent=True)
-                )
-            except WorkbenchError as exc:
-                return self.http_status(exc.status, exc.code, exc.message)
-            return self.success({'cancelled': cancelled})
+        @self.route('/tasks/<task_uuid>', methods=['GET', 'PATCH', 'DELETE'], auth_type=ACCOUNT)
+        async def task(account, task_uuid: str):
+            if quart.request.method == 'GET':
+                return await self._serve(account, lambda employee: self.service.get(employee, task_uuid))
+            if quart.request.method == 'DELETE':
+                return await self._serve(account, lambda employee: self.service.delete(employee, task_uuid))
+            payload = await quart.request.get_json(silent=True)
+            return await self._serve(account, lambda employee: self.service.rename(employee, task_uuid, payload))
+
+        @self.route('/tasks/<task_uuid>/messages', methods=['POST'], auth_type=ACCOUNT)
+        async def send_message(account, task_uuid: str):
+            payload = await quart.request.get_json(silent=True)
+            return await self._serve(
+                account, lambda employee: self.service.send(employee, task_uuid, payload), _stream_response
+            )
+
+        @self.route('/tasks/<task_uuid>/cancel', methods=['POST'], auth_type=ACCOUNT)
+        async def cancel(account, task_uuid: str):
+            return await self._serve(account, lambda employee: self.service.cancel(employee, task_uuid))
+
+        @self.route('/tasks/<task_uuid>/history', methods=['GET'], auth_type=ACCOUNT)
+        async def history(account, task_uuid: str):
+            before = quart.request.args.get('before')
+            limit = quart.request.args.get('limit')
+            return await self._serve(account, lambda employee: self.service.history(employee, task_uuid, before, limit))
+
+    async def _serve(
+        self,
+        account: typing.Any,
+        call: typing.Callable[[typing.Any], typing.Awaitable[typing.Any]],
+        respond: typing.Callable[[typing.Any], typing.Any] | None = None,
+    ):
+        """Answer for the employee the signed-in account is, or with the workbench error."""
+        try:
+            employee = await self.ap.workbench_account_service.current_employee(account)
+            result = await call(employee)
+        except WorkbenchError as exc:
+            return self.http_status(exc.status, exc.code, exc.message)
+        return (respond or self.success)(result)
 
 
 def _stream_response(run) -> quart.Response:

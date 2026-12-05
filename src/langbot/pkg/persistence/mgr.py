@@ -121,6 +121,7 @@ _ALEMBIC_TENANT_TABLES = {
     'bizsystem_assistants',
     'bizsystem_assistant_mcp_servers',
     'bizsystem_assistant_usage',
+    'workbench_tasks',
     'langbot_vectors',
     'directory_projection_states',
     'directory_projection_inbox',

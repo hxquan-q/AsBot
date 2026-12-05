@@ -6,43 +6,24 @@ import asyncio
 import contextlib
 import json
 import pathlib
-import time
 import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-import jwt
 import pytest
-import quart
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
 from langbot_plugin.api.entities.builtin.platform import message as platform_message
 from langbot_plugin.api.entities.builtin.platform.errors import NotSupportedError
 from langbot_plugin.api.entities.builtin.runner.trigger import AgentTrigger
 
 from langbot.pkg.agent.runner.errors import RunnerExecutionError
 from langbot.pkg.agent.runner.host_models import AgentBinding, BindingScope, DeliveryPolicy
-from langbot.pkg.api.context import ExecutionContext
-from langbot.pkg.api.http.controller.groups.workbench import WorkbenchRouterGroup
 from langbot.pkg.api.http.service import workbench_run
 from langbot.pkg.api.http.service.workbench_run import WorkbenchCaller, WorkbenchError, WorkbenchRunService
-from langbot.pkg.platform.adapters.bizsystem.adapter import BizSystemAdapter
-from langbot.pkg.platform.adapters.bizsystem.types import Caller
 
 # Made-up identities: nothing here names a real employee, bot or Workspace.
 WORKSPACE = str(uuid.uuid4())
-HOST = str(uuid.uuid4())
 TARGET = str(uuid.uuid4())
-EMPLOYEE = 'E0001'
-
-_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-PRIVATE_PEM = _KEY.private_bytes(
-    serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
-).decode()
-PUBLIC_PEM = (
-    _KEY.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
-)
-CONFIG = {'jwt_public_key': PUBLIC_PEM}
+EMPLOYEE = 'demo-0001'
 
 # Streams recorded from a dev stack, with every identity replaced by a made-up one.
 RECORDED = pathlib.Path(__file__).parents[2] / 'fixtures' / 'workbench'
@@ -54,12 +35,9 @@ AGENT = {
 }
 
 
-def token(user_id: str = EMPLOYEE, name: str = 'Test Employee') -> str:
-    return jwt.encode({'sub': user_id, 'name': name, 'exp': int(time.time()) + 600}, PRIVATE_PEM, algorithm='RS256')
-
-
-def bearer(user_id: str = EMPLOYEE) -> str:
-    return f'Bearer {token(user_id)}'
+def employee(user_id: str = EMPLOYEE, user_name: str = '演示员工甲') -> SimpleNamespace:
+    # Stands in for WorkbenchEmployee, which the account line provides.
+    return SimpleNamespace(workspace_uuid=WORKSPACE, user_id=user_id, user_name=user_name)
 
 
 def route(target_type: str, target_uuid: str) -> dict:
@@ -79,7 +57,7 @@ def target_bot(target_type: str = 'agent', target_uuid: str = AGENT['uuid'], **e
         'uuid': TARGET,
         'adapter': 'bizsystem',
         'enable': True,
-        'adapter_config': CONFIG,
+        'adapter_config': {},
         'event_bindings': [route(target_type, target_uuid)],
         **extra,
     }
@@ -104,29 +82,13 @@ class FakeOrchestrator:
         yield None
 
 
-def application(bot: dict | None = None, orchestrator: FakeOrchestrator | None = None, **assistant):
-    adapter = BizSystemAdapter(CONFIG, workbench_run._QuietLogger())
-    runtime = SimpleNamespace(
-        enable=True,
-        adapter=adapter,
-        workspace_uuid=WORKSPACE,
-        bot_entity=SimpleNamespace(uuid=HOST),
-        execution_context=ExecutionContext(
-            instance_uuid='instance', workspace_uuid=WORKSPACE, placement_generation=1, bot_uuid=HOST
-        ),
-    )
+def application(bot: dict | None = 'default', orchestrator: FakeOrchestrator | None = None, **assistant):
+    binding = SimpleNamespace(instance_uuid='instance', workspace_uuid=WORKSPACE, placement_generation=1)
     return SimpleNamespace(
-        platform_mgr=SimpleNamespace(resolve_public_bot=AsyncMock(return_value=runtime)),
         persistence_mgr=SimpleNamespace(tenant_scope=lambda workspace_uuid: contextlib.nullcontext()),
-        bot_service=SimpleNamespace(
-            register_bizsystem_employee=AsyncMock(),
-            is_bizsystem_employee_assigned=AsyncMock(return_value=False),
-            get_bot=AsyncMock(return_value=bot if bot is not None else target_bot()),
-        ),
-        bizsystem_assistant_service=SimpleNamespace(
-            assistant_bot_uuid=AsyncMock(return_value=assistant.get('assistant_bot')),
-            check_quota=AsyncMock(return_value=assistant.get('denial')),
-        ),
+        workspace_service=SimpleNamespace(get_execution_binding=AsyncMock(return_value=binding)),
+        bot_service=SimpleNamespace(get_bot=AsyncMock(return_value=target_bot() if bot == 'default' else bot)),
+        bizsystem_assistant_service=SimpleNamespace(check_quota=AsyncMock(return_value=assistant.get('denial'))),
         agent_service=SimpleNamespace(get_agent=AsyncMock(return_value=AGENT)),
         pipeline_service=SimpleNamespace(get_pipeline=AsyncMock(return_value={'uuid': 'pipeline'})),
         agent_run_orchestrator=orchestrator or FakeOrchestrator(),
@@ -134,8 +96,12 @@ def application(bot: dict | None = None, orchestrator: FakeOrchestrator | None =
     )
 
 
-def message(text: str = 'hello') -> dict:
-    return {'host_bot_uuid': HOST, 'bot_uuid': TARGET, 'text': text}
+def nothing() -> AsyncMock:
+    return AsyncMock(return_value=None)
+
+
+async def send(service, task: str, text: str = 'hello', who=None, on_start=None):
+    return await service.send(who or employee(), task, TARGET, text, on_start or nothing())
 
 
 async def frames_of(run) -> list[dict]:
@@ -152,12 +118,9 @@ async def frames_of(run) -> list[dict]:
 
 def test_event_is_a_private_chat_of_the_employee_in_the_task():
     task = str(uuid.uuid4())
-    caller = Caller(user_id=EMPLOYEE, user_name='Test Employee', token='t')
 
-    event = workbench_run.build_event(WORKSPACE, TARGET, caller, task, 'hello')
-    other = workbench_run.build_event(
-        WORKSPACE, TARGET, Caller(user_id='E0002', user_name='Other', token='t'), task, 'hello'
-    )
+    event = workbench_run.build_event(employee(), TARGET, task, 'hello')
+    other = workbench_run.build_event(employee('demo-0002', '演示员工乙'), TARGET, task, 'hello')
 
     assert event.event_type == event.source_event_type == 'message.received'
     assert event.source == 'api' and event.delivery.surface == 'workbench'
@@ -167,24 +130,18 @@ def test_event_is_a_private_chat_of_the_employee_in_the_task():
     assert event.conversation_id == f'person_wb_{EMPLOYEE}_{task}'
     assert event.delivery.reply_target == {'target_type': 'person', 'target_id': f'wb_{EMPLOYEE}_{task}'}
     assert event.delivery.platform_capabilities == {'supported_apis': []}
-    assert event.actor.actor_id == EMPLOYEE
+    assert (event.actor.actor_id, event.actor.actor_name) == (EMPLOYEE, '演示员工甲')
     assert event.event_id.startswith(f'wb:{task}:')
     # The same task id under another employee is another conversation.
     assert other.conversation_id != event.conversation_id
 
 
 @pytest.mark.asyncio
-async def test_caller_sends_nothing_and_vouches_for_the_employee():
-    caller = Caller(user_id=EMPLOYEE, user_name='Test Employee', token='secret-token')
-    adapter = WorkbenchCaller(config={}, logger=workbench_run._QuietLogger(), caller=caller)
+async def test_caller_sends_nothing_and_vouches_for_no_one():
+    adapter = WorkbenchCaller(config={}, logger=workbench_run._QuietLogger(), user_id=EMPLOYEE, user_name='演示员工甲')
 
     assert adapter.get_supported_apis() == []
-    assert adapter.get_caller_identity(None) == {
-        'user_id': EMPLOYEE,
-        'user_name': 'Test Employee',
-        'token': 'secret-token',
-    }
-    assert 'secret-token' not in repr(adapter) and 'secret-token' not in json.dumps(adapter.model_dump(mode='json'))
+    assert adapter.get_caller_identity(None) is None
     with pytest.raises(NotSupportedError):
         await adapter.send_message('person', 'x', platform_message.MessageChain([]))
 
@@ -192,22 +149,34 @@ async def test_caller_sends_nothing_and_vouches_for_the_employee():
 @pytest.mark.asyncio
 async def test_agent_route_runs_as_an_entry_query_without_platform_delivery():
     orchestrator = FakeOrchestrator()
-    service = WorkbenchRunService(application(orchestrator=orchestrator))
+    ap = application(orchestrator=orchestrator)
+    service = WorkbenchRunService(ap)
     task = str(uuid.uuid4())
+    on_start = nothing()
 
-    frames = await frames_of(await service.send(bearer(), task, message('first')))
-    await frames_of(await service.send(bearer(), task, message('second')))
+    frames = await frames_of(await send(service, task, 'first', on_start=on_start))
+    await frames_of(await send(service, task, 'second'))
 
     assert [frame['kind'] for frame in frames] == ['result', 'result', 'completed']
     assert [frame['data']['type'] for frame in frames[:2]] == ['message.delta', 'run.completed']
     assert frames[-1]['data'] == {'run_id': 'run-1'}
+    on_start.assert_awaited_once()
 
     (event, binding, bound_plugins, context), (_, second_binding, _, _) = orchestrator.calls
     query = context['_entry_query']
+    execution = context['_execution_context']
     assert '_query' not in context and '_host_writes_transcript' not in context
-    assert context['_execution_context'].bot_uuid == TARGET and context['_execution_context'].query_uuid
+    # The bot's own run context, built from the Workspace's execution binding.
+    ap.workspace_service.get_execution_binding.assert_awaited_with(WORKSPACE)
+    assert (execution.instance_uuid, execution.workspace_uuid, execution.placement_generation) == (
+        'instance',
+        WORKSPACE,
+        1,
+    )
+    assert execution.bot_uuid == TARGET and execution.query_uuid
+    assert ap.bot_service.get_bot.await_args_list[0].args == (execution, TARGET)
     assert isinstance(query.adapter, WorkbenchCaller)
-    assert query.adapter.get_caller_identity(query.message_event)['user_id'] == EMPLOYEE
+    assert query.adapter.get_caller_identity(query.message_event) is None
     assert query.launcher_id == f'wb_{EMPLOYEE}_{task}' and query.sender_id == EMPLOYEE
     assert binding.delivery_policy.enable_reply is False and binding.delivery_policy.enable_interactions is False
     # One binding id per bot route keeps the conversation's history across messages.
@@ -221,13 +190,13 @@ async def test_a_task_answers_one_message_at_a_time():
     service = WorkbenchRunService(application(orchestrator=orchestrator))
     task = str(uuid.uuid4())
 
-    run = await service.send(bearer(), task, message())
+    run = await send(service, task)
     with pytest.raises(WorkbenchError) as busy:
-        await service.send(bearer(), task, message())
+        await send(service, task)
     # Another task, or another employee's task with the same id, runs at once.
     others = [
-        await service.send(bearer(), str(uuid.uuid4()), message()),
-        await service.send(bearer('E0002'), task, message()),
+        await send(service, str(uuid.uuid4())),
+        await send(service, task, who=employee('demo-0002', '演示员工乙')),
     ]
     orchestrator.release.set()
     for started in [run, *others]:
@@ -235,7 +204,7 @@ async def test_a_task_answers_one_message_at_a_time():
 
     assert busy.value.status == 409 and busy.value.code == 'task_busy'
     assert service._tasks == {}
-    await frames_of(await service.send(bearer(), task, message()))
+    await frames_of(await send(service, task))
 
 
 @pytest.mark.asyncio
@@ -243,53 +212,33 @@ async def test_cancel_stops_the_run_of_the_task():
     orchestrator = FakeOrchestrator(hold=True)
     service = WorkbenchRunService(application(orchestrator=orchestrator))
     task = str(uuid.uuid4())
-    run = await service.send(bearer(), task, message())
+    run = await send(service, task)
     await asyncio.sleep(0)
 
-    assert await service.cancel(bearer('E0002'), task, {'host_bot_uuid': HOST}) is False
-    assert await service.cancel(bearer(), task, {'host_bot_uuid': HOST}) is True
+    assert service.cancel(WORKSPACE, 'demo-0002', task) is False
+    assert service.cancel(WORKSPACE, EMPLOYEE, task) is True
     frames = await frames_of(run)
 
-    assert frames[-1] == {'kind': 'error', 'code': 'cancelled', 'msg': 'the run was cancelled'}
+    assert frames[-1] == workbench_run.CANCELLED_FRAME
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ('authorization', 'payload', 'status', 'code'),
-    [
-        (None, message(), 401, 'unauthorized'),
-        ('Bearer not-a-token', message(), 401, 'unauthorized'),
-        ('valid', {**message(), 'text': '  '}, 400, 'bad_request'),
-        ('valid', {**message(), 'host_bot_uuid': ''}, 404, 'host_not_found'),
-    ],
-    ids=['no-token', 'bad-token', 'blank-text', 'no-host'],
-)
-async def test_requests_are_checked_before_anything_runs(authorization, payload, status, code):
-    authorization = bearer() if authorization == 'valid' else authorization
-    ap = application()
+async def test_a_bot_gone_since_the_task_was_read_is_a_missing_task():
+    ap = application(bot=None)
     with pytest.raises(WorkbenchError) as error:
-        await WorkbenchRunService(ap).send(authorization, str(uuid.uuid4()), payload)
+        await send(WorkbenchRunService(ap), str(uuid.uuid4()))
 
-    assert (error.value.status, error.value.code) == (status, code)
+    assert (error.value.status, error.value.code) == (404, 'task_not_found')
     assert ap.agent_run_orchestrator.calls == []
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    'bot',
-    [
-        target_bot(adapter='wechat'),
-        target_bot(enable=False),
-        target_bot(adapter_config={'jwt_public_key': PUBLIC_PEM, 'employee_access': 'assigned'}),
-    ],
-    ids=['not-bizsystem', 'disabled', 'not-assigned'],
-)
-async def test_bots_that_do_not_answer_the_employee_are_refused(bot):
-    ap = application(bot=bot)
+async def test_a_bot_without_a_message_route_does_not_run():
+    ap = application(bot=target_bot(event_bindings=[]))
     with pytest.raises(WorkbenchError) as error:
-        await WorkbenchRunService(ap).send(bearer(), str(uuid.uuid4()), message())
+        await send(WorkbenchRunService(ap), str(uuid.uuid4()))
 
-    assert (error.value.status, error.value.code) == (403, 'not_assigned')
+    assert (error.value.status, error.value.code) == (422, 'no_route')
     assert ap.agent_run_orchestrator.calls == []
 
 
@@ -312,9 +261,9 @@ async def test_own_assistant_runs_its_pipeline_within_its_quota(monkeypatch):
     monkeypatch.setattr(workbench_run, 'build_pipeline_query', build_pipeline_query)
     assistant = target_bot('pipeline', 'pipeline-1', adapter='wechat', enable=False)
     orchestrator = FakeOrchestrator()
-    ap = application(bot=assistant, orchestrator=orchestrator, assistant_bot=TARGET)
+    ap = application(bot=assistant, orchestrator=orchestrator)
 
-    await frames_of(await WorkbenchRunService(ap).send(bearer(), str(uuid.uuid4()), message()))
+    await frames_of(await send(WorkbenchRunService(ap), str(uuid.uuid4())))
 
     _, binding, bound_plugins, context = orchestrator.calls[0]
     assert built[0].pipeline_uuid == 'pipeline-1' and context['_execution_context'] is built[0]
@@ -325,12 +274,14 @@ async def test_own_assistant_runs_its_pipeline_within_its_quota(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_assistant_out_of_quota_does_not_run():
-    ap = application(bot=target_bot('pipeline', 'pipeline-1'), assistant_bot=TARGET, denial={'reason': 'exhausted'})
+    ap = application(bot=target_bot('pipeline', 'pipeline-1'), denial={'reason': 'exhausted'})
+    on_start = nothing()
     with pytest.raises(WorkbenchError) as error:
-        await WorkbenchRunService(ap).send(bearer(), str(uuid.uuid4()), message())
+        await send(WorkbenchRunService(ap), str(uuid.uuid4()), on_start=on_start)
 
     assert (error.value.status, error.value.code) == (429, 'assistant_monthly_tokens_exhausted')
     assert ap.agent_run_orchestrator.calls == []
+    on_start.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -355,13 +306,37 @@ async def test_run_failures_reach_the_employee_as_codes_only(failure, code, logg
             yield None
 
     ap = application(orchestrator=Failing())
-    frames = await frames_of(await WorkbenchRunService(ap).send(bearer(), str(uuid.uuid4()), message()))
+    frames = await frames_of(await send(WorkbenchRunService(ap), str(uuid.uuid4())))
 
     assert frames[-1]['kind'] == 'error' and frames[-1]['code'] == code
     assert not any(leak in json.dumps(frames) for leak in leaks)
     if failure == 'runner':
         assert frames[0]['data']['data'] == {'code': code, 'retryable': True}
     assert ap.logger.exception.called is logged
+
+
+def test_frames_carry_only_the_visible_keys():
+    event = {
+        'type': 'run.failed',
+        'data': {'error': 'secret detail', 'code': 'runner.llm_error', 'retryable': False},
+        'sequence': 4,
+        'run_id': 'run-1',
+        'status_reason': 'secret detail',
+        'source': 'runner',
+    }
+
+    assert workbench_run.visible_frame(event) == {
+        'kind': 'result',
+        'data': {
+            'type': 'run.failed',
+            'data': {'code': 'runner.llm_error', 'retryable': False},
+            'sequence': 4,
+            'timestamp': None,
+            'run_id': 'run-1',
+            'usage': None,
+        },
+    }
+    assert workbench_run.visible_frame({'type': 'run.started', 'run_id': 'run-1'}) is None
 
 
 @pytest.mark.parametrize('name', ['agent_run', 'cancelled_run', 'failed_run'])
@@ -375,23 +350,3 @@ def test_recorded_streams_hold_only_what_the_channel_forwards(name):
     failures = [frame['data']['data'] for frame in results if frame['data']['type'] == 'run.failed']
     assert all(set(failure) <= set(workbench_run.VISIBLE_FAILURE_KEYS) for failure in failures)
     assert last['kind'] in {'completed', 'error'}
-
-
-@pytest.mark.asyncio
-async def test_route_streams_ndjson_and_maps_errors():
-    ap = application()
-    router = WorkbenchRouterGroup(ap, quart.Quart(__name__))
-    await router.initialize()
-    client = router.quart_app.test_client()
-    task = str(uuid.uuid4())
-
-    response = await client.post(
-        f'/api/v1/workbench/tasks/{task}/messages', json=message(), headers={'Authorization': bearer()}
-    )
-    lines = [json.loads(line) for line in (await response.get_data(as_text=True)).splitlines() if line]
-    refused = await client.post(f'/api/v1/workbench/tasks/{task}/messages', json=message())
-
-    assert response.status_code == 200
-    assert response.headers['Content-Type'].startswith('application/x-ndjson')
-    assert lines[-1] == {'kind': 'completed', 'data': {'run_id': 'run-1'}}
-    assert refused.status_code == 401 and (await refused.get_json())['code'] == 'unauthorized'

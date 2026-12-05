@@ -1,14 +1,10 @@
 """Run channel of the employee workbench.
 
-An employee works in tasks. Every message they send in a task starts one run of the bot they
-picked, on that bot's own ``message.received`` route, and the run's events come back on the same
-HTTP request. Nothing goes through a messaging platform: the run sees a caller adapter that
-supports no platform API and only vouches for the employee, so the MCP servers set to receive the
-caller's identity get the business system token the employee signed in with. The token stays in
-memory for that one run.
-
-Until workbench accounts exist, the employee signs in with that token through a Business System
-bot (the host bot), which decides who may use it exactly as its embedded chat page does.
+An employee works in tasks. Every message they send in a task starts one run of the task's bot,
+on that bot's own ``message.received`` route, and the run's events come back on the same HTTP
+request. Nothing goes through a messaging platform: the run sees a caller adapter that supports
+no platform API and names the employee without vouching for them, since a workbench account
+carries no business system identity.
 """
 
 from __future__ import annotations
@@ -21,7 +17,6 @@ import time
 import typing
 import uuid
 
-import pydantic
 from langbot_plugin.api.definition.abstract.platform import adapter as abstract_platform_adapter
 from langbot_plugin.api.definition.abstract.platform import event_logger as abstract_platform_logger
 from langbot_plugin.api.entities.builtin.platform import entities as platform_entities
@@ -43,12 +38,12 @@ from ....agent.runner.execution_context import build_execution_query
 from ....agent.runner.host_models import AgentBinding, AgentEventEnvelope
 from ....agent.runner.pipeline_entry import build_pipeline_query
 from ....i18n import t
-from ....platform.adapters.bizsystem.adapter import BizSystemAdapter
-from ....platform.adapters.bizsystem.auth import TokenError, TokenVerifier
-from ....platform.adapters.bizsystem.types import ADAPTER_NAME, MAX_TEXT_LENGTH, Caller
 from ....platform.botmgr import RuntimeBot
 from ...application.contracts import ApplicationAPIException
-from .bizsystem_assistant import admits_everyone
+from ..context import ExecutionContext, PrincipalContext, PrincipalType
+
+if typing.TYPE_CHECKING:
+    from .workbench_account import WorkbenchEmployee
 
 EVENT_TYPE = 'message.received'
 # Run events the workbench shows; the same shape the run history returns.
@@ -72,6 +67,7 @@ QUOTA_DENIALS = {
     'not_assigned': (403, 'assistant_owner_not_assigned'),
     'disabled': (403, 'assistant_disabled'),
 }
+CANCELLED_FRAME = {'kind': 'error', 'code': 'cancelled', 'msg': 'the run was cancelled'}
 
 TaskKey = tuple[str, str, str]
 
@@ -105,17 +101,18 @@ class _QuietLogger(abstract_platform_logger.AbstractEventLogger):
 class WorkbenchCaller(abstract_platform_adapter.AbstractMessagePlatformAdapter):
     """The adapter a workbench run sees in place of a messaging platform.
 
-    It sends nothing, since the reply goes back over the workbench stream. It only names the
-    employee for the MCP servers set to receive the caller's identity.
+    It sends nothing, since the reply goes back over the workbench stream. It has no business
+    system identity to vouch for, so MCP servers set to receive the caller's identity get none.
     """
 
-    caller: Caller = pydantic.Field(exclude=True, repr=False)
+    user_id: str
+    user_name: str
 
     def get_supported_apis(self) -> list[str]:
         return []
 
     def get_caller_identity(self, message_event: platform_events.MessageEvent) -> dict | None:
-        return {'user_id': self.caller.user_id, 'user_name': self.caller.user_name, 'token': self.caller.token}
+        return None
 
     async def send_message(self, target_type: str, target_id: str, message: platform_message.MessageChain):
         raise NotSupportedError('send_message')
@@ -167,10 +164,10 @@ def conversation_id(user_id: str, task_uuid: str) -> str:
     return f'person_{launcher_id(user_id, task_uuid)}'
 
 
-def build_event(workspace_uuid: str, bot_uuid: str, caller: Caller, task_uuid: str, text: str) -> AgentEventEnvelope:
+def build_event(employee: WorkbenchEmployee, bot_uuid: str, task_uuid: str, text: str) -> AgentEventEnvelope:
     """The ``message.received`` event of one workbench message."""
     event_id = f'wb:{task_uuid}:{uuid.uuid4()}'
-    chat_id = launcher_id(caller.user_id, task_uuid)
+    chat_id = launcher_id(employee.user_id, task_uuid)
     return AgentEventEnvelope(
         event_id=event_id,
         event_type=EVENT_TYPE,
@@ -179,9 +176,9 @@ def build_event(workspace_uuid: str, bot_uuid: str, caller: Caller, task_uuid: s
         source='api',
         source_event_type=EVENT_TYPE,
         bot_id=bot_uuid,
-        workspace_id=workspace_uuid,
-        conversation_id=conversation_id(caller.user_id, task_uuid),
-        actor=ActorContext(actor_type='user', actor_id=caller.user_id, actor_name=caller.user_name),
+        workspace_id=employee.workspace_uuid,
+        conversation_id=conversation_id(employee.user_id, task_uuid),
+        actor=ActorContext(actor_type='user', actor_id=employee.user_id, actor_name=employee.user_name),
         subject=SubjectContext(subject_type='message', subject_id=event_id),
         input=AgentInput(text=text, contents=[{'type': 'text', 'text': text}]),
         delivery=DeliveryContext(
@@ -220,6 +217,20 @@ def _failure(exc: Exception) -> tuple[str, str]:
     return 'runner_error', t('Agent runner execution failed.')
 
 
+def visible_frame(result: dict) -> dict | None:
+    """The stream frame of one run event, or None for an event the employee does not see.
+
+    Live runs and the task history both go through here, so both show the same frames.
+    """
+    if result.get('type') not in FORWARDED_RESULTS:
+        return None
+    visible = {key: result.get(key) for key in VISIBLE_KEYS}
+    if visible['type'] == 'run.failed':
+        failure = visible['data']
+        visible['data'] = {key: failure[key] for key in VISIBLE_FAILURE_KEYS if key in failure}
+    return {'kind': 'result', 'data': copy.deepcopy(visible)}
+
+
 class WorkbenchRunService:
     """Starts and cancels the runs of workbench tasks; one run per task at a time."""
 
@@ -227,104 +238,57 @@ class WorkbenchRunService:
         self.ap = ap
         self._tasks: dict[TaskKey, asyncio.Task] = {}
 
-    # -- sign-in ---------------------------------------------------------------
-
-    async def _sign_in(self, host_bot_uuid: typing.Any, authorization: str | None) -> tuple[RuntimeBot, Caller]:
-        runtime = (
-            await self.ap.platform_mgr.resolve_public_bot(host_bot_uuid)
-            if isinstance(host_bot_uuid, str) and host_bot_uuid
-            else None
-        )
-        if runtime is None or not runtime.enable or not isinstance(runtime.adapter, BizSystemAdapter):
-            raise WorkbenchError(404, 'host_not_found', 'no enabled business system bot with this uuid')
-        try:
-            caller = runtime.adapter.verifier.verify(authorization)
-        except TokenError as exc:
-            raise WorkbenchError(401, 'unauthorized', str(exc)) from exc
-        return runtime, caller
-
-    async def _admits(self, context, bot_uuid: str, config: dict, user_id: str) -> bool:
-        if admits_everyone(config):
-            return True
-        return await self.ap.bot_service.is_bizsystem_employee_assigned(context, bot_uuid, user_id)
-
-    async def _accepts(self, context, bot: dict, caller: Caller) -> bool:
-        """Whether a Business System bot takes this employee's token and answers them."""
-        if bot['adapter'] != ADAPTER_NAME or not bot['enable']:
-            return False
-        try:
-            user = TokenVerifier(bot['adapter_config']).verify(f'Bearer {caller.token}')
-        except (ValueError, TokenError):
-            return False
-        return user.user_id == caller.user_id and await self._admits(
-            context, bot['uuid'], bot['adapter_config'], user.user_id
-        )
-
-    # -- runs ------------------------------------------------------------------
-
-    async def send(self, authorization: str | None, task_uuid: str, payload: typing.Any) -> WorkbenchRun:
-        """Start the run that answers one message of a task."""
-        if not isinstance(payload, dict):
-            raise WorkbenchError(400, 'bad_request', 'body must be a JSON object')
-        task_uuid = _task_uuid(task_uuid)
-        text = payload.get('text')
-        if not isinstance(text, str) or not text.strip():
-            raise WorkbenchError(400, 'bad_request', 'text is required')
-        if len(text) > MAX_TEXT_LENGTH:
-            raise WorkbenchError(400, 'bad_request', f'text is longer than {MAX_TEXT_LENGTH} characters')
-        bot_uuid = payload.get('bot_uuid')
-        if not isinstance(bot_uuid, str) or not bot_uuid:
-            raise WorkbenchError(400, 'bad_request', 'bot_uuid is required')
-
-        runtime, caller = await self._sign_in(payload.get('host_bot_uuid'), authorization)
-        workspace_uuid = runtime.workspace_uuid
+    async def send(
+        self,
+        employee: WorkbenchEmployee,
+        task_uuid: str,
+        bot_uuid: str,
+        text: str,
+        on_start: typing.Callable[[], typing.Awaitable[None]],
+    ) -> WorkbenchRun:
+        """Start the run that answers one message of a task; ``on_start`` is awaited as it begins."""
+        workspace_uuid = employee.workspace_uuid
         async with self.ap.persistence_mgr.tenant_scope(workspace_uuid):
-            prepared = await self._prepare(runtime, caller, bot_uuid, task_uuid, text.strip())
+            prepared = await self._prepare(employee, bot_uuid, task_uuid, text)
 
-        key = (workspace_uuid, caller.user_id, task_uuid)
+        key = (workspace_uuid, employee.user_id, task_uuid)
         # Checked and claimed with no await in between, so two sends cannot both pass.
         if key in self._tasks:
             raise WorkbenchError(409, 'task_busy', 'this task is still answering the previous message')
         frames: asyncio.Queue = asyncio.Queue()
-        task = asyncio.create_task(self._execute(workspace_uuid, prepared, frames))
+        task = asyncio.create_task(self._execute(workspace_uuid, prepared, frames, on_start))
         self._tasks[key] = task
         task.add_done_callback(lambda _: self._tasks.pop(key, None))
         return WorkbenchRun(key=key, frames=frames, task=task)
 
-    async def cancel(self, authorization: str | None, task_uuid: str, payload: typing.Any) -> bool:
+    def cancel(self, workspace_uuid: str, user_id: str, task_uuid: str) -> bool:
         """Stop the run a task is answering with; False if it is not running one."""
-        host_bot_uuid = payload.get('host_bot_uuid') if isinstance(payload, dict) else None
-        task_uuid = _task_uuid(task_uuid)
-        runtime, caller = await self._sign_in(host_bot_uuid, authorization)
-        task = self._tasks.get((runtime.workspace_uuid, caller.user_id, task_uuid))
+        task = self._tasks.get((workspace_uuid, user_id, task_uuid))
         if task is None:
             return False
         task.cancel()
         return True
 
-    async def _prepare(
-        self, runtime: RuntimeBot, caller: Caller, bot_uuid: str, task_uuid: str, text: str
-    ) -> _Prepared:
-        host_uuid = runtime.bot_entity.uuid
-        # Lookups across the host's bots; a context bound to the host bot is for the host's own run.
-        lookup = dataclasses.replace(runtime.execution_context, bot_uuid=None)
-        await self.ap.bot_service.register_bizsystem_employee(lookup, caller.user_id, caller.user_name)
-        if not await self._admits(lookup, host_uuid, runtime.adapter.config, caller.user_id):
-            raise WorkbenchError(403, 'not_assigned', 'this bot is not assigned to the user')
-
-        bot = await self.ap.bot_service.get_bot(lookup, bot_uuid, include_secret=True)
-        if bot is None:
-            raise WorkbenchError(404, 'bot_not_found', 'no bot with this uuid')
-        own_assistant = bot_uuid == await self.ap.bizsystem_assistant_service.assistant_bot_uuid(
-            lookup, host_uuid, caller.user_id
+    async def _prepare(self, employee: WorkbenchEmployee, bot_uuid: str, task_uuid: str, text: str) -> _Prepared:
+        # The same context the bot's own runs get, as the bot manager builds it.
+        binding = await self.ap.workspace_service.get_execution_binding(employee.workspace_uuid)
+        context = ExecutionContext(
+            instance_uuid=binding.instance_uuid,
+            workspace_uuid=binding.workspace_uuid,
+            placement_generation=binding.placement_generation,
+            bot_uuid=bot_uuid,
+            query_uuid=str(uuid.uuid4()),
+            trigger_principal=PrincipalContext(PrincipalType.SYSTEM),
         )
-        if not own_assistant and not await self._accepts(lookup, bot, caller):
-            raise WorkbenchError(403, 'not_assigned', 'this bot is not assigned to the user')
-
-        context = dataclasses.replace(runtime.execution_context, bot_uuid=bot_uuid, query_uuid=str(uuid.uuid4()))
-        event = build_event(context.workspace_uuid, bot_uuid, caller, task_uuid, text)
-        route = self._route(bot, caller.user_id, task_uuid)
-        adapter = WorkbenchCaller(config={}, logger=_QuietLogger(), caller=caller)
+        bot = await self.ap.bot_service.get_bot(context, bot_uuid)
+        if bot is None:
+            # Deleting a bot deletes its tasks.
+            raise WorkbenchError(404, 'task_not_found', 'no task with this uuid')
+        event = build_event(employee, bot_uuid, task_uuid, text)
+        route = self._route(bot, employee.user_id, task_uuid)
+        adapter = WorkbenchCaller(
+            config={}, logger=_QuietLogger(), user_id=employee.user_id, user_name=employee.user_name
+        )
 
         if route['target_type'] == 'agent':
             agent = await self.ap.agent_service.get_agent(context, route['target_uuid'])
@@ -384,23 +348,27 @@ class WorkbenchRunService:
             raise WorkbenchError(422, 'no_route', 'the bot routes no Agent or Pipeline for messages')
         return selected
 
-    async def _execute(self, workspace_uuid: str, prepared: _Prepared, frames: asyncio.Queue) -> None:
+    async def _execute(
+        self,
+        workspace_uuid: str,
+        prepared: _Prepared,
+        frames: asyncio.Queue,
+        on_start: typing.Callable[[], typing.Awaitable[None]],
+    ) -> None:
         run_ids: list[str] = []
 
         async def observe(result: dict) -> None:
             if result.get('run_id') and not run_ids:
                 run_ids.append(str(result['run_id']))
-            if result.get('type') in FORWARDED_RESULTS:
-                visible = {key: result[key] for key in VISIBLE_KEYS if key in result}
-                if visible['type'] == 'run.failed':
-                    failure = visible['data']
-                    visible['data'] = {key: failure[key] for key in VISIBLE_FAILURE_KEYS if key in failure}
-                frames.put_nowait({'kind': 'result', 'data': copy.deepcopy(visible)})
+            frame = visible_frame(result)
+            if frame is not None:
+                frames.put_nowait(frame)
 
         adapter_context = {**prepared.adapter_context, '_result_observer': observe}
         try:
             # The stream outlives the request, so the run binds its Workspace itself.
             async with self.ap.persistence_mgr.tenant_scope(workspace_uuid):
+                await on_start()
                 stream = self.ap.agent_run_orchestrator.run(
                     prepared.event,
                     prepared.binding,
@@ -412,7 +380,7 @@ class WorkbenchRunService:
                         pass
             frames.put_nowait({'kind': 'completed', 'data': {'run_id': run_ids[0] if run_ids else None}})
         except asyncio.CancelledError:
-            frames.put_nowait({'kind': 'error', 'code': 'cancelled', 'msg': 'the run was cancelled'})
+            frames.put_nowait(dict(CANCELLED_FRAME))
             raise
         except Exception as exc:
             # Runner errors are recorded with the run. The employee sees only a code, so log the rest.
@@ -422,11 +390,13 @@ class WorkbenchRunService:
             frames.put_nowait({'kind': 'error', 'code': code, 'msg': message})
 
 
-def _task_uuid(value: str) -> str:
-    try:
-        return str(uuid.UUID(value))
-    except (TypeError, ValueError) as exc:
-        raise WorkbenchError(400, 'bad_request', 'task id must be a uuid') from exc
-
-
-__all__ = ['WorkbenchCaller', 'WorkbenchError', 'WorkbenchRun', 'WorkbenchRunService', 'build_event']
+__all__ = [
+    'CANCELLED_FRAME',
+    'WorkbenchCaller',
+    'WorkbenchError',
+    'WorkbenchRun',
+    'WorkbenchRunService',
+    'build_event',
+    'conversation_id',
+    'visible_frame',
+]

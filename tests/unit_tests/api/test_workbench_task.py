@@ -1,0 +1,750 @@
+"""Tasks of the employee workbench and their history (dev-docs/digital-employee/workbench.md)."""
+
+from __future__ import annotations
+
+import asyncio
+import datetime
+import json
+import pathlib
+import re
+import typing
+import uuid
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+import quart
+import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from langbot.pkg.api.http.controller.groups.workbench import WorkbenchRouterGroup
+from langbot.pkg.api.http.service.workbench_run import CANCELLED_FRAME, WorkbenchError, WorkbenchRun, visible_frame
+from langbot.pkg.api.http.service.workbench_run import conversation_id as task_conversation
+from langbot.pkg.api.http.service.workbench_task import WorkbenchTaskService, history_frames
+from langbot.pkg.entity.persistence.agent_run import AgentRun, AgentRunEvent
+from langbot.pkg.entity.persistence.base import Base
+from langbot.pkg.entity.persistence.bizsystem import BizSystemEmployee
+from langbot.pkg.entity.persistence.bot import Bot
+from langbot.pkg.entity.persistence.transcript import Transcript
+from langbot.pkg.entity.persistence.workbench import WorkbenchTask
+from langbot.pkg.entity.persistence.workspace import Workspace
+from langbot.pkg.persistence.databases.sqlite import _enable_foreign_keys
+from langbot.pkg.persistence.mgr import PersistenceManager
+
+# Made-up identities: nothing here names a real employee, bot or Workspace.
+WORKSPACE = str(uuid.uuid4())
+BOT = str(uuid.uuid4())
+OTHER_BOT = str(uuid.uuid4())
+# Stand in for WorkbenchEmployee, which the account line provides.
+EMPLOYEE = SimpleNamespace(workspace_uuid=WORKSPACE, user_id='demo-0001', user_name='演示员工甲')
+COLLEAGUE = SimpleNamespace(workspace_uuid=WORKSPACE, user_id='demo-0002', user_name='演示员工乙')
+
+# Streams recorded from a dev stack, with every identity replaced by a made-up one.
+RECORDED = pathlib.Path(__file__).parents[2] / 'fixtures' / 'workbench'
+
+
+# -- the workbench's merge of run events, ported from web/.../debug-execution.ts ----------------
+
+THINK = re.compile(r'<think>([\s\S]*?)(?:</think>|\Z)', re.IGNORECASE)
+
+
+def _or(value, fallback):
+    """JavaScript's ``value ?? fallback``."""
+    return fallback if value is None else value
+
+
+def _truthy(value) -> bool:
+    """JavaScript truthiness: every object and array is true."""
+    return isinstance(value, (dict, list)) or bool(value)
+
+
+def _positive(value) -> bool:
+    """JavaScript's ``value > 0`` for the values a stream carries."""
+    return isinstance(value, (int, float)) and value > 0
+
+
+def content_text(content) -> str:
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ''
+    return ''.join(
+        part['text'] if isinstance(part, dict) and isinstance(part.get('text'), str) else '' for part in content
+    )
+
+
+def split_message(content: str, reasoning: str) -> dict:
+    thoughts = []
+
+    def take(match):
+        thoughts.append(match.group(1))
+        return ''
+
+    text = THINK.sub(take, content)
+    return {'kind': 'message', 'text': text.strip(), 'reasoning': (reasoning or '\n'.join(thoughts)).strip()}
+
+
+def execution_steps(events: list[dict]) -> list[dict]:
+    """The steps the workbench shows for a run's result events, as ``executionSteps`` builds them."""
+    steps: list[dict] = []
+    tools: dict[str, int] = {}
+    active = None
+    content = reasoning = visible_prefix = ''
+    for event in events:
+        data = _or(event.get('data'), {})
+        kind = event.get('type')
+        if kind in ('tool.call.started', 'tool.call.completed'):
+            if active is not None and content:
+                visible_prefix = content
+            active = None
+            content = reasoning = ''
+            step_id = str(_or(data.get('tool_call_id'), f'{event.get("sequence")}:{len(steps)}'))
+            index = tools.get(step_id)
+            old = None if index is None else steps[index]
+            step = {'kind': 'tool', 'id': step_id, 'name': str(_or(data.get('tool_name'), ''))}
+            if kind == 'tool.call.started':
+                step.update(parameters=data.get('parameters'), status='running')
+            else:
+                result = data.get('result')
+                failed = _truthy(data.get('error')) or (
+                    isinstance(result, dict) and (result.get('ok') is False or result.get('isError') is True)
+                )
+                step.update(
+                    parameters=old.get('parameters') if old and old['kind'] == 'tool' else None,
+                    result=result,
+                    error=data.get('error'),
+                    status='failed' if failed else 'completed',
+                )
+            if index is None:
+                tools[step_id] = len(steps)
+                steps.append(step)
+            else:
+                steps[index] = step
+            continue
+        if kind not in ('message.delta', 'message.completed', 'run.completed'):
+            continue
+        message = _or(data.get('chunk'), data.get('message'))
+        # A chunk that is not an object has no fields to read.
+        if not _truthy(message):
+            continue
+        message = message if isinstance(message, dict) else {}
+        if message.get('role') and message.get('role') != 'assistant':
+            continue
+        next_content = content_text(message.get('content'))
+        fields = _or(message.get('provider_specific_fields'), {})
+        blocks = fields.get('thinking_blocks')
+        next_reasoning = content_text(_or(fields.get('reasoning_content'), message.get('reasoning_content'))) or (
+            '\n'.join(_or(block.get('thinking'), '') for block in blocks) if isinstance(blocks, list) else ''
+        )
+        sequence = message.get('msg_sequence')
+        if kind == 'message.delta':
+            if isinstance(message.get('all_content'), str):
+                content = message['all_content']
+            elif _positive(sequence):
+                content = next_content
+            else:
+                content += next_content
+            if isinstance(blocks, list) or _positive(sequence):
+                reasoning = next_reasoning or reasoning
+            else:
+                reasoning += next_reasoning
+        else:
+            content = next_content
+            reasoning = next_reasoning or reasoning
+        visible = (
+            content[len(visible_prefix) :]
+            if kind == 'message.delta' and _positive(sequence) and visible_prefix and content.startswith(visible_prefix)
+            else content
+        )
+        step = split_message(visible, reasoning)
+        previous = steps[-1] if steps else None
+        if (
+            kind == 'run.completed'
+            and active is None
+            and previous is not None
+            and previous['kind'] == 'message'
+            and previous['text'] == step['text']
+            and (not step['reasoning'] or previous['reasoning'] == step['reasoning'])
+        ):
+            continue
+        if active is None:
+            active = len(steps)
+            steps.append(step)
+        else:
+            steps[active] = step
+        if kind != 'message.delta':
+            active = None
+            content = reasoning = ''
+    return steps
+
+
+def merged(frames: list[dict]) -> list[dict]:
+    return execution_steps([frame['data'] for frame in frames if frame['kind'] == 'result'])
+
+
+def test_the_merge_shows_snapshots_tools_and_thoughts_as_the_workbench_does():
+    def snapshot(sequence, text, msg_sequence):
+        chunk = {'role': 'assistant', 'content': text, 'msg_sequence': msg_sequence}
+        return {'type': 'message.delta', 'sequence': sequence, 'data': {'chunk': chunk}}
+
+    events = [
+        snapshot(1, '<think>想', 1),
+        snapshot(2, '<think>想好了</think>先查', 2),
+        {
+            'type': 'tool.call.started',
+            'sequence': 3,
+            'data': {'tool_call_id': 't1', 'tool_name': 'lookup', 'parameters': {'q': 1}},
+        },
+        {'type': 'tool.call.completed', 'sequence': 4, 'data': {'tool_call_id': 't1', 'result': {'ok': False}}},
+        # After a tool call a snapshot repeats the earlier turn, which is not shown again.
+        snapshot(5, '<think>想好了</think>先查结果是三', 3),
+        {'type': 'message.delta', 'sequence': 6, 'data': {'chunk': {'role': 'user', 'content': 'x'}}},
+        {'type': 'message.completed', 'sequence': 7, 'data': {'message': {'role': 'assistant', 'content': '结果是三'}}},
+        {'type': 'run.completed', 'sequence': 8, 'data': {'message': {'role': 'assistant', 'content': '结果是三'}}},
+    ]
+
+    assert execution_steps(events) == [
+        {'kind': 'message', 'text': '先查', 'reasoning': '想好了'},
+        {
+            'kind': 'tool',
+            'id': 't1',
+            'name': '',
+            'parameters': {'q': 1},
+            'result': {'ok': False},
+            'error': None,
+            'status': 'failed',
+        },
+        {'kind': 'message', 'text': '结果是三', 'reasoning': ''},
+    ]
+
+
+# -- database and services ----------------------------------------------------------------------
+
+
+class CorePersistence(PersistenceManager):
+    """Core's persistence manager on a test SQLite database."""
+
+    def __init__(self, engine):
+        super().__init__(SimpleNamespace())
+        self.db = SimpleNamespace(get_engine=lambda: engine)
+
+
+class FakeRuns:
+    """Stands in for the run channel: records what it is asked and starts the run at once."""
+
+    def __init__(self):
+        self.sent: list[tuple] = []
+        self.cancelled: list[tuple] = []
+
+    async def send(self, employee, task_uuid, bot_uuid, text, on_start):
+        self.sent.append((employee.user_id, task_uuid, bot_uuid, text))
+        await on_start()
+        frames: asyncio.Queue = asyncio.Queue()
+        frames.put_nowait({'kind': 'completed', 'data': {'run_id': 'run-1'}})
+        task = asyncio.create_task(asyncio.sleep(0))
+        return WorkbenchRun(key=(employee.workspace_uuid, employee.user_id, task_uuid), frames=frames, task=task)
+
+    def cancel(self, workspace_uuid, user_id, task_uuid):
+        self.cancelled.append((workspace_uuid, user_id, task_uuid))
+        return True
+
+
+def bot_row(bot_uuid: str, name: str) -> dict:
+    return {
+        'uuid': bot_uuid,
+        'workspace_uuid': WORKSPACE,
+        'name': name,
+        'description': f'{name}的说明',
+        'adapter': 'bizsystem',
+        'adapter_config': {},
+        'enable': True,
+    }
+
+
+@pytest.fixture
+async def ap(tmp_path):
+    """Core's persistence on SQLite, enforcing foreign keys as Core does, with two employees."""
+    engine = create_async_engine(f'sqlite+aiosqlite:///{tmp_path / "workbench.db"}')
+    sa.event.listen(engine.sync_engine, 'connect', _enable_foreign_keys)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(
+            sa.insert(Workspace).values(
+                uuid=WORKSPACE, instance_uuid='instance', name='Workspace', slug='workspace', source='cloud_projection'
+            )
+        )
+        await conn.execute(sa.insert(Bot), [bot_row(BOT, '演示助手'), bot_row(OTHER_BOT, '演示质检助手')])
+        await conn.execute(
+            sa.insert(BizSystemEmployee),
+            [
+                {'workspace_uuid': WORKSPACE, 'user_id': who.user_id, 'user_name': who.user_name}
+                for who in (EMPLOYEE, COLLEAGUE)
+            ],
+        )
+    yield SimpleNamespace(
+        persistence_mgr=CorePersistence(engine),
+        workbench_account_service=SimpleNamespace(may_use=AsyncMock(return_value=True)),
+        logger=Mock(),
+    )
+    await engine.dispose()
+
+
+@pytest.fixture
+def service(ap):
+    service = WorkbenchTaskService(ap)
+    service.runs = FakeRuns()
+    return service
+
+
+async def new_task(service, who=EMPLOYEE, bot=BOT) -> str:
+    return (await service.create(who, {'bot_uuid': bot}))['uuid']
+
+
+async def add_run(
+    ap,
+    task: str,
+    *,
+    status: str,
+    events: typing.Sequence[dict] = (),
+    text: str | None = None,
+    run_id: str | None = None,
+    content_json: dict | None = None,
+    who=EMPLOYEE,
+) -> dict:
+    """A run of the task as the orchestrator records it: the run, its events and the employee's message."""
+    run_id = run_id or str(uuid.uuid4())
+    event_id = f'wb:{task}:{uuid.uuid4()}'
+    conversation = task_conversation(who.user_id, task)
+    async with ap.persistence_mgr.get_db_engine().begin() as conn:
+        await conn.execute(
+            sa.insert(AgentRun).values(
+                run_id=run_id,
+                event_id=event_id,
+                runner_id='runner-1',
+                conversation_id=conversation,
+                workspace_id=WORKSPACE,
+                bot_id=BOT,
+                status=status,
+            )
+        )
+        for event in events:
+            await conn.execute(
+                sa.insert(AgentRunEvent).values(
+                    run_id=run_id,
+                    sequence=event['sequence'],
+                    type=event['type'],
+                    data_json=json.dumps(event['data']) if event.get('data') is not None else None,
+                    usage_json=json.dumps(event['usage']) if event.get('usage') is not None else None,
+                )
+            )
+        if text is not None:
+            await conn.execute(
+                sa.insert(Transcript).values(
+                    transcript_id=str(uuid.uuid4()),
+                    event_id=event_id,
+                    conversation_id=conversation,
+                    workspace_id=WORKSPACE,
+                    role='user',
+                    content=text,
+                    content_json=json.dumps(content_json) if content_json is not None else None,
+                    seq=0,
+                )
+            )
+    return {'run_id': run_id, 'event_id': event_id}
+
+
+async def rows(ap, model) -> list:
+    async with ap.persistence_mgr.get_db_engine().connect() as conn:
+        return (await conn.execute(sa.select(model))).all()
+
+
+def denied(error: pytest.ExceptionInfo) -> tuple[int, str]:
+    return error.value.status, error.value.code
+
+
+# -- tasks --------------------------------------------------------------------------------------
+
+
+async def test_an_employee_creates_renames_and_lists_their_own_tasks(service):
+    first = await service.create(EMPLOYEE, {'bot_uuid': BOT})
+    second = await new_task(service, bot=OTHER_BOT)
+    await new_task(service, who=COLLEAGUE)
+
+    assert set(first) == {'uuid', 'bot_uuid', 'title', 'created_at', 'updated_at'}
+    assert (first['bot_uuid'], first['title']) == (BOT, '')
+    assert first['created_at'] == first['updated_at']
+    assert datetime.datetime.fromisoformat(first['created_at']).utcoffset() == datetime.timedelta(0)
+    assert await service.get(EMPLOYEE, first['uuid']) == first
+
+    renamed = await service.rename(EMPLOYEE, first['uuid'], {'title': '  演示周报  '})
+    assert renamed == {**first, 'title': '演示周报'}
+    assert (await service.get(EMPLOYEE, first['uuid']))['title'] == '演示周报'
+
+    # The task most recently written in comes first.
+    await service.send(EMPLOYEE, first['uuid'], {'text': 'hello'})
+    listed = (await service.list_tasks(EMPLOYEE))['tasks']
+    assert [task['uuid'] for task in listed] == [first['uuid'], second]
+    assert listed[0]['updated_at'] > listed[0]['created_at']
+    assert len((await service.list_tasks(COLLEAGUE))['tasks']) == 1
+
+
+async def test_creating_a_task_needs_a_bot_the_employee_may_use(ap, service):
+    for payload in (None, [], {}, {'bot_uuid': ''}, {'bot_uuid': 7}):
+        with pytest.raises(WorkbenchError) as error:
+            await service.create(EMPLOYEE, payload)
+        assert denied(error) == (400, 'bad_request')
+
+    ap.workbench_account_service.may_use.return_value = False
+    with pytest.raises(WorkbenchError) as error:
+        await service.create(EMPLOYEE, {'bot_uuid': OTHER_BOT})
+
+    assert denied(error) == (403, 'not_assigned')
+    ap.workbench_account_service.may_use.assert_awaited_with(EMPLOYEE, OTHER_BOT)
+    assert await rows(ap, WorkbenchTask) == []
+
+
+@pytest.mark.parametrize(
+    'call',
+    [
+        lambda service, task: service.get(EMPLOYEE, task),
+        lambda service, task: service.rename(EMPLOYEE, task, {'title': 'x'}),
+        lambda service, task: service.delete(EMPLOYEE, task),
+        lambda service, task: service.cancel(EMPLOYEE, task),
+        lambda service, task: service.send(EMPLOYEE, task, {'text': 'hello'}),
+        lambda service, task: service.history(EMPLOYEE, task, None, None),
+    ],
+    ids=['get', 'rename', 'delete', 'cancel', 'send', 'history'],
+)
+async def test_only_the_owner_finds_a_task(service, call):
+    colleagues = await new_task(service, who=COLLEAGUE)
+
+    for task in ('not-a-uuid', str(uuid.uuid4()), colleagues):
+        with pytest.raises(WorkbenchError) as error:
+            await call(service, task)
+        assert denied(error) == (404, 'task_not_found')
+    assert service.runs.sent == [] and service.runs.cancelled == []
+    assert (await service.get(COLLEAGUE, colleagues))['title'] == ''
+
+
+async def test_a_title_is_one_to_a_hundred_characters(service):
+    task = await new_task(service)
+
+    for payload in ({'title': ''}, {'title': '   '}, {'title': 'x' * 101}, {'title': 3}, None):
+        with pytest.raises(WorkbenchError) as error:
+            await service.rename(EMPLOYEE, task, payload)
+        assert denied(error) == (400, 'bad_request')
+    assert (await service.rename(EMPLOYEE, task, {'title': 'x' * 100}))['title'] == 'x' * 100
+
+
+async def test_the_first_message_names_the_task_as_its_run_starts(service):
+    task = await new_task(service)
+    created = await service.get(EMPLOYEE, task)
+    first = '  ' + '一二三四五六七八九十' * 4 + '  '
+
+    await service.send(EMPLOYEE, task, {'text': first})
+    named = await service.get(EMPLOYEE, task)
+    await service.send(EMPLOYEE, task, {'text': '第二条消息'})
+
+    assert service.runs.sent[0] == (EMPLOYEE.user_id, task, BOT, first.strip())
+    assert named['title'] == first.strip()[:30]
+    assert named['updated_at'] > created['updated_at']
+    assert (await service.get(EMPLOYEE, task))['title'] == named['title']
+
+    # A name the employee gave before the first message stays.
+    renamed = await new_task(service)
+    await service.rename(EMPLOYEE, renamed, {'title': '演示任务'})
+    await service.send(EMPLOYEE, renamed, {'text': 'hello'})
+    assert (await service.get(EMPLOYEE, renamed))['title'] == '演示任务'
+
+
+async def test_a_message_needs_text_and_a_bot_still_assigned(ap, service):
+    task = await new_task(service)
+
+    for payload in (None, [], {}, {'text': '   '}, {'text': 5}, {'text': 'x' * 8001}):
+        with pytest.raises(WorkbenchError) as error:
+            await service.send(EMPLOYEE, task, payload)
+        assert denied(error) == (400, 'bad_request')
+
+    ap.workbench_account_service.may_use.return_value = False
+    with pytest.raises(WorkbenchError) as error:
+        await service.send(EMPLOYEE, task, {'text': 'hello'})
+
+    assert denied(error) == (403, 'not_assigned')
+    ap.workbench_account_service.may_use.assert_awaited_with(EMPLOYEE, BOT)
+    assert service.runs.sent == []
+    assert (await service.get(EMPLOYEE, task))['title'] == ''
+
+
+async def test_deleting_a_task_stops_its_run_and_keeps_its_record(ap, service):
+    task = await new_task(service)
+    kept = await new_task(service)
+    await add_run(ap, task, status='completed', text='hello')
+
+    assert await service.cancel(EMPLOYEE, task) == {'cancelled': True}
+    assert await service.delete(EMPLOYEE, task) == {'deleted': True}
+
+    assert service.runs.cancelled == [(WORKSPACE, EMPLOYEE.user_id, task)] * 2
+    with pytest.raises(WorkbenchError):
+        await service.get(EMPLOYEE, task)
+    assert [item['uuid'] for item in (await service.list_tasks(EMPLOYEE))['tasks']] == [kept]
+    # The admin still sees the conversation.
+    assert len(await rows(ap, AgentRun)) == 1 and len(await rows(ap, Transcript)) == 1
+
+
+async def test_deleting_the_bot_deletes_its_tasks(ap, service):
+    await new_task(service)
+    kept = await new_task(service, bot=OTHER_BOT)
+
+    async with ap.persistence_mgr.get_db_engine().begin() as conn:
+        await conn.execute(sa.delete(Bot).where(Bot.uuid == BOT))
+
+    assert [item['uuid'] for item in (await service.list_tasks(EMPLOYEE))['tasks']] == [kept]
+
+
+# -- history ------------------------------------------------------------------------------------
+
+
+def delta(sequence: int, text: str, msg_sequence: int = 0, **message) -> dict:
+    chunk = {'role': 'assistant', 'content': text, 'msg_sequence': msg_sequence, **message}
+    return {'type': 'message.delta', 'run_id': 'run-1', 'sequence': sequence, 'data': {'chunk': chunk}}
+
+
+def completed_message(sequence: int, text: str) -> dict:
+    message = {'role': 'assistant', 'content': text}
+    return {'type': 'message.completed', 'run_id': 'run-1', 'sequence': sequence, 'data': {'message': message}}
+
+
+def run_completed(sequence: int) -> dict:
+    return {'type': 'run.completed', 'run_id': 'run-1', 'sequence': sequence, 'data': {}, 'usage': {'total_tokens': 3}}
+
+
+def answer(text: str) -> list[dict]:
+    return [delta(1, text[:1], 1), delta(2, text, 2), completed_message(3, text), run_completed(4)]
+
+
+async def test_history_pages_turns_from_the_newest_page_back(ap, service):
+    task = await new_task(service)
+    other = await new_task(service)
+    runs = [
+        await add_run(ap, task, status='completed', events=answer(f'回答{index}'), text=f'问题{index}')
+        for index in range(3)
+    ]
+    await add_run(ap, other, status='completed', events=answer('别的任务'), text='别的任务')
+    await add_run(ap, task, status='completed', events=answer('别人的'), text='别人的', who=COLLEAGUE)
+
+    page = await service.history(EMPLOYEE, task, None, '2')
+    older = await service.history(EMPLOYEE, task, page['next_before'], '2')
+
+    assert [turn['event_id'] for turn in page['turns']] == [runs[1]['event_id'], runs[2]['event_id']]
+    assert [turn['text'] for turn in page['turns']] == ['问题1', '问题2']
+    assert isinstance(page['next_before'], str)
+    assert [turn['text'] for turn in older['turns']] == ['问题0'] and older['next_before'] is None
+    turn = older['turns'][0]
+    assert set(turn) == {'event_id', 'text', 'created_at', 'frames'}
+    assert datetime.datetime.fromisoformat(turn['created_at']).utcoffset() == datetime.timedelta(0)
+    assert merged(turn['frames']) == [{'kind': 'message', 'text': '回答0', 'reasoning': ''}]
+    assert turn['frames'][-1] == {'kind': 'completed', 'data': {'run_id': runs[0]['run_id']}}
+    assert (await service.history(EMPLOYEE, task, None, None))['next_before'] is None
+
+
+async def test_history_shows_the_whole_message_and_runs_without_one(ap, service):
+    task = await new_task(service)
+    whole = '这是一条完整的消息'
+    await add_run(
+        ap, task, status='completed', text=whole[:4], content_json={'content': [{'type': 'text', 'text': whole}]}
+    )
+    await add_run(ap, task, status='running')
+
+    first, running = (await service.history(EMPLOYEE, task, None, None))['turns']
+
+    assert first['text'] == whole
+    assert running['text'] == '' and running['frames'] == []
+
+
+@pytest.mark.parametrize(('before', 'limit'), [(None, '0'), (None, '51'), (None, 'x'), ('x', None), (None, '1.5')])
+async def test_history_pages_are_one_to_fifty_turns(service, before, limit):
+    task = await new_task(service)
+
+    with pytest.raises(WorkbenchError) as error:
+        await service.history(EMPLOYEE, task, before, limit)
+
+    assert denied(error) == (400, 'bad_request')
+
+
+def recorded(name: str) -> list[dict]:
+    lines = (RECORDED / f'{name}.ndjson').read_text(encoding='utf-8').splitlines()
+    return [json.loads(line) for line in lines]
+
+
+@pytest.mark.parametrize(
+    ('name', 'status'), [('agent_run', 'completed'), ('cancelled_run', 'cancelled'), ('failed_run', 'failed')]
+)
+async def test_history_merges_to_what_the_live_stream_showed(ap, service, name, status):
+    *live, terminal = recorded(name)
+    events = [frame['data'] for frame in live]
+    task = await new_task(service)
+    await add_run(ap, task, status=status, events=events, run_id=events[0]['run_id'], text='演示问题')
+
+    (turn,) = (await service.history(EMPLOYEE, task, None, None))['turns']
+    frames = turn['frames']
+
+    assert frames[-1] == terminal
+    assert merged(frames) == merged(live)
+    # History leaves out only deltas a later delta replaces; every other frame is the live one.
+    assert all(frame in live for frame in frames[:-1])
+    dropped = [frame['data'] for frame in live if frame not in frames]
+    assert all(event['type'] == 'message.delta' for event in dropped)
+    if name == 'agent_run':
+        assert [event['sequence'] for event in dropped] == [5, 6]
+
+
+def live_frames(events: list[dict]) -> list[dict]:
+    return [frame for frame in map(visible_frame, events) if frame is not None]
+
+
+@pytest.mark.parametrize(
+    'events',
+    [
+        # Raw deltas append to each other: none can go.
+        [delta(1, '你'), delta(2, '好'), completed_message(3, '你好'), run_completed(4)],
+        # Reasoning a later delta only keeps: the delta carrying it stays.
+        [
+            delta(1, '答', 1, provider_specific_fields={'reasoning_content': '先想一想'}),
+            delta(2, '答案', 2),
+            run_completed(3),
+        ],
+        [delta(1, '答', 1, reasoning_content='先想一想'), delta(2, '答案', 2), run_completed(3)],
+        # Thinking inside the text is part of the text that the next delta replaces.
+        [delta(1, '<think>想', 1), delta(2, '<think>想好了</think>答案', 2), run_completed(3)],
+        # A snapshot after a tool call repeats the earlier answer, which the merge hides.
+        [
+            delta(1, '先查', 1),
+            delta(2, '先查一下', 2),
+            {'type': 'tool.call.started', 'sequence': 3, 'data': {'tool_call_id': 't1', 'tool_name': 'lookup'}},
+            {'type': 'tool.call.completed', 'sequence': 4, 'data': {'tool_call_id': 't1', 'result': {'ok': True}}},
+            delta(5, '先查一下结果', 3),
+            delta(6, '先查一下结果是三', 4),
+            run_completed(7),
+        ],
+        # Whole-text deltas, and a raw delta after them that appends again.
+        [delta(1, 'a', 0, all_content='a'), delta(2, 'ab', 0, all_content='ab'), delta(3, 'c'), run_completed(4)],
+        [{'type': 'run.started', 'sequence': 0}, delta(1, '好', 1), delta(2, '好的', 2), run_completed(3)],
+    ],
+    ids=['raw', 'reasoning-field', 'reasoning-message', 'think-tag', 'after-tool', 'all-content', 'unseen-events'],
+)
+def test_history_frames_merge_as_the_live_frames(events):
+    live = live_frames(events)
+    frames = history_frames({'run_id': 'run-1', 'status': 'completed'}, events)
+
+    assert merged(frames) == merged(live)
+    assert all(frame in live for frame in frames[:-1])
+
+
+def test_history_keeps_deltas_that_build_on_each_other():
+    raw = [delta(1, '你'), delta(2, '好'), run_completed(3)]
+    reasoning = [delta(1, '答', 1, reasoning_content='想'), delta(2, '答案', 2), run_completed(3)]
+
+    assert history_frames({'run_id': 'run-1', 'status': 'running'}, raw) == live_frames(raw)
+    assert history_frames({'run_id': 'run-1', 'status': 'running'}, reasoning) == live_frames(reasoning)
+
+
+@pytest.mark.parametrize(
+    ('status', 'events', 'terminal'),
+    [
+        ('completed', [], {'kind': 'completed', 'data': {'run_id': 'run-1'}}),
+        ('cancelled', [], CANCELLED_FRAME),
+        ('timeout', [], {'kind': 'error', 'code': 'runner_error', 'msg': 'Agent runner execution failed.'}),
+        (
+            'failed',
+            [
+                {'type': 'run.failed', 'sequence': 1, 'data': {'code': 'runner.first', 'error': 'x'}},
+                {'type': 'run.failed', 'sequence': 2, 'data': {'code': 'runner.timeout', 'error': 'x'}},
+            ],
+            {'kind': 'error', 'code': 'runner.timeout', 'msg': 'Agent runner execution failed.'},
+        ),
+        (
+            'failed',
+            [{'type': 'run.failed', 'sequence': 1, 'data': {}}],
+            {'kind': 'error', 'code': 'runner_error', 'msg': 'Agent runner execution failed.'},
+        ),
+        # A run still going has no end yet.
+        ('running', [delta(1, '好')], None),
+        ('queued', [], None),
+    ],
+)
+def test_each_run_state_ends_with_its_frame(status, events, terminal):
+    frames = history_frames({'run_id': 'run-1', 'status': status}, events)
+
+    if terminal is None:
+        assert all(frame['kind'] == 'result' for frame in frames)
+    else:
+        assert frames[-1] == terminal
+
+
+def test_a_failed_run_shows_its_code_without_its_text():
+    leak = 'request to https://runner.example.com/v1 failed'
+    events = [
+        {'type': 'run.failed', 'sequence': 1, 'data': {'error': leak, 'code': 'runner.llm_error', 'retryable': True}}
+    ]
+
+    frames = history_frames({'run_id': 'run-1', 'status': 'failed', 'status_reason': leak}, events)
+
+    assert frames[0]['data']['data'] == {'code': 'runner.llm_error', 'retryable': True}
+    assert leak not in json.dumps(frames)
+
+
+# -- routes -------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+async def client(ap, service):
+    app = quart.Quart(__name__)
+    account = SimpleNamespace(uuid='account-1', user='demo@employee.invalid')
+    ap.user_service = SimpleNamespace(get_authenticated_account=AsyncMock(return_value=account))
+    ap.workbench_account_service.current_employee = AsyncMock(return_value=EMPLOYEE)
+    router = WorkbenchRouterGroup(ap, app)
+    await router.initialize()
+    router.service = service
+    return app.test_client()
+
+
+HEADERS = {'Authorization': 'Bearer demo-token'}
+
+
+async def test_routes_serve_the_signed_in_employee(ap, client):
+    created = await client.post('/api/v1/workbench/tasks', headers=HEADERS, json={'bot_uuid': BOT})
+    task = (await created.get_json())['data']
+    listed = await client.get('/api/v1/workbench/tasks', headers=HEADERS)
+    renamed = await client.patch(f'/api/v1/workbench/tasks/{task["uuid"]}', headers=HEADERS, json={'title': '演示任务'})
+    sent = await client.post(f'/api/v1/workbench/tasks/{task["uuid"]}/messages', headers=HEADERS, json={'text': 'hi'})
+    body = await sent.get_data(as_text=True)
+    history = await client.get(f'/api/v1/workbench/tasks/{task["uuid"]}/history?limit=5', headers=HEADERS)
+    cancelled = await client.post(f'/api/v1/workbench/tasks/{task["uuid"]}/cancel', headers=HEADERS)
+    deleted = await client.delete(f'/api/v1/workbench/tasks/{task["uuid"]}', headers=HEADERS)
+    missing = await client.get(f'/api/v1/workbench/tasks/{task["uuid"]}', headers=HEADERS)
+
+    assert created.status_code == 200 and task['bot_uuid'] == BOT
+    assert [item['uuid'] for item in (await listed.get_json())['data']['tasks']] == [task['uuid']]
+    assert (await renamed.get_json())['data']['title'] == '演示任务'
+    assert sent.status_code == 200 and sent.content_type.startswith('application/x-ndjson')
+    assert [json.loads(line) for line in body.splitlines() if line] == [
+        {'kind': 'completed', 'data': {'run_id': 'run-1'}}
+    ]
+    assert (await history.get_json())['data'] == {'turns': [], 'next_before': None}
+    assert (await cancelled.get_json())['data'] == {'cancelled': True}
+    assert (await deleted.get_json())['data'] == {'deleted': True}
+    assert missing.status_code == 404 and (await missing.get_json())['code'] == 'task_not_found'
+    ap.workbench_account_service.current_employee.assert_awaited_with(
+        ap.user_service.get_authenticated_account.return_value
+    )
+
+
+async def test_routes_refuse_who_is_not_a_signed_in_employee(ap, client):
+    anonymous = await client.get('/api/v1/workbench/tasks')
+    ap.workbench_account_service.current_employee.side_effect = WorkbenchError(
+        403, 'not_employee', 'this account is not an employee'
+    )
+    outsider = await client.get('/api/v1/workbench/tasks', headers=HEADERS)
+
+    assert anonymous.status_code == 401
+    assert outsider.status_code == 403 and (await outsider.get_json())['code'] == 'not_employee'
