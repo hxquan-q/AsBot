@@ -1,6 +1,8 @@
 # 员工工作台：运行通道契约
 
-读者：维护 AsBot 的开发者和代码代理。本文记录第 0 步定下的运行通道：员工在工作台的一个任务里发一条消息，Core 跑一次所选机器人的处理器，把运行事件逐行流回同一个 HTTP 请求。员工账号、任务列表和历史、前端界面属于后续步骤，本文只写它们必须遵守的约定。
+读者：维护 AsBot 的开发者和代码代理。本文记录第 0 步定下的运行通道：员工在工作台的一个任务里发一条消息，Core 跑一次所选机器人的处理器，把运行事件逐行流回同一个 HTTP 请求。
+
+第 1 步（员工账号、任务和历史、前端数据层）的接口见文末“第 1 步契约”。第 1 步合并后，下面“接口”一节的请求头、请求体和错误码，以及 A2 的业务系统令牌入口，都以该节为准。
 
 代码：
 
@@ -76,7 +78,7 @@
   - 支持的平台接口为空；`send_message`、`reply_message` 抛 `NotSupportedError`。
   - `get_caller_identity` 返回 `{user_id, user_name, token}`，MCP 服务配置了 `forward_caller_identity: true` 时，工具调用带上员工身份。
 - 令牌只在这次运行的内存里，不写库、不进日志、不进运行事件，也不出现在适配器的 `repr` 和序列化结果里。
-- 第 3 步打通 MES 嵌入前，员工只能用业务系统令牌经宿主机器人进入。
+- 第 3 步打通 MES 嵌入前，员工只能用业务系统令牌经宿主机器人进入。第 1 步删除这个入口，改用员工账号，见 S3。
 
 ## A3 平台工具和投递
 
@@ -97,7 +99,7 @@
   | 每次运行的状态，含失败和取消 | `list_runs` |
   | 展开某次运行的工具步骤 | `page_run_events`，每页最多 100 条 |
 
-- 留给第 1 步：员工那条对话记录不带 `run_id`，需要定一个把它和对应运行对上的方法。
+- 员工那条对话记录不带 `run_id`。第 1 步用两边都有的 `event_id` 对上，见 S4。
 
 ## A5 并发
 
@@ -147,7 +149,7 @@
 | `change-password`、`set-password` | 保留，受实例设置 `allow_modify_login_info` 控制 |
 | passkey、TOTP 自助设置 | 保留，只影响本人，工作台不展示 |
 | `/workspaces/bootstrap`、`GET /workspaces` | 保留，对非成员返回空列表 |
-| `/user/space/bind-authorize-url` | 在 fork 接口里拦截，不改 `user.py` |
+| `/user/space/bind-authorize-url` | 在 fork 接口里拦截，不改 `user.py`，见 S1 |
 | 其余需要工作区权限的接口 | 上游已拒绝非成员 |
 
 ## 实测结果（2026-12-05，开发栈）
@@ -167,3 +169,192 @@
 | B5 停用的微信机器人 | 通过：个人助手的机器人未启用且未绑定微信，运行照常完成；提供给模型的工具里没有平台工具，流里没有工具调用 |
 | 并发和停止 | 通过：运行中再发返回 `409 task_busy`；其他员工停止返回 `false`，主人停止返回 `true`；流以 `error/cancelled` 结束，运行记录为已取消；之后同一任务可以继续发 |
 | B6 | 上游文件改动 0 个；单测、ruff 和门禁检查通过。推送后的 CI 结果以 CI 为准 |
+
+## 第 1 步契约（实现中）
+
+第 1 步分三条线并行：账号与登录（A）、任务与历史（B）、工作台前端（C）。本节是三条线共同的约定，要改先改这里。
+
+### 通用约定
+
+- 基础路径 `/api/v1/workbench`。
+- 成功返回上游 `success` 的格式 `{"code": 0, "msg": "ok", "data": ...}`；发消息成功仍是 A6 的 NDJSON 流。
+- 失败返回 `{"code": "<错误码>", "msg": "<按错误码给的固定英文句>"}` 和对应的 HTTP 状态码，前端按错误码显示文案。
+- 除登录外，员工接口都用 `ACCOUNT_TOKEN`，请求头 `Authorization: Bearer <JWT>`。
+  - 令牌缺失、无效、过期或账号已停用，由上游返回 401（`code` 可能是 `-1`，也可能是上游的错误码）。前端收到任何 401 都清掉令牌，回工作台登录页。
+  - 上游鉴权暂时不可用时返回 503 `authentication_unavailable` 和 `Retry-After`。前端提示稍后重试，不清令牌。
+  - 每次请求都按账号找员工：本地工作区里 `account_uuid` 等于这个账号的员工记录，找不到返回 403 `not_employee`。不缓存，所以停用账号从下一次请求起生效；已经打开的流不中断。
+- 只支持本地模式（单工作区）。云模式下开账号和登录都返回 400 `not_supported`。
+- 时间是 ISO 8601 格式的 UTC 字符串。
+- 下文的 `demo-0001`、`演示员工甲` 都是编的。仓库里新增的样例数据都用一眼能看出是编的值，不用真实工号和姓名。
+
+### S1 账号与登录（A）
+
+- 员工记录 `bizsystem_employees` 加一列 `account_uuid`：可空、唯一，外键指向 `users.uuid`，账号删除时置空。
+- 员工账号是上游账号，但不是任何工作区的成员，能用的上游账号接口见 A8。账号邮箱是随机的 `<uuid4>@employee.invalid`，不含工号；密码用上游的 argon2 哈希存。
+- 仓库里没有默认密码或初始密码，单测用的密码也在运行时生成。明文密码不进日志、异常信息、操作日志和运行记录。
+
+**管理员开账号**：`POST /admin/employees/<user_id>/account`
+
+- 鉴权 `USER_TOKEN`，权限 `MEMBER_INVITE`（owner 和 admin 有）。登记为 Workspace 操作 `workbench.accounts.create`，exposure 为 `none`，同 `bot.employees.*`。
+- 请求 `{"user_name": "演示员工甲", "password": "<可选>"}`：
+  - 给了 `password` 就用它，至少 8 位；没给就随机生成。
+  - 员工记录不存在时新建，这时 `user_name` 必填；已有记录就用它，不改姓名。
+- 响应 `{"user_id": "demo-0001", "user_name": "演示员工甲", "password": "<只有自动生成时出现>"}`，响应头带 `Cache-Control: no-store`。
+- 账号行和员工行在同一个事务里写。
+
+| HTTP | code | 原因 |
+| --- | --- | --- |
+| 400 | `bad_request` | 请求体不是对象；新建员工时缺 `user_name`；密码少于 8 位；工号或姓名为空或超过 255 字 |
+| 409 | `account_exists` | 这位员工已经有账号 |
+| 400 | `not_supported` | 云模式 |
+
+**登录**：`POST /auth/login`，不鉴权
+
+- 请求 `{"user_id": "demo-0001", "password": "<员工输入>"}`。
+- 响应 `{"token": "<JWT>", "employee": {"user_id": "demo-0001", "user_name": "演示员工甲"}}`。令牌就是上游的账号 JWT，有效期按上游设置（7 天）。
+- 做法：按工号找本地工作区的员工记录和它的账号，调 `user_service.authenticate(账号邮箱, 密码, None)`。
+- 退出没有接口，前端删掉令牌即可。
+
+| HTTP | code | 原因 |
+| --- | --- | --- |
+| 400 | `bad_request` | 请求体不是对象，或 `user_id`、`password` 不是非空字符串 |
+| 401 | `invalid_credentials` | 工号不存在、没开账号、密码错、账号停用，都返回这一个码 |
+| 403 | `second_factor_unsupported` | 账号开了 TOTP。只有密码正确时才会出现 |
+| 429 | `too_many_attempts` | 同一工号 15 分钟内失败满 5 次，窗口过完之前再登录都返回这个码，不再校验密码 |
+| 503 | `busy` | 上游密码校验正忙（`BlockingWorkCapacityError`），带 `Retry-After: 1` |
+| 400 | `not_supported` | 云模式 |
+
+限流按工号计，工号不存在也计数，只计失败，记在 Core 进程内存里（同 A5，只部署一个 Core 进程）。
+
+**当前员工**：`GET /me`，返回 `{"user_id": "demo-0001", "user_name": "演示员工甲"}`。
+
+**能用的机器人**：`GET /bots`
+
+```json
+{"bots": [
+  {"uuid": "...", "name": "...", "description": "...", "kind": "digital_employee"},
+  {"uuid": "...", "name": "...", "description": "", "kind": "assistant"}
+]}
+```
+
+- `digital_employee`：启用中的业务系统机器人，并且全员开放或已分配给这位员工。
+- `assistant`：这位员工自己的个人助手（`bizsystem_assistants` 里本人的记录），并且宿主机器人还启用着、个人助手功能还开着、宿主机器人仍接纳本人。
+- 数字员工排在前，个人助手在后，各自按名称排序。
+- “全员开放”以前指持有这台机器人所在 MES 有效令牌的人，现在指这个工作区的所有员工账号。单客户部署下两者相同。
+
+**拦截 bind-authorize-url**：A 在自己的路由组里用 `quart_app.before_request` 注册钩子。路径精确等于 `/api/v1/user/space/bind-authorize-url`、并且令牌属于有员工记录的账号时，返回 403 `not_allowed`。其他路径只做一次字符串比较，不查库。
+
+### S2 任务（B）
+
+- 新表 `workbench_tasks`：`uuid`、`workspace_uuid`、`user_id`、`bot_uuid`、`title`、`created_at`、`updated_at`，索引 `(workspace_uuid, user_id, updated_at)`。它是租户表，PostgreSQL 上有 RLS。外键照 `bizsystem_employee_bots`：员工记录或机器人删除时，任务级联删除。
+- 任务对象：`{"uuid": "...", "bot_uuid": "...", "title": "", "created_at": "...", "updated_at": "..."}`。
+
+| 方法和路径 | 请求 | 响应 | 说明 |
+| --- | --- | --- | --- |
+| `POST /tasks` | `{"bot_uuid": "..."}` | 任务对象 | uuid 由服务端生成。缺 `bot_uuid` 返回 400 `bad_request`；机器人不在 `/bots` 里返回 403 `not_assigned` |
+| `GET /tasks` | — | `{"tasks": [...]}` | 本人的任务，按 `updated_at` 倒序，最多 200 个，不分页 |
+| `GET /tasks/<task_uuid>` | — | 任务对象 | |
+| `PATCH /tasks/<task_uuid>` | `{"title": "..."}` | 任务对象 | 去掉首尾空白后 1–100 字，否则 400 `bad_request` |
+| `DELETE /tasks/<task_uuid>` | — | `{"deleted": true}` | 任务在跑时先停掉。只删任务行，对话记录和运行记录留着，管理员在监控里仍看得到 |
+
+- 新建任务的标题为空。第一条消息开始运行后，标题设为这条消息去掉首尾空白后的前 30 个字；员工可以改。
+- 每开始一次运行，`updated_at` 更新为当时。
+- 任务的机器人不在 `/bots` 里了，任务照样能看、能改名、能删，发消息返回 403 `not_assigned`。
+- 所有带 `<task_uuid>` 的接口：任务不存在、不是本人的、或 id 不是 uuid，都返回 404 `task_not_found`。
+
+### S3 发消息和停止（B）
+
+**发消息**：`POST /tasks/<task_uuid>/messages`，请求 `{"text": "..."}`，回答的机器人是任务绑定的机器人，成功时返回 A6 的事件流。
+
+| HTTP | code | 原因 |
+| --- | --- | --- |
+| 400 | `bad_request` | 请求体不是对象，`text` 为空或过长 |
+| 404 | `task_not_found` | 见 S2 |
+| 403 | `not_employee` | 见“通用约定” |
+| 403 | `not_assigned` | 任务的机器人已经不在 `/bots` 里 |
+| 422 | `no_route` / `processor_not_found` | 同第 0 步 |
+| 429 / 403 | 三个额度码 | 同第 0 步 |
+| 409 | `task_busy` | 同第 0 步 |
+
+第 0 步的 `unauthorized`、`host_not_found`、`bot_not_found` 删除：不再经宿主机器人登录，机器人删除时任务级联删除。
+
+**停止**：`POST /tasks/<task_uuid>/cancel`，不需要请求体，返回 `{"cancelled": true|false}`。
+
+运行的其他约定：
+
+- A1 的运行身份不变，`actor` 是员工记录里的工号和姓名。
+- 运行上下文从工作区的执行绑定建，做法同 `platform/botmgr.py` 给机器人建运行上下文；`bot_uuid` 是任务的机器人，每次运行新建 `query_uuid`。
+- `WorkbenchCaller` 只带工号和姓名，`get_caller_identity` 返回 `None`。所以第 3 步 MES 嵌入改为用令牌换会话之前，工作台运行不带员工的业务系统身份：配置了 `forward_caller_identity` 的 MCP 工具按匿名调用，业务系统会拒绝，流里表现为失败的工具步骤。
+- A5 的并发规则不变。
+
+### S4 历史（B）
+
+`GET /tasks/<task_uuid>/history?before=<游标>&limit=20`
+
+```json
+{"turns": [
+  {"event_id": "wb:<task_uuid>:<uuid4>", "text": "员工发的话", "created_at": "...",
+   "frames": [
+     {"kind": "result", "data": {"type": "tool.call.started", "data": {}, "sequence": 3, "timestamp": null, "run_id": "...", "usage": null}},
+     {"kind": "result", "data": {"type": "message.delta", "data": {}, "sequence": 5, "timestamp": null, "run_id": "...", "usage": null}},
+     {"kind": "completed", "data": {"run_id": "..."}}
+   ]}
+ ],
+ "next_before": "<游标或 null>"}
+```
+
+- 一轮就是一次运行。按 `list_runs(conversation_id=任务的对话 id)` 分页，运行的事件用 `page_run_events` 读，员工的话用 `event_id` 和对话记录里员工那条对上（`wb:<task_uuid>:<uuid4>`，运行记录和对话记录都带）。对不上时 `text` 为空字符串。
+- 从新往旧翻页，页内从旧往新排。`limit` 取 1–50，默认 20。游标是不透明字符串，`next_before` 为 `null` 表示没有更早的。
+- `frames` 的每一项和实时流的一行同形，过滤规则也相同：只有 A6 列出的 6 种类型和 6 个键，`run.failed` 只留 `code` 和 `retryable`，不返回 `status_reason`。
+- 同一条消息的 `message.delta` 可以只留最后一个（`chunk.content` 是累计快照），前提是前端合并后和实时结果一样。单测用 `tests/fixtures/workbench/` 的三段录制流比对。
+- 每轮最后补一条结尾帧：
+
+  | 运行状态 | 结尾帧 |
+  | --- | --- |
+  | 成功 | `{"kind": "completed", "data": {"run_id": "..."}}` |
+  | 被停止 | `{"kind": "error", "code": "cancelled", "msg": "the run was cancelled"}` |
+  | 失败 | `kind` 为 `error`，`code` 取最后一个 `run.failed` 的 `code`，没有就用 `runner_error`；`msg` 用 `runner_error` 的固定句 |
+  | 还在跑（比如另一个标签页发的） | 不补 |
+
+### S5 迁移编号
+
+- A：`0069_workbench_employee_accounts`，接在 `0068_bizsystem_assistants` 后。
+- B：开发时写成 `0069_workbench_tasks`，也接在 0068 后。A 合入后，B rebase 时改名为 `0070_workbench_tasks`，`down_revision` 改为 `0069_workbench_employee_accounts`，再跑 `uv run pytest tests/integration/persistence/test_migrations.py -q -k one_head`。
+
+### S6 A 和 B 之间的 Python 接口
+
+A 实现，挂在 `ap.workbench_account_service`；B 按这个接口写，单测里用假的实现。
+
+```python
+# src/langbot/pkg/api/http/service/workbench_account.py
+@dataclasses.dataclass(frozen=True)
+class WorkbenchEmployee:
+    workspace_uuid: str
+    user_id: str
+    user_name: str
+
+
+class WorkbenchAccountService:
+    async def current_employee(self, account) -> WorkbenchEmployee: ...
+    # account: the ``account`` an ACCOUNT_TOKEN route receives.
+    # Raises WorkbenchError(403, 'not_employee', ...) when the account has no employee record.
+
+    async def usable_bots(self, employee: WorkbenchEmployee) -> list[dict]: ...
+    # The items of GET /bots, in the same order.
+
+    async def may_use(self, employee: WorkbenchEmployee, bot_uuid: str) -> bool: ...
+    # Whether bot_uuid is one of usable_bots(employee).
+```
+
+`WorkbenchError` 沿用 `workbench_run.py` 里的定义。
+
+### S7 前端（C）
+
+- 路由 `/workbench`，放在 `RootLayout` 外面。用自己的 fetch 客户端和 localStorage 键，不用 `BaseHttpClient`，所以管理员会话和员工会话能在同一个浏览器里共存。
+- 实时和历史用同一个函数把帧合成对话轮次，工具步骤复用 `web/src/app/home/agents/components/debug-execution.ts` 的 `executionSteps`。发消息时先在本地建 `{text, frames: []}`，收到一行就追加一帧。
+- 事件流挂在应用层的模块 store 里，不挂在任务页面上（A6）。有运行在跑时，关页面前弹提示。刷新会停掉运行，刷新后从历史里看到停止前的部分文字，结尾是 `error/cancelled`。
+- 界面用什么组件另行确定，本节只约定数据层。
+
+### 不在第 1 步
+
+未读标记、部门、批量导入、重置密码的界面、改品牌。管理员界面、产物和每个任务一个沙箱放第 2 步，MES 嵌入放第 3 步。公开文档 `docs/` 等第 2 步有了管理员界面再写。
