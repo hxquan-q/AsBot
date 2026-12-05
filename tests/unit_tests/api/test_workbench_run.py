@@ -104,15 +104,12 @@ async def send(service, task: str, text: str = 'hello', who=None, on_start=None)
     return await service.send(who or employee(), task, TARGET, text, on_start or nothing())
 
 
-async def frames_of(run) -> list[dict]:
-    """Read a run to its end, as the stream does before it closes."""
+async def frames_of(stream) -> list[dict]:
+    """Read a stream to its last frame, as the HTTP stream does before it closes."""
     frames = []
-    while not frames or frames[-1]['kind'] not in {'completed', 'error'}:
-        frames.append(await asyncio.wait_for(run.frames.get(), timeout=5))
-    with contextlib.suppress(asyncio.CancelledError):
-        await run.task
-    # The task's done callbacks run on the next loop step, before any next request is served.
-    await asyncio.sleep(0)
+    while not frames or frames[-1]['kind'] not in workbench_run.FINAL_KINDS:
+        frames.append(await asyncio.wait_for(stream.next(), timeout=5))
+    stream.close()
     return frames
 
 
@@ -203,8 +200,81 @@ async def test_a_task_answers_one_message_at_a_time():
         await frames_of(started)
 
     assert busy.value.status == 409 and busy.value.code == 'task_busy'
-    assert service._tasks == {}
+    # The last frame goes out once the task is free, so the next message runs at once.
+    assert service._runs == {}
     await frames_of(await send(service, task))
+
+
+@pytest.mark.asyncio
+async def test_closing_a_stream_leaves_the_run_going():
+    orchestrator = FakeOrchestrator(hold=True)
+    service = WorkbenchRunService(application(orchestrator=orchestrator))
+    task = str(uuid.uuid4())
+    first = await send(service, task)
+    await asyncio.sleep(0)
+
+    first.close()
+    run = service.current(WORKSPACE, EMPLOYEE, task)
+    assert run is not None and run.subscribers == []
+    later = workbench_run.WorkbenchStream(run, run.subscribe())
+    orchestrator.release.set()
+    frames = await frames_of(later)
+
+    assert [frame['kind'] for frame in frames] == ['result', 'result', 'completed']
+    assert frames[-1]['data'] == {'run_id': 'run-1'}
+    assert run.run_id == 'run-1' and service.current(WORKSPACE, EMPLOYEE, task) is None
+
+
+@pytest.mark.asyncio
+async def test_every_stream_of_a_run_gets_its_frames():
+    orchestrator = FakeOrchestrator(hold=True)
+    service = WorkbenchRunService(application(orchestrator=orchestrator))
+    task = str(uuid.uuid4())
+    first = await send(service, task)
+    await asyncio.sleep(0)
+    run = service.current(WORKSPACE, EMPLOYEE, task)
+    second = workbench_run.WorkbenchStream(run, run.subscribe())
+
+    orchestrator.release.set()
+    first_frames, second_frames = await asyncio.gather(frames_of(first), frames_of(second))
+
+    assert first_frames == second_frames
+    assert [frame['kind'] for frame in first_frames] == ['result', 'result', 'completed']
+
+
+@pytest.mark.asyncio
+async def test_a_stream_skips_live_frames_it_already_gave():
+    orchestrator = FakeOrchestrator(hold=True)
+    service = WorkbenchRunService(application(orchestrator=orchestrator))
+    task = str(uuid.uuid4())
+    await send(service, task)
+    await asyncio.sleep(0)
+    run = service.current(WORKSPACE, EMPLOYEE, task)
+    replayed = workbench_run.visible_frame({'type': 'message.delta', 'run_id': 'run-1', 'sequence': 1})
+    stream = workbench_run.WorkbenchStream(run, run.subscribe(), [replayed], after=1)
+
+    orchestrator.release.set()
+    frames = await frames_of(stream)
+
+    assert [frame['data'].get('sequence') for frame in frames] == [1, 2, None]
+    assert frames[0] is replayed
+
+
+@pytest.mark.asyncio
+async def test_a_stream_with_no_run_is_one_idle_frame():
+    assert await frames_of(workbench_run.WorkbenchStream.idle()) == [workbench_run.IDLE_FRAME]
+
+
+@pytest.mark.asyncio
+async def test_a_run_cancelled_before_its_first_step_still_ends_its_streams():
+    orchestrator = FakeOrchestrator(hold=True)
+    service = WorkbenchRunService(application(orchestrator=orchestrator))
+    task = str(uuid.uuid4())
+    stream = await send(service, task)
+
+    assert service.cancel(WORKSPACE, EMPLOYEE, task) is True
+    assert await frames_of(stream) == [workbench_run.CANCELLED_FRAME]
+    assert orchestrator.calls == [] and service.current(WORKSPACE, EMPLOYEE, task) is None
 
 
 @pytest.mark.asyncio

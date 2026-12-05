@@ -17,10 +17,18 @@ import quart
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from langbot.pkg.api.http.controller.groups import workbench as workbench_routes
 from langbot.pkg.api.http.controller.groups.workbench import WorkbenchRouterGroup
-from langbot.pkg.api.http.service.workbench_run import CANCELLED_FRAME, WorkbenchError, WorkbenchRun, visible_frame
+from langbot.pkg.api.http.service.workbench_run import (
+    CANCELLED_FRAME,
+    IDLE_FRAME,
+    WorkbenchError,
+    WorkbenchRun,
+    WorkbenchStream,
+    visible_frame,
+)
 from langbot.pkg.api.http.service.workbench_run import conversation_id as task_conversation
-from langbot.pkg.api.http.service.workbench_task import WorkbenchTaskService, history_frames
+from langbot.pkg.api.http.service.workbench_task import MAX_TASKS, WorkbenchTaskService, history_frames
 from langbot.pkg.entity.persistence.agent_run import AgentRun, AgentRunEvent
 from langbot.pkg.entity.persistence.base import Base
 from langbot.pkg.entity.persistence.bizsystem import BizSystemEmployee
@@ -230,23 +238,27 @@ class CorePersistence(PersistenceManager):
 
 
 class FakeRuns:
-    """Stands in for the run channel: records what it is asked and starts the run at once."""
+    """Stands in for the run channel: records what it is asked and finishes each run at once."""
 
     def __init__(self):
         self.sent: list[tuple] = []
         self.cancelled: list[tuple] = []
+        # Runs a test puts in progress, by task, as the run channel keeps them.
+        self.running: dict[tuple, WorkbenchRun] = {}
 
     async def send(self, employee, task_uuid, bot_uuid, text, on_start):
         self.sent.append((employee.user_id, task_uuid, bot_uuid, text))
         await on_start()
         frames: asyncio.Queue = asyncio.Queue()
         frames.put_nowait({'kind': 'completed', 'data': {'run_id': 'run-1'}})
-        task = asyncio.create_task(asyncio.sleep(0))
-        return WorkbenchRun(key=(employee.workspace_uuid, employee.user_id, task_uuid), frames=frames, task=task)
+        return WorkbenchStream(None, frames)
 
     def cancel(self, workspace_uuid, user_id, task_uuid):
         self.cancelled.append((workspace_uuid, user_id, task_uuid))
         return True
+
+    def current(self, workspace_uuid, user_id, task_uuid):
+        return self.running.get((workspace_uuid, user_id, task_uuid))
 
 
 def bot_row(bot_uuid: str, name: str) -> dict:
@@ -300,6 +312,13 @@ async def new_task(service, who=EMPLOYEE, bot=BOT) -> str:
     return (await service.create(who, {'bot_uuid': bot}))['uuid']
 
 
+def start(service, task: str, run_id: str | None = None, who=EMPLOYEE) -> WorkbenchRun:
+    """Put a run of the task in progress, as sending a message does."""
+    run = WorkbenchRun(key=(who.workspace_uuid, who.user_id, task), run_id=run_id)
+    service.runs.running[run.key] = run
+    return run
+
+
 async def add_run(
     ap,
     task: str,
@@ -310,6 +329,8 @@ async def add_run(
     run_id: str | None = None,
     content_json: dict | None = None,
     who=EMPLOYEE,
+    workspace: str = WORKSPACE,
+    created_at: datetime.datetime | None = None,
 ) -> dict:
     """A run of the task as the orchestrator records it: the run, its events and the employee's message."""
     run_id = run_id or str(uuid.uuid4())
@@ -322,9 +343,10 @@ async def add_run(
                 event_id=event_id,
                 runner_id='runner-1',
                 conversation_id=conversation,
-                workspace_id=WORKSPACE,
+                workspace_id=workspace,
                 bot_id=BOT,
                 status=status,
+                **({'created_at': created_at} if created_at is not None else {}),
             )
         )
         for event in events:
@@ -412,8 +434,9 @@ async def test_creating_a_task_needs_a_bot_the_employee_may_use(ap, service):
         lambda service, task: service.cancel(EMPLOYEE, task),
         lambda service, task: service.send(EMPLOYEE, task, {'text': 'hello'}),
         lambda service, task: service.history(EMPLOYEE, task, None, None),
+        lambda service, task: service.stream(EMPLOYEE, task, None),
     ],
-    ids=['get', 'rename', 'delete', 'cancel', 'send', 'history'],
+    ids=['get', 'rename', 'delete', 'cancel', 'send', 'history', 'stream'],
 )
 async def test_only_the_owner_finds_a_task(service, call):
     colleagues = await new_task(service, who=COLLEAGUE)
@@ -501,6 +524,176 @@ async def test_deleting_the_bot_deletes_its_tasks(ap, service):
     assert [item['uuid'] for item in (await service.list_tasks(EMPLOYEE))['tasks']] == [kept]
 
 
+# -- task status --------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ('recorded_status', 'in_progress', 'status'),
+    [
+        (None, False, None),
+        (None, True, 'running'),
+        ('running', True, 'running'),
+        ('completed', False, 'completed'),
+        ('failed', False, 'failed'),
+        ('cancelled', False, 'cancelled'),
+        ('timeout', False, 'failed'),
+        # Left unfinished by a restart: no run is in progress any more.
+        ('created', False, 'failed'),
+        ('queued', False, 'failed'),
+        ('claimed', False, 'failed'),
+        ('running', False, 'failed'),
+    ],
+)
+async def test_a_task_lists_the_status_of_its_latest_run(ap, service, recorded_status, in_progress, status):
+    task = await new_task(service)
+    if recorded_status is not None:
+        older = 'cancelled' if recorded_status == 'completed' else 'completed'
+        await add_run(ap, task, status=older, created_at=datetime.datetime(2026, 1, 1, 8))
+        await add_run(ap, task, status=recorded_status, created_at=datetime.datetime(2026, 1, 2, 8))
+    if in_progress:
+        start(service, task)
+
+    (listed,) = (await service.list_tasks(EMPLOYEE))['tasks']
+
+    assert listed['status'] == status
+    if recorded_status is None:
+        assert listed['last_run_at'] is None
+    else:
+        assert listed['last_run_at'] == '2026-01-02T08:00:00+00:00'
+
+
+async def test_a_task_status_counts_only_runs_of_the_employees_workspace(ap, service):
+    task = await new_task(service)
+    await add_run(ap, task, status='completed', created_at=datetime.datetime(2026, 1, 1, 8))
+    # agent_run has no row-level security: only the query's Workspace condition keeps this run out.
+    await add_run(ap, task, status='cancelled', workspace=str(uuid.uuid4()))
+
+    (listed,) = (await service.list_tasks(EMPLOYEE))['tasks']
+
+    assert (listed['status'], listed['last_run_at']) == ('completed', '2026-01-01T08:00:00+00:00')
+
+
+async def add_tasks(ap, count: int) -> None:
+    """Tasks of the employee, each with one completed run, written at once."""
+    tasks = [str(uuid.uuid4()) for _ in range(count)]
+    now = datetime.datetime(2026, 1, 1)
+    async with ap.persistence_mgr.get_db_engine().begin() as conn:
+        await conn.execute(
+            sa.insert(WorkbenchTask),
+            [
+                {
+                    'uuid': task,
+                    'workspace_uuid': WORKSPACE,
+                    'user_id': EMPLOYEE.user_id,
+                    'bot_uuid': BOT,
+                    'title': '',
+                    'created_at': now,
+                    'updated_at': now,
+                }
+                for task in tasks
+            ],
+        )
+        await conn.execute(
+            sa.insert(AgentRun),
+            [
+                {
+                    'run_id': str(uuid.uuid4()),
+                    'runner_id': 'runner-1',
+                    'conversation_id': task_conversation(EMPLOYEE.user_id, task),
+                    'workspace_id': WORKSPACE,
+                    'bot_id': BOT,
+                    'status': 'completed',
+                }
+                for task in tasks
+            ],
+        )
+
+
+async def test_listing_takes_as_many_queries_for_the_most_tasks_as_for_two(ap, service):
+    engine = ap.persistence_mgr.get_db_engine().sync_engine
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    await add_tasks(ap, 2)
+    sa.event.listen(engine, 'before_cursor_execute', record)
+    try:
+        two = (await service.list_tasks(EMPLOYEE))['tasks']
+        for_two = len(statements)
+        await add_tasks(ap, MAX_TASKS - 2)
+        statements.clear()
+        most = (await service.list_tasks(EMPLOYEE))['tasks']
+        for_most = len(statements)
+    finally:
+        sa.event.remove(engine, 'before_cursor_execute', record)
+
+    assert (len(two), len(most)) == (2, MAX_TASKS)
+    assert {task['status'] for task in most} == {'completed'}
+    assert for_two == for_most
+
+
+# -- attaching to a run -------------------------------------------------------------------------
+
+
+async def test_a_task_with_no_run_in_progress_streams_one_idle_frame(ap, service):
+    task = await new_task(service)
+    await add_run(ap, task, status='completed', events=answer('好的'))
+
+    stream = await service.stream(EMPLOYEE, task, None)
+
+    assert [await stream.next()] == recorded('idle_stream') == [IDLE_FRAME]
+
+
+@pytest.mark.parametrize(('after', 'replayed'), [(None, [1, 3]), ('1', [3]), ('3', [])])
+async def test_a_stream_replays_the_run_then_follows_it_without_repeats(ap, service, after, replayed):
+    task = await new_task(service)
+    # Recorded before the stream reads the ledger. run.started is not shown, and the first delta
+    # is set again by the second, so the replay leaves both out.
+    recorded_events = [
+        {'type': 'run.started', 'run_id': 'run-1', 'sequence': 0, 'data': {}},
+        {'type': 'tool.call.started', 'run_id': 'run-1', 'sequence': 1, 'data': {'tool_call_id': 't1'}},
+        delta(2, '好', 1),
+        delta(3, '好的', 2),
+    ]
+    await add_run(ap, task, status='running', run_id='run-1', events=recorded_events)
+    run = start(service, task, run_id='run-1')
+
+    stream = await service.stream(EMPLOYEE, task, after)
+    # The last recorded event reaches the subscribers only after the read, then the run goes on.
+    for event in (delta(3, '好的', 2), completed_message(4, '好的')):
+        run.publish(visible_frame(event))
+    run.publish({'kind': 'completed', 'data': {'run_id': 'run-1'}})
+    frames = []
+    while not frames or frames[-1]['kind'] != 'completed':
+        frames.append(await asyncio.wait_for(stream.next(), timeout=5))
+    stream.close()
+
+    assert [frame['data']['sequence'] for frame in frames[: len(replayed)]] == replayed
+    assert [frame['data']['sequence'] for frame in frames[len(replayed) : -1]] == [4]
+    assert frames[-1] == {'kind': 'completed', 'data': {'run_id': 'run-1'}}
+    assert run.subscribers == []
+
+
+async def test_a_stream_of_a_run_not_yet_recorded_reads_only_live_frames(ap, service):
+    task = await new_task(service)
+    run = start(service, task)
+
+    stream = await service.stream(EMPLOYEE, task, None)
+    run.publish(visible_frame(delta(1, '好', 1)))
+
+    assert await asyncio.wait_for(stream.next(), timeout=5) == visible_frame(delta(1, '好', 1))
+
+
+async def test_a_stream_resumes_after_an_integer_sequence(service):
+    task = await new_task(service)
+
+    with pytest.raises(WorkbenchError) as error:
+        await service.stream(EMPLOYEE, task, 'x')
+
+    assert denied(error) == (400, 'bad_request')
+
+
 # -- history ------------------------------------------------------------------------------------
 
 
@@ -553,12 +746,31 @@ async def test_history_shows_the_whole_message_and_runs_without_one(ap, service)
     await add_run(
         ap, task, status='completed', text=whole[:4], content_json={'content': [{'type': 'text', 'text': whole}]}
     )
-    await add_run(ap, task, status='running')
+    await add_run(ap, task, status='running', run_id='run-1')
+    start(service, task, run_id='run-1')
 
     first, running = (await service.history(EMPLOYEE, task, None, None))['turns']
 
     assert first['text'] == whole
     assert running['text'] == '' and running['frames'] == []
+
+
+async def test_history_ends_a_run_a_restart_cut_off_as_failed(ap, service):
+    task = await new_task(service)
+    started = {'type': 'tool.call.started', 'run_id': 'run-1', 'sequence': 1, 'data': {'tool_call_id': 't1'}}
+    await add_run(ap, task, status='running', run_id='run-1', events=[started])
+    # The run in progress now is a later one; run-1 was left unfinished by a restart.
+    await add_run(ap, task, status='running', run_id='run-2')
+    start(service, task, run_id='run-2')
+
+    cut_off, running = (await service.history(EMPLOYEE, task, None, None))['turns']
+
+    assert cut_off['frames'][-1]['kind'] == 'error' and cut_off['frames'][-1]['code'] == 'runner_error'
+    assert running['frames'] == []
+    service.runs.running.clear()
+    (alone, _) = (await service.history(EMPLOYEE, task, None, None))['turns']
+    assert (await service.list_tasks(EMPLOYEE))['tasks'][0]['status'] == 'failed'
+    assert alone['frames'][-1]['code'] == 'runner_error'
 
 
 @pytest.mark.parametrize(('before', 'limit'), [(None, '0'), (None, '51'), (None, 'x'), ('x', None), (None, '1.5')])
@@ -702,9 +914,9 @@ async def client(ap, service):
     account = SimpleNamespace(uuid='account-1', user='demo@employee.invalid')
     ap.user_service = SimpleNamespace(get_authenticated_account=AsyncMock(return_value=account))
     ap.workbench_account_service.current_employee = AsyncMock(return_value=EMPLOYEE)
+    ap.workbench_task_service = service
     router = WorkbenchRouterGroup(ap, app)
     await router.initialize()
-    router.service = service
     return app.test_client()
 
 
@@ -718,6 +930,7 @@ async def test_routes_serve_the_signed_in_employee(ap, client):
     renamed = await client.patch(f'/api/v1/workbench/tasks/{task["uuid"]}', headers=HEADERS, json={'title': '演示任务'})
     sent = await client.post(f'/api/v1/workbench/tasks/{task["uuid"]}/messages', headers=HEADERS, json={'text': 'hi'})
     body = await sent.get_data(as_text=True)
+    streamed = await client.get(f'/api/v1/workbench/tasks/{task["uuid"]}/stream?after=3', headers=HEADERS)
     history = await client.get(f'/api/v1/workbench/tasks/{task["uuid"]}/history?limit=5', headers=HEADERS)
     cancelled = await client.post(f'/api/v1/workbench/tasks/{task["uuid"]}/cancel', headers=HEADERS)
     deleted = await client.delete(f'/api/v1/workbench/tasks/{task["uuid"]}', headers=HEADERS)
@@ -730,6 +943,8 @@ async def test_routes_serve_the_signed_in_employee(ap, client):
     assert [json.loads(line) for line in body.splitlines() if line] == [
         {'kind': 'completed', 'data': {'run_id': 'run-1'}}
     ]
+    assert streamed.status_code == 200 and streamed.content_type.startswith('application/x-ndjson')
+    assert (await streamed.get_data(as_text=True)).splitlines() == [json.dumps(IDLE_FRAME)]
     assert (await history.get_json())['data'] == {'turns': [], 'next_before': None}
     assert (await cancelled.get_json())['data'] == {'cancelled': True}
     assert (await deleted.get_json())['data'] == {'deleted': True}
@@ -737,6 +952,50 @@ async def test_routes_serve_the_signed_in_employee(ap, client):
     ap.workbench_account_service.current_employee.assert_awaited_with(
         ap.user_service.get_authenticated_account.return_value
     )
+
+
+async def wait_for_subscriber(run: WorkbenchRun) -> None:
+    async def subscribed():
+        while not run.subscribers:
+            await asyncio.sleep(0)
+
+    await asyncio.wait_for(subscribed(), timeout=5)
+
+
+async def test_leaving_a_stream_leaves_its_run_going(service, client):
+    task = await new_task(service)
+    run = start(service, task)
+    run.task = asyncio.create_task(asyncio.Event().wait())
+
+    async with client.request(f'/api/v1/workbench/tasks/{task}/stream', headers=HEADERS) as connection:
+        await connection.send_complete()
+        await wait_for_subscriber(run)
+        run.publish(visible_frame(delta(1, '好', 1)))
+        line = await asyncio.wait_for(connection.receive(), timeout=5)
+        await connection.disconnect()
+
+    assert json.loads(line) == visible_frame(delta(1, '好', 1))
+    assert run.subscribers == [] and not run.task.done()
+    run.task.cancel()
+
+
+async def test_a_quiet_stream_keeps_alive_until_its_run_ends(service, client, monkeypatch):
+    monkeypatch.setattr(workbench_routes, 'KEEPALIVE_SECONDS', 0.01)
+    task = await new_task(service)
+    run = start(service, task)
+
+    async def finish():
+        await wait_for_subscriber(run)
+        await asyncio.sleep(0.1)
+        run.publish(dict(CANCELLED_FRAME))
+
+    finishing = asyncio.create_task(finish())
+    response = await client.get(f'/api/v1/workbench/tasks/{task}/stream', headers=HEADERS)
+    body = await response.get_data(as_text=True)
+    await finishing
+
+    assert body.startswith('\n') and [json.loads(line) for line in body.splitlines() if line] == [CANCELLED_FRAME]
+    assert run.subscribers == []
 
 
 async def test_routes_refuse_who_is_not_a_signed_in_employee(ap, client):

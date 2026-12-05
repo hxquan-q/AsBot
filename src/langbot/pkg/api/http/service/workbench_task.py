@@ -14,6 +14,7 @@ import uuid
 import sqlalchemy
 
 from ....agent.runner.run_ledger_store import RunLedgerStore
+from ....entity.persistence.agent_run import AgentRun
 from ....entity.persistence.transcript import Transcript
 from ....entity.persistence.workbench import WorkbenchTask
 from ....i18n import t
@@ -23,8 +24,8 @@ from .tenant import scope_statement
 from .workbench_run import (
     CANCELLED_FRAME,
     WorkbenchError,
-    WorkbenchRun,
     WorkbenchRunService,
+    WorkbenchStream,
     conversation_id,
     visible_frame,
 )
@@ -88,8 +89,8 @@ def _message(frame: dict) -> typing.Any:
     return chunk if chunk is not None else data.get('message')
 
 
-def history_frames(run: dict, events: list[dict]) -> list[dict]:
-    """The frames of one finished or running run, as its live stream showed them.
+def replay_frames(events: list[dict]) -> list[dict]:
+    """The result frames of a run's recorded events, merging to what its live stream showed.
 
     A delta followed by one that sets the whole text again is dropped: the workbench merges
     frames the way ``executionSteps`` does, so the later delta alone gives the same message.
@@ -108,7 +109,28 @@ def history_frames(run: dict, events: list[dict]) -> list[dict]:
         ):
             continue
         kept.append(frame)
+    return kept
 
+
+def run_status(status: str | None, running: bool) -> str | None:
+    """A task's status in the list, from its latest run.
+
+    A run the ledger still has unfinished while no run is in progress was cut off by a restart.
+    """
+    if running:
+        return 'running'
+    if status is None or status in ('completed', 'failed', 'cancelled'):
+        return status
+    return 'failed'
+
+
+# Ledger statuses of a run that has ended.
+TERMINAL_RUN_STATUSES = frozenset({'completed', 'failed', 'cancelled', 'timeout'})
+
+
+def history_frames(run: dict, events: list[dict]) -> list[dict]:
+    """The frames of one finished or running run, as its live stream showed them."""
+    kept = replay_frames(events)
     status = run.get('status')
     if status == 'completed':
         kept.append({'kind': 'completed', 'data': {'run_id': run['run_id']}})
@@ -149,6 +171,7 @@ class WorkbenchTaskService:
         return _task(values)
 
     async def list_tasks(self, employee: WorkbenchEmployee) -> dict:
+        """The employee's tasks, newest first, each with the status of its latest run."""
         async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
             result = await self.ap.persistence_mgr.execute_async(
                 scope_statement(
@@ -160,7 +183,39 @@ class WorkbenchTaskService:
                     employee.workspace_uuid,
                 )
             )
-            return {'tasks': [_task(row._mapping) for row in result.all()]}
+            tasks = [_task(row._mapping) for row in result.all()]
+        latest = await self._latest_runs(employee, [task['uuid'] for task in tasks])
+        for task in tasks:
+            status, created_at = latest.get(task['uuid'], (None, None))
+            running = self.runs.current(employee.workspace_uuid, employee.user_id, task['uuid']) is not None
+            task['status'] = run_status(status, running)
+            task['last_run_at'] = _iso(created_at) if created_at is not None else None
+        return {'tasks': tasks}
+
+    async def _latest_runs(
+        self, employee: WorkbenchEmployee, task_uuids: list[str]
+    ) -> dict[str, tuple[str, datetime.datetime]]:
+        """The status and start of each task's latest run, by task, in one query."""
+        if not task_uuids:
+            return {}
+        conversations = {conversation_id(employee.user_id, task_uuid): task_uuid for task_uuid in task_uuids}
+        # agent_run has no row-level security: the Workspace condition is what keeps runs apart,
+        # and the query runs outside the tenant scope, as the run ledger reads do.
+        latest = (
+            sqlalchemy.select(sqlalchemy.func.max(AgentRun.id).label('id'))
+            .where(
+                AgentRun.workspace_id == employee.workspace_uuid,
+                AgentRun.conversation_id.in_(list(conversations)),
+            )
+            .group_by(AgentRun.conversation_id)
+            .subquery()
+        )
+        result = await self.ap.persistence_mgr.execute_async(
+            sqlalchemy.select(AgentRun.conversation_id, AgentRun.status, AgentRun.created_at).join(
+                latest, AgentRun.id == latest.c.id
+            )
+        )
+        return {conversations[row.conversation_id]: (row.status, row.created_at) for row in result.all()}
 
     async def get(self, employee: WorkbenchEmployee, task_uuid: str) -> dict:
         return _task(await self._owned(employee, task_uuid))
@@ -194,7 +249,7 @@ class WorkbenchTaskService:
         task = await self._owned(employee, task_uuid)
         return {'cancelled': self.runs.cancel(employee.workspace_uuid, employee.user_id, task['uuid'])}
 
-    async def send(self, employee: WorkbenchEmployee, task_uuid: str, payload: typing.Any) -> WorkbenchRun:
+    async def send(self, employee: WorkbenchEmployee, task_uuid: str, payload: typing.Any) -> WorkbenchStream:
         """Start the run that answers one message of a task."""
         if not isinstance(payload, dict):
             raise WorkbenchError(400, 'bad_request', 'body must be a JSON object')
@@ -214,6 +269,44 @@ class WorkbenchTaskService:
             await self._update(employee, task['uuid'], WorkbenchTask.title == '', title=text[:AUTO_TITLE_LENGTH])
 
         return await self.runs.send(employee, task['uuid'], task['bot_uuid'], text, on_start)
+
+    async def stream(self, employee: WorkbenchEmployee, task_uuid: str, after: str | None) -> WorkbenchStream:
+        """Attach to the run a task is answering with: its recorded frames after ``after``, then live.
+
+        A task with no run in progress gets a single ``idle`` frame.
+        """
+        try:
+            after_sequence = int(after) if after else None
+        except ValueError:
+            raise WorkbenchError(400, 'bad_request', 'after must be an integer') from None
+        task = await self._owned(employee, task_uuid)
+        run = self.runs.current(employee.workspace_uuid, employee.user_id, task['uuid'])
+        if run is None:
+            return WorkbenchStream.idle()
+        # Subscribe before reading the ledger, with no await in between. The orchestrator records
+        # each event before passing it on, so every event is in what is read or in what comes live.
+        frames = run.subscribe()
+        run_id = run.run_id
+        events = []
+        if run_id is not None:
+            ledger = RunLedgerStore(self.ap.persistence_mgr.get_db_engine())
+            events = await self._run_events(ledger, run_id, after_sequence)
+        if events:
+            # Live frames up to the last event read are already in the replay.
+            after_sequence = events[-1]['sequence']
+        return WorkbenchStream(run, frames, replay_frames(events), after=after_sequence)
+
+    @staticmethod
+    async def _run_events(ledger: RunLedgerStore, run_id: str, after: int | None) -> list[dict]:
+        """A run's recorded events after the sequence ``after``, oldest first."""
+        events = []
+        while True:
+            page, after, _, has_more = await ledger.page_run_events(
+                run_id=run_id, after_sequence=after, limit=EVENT_PAGE
+            )
+            events.extend(page)
+            if not has_more:
+                return events
 
     async def history(self, employee: WorkbenchEmployee, task_uuid: str, before: str | None, limit: str | None) -> dict:
         """One page of the task's turns, newest page first and oldest turn first within it."""
@@ -235,17 +328,16 @@ class WorkbenchTaskService:
             limit=limit_value,
         )
         texts = await self._texts(employee, conversation, [run['event_id'] for run in runs if run['event_id']])
+        current = self.runs.current(employee.workspace_uuid, employee.user_id, task['uuid'])
         turns = []
         for run in reversed(runs):
-            events = []
-            after = None
-            while True:
-                page, after, _, has_more = await ledger.page_run_events(
-                    run_id=run['run_id'], after_sequence=after, limit=EVENT_PAGE
-                )
-                events.extend(page)
-                if not has_more:
-                    break
+            # An unfinished run that is not the one in progress was cut off by a restart: it ends
+            # as failed, as the task list shows it.
+            if run.get('status') not in TERMINAL_RUN_STATUSES and (
+                current is None or (current.run_id is not None and current.run_id != run['run_id'])
+            ):
+                run = {**run, 'status': 'failed'}
+            events = await self._run_events(ledger, run['run_id'], None)
             turns.append(
                 {
                     'event_id': run['event_id'],

@@ -1,15 +1,17 @@
 """Run channel of the employee workbench.
 
 An employee works in tasks. Every message they send in a task starts one run of the task's bot,
-on that bot's own ``message.received`` route, and the run's events come back on the same HTTP
-request. Nothing goes through a messaging platform: the run sees a caller adapter that supports
-no platform API and names the employee without vouching for them, since a workbench account
-carries no business system identity.
+on that bot's own ``message.received`` route. The run's frames go to every stream subscribed to
+it: the request that sent the message first, then any stream that attaches later. A run outlives
+its streams; only cancelling it stops it. Nothing goes through a messaging platform: the run sees
+a caller adapter that supports no platform API and names the employee without vouching for them,
+since a workbench account carries no business system identity.
 """
 
 from __future__ import annotations
 
 import asyncio
+import collections
 import contextlib
 import copy
 import dataclasses
@@ -68,6 +70,9 @@ QUOTA_DENIALS = {
     'disabled': (403, 'assistant_disabled'),
 }
 CANCELLED_FRAME = {'kind': 'error', 'code': 'cancelled', 'msg': 'the run was cancelled'}
+IDLE_FRAME = {'kind': 'idle'}
+# A stream ends after one of these.
+FINAL_KINDS = frozenset({'completed', 'error', 'idle'})
 
 TaskKey = tuple[str, str, str]
 
@@ -138,13 +143,69 @@ class WorkbenchCaller(abstract_platform_adapter.AbstractMessagePlatformAdapter):
         return True
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class WorkbenchRun:
-    """A run that has started; the stream reads its frames from ``frames``."""
+    """A run in progress. Each subscribed stream gets every frame from its subscription on."""
 
     key: TaskKey
-    frames: asyncio.Queue
-    task: asyncio.Task
+    task: asyncio.Task | None = None
+    # The ledger's id of the run, known from the run's first event.
+    run_id: str | None = None
+    subscribers: list[asyncio.Queue] = dataclasses.field(default_factory=list)
+
+    def subscribe(self) -> asyncio.Queue:
+        frames: asyncio.Queue = asyncio.Queue()
+        self.subscribers.append(frames)
+        return frames
+
+    def unsubscribe(self, frames: asyncio.Queue) -> None:
+        if frames in self.subscribers:
+            self.subscribers.remove(frames)
+
+    def publish(self, frame: dict) -> None:
+        for frames in self.subscribers:
+            frames.put_nowait(frame)
+
+
+class WorkbenchStream:
+    """What one stream reads: frames replayed from the run ledger, then the run's live frames.
+
+    A live result frame at or below ``after`` is one the stream already gave, from the replay or
+    before the client reconnected, so it is skipped. Closing the stream leaves the run going.
+    """
+
+    def __init__(
+        self,
+        run: WorkbenchRun | None,
+        frames: asyncio.Queue,
+        replay: typing.Iterable[dict] = (),
+        after: int | None = None,
+    ):
+        self._run = run
+        self._frames = frames
+        self._replay = collections.deque(replay)
+        self._after = after
+
+    @classmethod
+    def idle(cls) -> WorkbenchStream:
+        """The stream of a task with no run in progress: one ``idle`` frame."""
+        frames: asyncio.Queue = asyncio.Queue()
+        frames.put_nowait(dict(IDLE_FRAME))
+        return cls(None, frames)
+
+    async def next(self) -> dict:
+        if self._replay:
+            return self._replay.popleft()
+        while True:
+            frame = await self._frames.get()
+            sequence = frame['data'].get('sequence') if frame['kind'] == 'result' else None
+            if isinstance(sequence, int) and self._after is not None and sequence <= self._after:
+                continue
+            return frame
+
+    def close(self) -> None:
+        if self._run is not None:
+            self._run.unsubscribe(self._frames)
 
 
 @dataclasses.dataclass
@@ -232,11 +293,11 @@ def visible_frame(result: dict) -> dict | None:
 
 
 class WorkbenchRunService:
-    """Starts and cancels the runs of workbench tasks; one run per task at a time."""
+    """Starts, cancels and streams the runs of workbench tasks; one run per task at a time."""
 
     def __init__(self, ap: typing.Any):
         self.ap = ap
-        self._tasks: dict[TaskKey, asyncio.Task] = {}
+        self._runs: dict[TaskKey, WorkbenchRun] = {}
 
     async def send(
         self,
@@ -245,29 +306,47 @@ class WorkbenchRunService:
         bot_uuid: str,
         text: str,
         on_start: typing.Callable[[], typing.Awaitable[None]],
-    ) -> WorkbenchRun:
-        """Start the run that answers one message of a task; ``on_start`` is awaited as it begins."""
+    ) -> WorkbenchStream:
+        """Start the run that answers one message of a task, with the caller as its first stream.
+
+        ``on_start`` is awaited as the run begins.
+        """
         workspace_uuid = employee.workspace_uuid
         async with self.ap.persistence_mgr.tenant_scope(workspace_uuid):
             prepared = await self._prepare(employee, bot_uuid, task_uuid, text)
 
         key = (workspace_uuid, employee.user_id, task_uuid)
         # Checked and claimed with no await in between, so two sends cannot both pass.
-        if key in self._tasks:
+        if key in self._runs:
             raise WorkbenchError(409, 'task_busy', 'this task is still answering the previous message')
-        frames: asyncio.Queue = asyncio.Queue()
-        task = asyncio.create_task(self._execute(workspace_uuid, prepared, frames, on_start))
-        self._tasks[key] = task
-        task.add_done_callback(lambda _: self._tasks.pop(key, None))
-        return WorkbenchRun(key=key, frames=frames, task=task)
+        run = WorkbenchRun(key=key)
+        stream = WorkbenchStream(run, run.subscribe())
+        run.task = asyncio.create_task(self._execute(workspace_uuid, prepared, run, on_start))
+        self._runs[key] = run
+        run.task.add_done_callback(lambda task: self._settle(run, task))
+        return stream
 
     def cancel(self, workspace_uuid: str, user_id: str, task_uuid: str) -> bool:
         """Stop the run a task is answering with; False if it is not running one."""
-        task = self._tasks.get((workspace_uuid, user_id, task_uuid))
-        if task is None:
+        run = self._runs.get((workspace_uuid, user_id, task_uuid))
+        if run is None:
             return False
-        task.cancel()
+        run.task.cancel()
         return True
+
+    def current(self, workspace_uuid: str, user_id: str, task_uuid: str) -> WorkbenchRun | None:
+        """The run a task is answering with, or None if it is not running one."""
+        return self._runs.get((workspace_uuid, user_id, task_uuid))
+
+    def _settle(self, run: WorkbenchRun, task: asyncio.Task) -> None:
+        """End the run: its last frame goes out in the same step that frees the task.
+
+        A stream that subscribes before this gets the last frame; one that comes after finds no run.
+        """
+        if self._runs.get(run.key) is run:
+            del self._runs[run.key]
+        # A run cancelled before its first step never reaches its own handler.
+        run.publish(dict(CANCELLED_FRAME) if task.cancelled() else task.result())
 
     async def _prepare(self, employee: WorkbenchEmployee, bot_uuid: str, task_uuid: str, text: str) -> _Prepared:
         # The same context the bot's own runs get, as the bot manager builds it.
@@ -352,17 +431,17 @@ class WorkbenchRunService:
         self,
         workspace_uuid: str,
         prepared: _Prepared,
-        frames: asyncio.Queue,
+        run: WorkbenchRun,
         on_start: typing.Callable[[], typing.Awaitable[None]],
-    ) -> None:
-        run_ids: list[str] = []
+    ) -> dict:
+        """Run to the end and return the last frame; ``_settle`` sends it."""
 
         async def observe(result: dict) -> None:
-            if result.get('run_id') and not run_ids:
-                run_ids.append(str(result['run_id']))
+            if result.get('run_id') and run.run_id is None:
+                run.run_id = str(result['run_id'])
             frame = visible_frame(result)
             if frame is not None:
-                frames.put_nowait(frame)
+                run.publish(frame)
 
         adapter_context = {**prepared.adapter_context, '_result_observer': observe}
         try:
@@ -378,24 +457,24 @@ class WorkbenchRunService:
                 async with contextlib.aclosing(stream):
                     async for _ in stream:
                         pass
-            frames.put_nowait({'kind': 'completed', 'data': {'run_id': run_ids[0] if run_ids else None}})
-        except asyncio.CancelledError:
-            frames.put_nowait(dict(CANCELLED_FRAME))
-            raise
+            return {'kind': 'completed', 'data': {'run_id': run.run_id}}
         except Exception as exc:
             # Runner errors are recorded with the run. The employee sees only a code, so log the rest.
             if not isinstance(exc, (ApplicationAPIException, RunnerError)):
                 self.ap.logger.exception('Workbench run failed')
             code, message = _failure(exc)
-            frames.put_nowait({'kind': 'error', 'code': code, 'msg': message})
+            return {'kind': 'error', 'code': code, 'msg': message}
 
 
 __all__ = [
     'CANCELLED_FRAME',
+    'FINAL_KINDS',
+    'IDLE_FRAME',
     'WorkbenchCaller',
     'WorkbenchError',
     'WorkbenchRun',
     'WorkbenchRunService',
+    'WorkbenchStream',
     'build_event',
     'conversation_id',
     'visible_frame',

@@ -6,9 +6,9 @@
 
 代码：
 
-- 服务：`src/langbot/pkg/api/http/service/workbench_run.py`
+- 服务：`src/langbot/pkg/api/http/service/workbench_run.py`（运行）、`workbench_task.py`（任务、历史和接上，挂在 `ap.workbench_task_service`）
 - 接口：`src/langbot/pkg/api/http/controller/groups/workbench.py`
-- 单测：`tests/unit_tests/api/test_workbench_run.py`
+- 单测：`tests/unit_tests/api/test_workbench_run.py`、`test_workbench_task.py`
 - 样例事件流：`tests/fixtures/workbench/*.ndjson`
 
 本步没有改上游文件。运行直接调用 `agent_run_orchestrator.run`，不经过消息平台，也不要求目标机器人在运行。
@@ -119,8 +119,8 @@
 
 - `result` 原样带上游运行事件，只保留 `type`、`data`、`sequence`、`timestamp`、`run_id`、`usage`，形状和运行历史接口一致。没有自定义事件类型。
 - 转发的类型：`message.delta`、`message.completed`、`tool.call.started`、`tool.call.completed`、`run.completed`、`run.failed`。
-- 最后一行一定是 `completed`（带 `run_id`）或 `error`。`error` 的 `code`：
-  - `cancelled`：员工停止或断开连接；
+- 最后一行一定是 `completed`（带 `run_id`）或 `error`。唯一的例外是接上运行的接口在任务没有运行时只返回一行 `{"kind": "idle"}`，见 S3。`error` 的 `code`：
+  - `cancelled`：员工调停止接口；
   - Runner 报的错误码，如 `runner.llm_error`；
   - `runner_not_found`、`runner_not_authorized`、`runner_protocol_error`、`invalid_request`、`runner_error`，与 Agent 调试流相同。
 - 员工流只带错误码，不带报错原文。Runner 的报错可能含接入地址或配置片段，而工作台的读者是员工，不是管理员：
@@ -130,7 +130,7 @@
   - 工具调用的结果和错误照常转发，那是员工用自己的身份调出来的业务内容。
 - 前端约定：
   - `message.delta` 的 `chunk.content` 是累计快照，不是增量，合并逻辑复用 `web/src/app/home/agents/components/debug-execution.ts`。
-  - 断开连接等于停止运行，所以事件流要挂在应用层，不能挂在单个任务的页面上；否则切到别的任务，正在跑的那个会被停掉。刷新页面同样会停掉运行。
+  - 断开连接不停止运行，只有停止接口能停。刷新、关页或切到别的任务后，用 `GET /tasks/<task_uuid>/stream` 接上，见 S3 和 S7。
 - `tests/fixtures/workbench/` 里有三段录制的事件流（调工具后回答、中途停止、模型失败），身份都换成了编造的值，可直接用作前端样例。单测会检查它们只含本节列出的内容。
 
 ## A7 沙箱和产物（第 3 步实现）
@@ -254,7 +254,7 @@
 | 方法和路径 | 请求 | 响应 | 说明 |
 | --- | --- | --- | --- |
 | `POST /tasks` | `{"bot_uuid": "..."}` | 任务对象 | uuid 由服务端生成。缺 `bot_uuid` 返回 400 `bad_request`；机器人不在 `/bots` 里返回 403 `not_assigned` |
-| `GET /tasks` | — | `{"tasks": [...]}` | 本人的任务，按 `updated_at` 倒序，最多 200 个，不分页 |
+| `GET /tasks` | — | `{"tasks": [...]}` | 本人的任务，按 `updated_at` 倒序，最多 200 个，不分页。每个任务另带 `status` 和 `last_run_at`，见下文 |
 | `GET /tasks/<task_uuid>` | — | 任务对象 | |
 | `PATCH /tasks/<task_uuid>` | `{"title": "..."}` | 任务对象 | 去掉首尾空白后 1–100 字，否则 400 `bad_request` |
 | `DELETE /tasks/<task_uuid>` | — | `{"deleted": true}` | 任务在跑时先停掉。只删任务行，对话记录和运行记录留着，管理员在监控里仍看得到 |
@@ -262,9 +262,16 @@
 - 新建任务的标题为空。第一条消息开始运行后，标题设为这条消息去掉首尾空白后的前 30 个字；员工可以改。
 - 每开始一次运行，`updated_at` 更新为当时。
 - 任务的机器人不在 `/bots` 里了，任务照样能看、能改名、能删，发消息返回 403 `not_assigned`。
+- 列表里每个任务的 `status` 和 `last_run_at` 取自最近一次运行，其他接口返回的任务对象不带这两个字段：
+  - `status`：`running`、`completed`、`failed`、`cancelled`，还没运行过是 `null`。
+  - `running` 只看 Core 进程里正在跑的运行，不查库。其余状态取任务对话（`person_wb_<工号>_<task_uuid>`）最近一条 `agent_run` 的状态：`completed`、`failed`、`cancelled` 原样返回；`timeout` 记作 `failed`；其余非终态而进程里没有在跑的，是 Core 重启时中断的运行，也记作 `failed`。
+  - `last_run_at`：这条运行的开始时间，没运行过是 `null`。
+  - 整个列表用一条查询取出所有任务的最近一条运行，SQL 条数不随任务数增加。`agent_run` 没有 RLS，查询在 `tenant_scope` 之外，靠显式的 `workspace_id` 条件只取本工作区的运行。
+  - 发消息时就被拒绝的请求（如 `no_route`、`processor_not_found`）还没建运行记录，不改变状态。运行记录建好之前就被停止的运行同样没有记录，停止后列表保持原来的状态，新任务仍是 `null`。
+  - 运行刚开始、运行记录还没建时，`status` 已是 `running`，`last_run_at` 仍是上一次运行的时间或 `null`。
 - 所有带 `<task_uuid>` 的接口：任务不存在、不是本人的、或 id 不是 uuid，都返回 404 `task_not_found`。
 
-### S3 发消息和停止（B）
+### S3 发消息、接上和停止（B）
 
 **发消息**：`POST /tasks/<task_uuid>/messages`，请求 `{"text": "..."}`，回答的机器人是任务绑定的机器人，成功时返回 A6 的事件流。
 
@@ -280,14 +287,25 @@
 
 第 0 步的 `unauthorized`、`host_not_found`、`bot_not_found` 删除：不再经宿主机器人登录，机器人删除时任务级联删除。
 
-**停止**：`POST /tasks/<task_uuid>/cancel`，不需要请求体，返回 `{"cancelled": true|false}`。
+**运行和连接分开**：一次运行的帧广播给它的所有流，发消息的请求是第一条。任何一条流断开都不停止运行，运行照常跑完，结果照常记进运行账本；运行仍受编排器原有截止时间的约束。
+
+**接上**：`GET /tasks/<task_uuid>/stream?after=<sequence>`，返回 A6 的事件流。
+
+- 任务有运行在跑时，先从运行账本回放这次运行里 `sequence > after` 的事件，再接实时帧，直到 `completed` 或 `error`。回放只含 A6 转发的类型，格式和实时帧相同；被后续快照覆盖的 `message.delta` 只留最后一个，同 S4。
+- 不带 `after` 时从头回放。运行刚开始、账本里还没有事件时不回放，只接实时帧。
+- 没有运行在跑时只返回一行 `{"kind": "idle"}`，然后结束。
+- 不重复：服务端先登记这条流，再读账本，两步之间不让出事件循环；编排器先写账本再广播，所以不漏帧。实时帧的 `sequence` 不大于 `after` 或回放的最后一个时，服务端不再发。前端按 `(run_id, sequence)` 去重仍然成立，无害。
+- `after` 不是整数返回 400 `bad_request`；任务不存在或不是本人的返回 404 `task_not_found`。
+- 空行保活同 A6。
+
+**停止**：`POST /tasks/<task_uuid>/cancel`，不需要请求体，返回 `{"cancelled": true|false}`。这是停止运行的唯一方式；停止后所有流都以 `error/cancelled` 结束。
 
 运行的其他约定：
 
 - A1 的运行身份不变，`actor` 是员工记录里的工号和姓名。
 - 运行上下文从工作区的执行绑定建，做法同 `platform/botmgr.py` 给机器人建运行上下文；`bot_uuid` 是任务的机器人，每次运行新建 `query_uuid`。
 - `WorkbenchCaller` 只带工号和姓名，`get_caller_identity` 返回 `None`。所以第 2 步“从 MES 进入工作台”用令牌换会话之前，工作台运行不带员工的业务系统身份：配置了 `forward_caller_identity` 的 MCP 工具按匿名调用，业务系统会拒绝，流里表现为失败的工具步骤。
-- A5 的并发规则不变。
+- A5 的并发规则不变。“正在跑”的记录只在 `ap.workbench_task_service` 这一个实例里，前提仍是只部署一个 Core 进程。
 
 ### S4 历史（B）
 
@@ -316,7 +334,8 @@
   | 成功 | `{"kind": "completed", "data": {"run_id": "..."}}` |
   | 被停止 | `{"kind": "error", "code": "cancelled", "msg": "the run was cancelled"}` |
   | 失败 | `kind` 为 `error`，`code` 取最后一个 `run.failed` 的 `code`，没有就用 `runner_error`；`msg` 用 `runner_error` 的固定句 |
-  | 还在跑（比如另一个标签页发的） | 不补 |
+  | 还在跑（比如另一个标签页发的，或刷新前发的） | 不补；前端用这一轮最后一个 `sequence` 调 S3 的接上接口跟到结束 |
+  | 账本里没结束，但 Core 里没有在跑这次运行（Core 重启时中断） | 按失败处理，和 S2 列表里的 `failed` 一致 |
 
 ### S5 迁移编号
 
@@ -354,7 +373,11 @@ class WorkbenchAccountService:
 
 - 路由 `/workbench`，放在 `RootLayout` 外面。用自己的 fetch 客户端和 localStorage 键，不用 `BaseHttpClient`，所以管理员会话和员工会话能在同一个浏览器里共存。
 - 实时和历史用同一个函数把帧合成对话轮次，工具步骤复用 `web/src/app/home/agents/components/debug-execution.ts` 的 `executionSteps`。发消息时先在本地建 `{text, frames: []}`，收到一行就追加一帧。
-- 事件流挂在应用层的模块 store 里，不挂在任务页面上（A6）。有运行在跑时，关页面前弹提示。刷新会停掉运行，刷新后从历史里看到停止前的部分文字，结尾是 `error/cancelled`。
+- 刷新和关页都不停止运行，回来时接上：
+  - 打开任务时先读历史；列表里任务是 `running`，或历史最后一轮没有结尾帧，就用这一轮最后一个 `sequence` 调 S3 的接上接口，跟到 `completed` 或 `error`。收到 `idle` 说明运行已经结束，重新读一次历史，不再接上。
+  - 切到别的任务再切回来同样按上面接上，运行不中断。
+  - 关页面前不再弹提示。
+  - 只有“停止”按钮调停止接口。
 - 页面：`/workbench/login` 登录，`/workbench` 首页，`/workbench/bots` 数字员工列表，`/workbench/tasks/:taskUuid` 任务对话。
 - 组件照搬成熟的开源实现，不自己画：登录页取 shadcn/ui 的 login-03 区块，外壳取 sidebar-07，另加 shadcn 的 field 组件；对话取 assistant-ui（thread、tool-fallback、tool-group、reasoning、markdown-text），用 `useExternalStoreRuntime` 接上面的数据层。assistant-ui 的文件放在 `web/src/components/assistant-ui/`，带它的 MIT 许可；它的样式放在同目录的 `assistant-ui.css`，`global.css` 里只加一行引入。不改上游 `components/ui/` 里已有的文件。
 - 员工看到的文字都在 `web/src/i18n/locales/workbench/`，8 种语言。
