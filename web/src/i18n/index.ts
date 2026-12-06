@@ -1,47 +1,44 @@
-import i18n from 'i18next';
+import i18n, { type BackendModule } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 
-import enUS from './locales/en-US';
 import botSetup from './locales/bot-setup';
-import zhHans from './locales/zh-Hans';
-import zhHant from './locales/zh-Hant';
-import jaJP from './locales/ja-JP';
-import thTH from './locales/th-TH';
-import viVN from './locales/vi-VN';
-import esES from './locales/es-ES';
-import ruRU from './locales/ru-RU';
 
-i18n
+// Each language is a chunk of its own: a page downloads only its language and
+// the fallback, and a language switch fetches the new one before it applies.
+const locales: Record<string, () => Promise<{ default: object }>> = {
+  'en-US': () => import('./locales/en-US'),
+  'zh-Hans': () => import('./locales/zh-Hans'),
+  'zh-Hant': () => import('./locales/zh-Hant'),
+  'ja-JP': () => import('./locales/ja-JP'),
+  'th-TH': () => import('./locales/th-TH'),
+  'vi-VN': () => import('./locales/vi-VN'),
+  'es-ES': () => import('./locales/es-ES'),
+  'ru-RU': () => import('./locales/ru-RU'),
+};
+
+const localeBackend: BackendModule = {
+  type: 'backend',
+  callbackApi: false,
+  init() {},
+  // Codes without a catalog (`zh`, `en-GB`, ...) get none and fall back as before.
+  async read(language: string) {
+    const load = locales[language];
+    if (!load) return {};
+    return {
+      ...(await load()).default,
+      botSetup: botSetup[language as keyof typeof botSetup],
+    };
+  },
+};
+
+// Awaited at the top level so that modules translating while they load, such
+// as the sidebar config, run only once the current language is in.
+await i18n
+  .use(localeBackend)
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    resources: {
-      'en-US': {
-        translation: { ...enUS, botSetup: botSetup['en-US'] },
-      },
-      'zh-Hans': {
-        translation: { ...zhHans, botSetup: botSetup['zh-Hans'] },
-      },
-      'zh-Hant': {
-        translation: { ...zhHant, botSetup: botSetup['zh-Hant'] },
-      },
-      'ja-JP': {
-        translation: { ...jaJP, botSetup: botSetup['ja-JP'] },
-      },
-      'th-TH': {
-        translation: { ...thTH, botSetup: botSetup['th-TH'] },
-      },
-      'vi-VN': {
-        translation: { ...viVN, botSetup: botSetup['vi-VN'] },
-      },
-      'es-ES': {
-        translation: { ...esES, botSetup: botSetup['es-ES'] },
-      },
-      'ru-RU': {
-        translation: { ...ruRU, botSetup: botSetup['ru-RU'] },
-      },
-    },
     fallbackLng: 'zh-Hans',
     debug: process.env.NODE_ENV === 'development',
     interpolation: {
