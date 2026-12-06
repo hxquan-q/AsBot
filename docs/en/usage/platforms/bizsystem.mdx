@@ -34,6 +34,8 @@ In the LangBot WebUI, open **Bots > Create Bot**, choose `Business System` as th
 | Who Can Use This Bot | No | `All signed-in users` (default) or `Assigned employees only`. See [Employees and assignment](#employees-and-assignment). |
 | Personal Assistants | No | Lets employees set up their own personal assistant. Off by default. See [Personal assistants](#personal-assistants). |
 | Monthly Tokens per Assistant | No | Shown when personal assistants are on. Tokens each assistant may use per calendar month. Defaults to 1000000; `0` means no limit. |
+| Workbench Category (`workbench_category`) | No | The category of this digital employee in the [employee workbench](#employee-workbench), such as `Quality` or `Purchasing`. The workbench's **Digital employees** page groups by it. |
+| Starter Prompts (`starter_prompts`) | No | Up to 4 suggestions of at most 200 characters each, such as `Summarize this week's incoming inspection exceptions`. The employee workbench shows them as cards under the message box; clicking one fills the box without sending. |
 
 After you save and enable the bot, its page shows the **Chat API Address**, such as `https://your-langbot/bots/<bot_uuid>`. The user's browser must be able to reach it.
 
@@ -242,9 +244,114 @@ To build your own assistant page, call these routes. They sit under the Chat API
 | 409 | `too_many` | The assistant already has 10 MCP servers. |
 | 429 | `busy` | Too many WeChat logins are in progress. Try again later. |
 
+## Employee workbench
+
+The employee workbench is a standalone web page. Employees sign in with a workbench account and use the digital employees assigned to them and their own personal assistant outside the business system's iframe:
+
+```
+https://your-langbot/workbench
+```
+
+- **Digital employees**: the enabled `Business System` bots of the Workspace that the employee may use (see [Employees and assignment](#employees-and-assignment)). Their name and description come from the bot; the Chat or Agent the bot routes to answers.
+- **Personal assistant**: shown when the employee has saved settings on the [assistant page](#assistant-page), the bot is still enabled with **Personal Assistants** on, and the employee may still use the bot.
+
+Workbench tasks and embedded chat page conversations are separate; they do not share history. Workbench conversations appear in monitoring like those of any other bot.
+
+### Accounts
+
+An employee must be registered before an administrator can create their workbench account. Registration happens automatically the first time they call any `Business System` bot with a token (see [Employees and assignment](#employees-and-assignment)).
+
+In the LangBot WebUI, open **Employees** in the sidebar. The **Employees** tab lists every registered employee of the Workspace with name, employee ID, account status (`No account`, `Active`, `Disabled`), assigned digital employees and last activity. Bots set to `All signed-in users` serve everyone and are not listed under each employee. Assignments are still made in the **Employees** tab on the bot's page.
+
+| Action | Description |
+|--------|-------------|
+| Create account | Enter a password of at least 8 characters, or leave it blank to generate one. A generated password is shown only once in the dialog; copy it and give it to the employee, who signs in with their employee ID and this password. |
+| Reset password | Same rules as creating an account. Sessions already signed in stay valid; disable the account to end them. |
+| Disable | From the employee's next action on, the workbench rejects the account and returns to the sign-in page; a disabled account cannot sign in. Replies already in progress are not interrupted. |
+| Enable | The employee can sign in again with their current password. |
+
+- A workbench account serves only the employee workbench. It is not a Workspace member and has no access to the LangBot WebUI.
+- The **Employees** page requires the permission to invite members (by default only the Owner and Admin roles have it) and is available in local deployments only.
+- **Open employee workbench** in the page header opens the workbench in a new tab. An administrator can stay signed in to the WebUI and the workbench in the same browser.
+
+### Signing in and settings
+
+Employees open `https://your-langbot/workbench/login` and sign in with their employee ID and password. The employee ID is the user ID in the business system token.
+
+- After 5 failed sign-ins for the same employee ID within 15 minutes, the employee has to wait until that period has passed.
+- A sign-in lasts as long as the instance's login validity, 7 days by default. **Sign out** in the account menu ends it.
+- **Settings** in the account menu has two items:
+  - **Language**: takes effect immediately and is saved in the current browser.
+  - **Change password**: enter the current and the new password; the new one needs at least 8 characters. When the instance setting `system.allow_modify_login_info` is `false`, the change is refused and the workbench says the administrator has turned password changes off. See [System Environment Settings](/en/deploy/settings).
+
+### Tasks
+
+Each task is one conversation with one digital employee.
+
+- On the home page, pick a digital employee, describe the work and send; this creates a task. The task is named after the first 30 characters of the first message. Rename or delete it from the task's more options in the sidebar.
+- The sidebar lists tasks by time; **Search tasks** at the top filters them by name.
+- Under the message box, the home page shows the starter prompts of the selected digital employee, which administrators set in the bot configuration (see [Create the bot](#create-the-bot)). Clicking one fills the box without sending.
+- The **Digital employees** page lists the digital employees and personal assistant the employee can use, grouped by category. Each one's page shows its starter prompts, the employee's tasks with it and their scheduled tasks.
+
+While a reply is in progress:
+
+- Tool steps and progress show in the reply and in the task panel on the right. **Stop** ends the reply.
+- Refreshing or closing the page does not stop the reply; reopening the task shows it again.
+- Messages sent before the reply ends are queued and go out in order after it. Queued messages can be withdrawn; refreshing the page discards them, attached files included.
+
+When a reply ends, a row of actions appears under it:
+
+- **Copy reply**: copies the reply's Markdown source.
+- **Helpful** / **Not helpful**: rates the reply; clicking again takes the rating back. Ratings appear in the monitoring feedback list and in [Usage](#usage).
+- **Retry**: shown only on the newest turn when it failed or was stopped and carried no files. It sends the same text again.
+
+Deleting a task also deletes the scheduled tasks that send instructions to it and stops any reply in progress; the task's files can no longer be downloaded. The conversation and run records stay in monitoring, where administrators can see them.
+
+### Sending files
+
+Click **Attach files** in the message box, or drag or paste files into it.
+
+- One message carries at most 5 files, 9.9 MB in total (10 MiB minus 64 KiB). Any file type is accepted.
+- The files go to the digital employee with this message only and are not kept as task files. The history shows their names, but they cannot be downloaded again.
+- Whether the digital employee can read a file depends on its Agent and model. Images, for example, need a model that accepts image input.
+
+### Task files
+
+Files the digital employee creates and exports in the [sandbox](/en/usage/sandbox/readme) are kept in the task until the task is deleted:
+
+- A file card appears under the reply that produced the file, and the file is listed under **Files** in the task panel. Images, PDF, CSV, plain text and HTML can be previewed; other types are downloaded to open. CSV, plain text and HTML files over 2 MB can only be downloaded. A single file is at most 10 MiB.
+- The **Files** page in the sidebar lists the files kept by all of the employee's tasks, newest first, up to 200, with name, task, time and size. Click a file to preview it, or the task name to open the task. Files the employee sent are not listed.
+
+### Scheduled tasks
+
+The **Scheduled tasks** page lets a digital employee handle recurring work at set times.
+
+- To create one, pick a digital employee, write an instruction (for example, `Summarize yesterday's incoming inspection results`), and choose how it repeats (`Every day`, `Weekdays (Mon–Fri)` or `Chosen days`) and the time. The editor shows the next 3 run times and the time zone.
+- The time zone is the Workspace's time zone when the scheduled task is created, or UTC when none is set.
+- Each scheduled task has a task of its own. At each set time the instruction is sent into that task as a message, and the reply shows there like any other turn.
+- Each employee can have up to 10 scheduled tasks and can edit, pause, resume and delete them. A deleted one stops running; its task and the replies it produced stay. **Run history** shows the last 20 runs.
+- A missed time (for example, while LangBot was not running) is skipped, not made up. When the task is still handling the previous run, the task was deleted, or the digital employee is no longer assigned to the employee, that run is recorded as failed.
+- Only the employee manages their scheduled tasks, in the workbench; they do not appear in the WebUI's default scheduled task list. Workspace members with view permission, plugins and the Workspace assistant can still read the instructions, so do not put passwords or other credentials in them.
+
+### Usage
+
+The **Usage** tab of the **Employees** page reports employee workbench usage over the **Last 7 days** or the **Last 30 days**.
+
+- Totals at the top: employees, tasks, runs, failed runs, tokens and ratings (likes, dislikes).
+- **By employee**: tasks, runs, failed runs, tokens and last activity of each employee.
+- **By digital employee**: employees who used it, runs, failed runs, tokens, likes and dislikes of each digital employee.
+
+How it counts:
+
+- Only workbench conversations count. Conversations on the embedded chat page and personal assistant chats in WeChat do not, and neither do records of deleted tasks.
+- Tasks are the tasks that had a run in the period. Failed runs include timeouts and runs interrupted by a LangBot restart.
+- A rating counts at the time it was given; changing it updates that time.
+
 ## Letting tools reach the business system as the current user
 
 When the Agent reads and writes business data through an [MCP server](/en/usage/mcp/readme), the business system has to know which user is acting. Turn on **Send caller identity** for that MCP server and LangBot hands it the token that came with the user's message on every tool call, for the server to verify. The request format and the rules are in "Sending the Caller Identity to an MCP Server" on the MCP server page.
+
+Runs in the employee workbench carry no business system token; see [Limits](#limits).
 
 ## Behavior
 
@@ -254,7 +361,9 @@ When the Agent reads and writes business data through an [MCP server](/en/usage/
 
 ## Limits
 
-- Text only for now. Images, files and interactive cards are not supported.
-- The bot cannot write first: reminders and scheduled tasks are not delivered.
+- The embedded chat page and the chat API support text only for now. Images, files and interactive cards are not supported. The employee workbench can send files; see [Sending files](#sending-files).
+- The bot cannot write first to embedded chat page users: reminders and scheduled tasks are not delivered. [Scheduled tasks](#scheduled-tasks) in the employee workbench write their results into a task, which the employee reads in the workbench.
+- Runs in the employee workbench, scheduled ones included, carry no business system token for the employee. MCP servers with **Send caller identity** on receive anonymous calls, and tool steps that need the employee's identity show as failed. Use the embedded chat page to read or write business data as the employee.
+- The employee workbench is available in local deployments only.
 - Personal assistants cannot run code, handle files or set reminders. In WeChat an assistant does not know which employee of your system it talks to, so it cannot read business data as that employee.
 - When the WeChat login expires, the assistant stops answering and the employee connects WeChat again on the assistant page. A LangBot restart interrupts a QR code login in progress; start it again.
