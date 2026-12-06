@@ -4,6 +4,7 @@ export default {
     newTask: 'Nueva tarea',
     bots: 'Empleados digitales',
     schedules: 'Tareas programadas',
+    files: 'Archivos',
   },
   rail: {
     collapse: 'Contraer la barra lateral',
@@ -22,6 +23,7 @@ export default {
     userId: 'Número de empleado {{id}}',
     logout: 'Cerrar sesión',
     menu: 'Menú de la cuenta',
+    settings: 'Ajustes',
   },
   home: {
     greeting: 'Hola, {{name}}. ¿Qué hay que hacer hoy?',
@@ -31,6 +33,7 @@ export default {
     placeholder: 'Describe la tarea y encárgasela a un empleado digital',
     pickBot: 'Elegir un empleado digital',
     noBots: 'Todavía no hay empleados digitales disponibles',
+    starters: 'Sugerencias para empezar',
   },
   bots: {
     title: 'Empleados digitales',
@@ -44,6 +47,7 @@ export default {
     start: 'Iniciar una tarea',
     search: 'Buscar empleados digitales',
     noMatch: 'Ningún empleado digital coincide',
+    uncategorized: 'Otros',
     detail: {
       back: 'Todos los empleados digitales',
       recentTasks: 'Tus tareas con este empleado digital',
@@ -54,6 +58,7 @@ export default {
       schedules: 'Tus tareas programadas con este empleado digital',
       noSchedules:
         'Todavía no hay tareas programadas con este empleado digital.',
+      starters: 'Sugerencias para empezar',
     },
   },
   tasks: {
@@ -262,6 +267,39 @@ export default {
       cancelled: 'Cancelada',
       retry_scheduled: 'Reintento pendiente',
       misfired: 'Perdida',
+    },
+  },
+  files: {
+    title: 'Archivos',
+    description:
+      'Los archivos que los empleados digitales generaron en tus tareas, los más recientes primero.',
+    loading: 'Cargando archivos',
+    retry: 'Reintentar',
+    empty: 'Todavía no hay archivos en tus tareas.',
+    name: 'Nombre',
+    task: 'Tarea',
+    time: 'Fecha',
+    size: 'Tamaño',
+  },
+  settings: {
+    title: 'Ajustes',
+    description: 'Idioma de la interfaz y contraseña de acceso',
+    languageSection: 'Idioma de la interfaz',
+    language: 'Idioma',
+    languageHint: 'Se aplica al instante y solo se guarda en este navegador.',
+    passwordSection: 'Cambiar contraseña',
+    currentPassword: 'Contraseña actual',
+    newPassword: 'Contraseña nueva',
+    newPasswordHint: 'Al menos {{min}} caracteres',
+    confirmPassword: 'Confirmar contraseña nueva',
+    changePassword: 'Cambiar contraseña',
+    passwordChanged:
+      'Contraseña cambiada. Usa la nueva la próxima vez que inicies sesión.',
+    problem: {
+      tooShort: 'La contraseña nueva debe tener al menos {{min}} caracteres.',
+      mismatch: 'Las contraseñas nuevas no coinciden.',
+      wrong: 'La contraseña actual no es correcta.',
+      disabled: 'El administrador ha desactivado el cambio de contraseña.',
     },
   },
   errors: {

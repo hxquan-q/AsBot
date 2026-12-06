@@ -4,6 +4,7 @@ export default {
     newTask: '新建任务',
     bots: '数字员工',
     schedules: '定时任务',
+    files: '文件',
   },
   rail: {
     collapse: '收起侧栏',
@@ -22,6 +23,7 @@ export default {
     userId: '工号 {{id}}',
     logout: '退出登录',
     menu: '账号菜单',
+    settings: '设置',
   },
   home: {
     greeting: '{{name}}，今天要办什么？',
@@ -30,6 +32,7 @@ export default {
     placeholder: '描述要办的事，交给数字员工处理',
     pickBot: '选择数字员工',
     noBots: '还没有可用的数字员工',
+    starters: '开场建议',
   },
   bots: {
     title: '数字员工',
@@ -43,6 +46,7 @@ export default {
     start: '开始任务',
     search: '搜索数字员工',
     noMatch: '没有匹配的数字员工',
+    uncategorized: '其他',
     detail: {
       back: '全部数字员工',
       recentTasks: '你和这位数字员工的任务',
@@ -52,6 +56,7 @@ export default {
       schedulesTab: '定时任务',
       schedules: '你给这位数字员工设的定时任务',
       noSchedules: '还没有给这位数字员工设定时任务。',
+      starters: '开场建议',
     },
   },
   tasks: {
@@ -254,6 +259,37 @@ export default {
       cancelled: '已取消',
       retry_scheduled: '等待重试',
       misfired: '已错过',
+    },
+  },
+  files: {
+    title: '文件',
+    description: '数字员工在你的任务里导出的文件，最新的在前。',
+    loading: '正在加载文件',
+    retry: '重试',
+    empty: '任务里还没有文件。',
+    name: '名称',
+    task: '任务',
+    time: '时间',
+    size: '大小',
+  },
+  settings: {
+    title: '设置',
+    description: '界面语言和登录密码',
+    languageSection: '界面语言',
+    language: '语言',
+    languageHint: '立即生效，只保存在当前浏览器。',
+    passwordSection: '修改密码',
+    currentPassword: '当前密码',
+    newPassword: '新密码',
+    newPasswordHint: '至少 {{min}} 位',
+    confirmPassword: '再次输入新密码',
+    changePassword: '修改密码',
+    passwordChanged: '密码已修改，下次登录请使用新密码。',
+    problem: {
+      tooShort: '新密码至少 {{min}} 位。',
+      mismatch: '两次输入的新密码不一致。',
+      wrong: '当前密码不正确。',
+      disabled: '管理员已关闭修改密码。',
     },
   },
   errors: {

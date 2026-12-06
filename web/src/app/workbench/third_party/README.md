@@ -17,7 +17,7 @@ logos were copied from any of them.
 | `components/SidebarShell.tsx`                                                                                                               | `components/sidebar-shell.tsx`        |
 | `components/SidebarNavItem.tsx`                                                                                                             | `components/sidebar-nav-item.tsx`     |
 | `components/SidebarSection.tsx`                                                                                                             | `components/sidebar-section.tsx`      |
-| `components/SidebarRecentTasks.tsx`                                                                                                         | `components/task-list.tsx`            |
+| `components/SidebarRecentTasks.tsx`, `components/ToolbarSearch.tsx`                                                                         | `components/task-list.tsx`            |
 | `components/ChatComposer.tsx`                                                                                                               | `components/chat-composer.tsx`        |
 | `components/AgentChatPicker.tsx`                                                                                                            | `components/employee-picker.tsx`      |
 | `components/task-chat/TaskChatTurn.tsx`, `components/task-chat/TaskChatStatusPill.tsx`                                                      | `components/task-turn.tsx`            |
@@ -32,6 +32,9 @@ logos were copied from any of them.
 | `components/FileViewerSheet.tsx`, `components/CsvPreview.tsx`, `components/HtmlArtifactPreview.tsx`, `components/FilePreviewModeToggle.tsx` | `components/artifact-viewer.tsx`      |
 | `components/ScheduleEditor.tsx`                                                                                                             | `components/schedule-editor.tsx`      |
 | `components/RoutineList.tsx`                                                                                                                | `components/schedule-list.tsx`        |
+| `components/ArtifactsPanel.tsx`                                                                                                             | `files/page.tsx`                      |
+| `pages/ProfileSettings.tsx`                                                                                                                 | `components/settings-dialog.tsx`      |
+| `pages/BoardChat.tsx` (suggestion chips)                                                                                                    | `components/starter-prompts.tsx`      |
 
 ## StaffDeck
 

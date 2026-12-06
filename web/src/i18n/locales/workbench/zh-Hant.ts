@@ -4,6 +4,7 @@ export default {
     newTask: '新建任務',
     bots: '數位員工',
     schedules: '排程任務',
+    files: '檔案',
   },
   rail: {
     collapse: '收合側欄',
@@ -22,6 +23,7 @@ export default {
     userId: '工號 {{id}}',
     logout: '登出',
     menu: '帳號選單',
+    settings: '設定',
   },
   home: {
     greeting: '{{name}}，今天要辦什麼？',
@@ -30,6 +32,7 @@ export default {
     placeholder: '描述要辦的事，交給數位員工處理',
     pickBot: '選擇數位員工',
     noBots: '還沒有可用的數位員工',
+    starters: '開場建議',
   },
   bots: {
     title: '數位員工',
@@ -43,6 +46,7 @@ export default {
     start: '開始任務',
     search: '搜尋數位員工',
     noMatch: '沒有符合的數位員工',
+    uncategorized: '其他',
     detail: {
       back: '全部數位員工',
       recentTasks: '你和這位數位員工的任務',
@@ -52,6 +56,7 @@ export default {
       schedulesTab: '排程任務',
       schedules: '你為這位數位員工設定的排程任務',
       noSchedules: '還沒有為這位數位員工設定排程任務。',
+      starters: '開場建議',
     },
   },
   tasks: {
@@ -254,6 +259,37 @@ export default {
       cancelled: '已取消',
       retry_scheduled: '等待重試',
       misfired: '已錯過',
+    },
+  },
+  files: {
+    title: '檔案',
+    description: '數位員工在你的任務裡匯出的檔案，最新的在前。',
+    loading: '正在載入檔案',
+    retry: '重試',
+    empty: '任務裡還沒有檔案。',
+    name: '名稱',
+    task: '任務',
+    time: '時間',
+    size: '大小',
+  },
+  settings: {
+    title: '設定',
+    description: '介面語言和登入密碼',
+    languageSection: '介面語言',
+    language: '語言',
+    languageHint: '立即生效，只儲存在目前的瀏覽器。',
+    passwordSection: '修改密碼',
+    currentPassword: '目前密碼',
+    newPassword: '新密碼',
+    newPasswordHint: '至少 {{min}} 位',
+    confirmPassword: '再次輸入新密碼',
+    changePassword: '修改密碼',
+    passwordChanged: '密碼已修改，下次登入請使用新密碼。',
+    problem: {
+      tooShort: '新密碼至少 {{min}} 位。',
+      mismatch: '兩次輸入的新密碼不一致。',
+      wrong: '目前密碼不正確。',
+      disabled: '管理員已關閉修改密碼。',
     },
   },
   errors: {

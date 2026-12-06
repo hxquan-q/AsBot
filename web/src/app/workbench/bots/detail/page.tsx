@@ -8,14 +8,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EmployeeIcon } from '../../components/employee-icon';
 import { ScheduleList } from '../../components/schedule-list';
 import { SidebarNavItem } from '../../components/sidebar-nav-item';
+import { StarterPrompts } from '../../components/starter-prompts';
 import { followedTasks } from '../../components/task-list';
 import { useWorkbench } from '../../context';
 import { subscribe } from '../../store';
 import { taskBadge } from '../../task-groups';
 
 /**
- * A digital employee's page: what it does, and the employee's tasks and
- * schedules with it.
+ * A digital employee's page: what it does, its starter prompts (each opens a
+ * new task with the text filled in), and the employee's tasks and schedules
+ * with it.
  */
 export default function WorkbenchBotPage() {
   const { t } = useTranslation();
@@ -86,6 +88,21 @@ export default function WorkbenchBotPage() {
             <p className="text-muted-foreground px-2 pb-1 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
               {bot.description || t('workbench.bots.noDescription')}
             </p>
+            {bot.starter_prompts.length ? (
+              <div className="flex flex-col gap-2 px-2 pb-1">
+                <h2 className="text-muted-foreground text-xs font-medium">
+                  {t('workbench.bots.detail.starters')}
+                </h2>
+                <StarterPrompts
+                  prompts={bot.starter_prompts}
+                  onPick={(prompt) =>
+                    navigate(
+                      `/workbench?bot=${encodeURIComponent(bot.uuid)}&prompt=${encodeURIComponent(prompt)}`,
+                    )
+                  }
+                />
+              </div>
+            ) : null}
           </section>
         ) : (
           <Skeleton className="h-40 rounded-[20px]" />

@@ -4,6 +4,7 @@ export default {
     newTask: '新しいタスク',
     bots: 'デジタル社員',
     schedules: '定期タスク',
+    files: 'ファイル',
   },
   rail: {
     collapse: 'サイドバーを折りたたむ',
@@ -22,6 +23,7 @@ export default {
     userId: '社員番号 {{id}}',
     logout: 'ログアウト',
     menu: 'アカウントメニュー',
+    settings: '設定',
   },
   home: {
     greeting: '{{name}}さん、今日は何をしますか？',
@@ -31,6 +33,7 @@ export default {
     placeholder: 'やりたいことを書いて、デジタル社員に任せましょう',
     pickBot: 'デジタル社員を選択',
     noBots: '利用できるデジタル社員はまだいません',
+    starters: '依頼の例',
   },
   bots: {
     title: 'デジタル社員',
@@ -44,6 +47,7 @@ export default {
     start: 'タスクを始める',
     search: 'デジタル社員を検索',
     noMatch: '一致するデジタル社員はいません',
+    uncategorized: 'その他',
     detail: {
       back: 'デジタル社員一覧',
       recentTasks: 'このデジタル社員とのタスク',
@@ -54,6 +58,7 @@ export default {
       schedulesTab: '定期タスク',
       schedules: 'このデジタル社員に設定した定期タスク',
       noSchedules: 'このデジタル社員の定期タスクはまだありません。',
+      starters: '依頼の例',
     },
   },
   tasks: {
@@ -260,6 +265,38 @@ export default {
       cancelled: 'キャンセル済み',
       retry_scheduled: '再試行待ち',
       misfired: '見送り',
+    },
+  },
+  files: {
+    title: 'ファイル',
+    description: 'タスクでデジタル社員が出力したファイルです（新しい順）。',
+    loading: 'ファイルを読み込み中',
+    retry: '再試行',
+    empty: 'タスクにまだファイルはありません。',
+    name: '名前',
+    task: 'タスク',
+    time: '日時',
+    size: 'サイズ',
+  },
+  settings: {
+    title: '設定',
+    description: '表示言語とログインパスワード',
+    languageSection: '表示言語',
+    language: '言語',
+    languageHint: 'すぐに反映され、このブラウザーにのみ保存されます。',
+    passwordSection: 'パスワードの変更',
+    currentPassword: '現在のパスワード',
+    newPassword: '新しいパスワード',
+    newPasswordHint: '{{min}} 文字以上',
+    confirmPassword: '新しいパスワード（確認）',
+    changePassword: 'パスワードを変更',
+    passwordChanged:
+      'パスワードを変更しました。次回のログインから新しいパスワードを使ってください。',
+    problem: {
+      tooShort: '新しいパスワードは {{min}} 文字以上にしてください。',
+      mismatch: '新しいパスワードが一致しません。',
+      wrong: '現在のパスワードが正しくありません。',
+      disabled: '管理者がパスワードの変更を無効にしています。',
     },
   },
   errors: {

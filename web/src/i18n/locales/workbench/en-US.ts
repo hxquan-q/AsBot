@@ -4,6 +4,7 @@ export default {
     newTask: 'New task',
     bots: 'Digital employees',
     schedules: 'Scheduled tasks',
+    files: 'Files',
   },
   rail: {
     collapse: 'Collapse sidebar',
@@ -22,6 +23,7 @@ export default {
     userId: 'Employee ID {{id}}',
     logout: 'Sign out',
     menu: 'Account menu',
+    settings: 'Settings',
   },
   home: {
     greeting: 'Hi {{name}}, what needs doing today?',
@@ -31,6 +33,7 @@ export default {
     placeholder: 'Describe the task and hand it to a digital employee',
     pickBot: 'Choose a digital employee',
     noBots: 'No digital employees available yet',
+    starters: 'Starter prompts',
   },
   bots: {
     title: 'Digital employees',
@@ -44,6 +47,7 @@ export default {
     start: 'Start a task',
     search: 'Search digital employees',
     noMatch: 'No matching digital employees',
+    uncategorized: 'Other',
     detail: {
       back: 'All digital employees',
       recentTasks: 'Your tasks with this digital employee',
@@ -54,6 +58,7 @@ export default {
       schedulesTab: 'Scheduled tasks',
       schedules: 'Your scheduled tasks with this digital employee',
       noSchedules: 'No scheduled tasks with this digital employee yet.',
+      starters: 'Starter prompts',
     },
   },
   tasks: {
@@ -261,6 +266,38 @@ export default {
       cancelled: 'Cancelled',
       retry_scheduled: 'Retry pending',
       misfired: 'Missed',
+    },
+  },
+  files: {
+    title: 'Files',
+    description:
+      'Files the digital employees produced in your tasks, newest first.',
+    loading: 'Loading files',
+    retry: 'Retry',
+    empty: 'No files in your tasks yet.',
+    name: 'Name',
+    task: 'Task',
+    time: 'Time',
+    size: 'Size',
+  },
+  settings: {
+    title: 'Settings',
+    description: 'Interface language and sign-in password',
+    languageSection: 'Interface language',
+    language: 'Language',
+    languageHint: 'Applies at once and is kept in this browser only.',
+    passwordSection: 'Change password',
+    currentPassword: 'Current password',
+    newPassword: 'New password',
+    newPasswordHint: 'At least {{min}} characters',
+    confirmPassword: 'Confirm new password',
+    changePassword: 'Change password',
+    passwordChanged: 'Password changed. Use the new one next time you sign in.',
+    problem: {
+      tooShort: 'The new password must be at least {{min}} characters.',
+      mismatch: 'The new passwords do not match.',
+      wrong: 'The current password is incorrect.',
+      disabled: 'The administrator has turned off password changes.',
     },
   },
   errors: {

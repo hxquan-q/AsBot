@@ -1,15 +1,23 @@
 // Adapted from paperclip (https://github.com/paperclipai/paperclip)
-// ui/src/components/SidebarRecentTasks.tsx
+// ui/src/components/SidebarRecentTasks.tsx and ui/src/components/ToolbarSearch.tsx
 // @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
 // (see ../third_party/paperclip/LICENSE).
 // Modified for AsBot: tasks come from the workbench context and are grouped by
 // day; rows carry the latest run's status; the row menu renames and deletes
 // (archive and pause/restart are dropped), delete asks first, and react-query
-// mutations are replaced by the workbench fetch client.
+// mutations are replaced by the workbench fetch client. A search field on top,
+// from ToolbarSearch with its clear button, filters the tasks by title in the
+// browser; its design-token CSS is replaced by theme classes.
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import {
+  MoreHorizontalIcon,
+  PencilIcon,
+  SearchIcon,
+  Trash2Icon,
+  XIcon,
+} from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -64,6 +72,7 @@ export function TaskList() {
   const [renameValue, setRenameValue] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<WorkbenchTask | null>(null);
+  const [query, setQuery] = useState('');
 
   const title = (task: WorkbenchTask) =>
     task.title || t('workbench.tasks.untitled');
@@ -120,9 +129,49 @@ export function TaskList() {
     );
 
   const following = new Set(followed.split(','));
+  const term = query.trim().toLowerCase();
+  const shown = term
+    ? tasks.filter((task) => title(task).toLowerCase().includes(term))
+    : tasks;
   return (
     <>
-      {groupTasks(tasks).map((group) => (
+      <div className="bg-sidebar sticky top-0 z-10 px-2 pb-1">
+        <div className="bg-background border-border text-muted-foreground focus-within:border-ring flex h-8 items-center gap-2 rounded-lg border pr-1 pl-2.5 transition-colors">
+          <SearchIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          <input
+            type="search"
+            autoComplete="off"
+            data-testid="workbench-task-search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setQuery('');
+            }}
+            placeholder={t('workbench.tasks.search')}
+            aria-label={t('workbench.tasks.search')}
+            className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setQuery('')}
+              aria-label={t('workbench.picker.clear')}
+              title={t('workbench.picker.clear')}
+              className="size-6 shrink-0"
+            >
+              <XIcon className="size-3.5" aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      {term && !shown.length ? (
+        <p className="text-muted-foreground px-5 py-2 text-xs">
+          {t('workbench.tasks.noResults')}
+        </p>
+      ) : null}
+      {groupTasks(shown).map((group) => (
         <SidebarSection
           key={group.key}
           label={t(`workbench.tasks.${group.key}`)}

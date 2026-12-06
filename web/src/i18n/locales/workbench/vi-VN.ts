@@ -4,6 +4,7 @@ export default {
     newTask: 'Nhiệm vụ mới',
     bots: 'Nhân viên số',
     schedules: 'Nhiệm vụ định kỳ',
+    files: 'Tệp',
   },
   rail: {
     collapse: 'Thu gọn thanh bên',
@@ -22,6 +23,7 @@ export default {
     userId: 'Mã nhân viên {{id}}',
     logout: 'Đăng xuất',
     menu: 'Menu tài khoản',
+    settings: 'Cài đặt',
   },
   home: {
     greeting: 'Chào {{name}}, hôm nay cần làm gì?',
@@ -31,6 +33,7 @@ export default {
     placeholder: 'Mô tả việc cần làm và giao cho nhân viên số',
     pickBot: 'Chọn nhân viên số',
     noBots: 'Chưa có nhân viên số nào dùng được',
+    starters: 'Gợi ý mở đầu',
   },
   bots: {
     title: 'Nhân viên số',
@@ -44,6 +47,7 @@ export default {
     start: 'Bắt đầu nhiệm vụ',
     search: 'Tìm nhân viên số',
     noMatch: 'Không có nhân viên số phù hợp',
+    uncategorized: 'Khác',
     detail: {
       back: 'Tất cả nhân viên số',
       recentTasks: 'Nhiệm vụ của bạn với nhân viên số này',
@@ -53,6 +57,7 @@ export default {
       schedulesTab: 'Nhiệm vụ định kỳ',
       schedules: 'Nhiệm vụ định kỳ của bạn với nhân viên số này',
       noSchedules: 'Chưa có nhiệm vụ định kỳ nào với nhân viên số này.',
+      starters: 'Gợi ý mở đầu',
     },
   },
   tasks: {
@@ -259,6 +264,39 @@ export default {
       cancelled: 'Đã hủy',
       retry_scheduled: 'Chờ thử lại',
       misfired: 'Đã lỡ',
+    },
+  },
+  files: {
+    title: 'Tệp',
+    description:
+      'Các tệp nhân viên số đã xuất trong nhiệm vụ của bạn, mới nhất trước.',
+    loading: 'Đang tải tệp',
+    retry: 'Thử lại',
+    empty: 'Chưa có tệp nào trong nhiệm vụ của bạn.',
+    name: 'Tên',
+    task: 'Nhiệm vụ',
+    time: 'Thời gian',
+    size: 'Kích thước',
+  },
+  settings: {
+    title: 'Cài đặt',
+    description: 'Ngôn ngữ giao diện và mật khẩu đăng nhập',
+    languageSection: 'Ngôn ngữ giao diện',
+    language: 'Ngôn ngữ',
+    languageHint: 'Áp dụng ngay và chỉ lưu trong trình duyệt này.',
+    passwordSection: 'Đổi mật khẩu',
+    currentPassword: 'Mật khẩu hiện tại',
+    newPassword: 'Mật khẩu mới',
+    newPasswordHint: 'Ít nhất {{min}} ký tự',
+    confirmPassword: 'Nhập lại mật khẩu mới',
+    changePassword: 'Đổi mật khẩu',
+    passwordChanged:
+      'Đã đổi mật khẩu. Hãy dùng mật khẩu mới ở lần đăng nhập sau.',
+    problem: {
+      tooShort: 'Mật khẩu mới phải có ít nhất {{min}} ký tự.',
+      mismatch: 'Hai mật khẩu mới không khớp.',
+      wrong: 'Mật khẩu hiện tại không đúng.',
+      disabled: 'Quản trị viên đã tắt chức năng đổi mật khẩu.',
     },
   },
   errors: {

@@ -89,6 +89,10 @@ class WorkbenchRouterGroup(group.RouterGroup):
                 account, lambda employee: self.ap.workbench_task_service.history(employee, task_uuid, before, limit)
             )
 
+        @self.route('/artifacts', methods=['GET'], auth_type=ACCOUNT)
+        async def all_artifacts(account):
+            return await self._serve(account, self.ap.workbench_task_service.list_all_artifacts)
+
         @self.route('/tasks/<task_uuid>/artifacts', methods=['GET'], auth_type=ACCOUNT)
         async def artifacts(account, task_uuid: str):
             return await self._serve(

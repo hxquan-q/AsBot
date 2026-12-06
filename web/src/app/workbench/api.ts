@@ -18,6 +18,16 @@ export interface WorkbenchBot {
   name: string;
   description: string;
   kind: 'digital_employee' | 'assistant';
+  /** The group a digital employee is listed under; null when unset and for assistants. */
+  category: string | null;
+  /** Suggestions offered when the bot is picked; empty for assistants. */
+  starter_prompts: string[];
+}
+
+/** A file one of the employee's tasks keeps, with the task it belongs to. */
+export interface WorkbenchTaskArtifact extends WorkbenchArtifact {
+  task_uuid: string;
+  task_title: string;
 }
 
 /** How the task's latest run went; null before its first run. */
@@ -109,16 +119,21 @@ function setToken(token: string | null) {
   tokenListeners.forEach((listener) => listener());
 }
 
-/** Send a request with the employee token; resolves only with a 2xx response. */
-export async function workbenchFetch(
+/** Send a workbench request with the employee token; resolves only with a 2xx response. */
+export function workbenchFetch(
   path: string,
   init: RequestInit = {},
 ): Promise<Response> {
+  return tokenFetch(`${BASE_PATH}${path}`, init);
+}
+
+/** Send a request to any API route with the employee token; resolves only with a 2xx response. */
+async function tokenFetch(path: string, init: RequestInit): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     const headers = new Headers(init.headers);
     const token = getToken();
     if (token) headers.set('Authorization', `Bearer ${token}`);
-    const response = await fetch(`${getBackendBaseUrl()}${BASE_PATH}${path}`, {
+    const response = await fetch(`${getBackendBaseUrl()}${path}`, {
       ...init,
       headers,
     });
@@ -174,8 +189,34 @@ export function getMe() {
   return call<WorkbenchEmployee>('GET', '/me');
 }
 
+/**
+ * Change the employee's password through the upstream account route, which
+ * takes the employee token. It answers 403 when the instance forbids it and 400
+ * when the current password is wrong.
+ */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  await tokenFetch('/api/v1/user/change-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
+}
+
 export async function listBots() {
   return (await call<{ bots: WorkbenchBot[] }>('GET', '/bots')).bots;
+}
+
+/** Every file the employee's tasks keep, newest first, at most 200. */
+export async function listAllArtifacts() {
+  return (
+    await call<{ artifacts: WorkbenchTaskArtifact[] }>('GET', '/artifacts')
+  ).artifacts;
 }
 
 export async function listTasks() {

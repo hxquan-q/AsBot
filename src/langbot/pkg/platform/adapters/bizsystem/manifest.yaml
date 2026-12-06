@@ -116,6 +116,30 @@ spec:
             en_US: Assigned employees only
             zh_Hans: 仅已分配的员工
             zh_Hant: 僅已分配的員工
+    - name: workbench_category
+      label:
+        en_US: Workbench Category
+        zh_Hans: 工作台分类
+        zh_Hant: 工作台分類
+      description:
+        en_US: Groups this bot with others of the same category on the Digital Employees page of the employee workbench, such as "Quality" or "Purchasing". Leave empty to list it under Other.
+        zh_Hans: 员工工作台“数字员工”页按分类分组显示，例如“质量”“采购”。留空则显示在“其他”分组。
+        zh_Hant: 員工工作台「數位員工」頁依分類分組顯示，例如「品質」「採購」。留空則顯示在「其他」分組。
+      type: string
+      required: false
+      default: ""
+    - name: starter_prompts
+      label:
+        en_US: Starter Prompts
+        zh_Hans: 开场建议
+        zh_Hant: 開場建議
+      description:
+        en_US: Suggestions shown under the message box of the employee workbench when this bot is selected. Clicking one fills it into the box without sending. Up to 4, each at most 200 characters; extra ones are ignored and longer ones are cut.
+        zh_Hans: 在员工工作台选中这个机器人时，显示在输入框下方的建议。点击后把文字填进输入框，不直接发送。最多 4 条，每条不超过 200 字；多出的条目不显示，过长的部分截掉。
+        zh_Hant: 在員工工作台選中這個機器人時，顯示在輸入框下方的建議。點擊後把文字填進輸入框，不直接送出。最多 4 條，每條不超過 200 字；多出的條目不顯示，過長的部分截掉。
+      type: array[string]
+      required: false
+      default: []
     - name: personal_assistant
       label:
         en_US: Personal Assistants

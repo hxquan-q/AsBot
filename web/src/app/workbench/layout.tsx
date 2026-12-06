@@ -3,10 +3,10 @@
 // @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
 // (see ./third_party/paperclip/LICENSE).
 // Modified for AsBot: a resizable, collapsible rail with the workbench title,
-// three nav rows (new task, digital employees, scheduled tasks), the grouped
-// task list and an account menu that only shows the employee and signs out;
-// companies, plugins, projects, mobile drawers, banners and the breadcrumb bar
-// are dropped; texts are translated.
+// four nav rows (new task, digital employees, scheduled tasks, files), the
+// grouped task list and an account menu that shows the employee, opens the
+// settings dialog and signs out; companies, plugins, projects, mobile drawers,
+// banners and the breadcrumb bar are dropped; texts are translated.
 import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Outlet } from 'react-router-dom';
@@ -15,9 +15,11 @@ import {
   BriefcaseBusinessIcon,
   CalendarClockIcon,
   ChevronsUpDownIcon,
+  FolderIcon,
   LogOutIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
+  SettingsIcon,
   SquarePenIcon,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -31,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { getToken, logout, subscribeToken } from './api';
+import { SettingsDialog } from './components/settings-dialog';
 import { SidebarNavItem } from './components/sidebar-nav-item';
 import { SidebarShell } from './components/sidebar-shell';
 import { TaskList } from './components/task-list';
@@ -155,6 +158,11 @@ function Rail({ onCollapse }: { onCollapse: () => void }) {
           label={t('workbench.nav.schedules')}
           icon={CalendarClockIcon}
         />
+        <SidebarNavItem
+          to="/workbench/files"
+          label={t('workbench.nav.files')}
+          icon={FolderIcon}
+        />
       </nav>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
         <TaskList />
@@ -167,6 +175,7 @@ function Rail({ onCollapse }: { onCollapse: () => void }) {
 function AccountMenu() {
   const { t } = useTranslation();
   const { me } = useWorkbench();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const name = me?.user_name ?? '';
   return (
     <div className="border-border shrink-0 border-t p-2">
@@ -200,12 +209,20 @@ function AccountMenu() {
             ) : null}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem
+            data-testid="workbench-settings-open"
+            onSelect={() => setSettingsOpen(true)}
+          >
+            <SettingsIcon />
+            {t('workbench.account.settings')}
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={logout}>
             <LogOutIcon />
             {t('workbench.account.logout')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   );
 }

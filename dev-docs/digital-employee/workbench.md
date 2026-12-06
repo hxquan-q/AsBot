@@ -158,6 +158,14 @@
 | `/user/space/bind-authorize-url` | 在 fork 接口里拦截，不改 `user.py`，见 S1 |
 | 其余需要工作区权限的接口 | 上游已拒绝非成员 |
 
+**修改密码（三期 W4）**：工作台账号菜单的“设置”对话框直接调上游 `POST /api/v1/user/change-password`，请求体 `{"current_password": "...", "new_password": "..."}`，带员工令牌即可（这个路由的鉴权是 `ACCOUNT_TOKEN`，按令牌里的邮箱找账号，不要求工作区成员身份）。
+
+- 实例关闭 `allow_modify_login_info` 时上游返回 403，界面显示“管理员已关闭修改密码”。
+- 当前密码不对返回 400，界面显示“当前密码不正确”。上游所有失败的 `code` 都是 -1，前端按 HTTP 状态区分；员工账号总有本地密码，400 都按当前密码不对处理。
+- 新密码至少 8 位、两次输入一致，由前端先校验，不发请求。
+- 改成功后当前令牌仍然有效，下次登录用新密码。管理员在管理端重置密码（S10）不受 `allow_modify_login_info` 影响。
+- 同一对话框还能切换界面语言：8 种语言，立即生效，存在浏览器 localStorage 的 `langbot_language`，与管理端共用同一个键和 i18next 检测逻辑。
+
 ## 实测结果（2026-12-05，开发栈）
 
 开发栈上唯一的模型是为 IQC 演示写好脚本的模拟模型，只会按固定步骤调工具。个人助手、记忆和停止这几项改用一个临时的本地模拟模型（固定回复、可放慢、记录请求），测完已删除。
@@ -240,14 +248,22 @@
 
 ```json
 {"bots": [
-  {"uuid": "...", "name": "...", "description": "...", "kind": "digital_employee"},
-  {"uuid": "...", "name": "...", "description": "", "kind": "assistant"}
+  {"uuid": "...", "name": "...", "description": "...", "kind": "digital_employee",
+   "category": "质量", "starter_prompts": ["汇总昨天的来料检验结果"]},
+  {"uuid": "...", "name": "...", "description": "", "kind": "assistant",
+   "category": null, "starter_prompts": []}
 ]}
 ```
 
 - `digital_employee`：启用中的业务系统机器人，并且全员开放或已分配给这位员工。
 - `assistant`：这位员工自己的个人助手（`bizsystem_assistants` 里本人的记录），并且宿主机器人还启用着、个人助手功能还开着、宿主机器人仍接纳本人。
 - 数字员工排在前，个人助手在后，各自按名称排序。
+- `category` 和 `starter_prompts`（三期 W5）取自业务系统机器人适配器配置的 `workbench_category` 和 `starter_prompts`，管理员在机器人配置里填：
+  - `category`：去掉首尾空白，空的或没填返回 `null`。
+  - `starter_prompts`：每条去掉首尾空白，丢掉空的和不是字符串的，每条截到 200 个字符，最多取前 4 条；没填返回空数组。
+  - 限制在读配置时执行，保存时不校验，所以配置里多填的不报错，只是不返回。
+  - 个人助手两项总是 `null` 和 `[]`。
+- 工作台首页在输入框下方显示所选数字员工的开场建议，点一条把文字填进输入框，不直接发送；数字员工列表按 `category` 分组，没有分类的排最后，归到“其他”；详情页列出开场建议，点一条带着 `?bot=<uuid>&prompt=<文字>` 回到首页，首页用 `prompt` 预填输入框。
 - “全员开放”以前指持有这台机器人所在 MES 有效令牌的人，现在指这个工作区的所有员工账号。单客户部署下两者相同。
 
 **拦截 bind-authorize-url**：A 在自己的路由组里用 `quart_app.before_request` 注册钩子。路径精确等于 `/api/v1/user/space/bind-authorize-url`、并且令牌属于有员工记录的账号时，返回 403 `not_allowed`。其他路径只做一次字符串比较，不查库。
@@ -414,7 +430,7 @@ class WorkbenchAccountService:
   - 切到别的任务再切回来同样按上面接上，运行不中断。
   - 关页面前不再弹提示。
   - 只有“停止”按钮调停止接口。
-- 页面：`/workbench/login` 登录，`/workbench` 首页，`/workbench/bots` 数字员工列表，`/workbench/tasks/:taskUuid` 任务对话。
+- 页面：`/workbench/login` 登录，`/workbench` 首页（`?bot=` 选数字员工，`?prompt=` 预填输入框），`/workbench/bots` 数字员工列表，`/workbench/bots/:botUuid` 数字员工详情，`/workbench/tasks/:taskUuid` 任务对话，`/workbench/schedules` 定时任务，`/workbench/files` 全部文件（三期 W3）。左栏任务列表顶部有搜索框，只在浏览器里按标题过滤已加载的任务。账号菜单的“设置”打开对话框，切换界面语言和修改密码（三期 W4，见 A8）。
 - 组件照搬成熟的开源实现，不自己画：登录页取 shadcn/ui 的 login-03 区块，外壳取 sidebar-07，另加 shadcn 的 field 组件；对话用 assistant-ui 的 `useExternalStoreRuntime` 接上面的数据层，轮次和工具步骤的组件改编自 paperclip 和 StaffDeck（来源和许可见 `web/src/app/workbench/third_party/README.md`）。保留的 assistant-ui 文件（markdown-text 及其依赖）放在 `web/src/components/assistant-ui/`，带它的 MIT 许可；它的样式放在同目录的 `assistant-ui.css`，`global.css` 里只加一行引入。不改上游 `components/ui/` 里已有的文件。
 - 员工看到的文字都在 `web/src/i18n/locales/workbench/`，8 种语言。
 - 运行失败时按错误码显示提示，不展示供应商或插件的原始报错；`cancelled` 显示“已停止”。历史回放同样显示。
@@ -434,6 +450,20 @@ class WorkbenchAccountService:
 ```
 
 - 任务保留的全部文件，最新的在前（`created_at` 倒序，同一时刻按 `artifact_id` 倒序），不分页。每项和 A6 的 `artifact` 帧的 `data` 同形，`run_id` 是导出它的那次运行。
+
+**全部文件**（三期 W3）：`GET /artifacts`
+
+```json
+{"artifacts": [
+  {"artifact_id": "art_...", "name": "演示清单.csv", "mime_type": "text/csv", "size": 216,
+   "run_id": "...", "created_at": "2026-12-06T09:00:05+00:00",
+   "task_uuid": "...", "task_title": "汇总来料检验"}
+]}
+```
+
+- 本人所有任务保留的文件，跨任务合在一起，排序同上，最多 200 条，不分页。每项在任务列表的一项上加 `task_uuid` 和 `task_title`（任务没有标题时是空字符串，前端显示“新任务”）。
+- 一条 SQL：产物连引用表（`holder_type = workbench_task`）再连任务表，限定本工作区、任务的 `user_id` 是本人、产物未删除，所以拿不到别的员工的文件。
+- 下载和预览仍走上面的内容接口，用每项的 `task_uuid`。
 
 **内容**：`GET /tasks/<task_uuid>/artifacts/<artifact_id>/content[?inline=1]`
 

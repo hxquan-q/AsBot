@@ -58,6 +58,9 @@ const WorkbenchBotPage = React.lazy(
 const WorkbenchSchedulesPage = React.lazy(
   () => import('@/app/workbench/schedules/page'),
 );
+const WorkbenchFilesPage = React.lazy(
+  () => import('@/app/workbench/files/page'),
+);
 
 function lazyPage(page: React.ReactNode) {
   return <Suspense fallback={<PageLoading />}>{page}</Suspense>;
@@ -104,6 +107,7 @@ export const router = createBrowserRouter([
       { path: 'bots', element: lazyPage(<WorkbenchBotsPage />) },
       { path: 'bots/:botUuid', element: lazyPage(<WorkbenchBotPage />) },
       { path: 'schedules', element: lazyPage(<WorkbenchSchedulesPage />) },
+      { path: 'files', element: lazyPage(<WorkbenchFilesPage />) },
     ],
   },
   {

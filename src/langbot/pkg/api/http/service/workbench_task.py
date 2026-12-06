@@ -41,6 +41,7 @@ if typing.TYPE_CHECKING:
     from .workbench_account import WorkbenchEmployee
 
 MAX_TASKS = 200
+MAX_ARTIFACTS = 200
 TITLE_MAX_LENGTH = 100
 AUTO_TITLE_LENGTH = 30
 HISTORY_DEFAULT_LIMIT = 20
@@ -330,6 +331,57 @@ class WorkbenchTaskService:
         return {
             'artifacts': [
                 artifact_item({**row, 'created_at': _iso(row['created_at'])}, row['owner_id']) for row in rows
+            ]
+        }
+
+    async def list_all_artifacts(self, employee: WorkbenchEmployee) -> dict:
+        """The files all of the employee's tasks hold, newest first, each naming its task, in one query."""
+        async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
+            result = await self.ap.persistence_mgr.execute_async(
+                scope_statement(
+                    scope_statement(
+                        sqlalchemy.select(
+                            Artifact.__table__,
+                            WorkbenchTask.uuid.label('task_uuid'),
+                            WorkbenchTask.title.label('task_title'),
+                        )
+                        .join(
+                            ArtifactReference,
+                            sqlalchemy.and_(
+                                ArtifactReference.workspace_uuid == Artifact.workspace_uuid,
+                                ArtifactReference.artifact_id == Artifact.id,
+                            ),
+                        )
+                        .join(
+                            WorkbenchTask,
+                            sqlalchemy.and_(
+                                WorkbenchTask.workspace_uuid == ArtifactReference.workspace_uuid,
+                                WorkbenchTask.uuid == ArtifactReference.holder_id,
+                            ),
+                        )
+                        .where(
+                            ArtifactReference.holder_type == ARTIFACT_HOLDER,
+                            WorkbenchTask.user_id == employee.user_id,
+                            Artifact.deleted_at.is_(None),
+                        )
+                        .order_by(Artifact.created_at.desc(), Artifact.id.desc())
+                        .limit(MAX_ARTIFACTS),
+                        Artifact,
+                        employee.workspace_uuid,
+                    ),
+                    WorkbenchTask,
+                    employee.workspace_uuid,
+                )
+            )
+            rows = result.mappings().all()
+        return {
+            'artifacts': [
+                {
+                    **artifact_item({**row, 'created_at': _iso(row['created_at'])}, row['owner_id']),
+                    'task_uuid': row['task_uuid'],
+                    'task_title': row['task_title'],
+                }
+                for row in rows
             ]
         }
 

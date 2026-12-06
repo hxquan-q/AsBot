@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { WorkbenchBot } from './api';
-import { ChatComposer } from './components/chat-composer';
+import {
+  ChatComposer,
+  type ChatComposerHandle,
+} from './components/chat-composer';
 import { EmployeeGreeting } from './components/employee-greeting';
 import { EmployeePicker } from './components/employee-picker';
+import { StarterPrompts } from './components/starter-prompts';
 import { useWorkbench } from './context';
 import { startTask } from './store';
 
@@ -19,16 +23,22 @@ function defaultBot(bots: WorkbenchBot[], wanted: string | null): string {
   return bots[0]?.uuid ?? '';
 }
 
-/** New task: greet the employee, pick a digital employee and send the first message. */
+/**
+ * New task: greet the employee, pick a digital employee and send the first
+ * message. `?bot=` picks the digital employee and `?prompt=` fills the message.
+ */
 export default function WorkbenchHomePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { me, bots, upsertTask } = useWorkbench();
+  const composer = useRef<ChatComposerHandle>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => params.get('prompt') ?? '');
   const [attached, setAttached] = useState<File[]>([]);
   const botUuid = defaultBot(bots ?? [], picked ?? params.get('bot'));
+  const starters =
+    bots?.find((bot) => bot.uuid === botUuid)?.starter_prompts ?? [];
 
   // Sending opens the task page; load its code now so the message shows at once.
   useEffect(() => {
@@ -49,6 +59,7 @@ export default function WorkbenchHomePage() {
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-8">
       <EmployeeGreeting name={me?.user_name ?? ''}>
         <ChatComposer
+          ref={composer}
           value={text}
           onChange={setText}
           onSubmit={send}
@@ -71,6 +82,13 @@ export default function WorkbenchHomePage() {
               />
             )
           }
+        />
+        <StarterPrompts
+          prompts={starters}
+          onPick={(prompt) => {
+            setText(prompt);
+            composer.current?.focus();
+          }}
         />
       </EmployeeGreeting>
     </div>

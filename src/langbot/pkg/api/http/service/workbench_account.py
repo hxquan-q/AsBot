@@ -36,6 +36,9 @@ FAILURE_WINDOW_SECONDS = 15 * 60
 MIN_PASSWORD_LENGTH = 8
 MAX_TEXT_LENGTH = 255
 ACCOUNT_EMAIL_DOMAIN = 'employee.invalid'
+# Starter prompts a digital employee shows, and the length of each.
+MAX_STARTER_PROMPTS = 4
+MAX_STARTER_PROMPT_LENGTH = 200
 # The account statuses an admin may set.
 ACCOUNT_STATUSES = (persistence_user.AccountStatus.ACTIVE.value, persistence_user.AccountStatus.DISABLED.value)
 
@@ -394,9 +397,14 @@ class WorkbenchAccountService:
             ),
             key=lambda row: row.name,
         )
-        return [_bot_item(bot, 'digital_employee') for bot in digital_employees] + [
-            _bot_item(row, 'assistant') for row in own_assistants
-        ]
+        return [
+            {
+                **_bot_item(bot, 'digital_employee'),
+                'category': workbench_category(bot.adapter_config),
+                'starter_prompts': starter_prompts(bot.adapter_config),
+            }
+            for bot in digital_employees
+        ] + [{**_bot_item(row, 'assistant'), 'category': None, 'starter_prompts': []} for row in own_assistants]
 
     async def may_use(self, employee: WorkbenchEmployee, bot_uuid: str) -> bool:
         return any(bot['uuid'] == bot_uuid for bot in await self.usable_bots(employee))
@@ -404,3 +412,18 @@ class WorkbenchAccountService:
 
 def _bot_item(row, kind: str) -> dict:
     return {'uuid': row.uuid, 'name': row.name, 'description': row.description, 'kind': kind}
+
+
+def workbench_category(config: dict) -> str | None:
+    """The category a digital employee is grouped under on the workbench, or None."""
+    value = config.get('workbench_category')
+    return (value.strip() or None) if isinstance(value, str) else None
+
+
+def starter_prompts(config: dict) -> list[str]:
+    """The suggestions shown for a digital employee: trimmed, empty ones dropped, capped in count and length."""
+    value = config.get('starter_prompts')
+    if not isinstance(value, list):
+        return []
+    prompts = [item.strip()[:MAX_STARTER_PROMPT_LENGTH] for item in value if isinstance(item, str) and item.strip()]
+    return prompts[:MAX_STARTER_PROMPTS]
