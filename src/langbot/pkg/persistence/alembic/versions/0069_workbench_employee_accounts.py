@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -36,12 +38,32 @@ def upgrade() -> None:
         op.create_index(INDEX, TABLE, [COLUMN], unique=True)
 
 
+@contextmanager
+def _sqlite_foreign_keys_off(conn):
+    """Recreating the table must not cascade its drop to the employees' assignments and assistants."""
+    enabled = conn.dialect.name == 'sqlite' and conn.exec_driver_sql('PRAGMA foreign_keys').scalar()
+    if enabled:
+        with op.get_context().autocommit_block():
+            conn.exec_driver_sql('PRAGMA foreign_keys=OFF')
+    try:
+        yield
+    finally:
+        if enabled:
+            with op.get_context().autocommit_block():
+                conn.exec_driver_sql('PRAGMA foreign_keys=ON')
+
+
 def downgrade() -> None:
     conn = op.get_bind()
     if TABLE not in sa.inspect(conn).get_table_names():
         return
     if INDEX in {index['name'] for index in sa.inspect(conn).get_indexes(TABLE)}:
         op.drop_index(INDEX, table_name=TABLE)
-    if COLUMN in {column['name'] for column in sa.inspect(conn).get_columns(TABLE)}:
-        # DROP COLUMN in place (dropping its foreign key with it), for the same reason as above.
+    if COLUMN not in {column['name'] for column in sa.inspect(conn).get_columns(TABLE)}:
+        return
+    if conn.dialect.name == 'sqlite':
+        # SQLite cannot drop a column its foreign key uses, so the table is recreated without it.
+        with _sqlite_foreign_keys_off(conn), op.batch_alter_table(TABLE) as batch:
+            batch.drop_column(COLUMN)
+    else:
         op.drop_column(TABLE, COLUMN)
