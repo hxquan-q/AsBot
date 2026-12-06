@@ -159,6 +159,55 @@ async def test_counter_reconcile_counts_running_rows():
         await engine.dispose()
 
 
+async def test_employee_workbench_runs_take_no_workspace_slot():
+    engine, repository = await _repository()
+
+    async def running_count():
+        async with engine.connect() as connection:
+            return (
+                await connection.execute(
+                    sa.select(ScheduledWorkspaceCounter.running_count).where(
+                        ScheduledWorkspaceCounter.workspace_uuid == WORKSPACE_A
+                    )
+                )
+            ).scalar_one()
+
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(
+                sa.insert(ScheduledWorkspaceCounter).values(workspace_uuid=WORKSPACE_A, running_count=5)
+            )
+        owned = {'owner_type': 'employee', 'owner_ref': 'demo-0001'}
+        scheduled = await _task(repository, WORKSPACE_A, **owned)
+        triggered = await _task(repository, WORKSPACE_A, **owned)
+        workspace_task = await _task(repository, WORKSPACE_A)
+
+        # The Workspace's slots are all taken: its own task waits, the employees' run anyway.
+        run = await repository.claim_due(WORKSPACE_A, scheduled.uuid, scheduled.schedule_version, NOW, now=NOW)
+        manual = await repository.trigger_task(WORKSPACE_A, triggered.uuid)
+        skipped = await repository.claim_due(
+            WORKSPACE_A, workspace_task.uuid, workspace_task.schedule_version, NOW, now=NOW
+        )
+        assert (run.status, manual.status) == ('running', 'running')
+        assert (skipped.status, skipped.status_reason) == ('skipped', 'workspace_concurrency_limit')
+        assert await running_count() == 5
+
+        await repository.complete_run(WORKSPACE_A, run.uuid, 'completed', finished_at=NOW)
+        assert await running_count() == 5
+        # A recount leaves out the employee run still going.
+        assert await repository.reconcile_workspace_counter(WORKSPACE_A) == 0
+        async with engine.begin() as connection:
+            await connection.execute(
+                sa.update(ScheduledWorkspaceCounter)
+                .where(ScheduledWorkspaceCounter.workspace_uuid == WORKSPACE_A)
+                .values(running_count=3)
+            )
+        assert (await repository.cancel_run(WORKSPACE_A, triggered.uuid, manual.uuid)).status == 'cancelled'
+        assert await running_count() == 3
+    finally:
+        await engine.dispose()
+
+
 async def test_expired_scheduled_run_is_interrupted_with_delivery_unknown_and_history():
     engine = create_async_engine('sqlite+aiosqlite:///:memory:')
     now = NOW

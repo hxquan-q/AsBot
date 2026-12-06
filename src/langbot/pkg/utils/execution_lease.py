@@ -35,7 +35,12 @@ import sqlalchemy as sa
 from ..entity.persistence.agent_run import AgentRun, AgentRunEvent
 from ..entity.persistence.execution_lease import ExecutionLeaseScope
 from ..entity.persistence.monitoring import MonitoringMessage, MonitoringError
-from ..entity.persistence.schedule import ScheduledTask, ScheduledTaskRun, ScheduledWorkspaceCounter
+from ..entity.persistence.schedule import (
+    UNCOUNTED_OWNER_TYPES,
+    ScheduledTask,
+    ScheduledTaskRun,
+    ScheduledWorkspaceCounter,
+)
 from ..persistence.dialect import run_write_transaction, upsert_insert
 from ..persistence.tenant_uow import TenantUnitOfWork
 from .inflight import inflight_hub
@@ -349,9 +354,6 @@ async def _reconcile_workspace(
                             .with_for_update()
                         )
                     ).scalar_one_or_none()
-                    if counter is not None:
-                        counter.running_count = max(counter.running_count - 1, 0)
-                        counter.updated_at = now
                     task = (
                         await uow.execute(
                             sa.select(ScheduledTask)
@@ -362,6 +364,9 @@ async def _reconcile_workspace(
                             .with_for_update()
                         )
                     ).scalar_one_or_none()
+                    if counter is not None and (task is None or task.owner_type not in UNCOUNTED_OWNER_TYPES):
+                        counter.running_count = max(counter.running_count - 1, 0)
+                        counter.updated_at = now
                     if task is not None:
                         history = [
                             item for item in (task.recent_runs_json or []) if item.get('run_uuid') != run['uuid']

@@ -496,6 +496,22 @@ async def test_the_first_message_names_the_task_as_its_run_starts(service):
     assert (await service.get(EMPLOYEE, renamed))['title'] == '演示任务'
 
 
+async def test_a_task_deleted_before_its_run_starts_is_not_answered(service):
+    task = await new_task(service)
+    send = service.runs.send
+
+    async def delete_then_send(employee, task_uuid, *args):
+        await service.delete(EMPLOYEE, task_uuid)
+        return await send(employee, task_uuid, *args)
+
+    service.runs.send = delete_then_send
+    with pytest.raises(WorkbenchError) as error:
+        await service.send(EMPLOYEE, task, {'text': 'hello'})
+
+    assert denied(error) == (404, 'task_not_found')
+    assert (await service.list_tasks(EMPLOYEE))['tasks'] == []
+
+
 async def test_a_message_needs_text_and_a_bot_still_assigned(ap, service):
     task = await new_task(service)
 
@@ -811,6 +827,25 @@ async def test_a_stream_of_a_run_not_yet_recorded_reads_only_live_frames(ap, ser
     run.publish(visible_frame(delta(1, '好', 1)))
 
     assert await asyncio.wait_for(stream.next(), timeout=5) == visible_frame(delta(1, '好', 1))
+
+
+async def test_a_sequence_from_an_earlier_run_does_not_cut_the_next_run(ap, service):
+    task = await new_task(service)
+    recorded_events = [
+        {'type': 'tool.call.started', 'run_id': 'run-1', 'sequence': 1, 'data': {'tool_call_id': 't1'}},
+        delta(2, '好', 1),
+    ]
+    await add_run(ap, task, status='running', run_id='run-1', events=recorded_events)
+    start(service, task, run_id='run-1')
+
+    # The client last saw sequence 5 of a run that ended while it was away.
+    earlier = await service.stream(EMPLOYEE, task, '5', 'run-0')
+    same = await service.stream(EMPLOYEE, task, '1', 'run-1')
+
+    assert [(await asyncio.wait_for(earlier.next(), timeout=5))['data']['sequence'] for _ in range(2)] == [1, 2]
+    assert (await asyncio.wait_for(same.next(), timeout=5))['data']['sequence'] == 2
+    earlier.close()
+    same.close()
 
 
 async def test_a_stream_resumes_after_an_integer_sequence(service):

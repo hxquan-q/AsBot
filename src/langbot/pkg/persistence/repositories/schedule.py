@@ -15,6 +15,7 @@ import uuid
 import sqlalchemy as sa
 
 from ...entity.persistence.schedule import (
+    UNCOUNTED_OWNER_TYPES,
     ScheduledTask,
     ScheduledTaskDispatchIndex,
     ScheduledTaskRun,
@@ -409,6 +410,27 @@ class SchedulerRepository:
             ).scalar_one()
         return counter
 
+    async def _slot_counter(
+        self, uow: TenantUnitOfWork, workspace_uuid: str, owner_type: str | None
+    ) -> ScheduledWorkspaceCounter | None:
+        """The Workspace counter a run of this owner takes a slot in, if any.
+
+        Employees' workbench schedules are limited per employee and run one at a time per
+        schedule, so they neither take nor wait for the Workspace's concurrency slots.
+        """
+        if owner_type in UNCOUNTED_OWNER_TYPES:
+            return None
+        return await self._counter(uow, workspace_uuid)
+
+    async def _owner_type(self, uow: TenantUnitOfWork, workspace_uuid: str, task_uuid: str) -> str | None:
+        return (
+            await uow.execute(
+                sa.select(ScheduledTask.owner_type).where(
+                    ScheduledTask.workspace_uuid == workspace_uuid, ScheduledTask.uuid == task_uuid
+                )
+            )
+        ).scalar_one_or_none()
+
     @staticmethod
     def _next_due(task: ScheduledTask, due: datetime.datetime) -> datetime.datetime | None:
         if task.remaining_runs is not None and task.remaining_runs <= 1:
@@ -601,8 +623,8 @@ class SchedulerRepository:
                         now,
                         next_due_override=(self._next_due(task, due_utc) if next_run_at is _UNSET else next_run_at),
                     )
-            counter = await self._counter(uow, workspace_uuid)
-            if counter.running_count >= max(1, max_concurrent_runs):
+            counter = await self._slot_counter(uow, workspace_uuid, task.owner_type)
+            if counter is not None and counter.running_count >= max(1, max_concurrent_runs):
                 return await self._insert_skipped(
                     uow,
                     task,
@@ -632,8 +654,9 @@ class SchedulerRepository:
                 **lease,
                 created_at=now,
             )
-            counter.running_count += 1
-            counter.updated_at = now
+            if counter is not None:
+                counter.running_count += 1
+                counter.updated_at = now
             self._finish_task_if_exhausted(task, next_due)
             if task.remaining_runs is not None:
                 task.remaining_runs = max(task.remaining_runs - 1, 0)
@@ -687,8 +710,9 @@ class SchedulerRepository:
             run.error_code = error_code
             run.error_message = error_message
             run.finished_at = finished_at
-            if was_running:
-                counter = await self._counter(uow, workspace_uuid)
+            owner_type = await self._owner_type(uow, workspace_uuid, run.task_uuid)
+            counter = await self._slot_counter(uow, workspace_uuid, owner_type)
+            if was_running and counter is not None:
                 counter.running_count = max(counter.running_count - 1, 0)
                 counter.updated_at = finished_at
             task = (
@@ -827,9 +851,10 @@ class SchedulerRepository:
             ).scalar_one_or_none()
             if run is None:
                 return None
-            counter = await self._counter(uow, workspace_uuid)
-            counter.running_count += 1
-            counter.updated_at = now
+            counter = await self._slot_counter(uow, workspace_uuid, task.owner_type)
+            if counter is not None:
+                counter.running_count += 1
+                counter.updated_at = now
             await uow.flush()
             return run
 
@@ -860,8 +885,8 @@ class SchedulerRepository:
             ).scalar_one_or_none()
             if existing is not None:
                 return existing
-            counter = await self._counter(uow, workspace_uuid)
-            if counter.running_count >= 5:
+            counter = await self._slot_counter(uow, workspace_uuid, task.owner_type)
+            if counter is not None and counter.running_count >= 5:
                 skipped = await self._insert_skipped(
                     uow,
                     task,
@@ -887,8 +912,9 @@ class SchedulerRepository:
                     **lease,
                     created_at=now,
                 )
-                counter.running_count += 1
-                counter.updated_at = now
+                if counter is not None:
+                    counter.running_count += 1
+                    counter.updated_at = now
                 uow.session.add(run)
             await uow.flush()
         if skipped is not None:
@@ -1000,9 +1026,12 @@ class SchedulerRepository:
             run.status = 'cancelled'
             run.status_reason = 'user_cancelled'
             run.finished_at = _now()
-            counter = await self._counter(uow, workspace_uuid)
-            counter.running_count = max(counter.running_count - 1, 0)
-            counter.updated_at = run.finished_at
+            counter = await self._slot_counter(
+                uow, workspace_uuid, await self._owner_type(uow, workspace_uuid, task_uuid)
+            )
+            if counter is not None:
+                counter.running_count = max(counter.running_count - 1, 0)
+                counter.updated_at = run.finished_at
             await uow.flush()
             return run
 
@@ -1066,9 +1095,17 @@ class SchedulerRepository:
                 await uow.execute(
                     sa.select(sa.func.count())
                     .select_from(ScheduledTaskRun)
+                    .join(
+                        ScheduledTask,
+                        sa.and_(
+                            ScheduledTask.workspace_uuid == ScheduledTaskRun.workspace_uuid,
+                            ScheduledTask.uuid == ScheduledTaskRun.task_uuid,
+                        ),
+                    )
                     .where(
                         ScheduledTaskRun.workspace_uuid == workspace_uuid,
                         ScheduledTaskRun.status == 'running',
+                        ScheduledTask.owner_type.not_in(UNCOUNTED_OWNER_TYPES),
                     )
                 )
             ).scalar_one()

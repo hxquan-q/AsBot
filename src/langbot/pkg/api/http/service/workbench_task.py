@@ -326,16 +326,21 @@ class WorkbenchTaskService:
             raise WorkbenchError(*NOT_ASSIGNED)
 
         async def on_start() -> None:
-            await self._update(employee, task['uuid'], updated_at=_now())
+            if not await self._update(employee, task['uuid'], updated_at=_now()):
+                # Deleted while the run was being prepared: answer nothing into a task that is gone.
+                raise WorkbenchError(*TASK_NOT_FOUND)
             # Only the first message names the task; the employee may rename it later.
             await self._update(employee, task['uuid'], WorkbenchTask.title == '', title=text[:AUTO_TITLE_LENGTH])
 
         return await self.runs.send(employee, task['uuid'], task['bot_uuid'], text, on_start)
 
-    async def stream(self, employee: WorkbenchEmployee, task_uuid: str, after: str | None) -> WorkbenchStream:
+    async def stream(
+        self, employee: WorkbenchEmployee, task_uuid: str, after: str | None, run_id: str | None = None
+    ) -> WorkbenchStream:
         """Attach to the run a task is answering with: its recorded frames after ``after``, then live.
 
-        A task with no run in progress gets a single ``idle`` frame.
+        ``after`` counts within the run ``run_id`` names; once another run is in progress, the stream
+        gives that run from its start. A task with no run in progress gets a single ``idle`` frame.
         """
         try:
             after_sequence = int(after) if after else None
@@ -345,6 +350,8 @@ class WorkbenchTaskService:
         run = self.runs.current(employee.workspace_uuid, employee.user_id, task['uuid'])
         if run is None:
             return WorkbenchStream.idle()
+        if run_id and run.run_id != run_id:
+            after_sequence = None
         # Subscribe before reading the ledger, with no await in between. The orchestrator records
         # each event before passing it on, so every event is in what is read or in what comes live.
         frames = run.subscribe()
@@ -454,9 +461,10 @@ class WorkbenchTaskService:
             raise WorkbenchError(*TASK_NOT_FOUND)
         return task._mapping
 
-    async def _update(self, employee: WorkbenchEmployee, task_uuid: str, *conditions, **values) -> None:
+    async def _update(self, employee: WorkbenchEmployee, task_uuid: str, *conditions, **values) -> int:
+        """Update the employee's own task; the number of rows changed."""
         async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
-            await self.ap.persistence_mgr.execute_async(
+            result = await self.ap.persistence_mgr.execute_async(
                 scope_statement(
                     sqlalchemy.update(WorkbenchTask)
                     .where(WorkbenchTask.uuid == task_uuid, WorkbenchTask.user_id == employee.user_id, *conditions)
@@ -465,6 +473,7 @@ class WorkbenchTaskService:
                     employee.workspace_uuid,
                 )
             )
+        return result.rowcount or 0
 
 
 __all__ = ['WorkbenchTaskService', 'history_frames']

@@ -403,6 +403,17 @@ async def test_assistant_out_of_quota_does_not_run():
 
 
 @pytest.mark.asyncio
+async def test_a_task_gone_as_its_run_starts_ends_the_run_unanswered():
+    ap = application()
+    on_start = AsyncMock(side_effect=WorkbenchError(404, 'task_not_found', 'no task with this uuid'))
+    frames = await frames_of(await send(WorkbenchRunService(ap), str(uuid.uuid4()), on_start=on_start))
+
+    assert frames == [{'kind': 'error', 'code': 'task_not_found', 'msg': 'no task with this uuid'}]
+    assert ap.agent_run_orchestrator.calls == []
+    assert not ap.logger.exception.called
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ('failure', 'code', 'logged'),
     [('runner', 'runner.llm_error', False), ('value', 'invalid_request', True), ('other', 'runner_error', True)],

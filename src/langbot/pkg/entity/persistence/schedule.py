@@ -23,6 +23,11 @@ def _now() -> datetime.datetime:
     return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
 
 
+# Owners whose runs take no slot in ``ScheduledWorkspaceCounter``: employees' workbench
+# schedules are limited per employee and run one at a time per schedule instead.
+UNCOUNTED_OWNER_TYPES = frozenset({'employee'})
+
+
 class ScheduledTask(Base):
     __tablename__ = 'scheduled_tasks'
 

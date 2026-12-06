@@ -1161,7 +1161,8 @@ class ArtifactService:
             if not ids:
                 return 0
             await self._lock_artifacts(uow, Artifact.workspace_uuid == context.workspace_uuid, Artifact.id.in_(ids))
-            await uow.execute(sa.delete(ArtifactReference).where(*holder))
+            # Only the pins whose files were locked: one added meanwhile keeps its file.
+            await uow.execute(sa.delete(ArtifactReference).where(*holder, ArtifactReference.artifact_id.in_(ids)))
             now = _now()
             for artifact_id in ids:
                 if not await self._has_references(uow, context, artifact_id, durable_only=True):

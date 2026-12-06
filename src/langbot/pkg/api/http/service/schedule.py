@@ -286,8 +286,13 @@ class ScheduleService:
             and (action_type is None or _value(row, 'action_type') == action_type)
         ]
 
+    async def _managed_task(self, workspace_uuid: str, schedule_uuid: str):
+        """The schedule, unless it is missing or an employee's own workbench schedule."""
+        row = await self.repository.get_task(workspace_uuid, schedule_uuid)
+        return None if row is None or _value(row, 'owner_type') == 'employee' else row
+
     async def get_schedule(self, context: TenantContext, schedule_uuid: str) -> dict | None:
-        row = await self.repository.get_task(require_workspace_uuid(context), schedule_uuid)
+        row = await self._managed_task(require_workspace_uuid(context), schedule_uuid)
         return _dump(row) if row is not None else None
 
     async def create_schedule(self, context: TenantContext, schedule_data: dict) -> dict:
@@ -392,7 +397,7 @@ class ScheduleService:
             raise PermissionError('plugins can only schedule their own handlers')
 
     async def update_schedule(self, context: TenantContext, schedule_uuid: str, schedule_data: dict) -> dict:
-        existing = await self.repository.get_task(require_workspace_uuid(context), schedule_uuid)
+        existing = await self._managed_task(require_workspace_uuid(context), schedule_uuid)
         if existing is None:
             return None
         values = _user_input(schedule_data)
@@ -556,6 +561,8 @@ class ScheduleService:
 
     async def pause_schedule(self, context: TenantContext, schedule_uuid: str) -> dict | None:
         workspace_uuid = require_workspace_uuid(context)
+        if await self._managed_task(workspace_uuid, schedule_uuid) is None:
+            return None
         row = await self.repository.pause_task(workspace_uuid, schedule_uuid)
         if row is not None:
             await self._audit(workspace_uuid, 'pause', schedule_uuid)
@@ -565,7 +572,7 @@ class ScheduleService:
         self, context: TenantContext, schedule_uuid: str, run_at: dt.datetime | None = None
     ) -> dict | None:
         workspace_uuid = require_workspace_uuid(context)
-        existing = await self.repository.get_task(workspace_uuid, schedule_uuid)
+        existing = await self._managed_task(workspace_uuid, schedule_uuid)
         if existing is None:
             return None
         if _value(existing, 'status') == 'archived':
@@ -600,6 +607,8 @@ class ScheduleService:
 
     async def archive_schedule(self, context: TenantContext, schedule_uuid: str) -> dict | None:
         workspace_uuid = require_workspace_uuid(context)
+        if await self._managed_task(workspace_uuid, schedule_uuid) is None:
+            return None
         row = await self.repository.archive_task(workspace_uuid, schedule_uuid, reason='user_archived')
         if row is not None:
             await self._audit(workspace_uuid, 'archive', schedule_uuid)
@@ -607,6 +616,8 @@ class ScheduleService:
 
     async def delete_schedule(self, context: TenantContext, schedule_uuid: str) -> bool:
         workspace_uuid = require_workspace_uuid(context)
+        if await self._managed_task(workspace_uuid, schedule_uuid) is None:
+            return False
         deleted = await self.repository.delete_task(workspace_uuid, schedule_uuid)
         if deleted:
             await self._audit(workspace_uuid, 'delete', schedule_uuid)
@@ -638,7 +649,7 @@ class ScheduleService:
 
     async def trigger_schedule(self, context: TenantContext, schedule_uuid: str) -> dict:
         workspace_uuid = require_workspace_uuid(context)
-        task = await self.repository.get_task(workspace_uuid, schedule_uuid)
+        task = await self._managed_task(workspace_uuid, schedule_uuid)
         if task is None:
             return None
         occurrence_key = f'manual:{uuid.uuid4()}'
@@ -688,7 +699,7 @@ class ScheduleService:
 
     async def list_runs(self, context: TenantContext, schedule_uuid: str, limit: int = 50) -> list[dict]:
         method = getattr(self.repository, 'list_runs', None)
-        if not callable(method):
+        if not callable(method) or await self._managed_task(require_workspace_uuid(context), schedule_uuid) is None:
             return []
         rows = method(require_workspace_uuid(context), schedule_uuid, limit=limit)
         rows = await rows if inspect.isawaitable(rows) else rows
@@ -696,7 +707,7 @@ class ScheduleService:
 
     async def cancel_run(self, context: TenantContext, schedule_uuid: str, run_uuid: str) -> dict | None:
         method = getattr(self.repository, 'cancel_run', None)
-        if not callable(method):
+        if not callable(method) or await self._managed_task(require_workspace_uuid(context), schedule_uuid) is None:
             return None
         row = method(require_workspace_uuid(context), schedule_uuid, run_uuid)
         row = await row if inspect.isawaitable(row) else row

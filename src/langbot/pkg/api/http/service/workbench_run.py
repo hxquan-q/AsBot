@@ -267,6 +267,8 @@ def _failure(exc: Exception) -> tuple[str, str]:
     """
     if isinstance(exc, ApplicationAPIException):
         return exc.error.code, exc.error.message
+    if isinstance(exc, WorkbenchError):
+        return exc.code, exc.message
     if isinstance(exc, RunnerExecutionError):
         return exc.error_code or 'runner_execution_failed', t('Agent runner execution failed.')
     if isinstance(exc, RunnerNotFoundError):
@@ -484,7 +486,7 @@ class WorkbenchRunService:
             return {'kind': 'completed', 'data': {'run_id': run.run_id}}
         except Exception as exc:
             # Runner errors are recorded with the run. The employee sees only a code, so log the rest.
-            if not isinstance(exc, (ApplicationAPIException, RunnerError)):
+            if not isinstance(exc, (ApplicationAPIException, RunnerError, WorkbenchError)):
                 self.ap.logger.exception('Workbench run failed')
             code, message = _failure(exc)
             return {'kind': 'error', 'code': code, 'msg': message}

@@ -368,6 +368,36 @@ async def test_the_admin_neither_lists_nor_counts_employee_schedules(ap, schedul
         await ap.schedule_service.create_schedule(WORKSPACE, admin_schedule)
 
 
+async def test_the_admin_cannot_reach_an_employee_schedule(ap, schedules):
+    target = (await new_schedule(schedules))['uuid']
+    repository = ap.schedule_service.repository
+    running = await repository.trigger_task(WORKSPACE, target)
+    before = await stored(ap, target)
+    admin = ap.schedule_service
+
+    assert await admin.get_schedule(WORKSPACE, target) is None
+    assert await admin.update_schedule(WORKSPACE, target, {'name': 'DEMO-taken'}) is None
+    assert await admin.pause_schedule(WORKSPACE, target) is None
+    assert await admin.resume_schedule(WORKSPACE, target) is None
+    assert await admin.trigger_schedule(WORKSPACE, target) is None
+    assert await admin.archive_schedule(WORKSPACE, target) is None
+    assert await admin.delete_schedule(WORKSPACE, target) is False
+    assert await admin.list_runs(WORKSPACE, target) == []
+    assert await admin.cancel_run(WORKSPACE, target, running.uuid) is None
+
+    after = await stored(ap, target)
+    assert (after.name, after.status, after.enabled, after.manual_paused, after.schedule_version) == (
+        before.name,
+        before.status,
+        before.enabled,
+        before.manual_paused,
+        before.schedule_version,
+    )
+    assert [(run.uuid, run.status) for run in await repository.list_runs(WORKSPACE, target)] == [
+        (running.uuid, 'running')
+    ]
+
+
 # -- the executor -------------------------------------------------------------------------------
 
 

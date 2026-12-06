@@ -53,9 +53,10 @@ class WorkbenchRouterGroup(group.RouterGroup):
         @self.route('/tasks/<task_uuid>/stream', methods=['GET'], auth_type=ACCOUNT)
         async def stream(account, task_uuid: str):
             after = quart.request.args.get('after')
+            run_id = quart.request.args.get('run_id')
             return await self._serve(
                 account,
-                lambda employee: self.ap.workbench_task_service.stream(employee, task_uuid, after),
+                lambda employee: self.ap.workbench_task_service.stream(employee, task_uuid, after, run_id),
                 _stream_response,
             )
 
