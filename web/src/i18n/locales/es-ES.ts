@@ -7506,6 +7506,8 @@ const esES = {
       description:
         'Un empleado por línea: el número de empleado y el nombre, separados por una coma o un tabulador, para poder pegar filas de una hoja de cálculo. A un empleado ya registrado le basta el número. Las contraseñas se generan y se muestran una sola vez.',
       label: 'Empleados',
+      previewHint:
+        'Comprueba que las columnas de número de empleado y nombre no estén invertidas y elimina la fila de encabezado: cada fila de abajo se convierte en un empleado.',
       tooMany: 'Como máximo {{max}} empleados a la vez.',
       submit: 'Crear {{count}} cuentas',
       progress: 'Creando cuentas {{done}}/{{total}}',

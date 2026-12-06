@@ -62,6 +62,16 @@ def is_employee_account(normalized_email: str) -> bool:
     return normalized_email.endswith(f'@{ACCOUNT_EMAIL_DOMAIN}')
 
 
+def generated_password() -> str:
+    """A random password for a new or reset account.
+
+    It never starts with '-': a spreadsheet the admin pastes the passwords into reads that as a formula.
+    """
+    while (password := secrets.token_urlsafe(12)).startswith('-'):
+        pass
+    return password
+
+
 def password_problem(password: str) -> str | None:
     """Why a password chosen for an employee account is refused, or None when it is accepted."""
     if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
@@ -107,7 +117,7 @@ class WorkbenchAccountService:
             user_name = _text(user_name, 'user_name').strip()
         generated = password is None
         if generated:
-            password = secrets.token_urlsafe(12)
+            password = generated_password()
         elif problem := password_problem(password):
             raise WorkbenchError(400, 'bad_request', problem)
 
@@ -222,7 +232,7 @@ class WorkbenchAccountService:
         self.require_local()
         generated = password is None
         if generated:
-            password = secrets.token_urlsafe(12)
+            password = generated_password()
         elif problem := password_problem(password):
             raise WorkbenchError(400, 'bad_request', problem)
         account_uuid = await self._account_uuid(context, user_id)

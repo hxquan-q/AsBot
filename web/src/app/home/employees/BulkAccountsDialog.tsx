@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Copy, Loader2 } from 'lucide-react';
@@ -79,6 +79,23 @@ export function BulkAccountsDialog({
   const tooMany = rows.length > MAX_ROWS;
   const running = progress !== null;
 
+  // Leaving the page stops the batch before its next row; the row in flight
+  // still completes on the server.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  // Reloading or closing the tab during a batch asks first.
+  useEffect(() => {
+    if (!running) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [running]);
+
   function close() {
     if (running) return;
     setText('');
@@ -92,6 +109,7 @@ export function BulkAccountsDialog({
     const results: Outcome[] = [];
     setProgress(0);
     for (const row of rows) {
+      if (!mounted.current) return;
       try {
         const created = await httpClient.createWorkbenchAccount(row.userId, {
           user_name: row.name || undefined,
@@ -139,6 +157,9 @@ export function BulkAccountsDialog({
       <DialogContent
         className="max-h-[calc(100dvh-4rem)] overflow-y-auto sm:max-w-[640px]"
         onInteractOutside={(event) => event.preventDefault()}
+        // The passwords are dropped on close, so only the Done button closes the results.
+        onEscapeKeyDown={(event) => outcomes && event.preventDefault()}
+        hideCloseButton={outcomes !== null}
       >
         {outcomes === null ? (
           <form onSubmit={submit} className="flex flex-col gap-4">
@@ -168,6 +189,33 @@ export function BulkAccountsDialog({
                 </p>
               ) : null}
             </div>
+            {rows.length && !tooMany ? (
+              <div className="flex min-w-0 flex-col gap-2">
+                <p className="text-sm text-muted-foreground">
+                  {t('employeesAdmin.bulk.previewHint')}
+                </p>
+                <div className="max-h-48 overflow-y-auto rounded-md border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t('employeesAdmin.userId')}</TableHead>
+                        <TableHead>{t('employeesAdmin.name')}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rows.map((row) => (
+                        <TableRow key={row.userId}>
+                          <TableCell className="font-mono text-xs">
+                            {row.userId}
+                          </TableCell>
+                          <TableCell>{row.name}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            ) : null}
             <DialogFooter>
               <Button
                 type="button"

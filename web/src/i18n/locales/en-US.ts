@@ -7400,6 +7400,8 @@ const enUS = {
       description:
         'One employee per line: the employee ID and the name, separated by a comma or a tab, so rows can be pasted from a spreadsheet. A registered employee needs only the ID. Passwords are generated and shown once.',
       label: 'Employees',
+      previewHint:
+        'Check that the employee ID and name columns are not swapped, and delete any header row: each row below becomes an employee.',
       tooMany: 'At most {{max}} employees at a time.',
       submit: 'Create {{count}} accounts',
       progress: 'Creating accounts {{done}}/{{total}}',

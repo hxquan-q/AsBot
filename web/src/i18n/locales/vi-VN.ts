@@ -7359,6 +7359,8 @@ const viVN = {
       description:
         'Mỗi dòng một nhân viên: mã nhân viên và họ tên, cách nhau bằng dấu phẩy hoặc tab, nên có thể dán thẳng từ bảng tính. Nhân viên đã đăng ký chỉ cần mã. Mật khẩu được tạo tự động và chỉ hiển thị một lần.',
       label: 'Nhân viên',
+      previewHint:
+        'Kiểm tra cột mã nhân viên và cột tên không bị đảo, và xóa dòng tiêu đề nếu có: mỗi dòng bên dưới sẽ thành một nhân viên.',
       tooMany: 'Tối đa {{max}} nhân viên mỗi lần.',
       submit: 'Tạo {{count}} tài khoản',
       progress: 'Đang tạo tài khoản {{done}}/{{total}}',

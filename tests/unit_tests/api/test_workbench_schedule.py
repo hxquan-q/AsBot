@@ -481,8 +481,9 @@ async def test_the_engine_giving_up_stops_the_run(ap, schedules):
     runs = ap.workbench_task_service.runs
     runs.frames = []
 
+    # The run never ends, so the timeout only has to outlast sending it, which a loaded CI host can stretch.
     with pytest.raises(asyncio.TimeoutError):
-        await asyncio.wait_for(WorkbenchScheduledExecutor(ap).execute(context(await stored(ap, created['uuid']))), 0.1)
+        await asyncio.wait_for(WorkbenchScheduledExecutor(ap).execute(context(await stored(ap, created['uuid']))), 1)
 
     assert runs.cancelled == [(WORKSPACE, 'demo-0001', created['task_uuid'])]
 
