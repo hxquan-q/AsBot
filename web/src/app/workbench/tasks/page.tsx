@@ -42,6 +42,7 @@ import { SidePanel } from '../components/side-panel';
 import { TaskTurn } from '../components/task-turn';
 import { useWorkbench } from '../context';
 import { exportTask } from '../export';
+import { usePageVisible } from '../notify';
 import {
   asMessage,
   messageText,
@@ -123,13 +124,16 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
     });
   }, [taskUuid, running, showError, navigate]);
 
-  // The open task's replies are seen, including one that ends while it is open.
+  // The open task's replies are seen while its tab is in front, including one
+  // that ends while it is open; one that ends in the background stays unread
+  // until the employee comes back.
   const unread = listedTask?.unread === true;
+  const visible = usePageVisible();
   useEffect(() => {
-    if (!unread || isDraft(taskUuid)) return;
+    if (!unread || !visible || isDraft(taskUuid)) return;
     patchTask(taskUuid, { unread: false });
     markTaskRead(taskUuid).catch(showError);
-  }, [taskUuid, unread, patchTask, showError]);
+  }, [taskUuid, unread, visible, patchTask, showError]);
 
   const [input, setInput] = useState('');
   const [attached, setAttached] = useState<File[]>([]);

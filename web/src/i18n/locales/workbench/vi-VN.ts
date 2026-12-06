@@ -314,7 +314,7 @@ export default {
   },
   settings: {
     title: 'Cài đặt',
-    description: 'Ngôn ngữ giao diện, chủ đề và mật khẩu đăng nhập',
+    description: 'Ngôn ngữ giao diện, chủ đề, thông báo và mật khẩu đăng nhập',
     languageSection: 'Giao diện',
     language: 'Ngôn ngữ',
     languageHint: 'Áp dụng ngay và chỉ lưu trong trình duyệt này.',
@@ -324,6 +324,13 @@ export default {
       dark: 'Tối',
       system: 'Theo hệ thống',
     },
+    notificationSection: 'Thông báo',
+    notify: 'Thông báo khi phản hồi kết thúc',
+    notifyHint:
+      'Khi bàn làm việc ở chế độ nền, trình duyệt sẽ thông báo khi phản hồi bạn đang theo dõi hoàn tất hoặc thất bại. Chỉ trong trình duyệt này.',
+    notifyDenied:
+      'Trình duyệt đang chặn thông báo từ trang này. Hãy cho phép trong cài đặt trang web của trình duyệt rồi bật lại.',
+    notifyUnsupported: 'Trình duyệt này không hỗ trợ thông báo.',
     passwordSection: 'Đổi mật khẩu',
     currentPassword: 'Mật khẩu hiện tại',
     newPassword: 'Mật khẩu mới',
@@ -338,6 +345,10 @@ export default {
       wrong: 'Mật khẩu hiện tại không đúng.',
       disabled: 'Quản trị viên đã tắt chức năng đổi mật khẩu.',
     },
+  },
+  notify: {
+    completed: 'Phản hồi đã xong',
+    failed: 'Phản hồi thất bại',
   },
   errors: {
     bad_request:

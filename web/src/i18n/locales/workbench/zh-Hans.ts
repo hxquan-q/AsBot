@@ -308,7 +308,7 @@ export default {
   },
   settings: {
     title: '设置',
-    description: '界面语言、主题和登录密码',
+    description: '界面语言、主题、通知和登录密码',
     languageSection: '界面',
     language: '语言',
     languageHint: '立即生效，只保存在当前浏览器。',
@@ -318,6 +318,13 @@ export default {
       dark: '深色',
       system: '跟随系统',
     },
+    notificationSection: '通知',
+    notify: '回复结束时通知我',
+    notifyHint:
+      '工作台不在前台时，正在跟进的任务回复完成或失败后弹出浏览器通知。只在当前浏览器生效。',
+    notifyDenied:
+      '浏览器已阻止本站的通知，请在浏览器的网站设置里允许后再打开。',
+    notifyUnsupported: '当前浏览器不支持通知。',
     passwordSection: '修改密码',
     currentPassword: '当前密码',
     newPassword: '新密码',
@@ -331,6 +338,10 @@ export default {
       wrong: '当前密码不正确。',
       disabled: '管理员已关闭修改密码。',
     },
+  },
+  notify: {
+    completed: '回复已完成',
+    failed: '回复失败',
   },
   errors: {
     bad_request: '请求内容不完整或格式不对，请检查后重试。',

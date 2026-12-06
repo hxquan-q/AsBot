@@ -6,11 +6,15 @@
 // a search button for the command palette, four nav rows (new task, digital
 // employees, scheduled tasks, files), the
 // grouped task list and an account menu that shows the employee, opens the
-// settings dialog and signs out; companies, plugins, projects, mobile drawers,
-// banners and the breadcrumb bar are dropped; texts are translated.
-import { useState, useSyncExternalStore } from 'react';
+// settings dialog and signs out; below 768px the rail moves into the mobile
+// drawer (backdrop, slide-in, inert while closed) behind a top bar with the
+// menu, search and new-task buttons, and any navigation closes it; companies,
+// plugins, projects, the swipe gestures, the bottom nav, banners and the
+// breadcrumb bar are dropped; the tab's title counts the tasks with an unread
+// reply; texts are translated.
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, Outlet } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import {
   BotIcon,
   BriefcaseBusinessIcon,
@@ -18,6 +22,7 @@ import {
   ChevronsUpDownIcon,
   FolderIcon,
   LogOutIcon,
+  MenuIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   SearchIcon,
@@ -34,6 +39,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { buildDocumentTitle } from '@/hooks/useDocumentTitle';
+import { cn } from '@/lib/utils';
 import { getToken, logout, subscribeToken } from './api';
 import { CommandPalette, PALETTE_SHORTCUT } from './components/command-palette';
 import { SettingsDialog } from './components/settings-dialog';
@@ -57,18 +65,53 @@ export default function WorkbenchLayout() {
 
 function WorkbenchShell() {
   const { t } = useTranslation();
+  const { tasks } = useWorkbench();
+  const isMobile = useIsMobile();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const openPalette = () => setPaletteOpen(true);
+
+  // The tab's title counts the tasks with an unread reply.
+  const title = buildDocumentTitle(t('workbench.title'));
+  const unread = tasks?.filter((task) => task.unread).length ?? 0;
+  useEffect(() => {
+    document.title = unread ? `(${unread}) ${title}` : title;
+    return () => {
+      document.title = title;
+    };
+  }, [title, unread]);
+
+  return (
+    <div
+      className={cn(
+        'bg-background text-foreground flex h-dvh overflow-clip',
+        isMobile && 'flex-col',
+      )}
+    >
+      {isMobile ? (
+        <MobileNav onSearch={openPalette} />
+      ) : (
+        <DesktopRail onSearch={openPalette} />
+      )}
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <Outlet />
+      </main>
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+    </div>
+  );
+}
+
+/** The resizable rail, or a 48px strip with three buttons while it is collapsed. */
+function DesktopRail({ onSearch }: { onSearch: () => void }) {
+  const { t } = useTranslation();
   const [railOpen, setRailOpen] = useState(
     () => localStorage.getItem(RAIL_OPEN_KEY) !== '0',
   );
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const setRail = (open: boolean) => {
     localStorage.setItem(RAIL_OPEN_KEY, open ? '1' : '0');
     setRailOpen(open);
   };
-  const openPalette = () => setPaletteOpen(true);
-
   return (
-    <div className="bg-background text-foreground flex h-dvh overflow-clip">
+    <>
       <SidebarShell
         open={railOpen}
         storageKey="workbench_rail_width"
@@ -76,7 +119,7 @@ function WorkbenchShell() {
         resizeLabel={t('workbench.rail.resize')}
         className={railOpen ? 'border-border border-r' : undefined}
       >
-        <Rail onCollapse={() => setRail(false)} onSearch={openPalette} />
+        <Rail onCollapse={() => setRail(false)} onSearch={onSearch} />
       </SidebarShell>
       {railOpen ? null : (
         <div
@@ -94,28 +137,90 @@ function WorkbenchShell() {
           >
             <PanelLeftOpenIcon />
           </Button>
-          <SearchButton onClick={openPalette} />
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            className="text-muted-foreground size-8"
-          >
-            <Link
-              to="/workbench"
-              aria-label={t('workbench.nav.newTask')}
-              title={t('workbench.nav.newTask')}
-            >
-              <SquarePenIcon />
-            </Link>
-          </Button>
+          <SearchButton onClick={onSearch} />
+          <NewTaskButton />
         </div>
       )}
-      <main className="flex min-w-0 flex-1 flex-col">
-        <Outlet />
-      </main>
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
-    </div>
+    </>
+  );
+}
+
+/**
+ * Below 768px: a top bar with the menu, search and new-task buttons, and the
+ * rail in a drawer over the page. The drawer stays open only for the location
+ * it was opened at, so following any link in it, or from the palette, closes it.
+ */
+function MobileNav({ onSearch }: { onSearch: () => void }) {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
+  const open = openedAt === location.key;
+  const close = () => setOpenedAt(null);
+  return (
+    <>
+      <div
+        data-testid="workbench-topbar"
+        className="border-border bg-sidebar flex h-12 shrink-0 items-center gap-1 border-b px-2"
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => setOpenedAt(location.key)}
+          aria-expanded={open}
+          aria-label={t('workbench.rail.expand')}
+          title={t('workbench.rail.expand')}
+          data-testid="workbench-menu"
+          className="text-muted-foreground size-8 shrink-0"
+        >
+          <MenuIcon />
+        </Button>
+        <span className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">
+          {t('workbench.title')}
+        </span>
+        <SearchButton onClick={onSearch} />
+        <NewTaskButton />
+      </div>
+      {open ? (
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={close}
+          aria-label={t('workbench.rail.collapse')}
+          className="fixed inset-0 z-40 bg-black/50"
+        />
+      ) : null}
+      <div
+        data-testid="workbench-drawer"
+        inert={!open}
+        className={cn(
+          'border-border fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] border-r transition-transform duration-100 ease-out',
+          open ? 'translate-x-0' : '-translate-x-full',
+        )}
+      >
+        <Rail onCollapse={close} onSearch={onSearch} />
+      </div>
+    </>
+  );
+}
+
+function NewTaskButton() {
+  const { t } = useTranslation();
+  return (
+    <Button
+      asChild
+      variant="ghost"
+      size="icon"
+      className="text-muted-foreground size-8 shrink-0"
+    >
+      <Link
+        to="/workbench"
+        aria-label={t('workbench.nav.newTask')}
+        title={t('workbench.nav.newTask')}
+      >
+        <SquarePenIcon />
+      </Link>
+    </Button>
   );
 }
 

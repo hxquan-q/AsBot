@@ -317,7 +317,8 @@ export default {
   },
   settings: {
     title: 'Ajustes',
-    description: 'Idioma de la interfaz, tema y contraseña de acceso',
+    description:
+      'Idioma de la interfaz, tema, notificaciones y contraseña de acceso',
     languageSection: 'Interfaz',
     language: 'Idioma',
     languageHint: 'Se aplica al instante y solo se guarda en este navegador.',
@@ -327,6 +328,13 @@ export default {
       dark: 'Oscuro',
       system: 'Según el sistema',
     },
+    notificationSection: 'Notificaciones',
+    notify: 'Avisarme cuando termine una respuesta',
+    notifyHint:
+      'Mientras el panel está en segundo plano, una notificación del navegador te avisa cuando una respuesta que sigues termina o falla. Solo en este navegador.',
+    notifyDenied:
+      'El navegador bloquea las notificaciones de este sitio. Permítelas en la configuración del sitio del navegador y vuelve a activarlas.',
+    notifyUnsupported: 'Este navegador no admite notificaciones.',
     passwordSection: 'Cambiar contraseña',
     currentPassword: 'Contraseña actual',
     newPassword: 'Contraseña nueva',
@@ -341,6 +349,10 @@ export default {
       wrong: 'La contraseña actual no es correcta.',
       disabled: 'El administrador ha desactivado el cambio de contraseña.',
     },
+  },
+  notify: {
+    completed: 'La respuesta está lista',
+    failed: 'La respuesta ha fallado',
   },
   errors: {
     bad_request:

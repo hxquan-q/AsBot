@@ -316,7 +316,8 @@ export default {
   },
   settings: {
     title: 'Settings',
-    description: 'Interface language, theme and sign-in password',
+    description:
+      'Interface language, theme, notifications and sign-in password',
     languageSection: 'Interface',
     language: 'Language',
     languageHint: 'Applies at once and is kept in this browser only.',
@@ -326,6 +327,13 @@ export default {
       dark: 'Dark',
       system: 'Match system',
     },
+    notificationSection: 'Notifications',
+    notify: 'Notify me when a reply ends',
+    notifyHint:
+      'While the workbench is in the background, a browser notification tells you when a reply you are following finishes or fails. Only in this browser.',
+    notifyDenied:
+      'The browser blocks notifications from this site. Allow them in the browser’s site settings, then turn this on.',
+    notifyUnsupported: 'This browser does not support notifications.',
     passwordSection: 'Change password',
     currentPassword: 'Current password',
     newPassword: 'New password',
@@ -339,6 +347,10 @@ export default {
       wrong: 'The current password is incorrect.',
       disabled: 'The administrator has turned off password changes.',
     },
+  },
+  notify: {
+    completed: 'The reply is ready',
+    failed: 'The reply failed',
   },
   errors: {
     bad_request:

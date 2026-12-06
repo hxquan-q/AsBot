@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   getMe,
@@ -21,7 +22,8 @@ import {
   type WorkbenchTask,
 } from './api';
 import { failureText } from './errors';
-import { getSnapshot, isDraft, subscribe } from './store';
+import { notify } from './notify';
+import { getSnapshot, getTaskState, isDraft, subscribe } from './store';
 
 interface WorkbenchData {
   me: WorkbenchEmployee | null;
@@ -62,6 +64,7 @@ function runPhases(): string {
 /** The signed-in employee, their bots and their tasks, shared by the workbench pages. */
 export function WorkbenchProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [me, setMe] = useState<WorkbenchEmployee | null>(null);
   const [bots, setBots] = useState<WorkbenchBot[] | null>(null);
   const [tasks, setTasks] = useState<WorkbenchTask[] | null>(null);
@@ -125,12 +128,37 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // The tasks with a run this tab followed, until the list shows it ended.
+  const followed = useRef(new Set<string>());
   const phases = useSyncExternalStore(subscribe, runPhases);
   const lastPhases = useRef(phases);
   useEffect(() => {
+    for (const [key, task] of Object.entries(getSnapshot().tasks))
+      if (!isDraft(key) && task.streaming) followed.current.add(key);
     if (phases !== lastPhases.current) void refreshTasks();
     lastPhases.current = phases;
   }, [phases, refreshTasks]);
+
+  // A followed run that the list shows completed or failed while the tab is
+  // hidden ended in the background.
+  useEffect(() => {
+    if (!tasks) return;
+    for (const task of tasks) {
+      if (task.status === 'running' || !followed.current.has(task.uuid))
+        continue;
+      // A queued message starts the next run at once; only the last end is told.
+      if (getTaskState(task.uuid).streaming) continue;
+      followed.current.delete(task.uuid);
+      if (document.visibilityState === 'visible') continue;
+      if (task.status !== 'completed' && task.status !== 'failed') continue;
+      notify(
+        task.title || t('workbench.tasks.untitled'),
+        t(`workbench.notify.${task.status}`),
+        task.uuid,
+        () => navigate(`/workbench/tasks/${task.uuid}`),
+      );
+    }
+  }, [tasks, t, navigate]);
 
   const value = useMemo(
     () => ({

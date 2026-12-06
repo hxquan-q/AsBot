@@ -2,10 +2,12 @@
 // ui/src/pages/ProfileSettings.tsx
 // @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
 // (see ../third_party/paperclip/LICENSE).
-// Modified for AsBot: a dialog instead of a page, with two sections in the
+// Modified for AsBot: a dialog instead of a page, with three sections in the
 // profile form's layout (label, control, helper text, error box): the UI
 // language and the app's light, dark or system theme, applied at once and kept
-// in this browser, and a password change through the upstream account route;
+// in this browser, a browser notification switch for replies that end while
+// the tab is in the background, and a password change through the upstream
+// account route;
 // the avatar card, display name and email fields are dropped; texts are
 // translated.
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -28,9 +30,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { useTheme } from '@/components/providers/theme-provider';
 import { changePassword, WorkbenchError } from '../api';
 import { failureText } from '../errors';
+import {
+  notificationsOn,
+  notificationsSupported,
+  setNotifications,
+} from '../notify';
 
 // The key the app's i18n language detector reads and caches the language under.
 const LANGUAGE_KEY = 'langbot_language';
@@ -146,6 +154,43 @@ function ThemeField() {
         </SelectContent>
       </Select>
     </Field>
+  );
+}
+
+function NotificationField() {
+  const { t } = useTranslation();
+  const supported = notificationsSupported();
+  const [on, setOn] = useState(notificationsOn);
+  const [denied, setDenied] = useState(
+    () => supported && Notification.permission === 'denied',
+  );
+  const toggle = (value: boolean) => {
+    void setNotifications(value).then((result) => {
+      setOn(result);
+      setDenied(Notification.permission === 'denied');
+    });
+  };
+  const hint = !supported
+    ? t('workbench.settings.notifyUnsupported')
+    : denied
+      ? t('workbench.settings.notifyDenied')
+      : t('workbench.settings.notifyHint');
+  return (
+    <div className="grid min-w-0 gap-2">
+      <div className="flex items-center justify-between gap-4">
+        <Label htmlFor="workbench-settings-notify">
+          {t('workbench.settings.notify')}
+        </Label>
+        <Switch
+          id="workbench-settings-notify"
+          data-testid="workbench-settings-notify"
+          checked={on}
+          disabled={!supported}
+          onCheckedChange={toggle}
+        />
+      </div>
+      <p className="text-muted-foreground text-xs">{hint}</p>
+    </div>
   );
 }
 
@@ -278,7 +323,7 @@ function PasswordForm() {
   );
 }
 
-/** The employee's own settings: UI language, theme and password. */
+/** The employee's own settings: UI language, theme, notifications and password. */
 export function SettingsDialog({
   open,
   onOpenChange,
@@ -303,6 +348,9 @@ export function SettingsDialog({
           <Section title={t('workbench.settings.languageSection')}>
             <LanguageField />
             <ThemeField />
+          </Section>
+          <Section title={t('workbench.settings.notificationSection')}>
+            <NotificationField />
           </Section>
           <Section title={t('workbench.settings.passwordSection')}>
             <PasswordForm />

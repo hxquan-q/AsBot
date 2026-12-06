@@ -84,7 +84,7 @@ function RunTable({ schedule }: { schedule: WorkbenchSchedule }) {
       </p>
     );
   return (
-    <div className="border-border overflow-x-auto rounded-xl border">
+    <div className="border-border relative overflow-x-auto rounded-xl border">
       <table
         data-testid="workbench-schedule-runs"
         className="w-full border-collapse text-sm"

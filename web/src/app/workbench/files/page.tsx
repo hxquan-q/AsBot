@@ -127,7 +127,7 @@ export default function WorkbenchFilesPage() {
             </p>
           </div>
         ) : (
-          <div className="border-border overflow-x-auto rounded-xl border">
+          <div className="border-border relative overflow-x-auto rounded-xl border">
             <table className="w-full border-collapse text-sm">
               <thead className="bg-muted/60">
                 <tr>

@@ -314,7 +314,7 @@ export default {
   },
   settings: {
     title: '設定',
-    description: '表示言語、テーマとログインパスワード',
+    description: '表示言語、テーマ、通知とログインパスワード',
     languageSection: '表示',
     language: '言語',
     languageHint: 'すぐに反映され、このブラウザーにのみ保存されます。',
@@ -324,6 +324,13 @@ export default {
       dark: 'ダーク',
       system: 'システムに合わせる',
     },
+    notificationSection: '通知',
+    notify: '返信が終わったら通知する',
+    notifyHint:
+      'ワークベンチがバックグラウンドにあるとき、追跡中のタスクの返信が完了または失敗するとブラウザーで通知します。このブラウザーでのみ有効です。',
+    notifyDenied:
+      'ブラウザーがこのサイトの通知をブロックしています。ブラウザーのサイト設定で許可してから、もう一度オンにしてください。',
+    notifyUnsupported: 'このブラウザーは通知に対応していません。',
     passwordSection: 'パスワードの変更',
     currentPassword: '現在のパスワード',
     newPassword: '新しいパスワード',
@@ -338,6 +345,10 @@ export default {
       wrong: '現在のパスワードが正しくありません。',
       disabled: '管理者がパスワードの変更を無効にしています。',
     },
+  },
+  notify: {
+    completed: '返信が完了しました',
+    failed: '返信に失敗しました',
   },
   errors: {
     bad_request:

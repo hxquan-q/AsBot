@@ -22,7 +22,7 @@ const placeholders = (text) =>
   [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
 const CJK = /[　-鿿＀-￯]/;
 // Words Japanese writes exactly as Simplified Chinese does.
-const SAME_IN_JA_AND_ZH = new Set(['保存', '停止', '更新']);
+const SAME_IN_JA_AND_ZH = new Set(['保存', '停止', '更新', '通知']);
 
 const catalogs = Object.fromEntries(
   locales.map((locale) => [locale, flatten(catalog(locale))]),
@@ -107,6 +107,7 @@ const DYNAMIC_KEYS = [
     'cancelled',
     'retry_scheduled',
   ].map((status) => `schedules.runStatuses.${status}`),
+  ...['completed', 'failed'].map((status) => `notify.${status}`),
   'errors.runner',
   'errors.network',
   'errors.unknown',

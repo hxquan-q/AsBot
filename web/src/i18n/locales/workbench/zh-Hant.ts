@@ -308,7 +308,7 @@ export default {
   },
   settings: {
     title: '設定',
-    description: '介面語言、主題和登入密碼',
+    description: '介面語言、主題、通知和登入密碼',
     languageSection: '介面',
     language: '語言',
     languageHint: '立即生效，只儲存在目前的瀏覽器。',
@@ -318,6 +318,13 @@ export default {
       dark: '深色',
       system: '跟隨系統',
     },
+    notificationSection: '通知',
+    notify: '回覆結束時通知我',
+    notifyHint:
+      '工作台不在前景時，正在追蹤的任務回覆完成或失敗後跳出瀏覽器通知。只在目前的瀏覽器生效。',
+    notifyDenied:
+      '瀏覽器已封鎖本站的通知，請在瀏覽器的網站設定中允許後再開啟。',
+    notifyUnsupported: '目前的瀏覽器不支援通知。',
     passwordSection: '修改密碼',
     currentPassword: '目前密碼',
     newPassword: '新密碼',
@@ -331,6 +338,10 @@ export default {
       wrong: '目前密碼不正確。',
       disabled: '管理員已關閉修改密碼。',
     },
+  },
+  notify: {
+    completed: '回覆已完成',
+    failed: '回覆失敗',
   },
   errors: {
     bad_request: '請求內容不完整或格式不對，請檢查後重試。',
