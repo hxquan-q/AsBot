@@ -36,6 +36,7 @@ In the LangBot WebUI, open **Bots > Create Bot**, choose `Business System` as th
 | Monthly Tokens per Assistant | No | Shown when personal assistants are on. Tokens each assistant may use per calendar month. Defaults to 1000000; `0` means no limit. |
 | Workbench Category (`workbench_category`) | No | The category of this digital employee in the [employee workbench](#employee-workbench), such as `Quality` or `Purchasing`. The workbench's **Digital employees** page groups by it. |
 | Starter Prompts (`starter_prompts`) | No | Up to 4 suggestions of at most 200 characters each, such as `Summarize this week's incoming inspection exceptions`. The employee workbench shows them as cards under the message box; clicking one fills the box without sending. |
+| Monthly Tokens per Employee (`workbench_monthly_tokens`) | No | Tokens each employee may use with this digital employee on the employee workbench per calendar month. Defaults to `0`, meaning no limit. See [Capabilities and limits](#capabilities-and-limits). |
 
 After you save and enable the bot, its page shows the **Chat API Address**, such as `https://your-langbot/bots/<bot_uuid>`. The user's browser must be able to reach it.
 
@@ -255,7 +256,7 @@ https://your-langbot/workbench
 - **Digital employees**: the enabled `Business System` bots of the Workspace that the employee may use (see [Employees and assignment](#employees-and-assignment)). Their name and description come from the bot; the Chat or Agent the bot routes to answers.
 - **Personal assistant**: shown when the employee has saved settings on the [assistant page](#assistant-page), the bot is still enabled with **Personal Assistants** on, and the employee may still use the bot.
 
-Workbench tasks and embedded chat page conversations are separate; they do not share history. Workbench conversations appear in monitoring like those of any other bot.
+Workbench tasks and embedded chat page conversations are separate; they do not share history. Each workbench reply is an agent run: it appears in the **Executions** list of monitoring (type Agents) and counts toward the token and tool call statistics, but not in the session and message lists. Administrators read employees' tasks and conversations on the **Employees** page; see [Viewing an employee's tasks](#viewing-an-employees-tasks).
 
 ### Accounts
 
@@ -305,7 +306,7 @@ When a reply ends, a row of actions appears under it:
 - **Helpful** / **Not helpful**: rates the reply; clicking again takes the rating back. Ratings appear in the monitoring feedback list and in [Usage](#usage).
 - **Retry**: shown only on the newest turn when it failed or was stopped and carried no files. It sends the same text again.
 
-Deleting a task also deletes the scheduled tasks that send instructions to it and stops any reply in progress; the task's files can no longer be downloaded. The conversation and run records stay in monitoring, where administrators can see them.
+Deleting a task also deletes the scheduled tasks that send instructions to it and stops any reply in progress; the task's files can no longer be downloaded, and administrators no longer see the task on the **Employees** page. Its runs stay in the **Executions** list of monitoring.
 
 ### Sending files
 
@@ -333,6 +334,21 @@ The **Scheduled tasks** page lets a digital employee handle recurring work at se
 - A missed time (for example, while LangBot was not running) is skipped, not made up. When the task is still handling the previous run, the task was deleted, or the digital employee is no longer assigned to the employee, that run is recorded as failed.
 - Only the employee manages their scheduled tasks, in the workbench; they do not appear in the WebUI's default scheduled task list. Workspace members with view permission, plugins and the Workspace assistant can still read the instructions, so do not put passwords or other credentials in them.
 
+### Capabilities and limits
+
+Open a digital employee on the **Digital employees** page. Its **Capabilities** tab lists what it can use when it replies, the same as its runs actually use:
+
+- **Skills** and **Knowledge bases**: names and descriptions.
+- **Tools**: built-in, skill and platform tools form a group each; every MCP server and plugin forms a group under its name. Open a group to see its tools and their descriptions.
+- At the top, the tokens the employee has used with this digital employee this month.
+
+When an administrator fills in **Monthly Tokens per Employee** in the bot configuration (see [Create the bot](#create-the-bot)), the top shows a usage bar instead:
+
+- It counts every workbench task of this employee with this digital employee in the current calendar month, including deleted tasks. Months follow the server's time zone. Embedded chat page conversations do not count.
+- Once the limit is used up, new messages to this digital employee are refused and the workbench says the limit is used up and to contact an administrator; its scheduled tasks fail for that run. The limit resets next month, or at once when an administrator raises it or sets it to `0`.
+- The limit is checked before a reply starts, so the turn that crosses it still completes and the next message is refused.
+- Personal assistants still use **Monthly Tokens per Assistant** and are not affected by this setting.
+
 ### Usage
 
 The **Usage** tab of the **Employees** page reports employee workbench usage over the **Last 7 days** or the **Last 30 days**.
@@ -346,6 +362,16 @@ How it counts:
 - Only workbench conversations count. Conversations on the embedded chat page and personal assistant chats in WeChat do not, and neither do records of deleted tasks.
 - Tasks are the tasks that had a run in the period. Failed runs include timeouts and runs interrupted by a LangBot restart.
 - A rating counts at the time it was given; changing it updates that time.
+
+### Viewing an employee's tasks
+
+On the **Employees** page, click **View tasks** on an employee's row in the **Employees** tab or in the **By employee** table of the **Usage** tab. A side panel lists the employee's tasks with name, digital employee, last update and status. Open a task to read its conversation:
+
+- The employee's messages and the names of the files sent with them.
+- The run progress (tool steps), the reply text and the employee's rating.
+- Click **Load earlier messages** for older messages.
+
+Administrators cannot send messages, change ratings or download files here. Deleted tasks are not listed; their runs remain in the **Executions** list of monitoring. The permission required is the same as for the **Employees** page.
 
 ## Letting tools reach the business system as the current user
 
