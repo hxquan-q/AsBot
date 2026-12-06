@@ -173,7 +173,9 @@ class WorkbenchStream:
     """What one stream reads: frames replayed from the run ledger, then the run's live frames.
 
     A live result frame at or below ``after`` is one the stream already gave, from the replay or
-    before the client reconnected, so it is skipped. Closing the stream leaves the run going.
+    before the client reconnected, so it is skipped. When the client follows the run ``follows``
+    names and a live frame shows the run is another one, the stream ends with ``idle`` instead.
+    Closing the stream leaves the run going.
     """
 
     def __init__(
@@ -182,11 +184,13 @@ class WorkbenchStream:
         frames: asyncio.Queue,
         replay: typing.Iterable[dict] = (),
         after: int | None = None,
+        follows: str | None = None,
     ):
         self._run = run
         self._frames = frames
         self._replay = collections.deque(replay)
         self._after = after
+        self._follows = follows
 
     @classmethod
     def idle(cls) -> WorkbenchStream:
@@ -200,6 +204,11 @@ class WorkbenchStream:
             return self._replay.popleft()
         while True:
             frame = await self._frames.get()
+            # A run takes its id from its first event, after the ledger has its turn, and before
+            # its first frame; a run that ends with no id is over. Either way the history the
+            # client reads next shows where this run stands.
+            if self._follows and self._run.run_id != self._follows:
+                return dict(IDLE_FRAME)
             sequence = frame['data'].get('sequence') if frame['kind'] == 'result' else None
             if isinstance(sequence, int) and self._after is not None and sequence <= self._after:
                 continue

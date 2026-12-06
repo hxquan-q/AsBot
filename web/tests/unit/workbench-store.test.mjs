@@ -409,6 +409,64 @@ test('a run the task list reports is loaded and followed although the newest tur
   assert.equal(mergeTurn(task.turns[1]).state.status, 'completed');
 });
 
+test('a reported run not yet in the history is waited for through the ended turn', async () => {
+  const { store, mergeTurn } = load();
+  const ended = {
+    ...runningTurn(1),
+    frames: [
+      JSON.parse(deltaLine(1, '已完成')),
+      { kind: 'completed', data: { run_id: RUN } },
+    ],
+  };
+  const scheduledRun = 'run-demo-0002';
+  const started = JSON.parse(deltaLine(3, '定时汇总'));
+  started.data.run_id = scheduledRun;
+  const scheduled = {
+    event_id: 'wb:demo-task-a:2',
+    text: '每日汇总演示',
+    created_at: '2026-01-02T00:00:00Z',
+    frames: [started],
+  };
+  const requests = serveStreams({
+    '/tasks/demo-task-a/history': [
+      { turns: [ended], next_before: null },
+      { turns: [ended], next_before: null },
+      { turns: [ended, scheduled], next_before: null },
+    ],
+  });
+  await store.openTask('demo-task-a');
+
+  // The list reports the run before the history has it.
+  const opened = store.openTask('demo-task-a', true);
+  await settle();
+  assert.equal(
+    requests[0].url,
+    `/api/v1/workbench/tasks/demo-task-a/stream?after=1&run_id=${RUN}`,
+  );
+  // The server answers once the new run has sent its first frame.
+  requests[0].push(`${JSON.stringify({ kind: 'idle' })}\n`);
+  requests[0].close();
+  await settle();
+  assert.equal(
+    requests[1].url,
+    `/api/v1/workbench/tasks/demo-task-a/stream?after=3&run_id=${scheduledRun}`,
+  );
+  requests[1].push(
+    `${JSON.stringify({ kind: 'completed', data: { run_id: scheduledRun } })}\n`,
+  );
+  requests[1].close();
+  await opened;
+  // The newer turn is followed on its own, after the first stream's end.
+  await settle();
+  const task = store.getTaskState('demo-task-a');
+  assert.equal(task.streaming, false);
+  assert.deepEqual(
+    task.turns.map((turn) => turn.text),
+    ['查询 RN-DEMO-0001', '每日汇总演示'],
+  );
+  assert.equal(mergeTurn(task.turns[1]).state.status, 'completed');
+});
+
 test('an idle stream reloads the newest turns from history', async () => {
   const { store, mergeTurn } = load();
   const ended = {

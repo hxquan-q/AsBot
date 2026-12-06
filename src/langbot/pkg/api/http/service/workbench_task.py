@@ -341,7 +341,8 @@ class WorkbenchTaskService:
 
         ``after`` counts within the run ``run_id`` names. A task with no run in progress, or with
         another run in progress than the one ``run_id`` names, gets a single ``idle`` frame: the
-        client reads the history again and attaches to the newer turn it finds there.
+        client reads the history again and attaches to the newer turn it finds there. A run with
+        no id yet is told apart by its first frame, which the stream waits for.
         """
         try:
             after_sequence = int(after) if after else None
@@ -349,21 +350,20 @@ class WorkbenchTaskService:
             raise WorkbenchError(400, 'bad_request', 'after must be an integer') from None
         task = await self._owned(employee, task_uuid)
         run = self.runs.current(employee.workspace_uuid, employee.user_id, task['uuid'])
-        # A run that has not named itself yet is not the one the client saw a run id from.
-        if run is None or (run_id and run.run_id != run_id):
+        if run is None or (run_id and run.run_id is not None and run.run_id != run_id):
             return WorkbenchStream.idle()
         # Subscribe before reading the ledger, with no await in between. The orchestrator records
         # each event before passing it on, so every event is in what is read or in what comes live.
+        # A run with no id yet has sent no frame, so all of its frames come live.
         frames = run.subscribe()
-        run_id = run.run_id
         events = []
-        if run_id is not None:
+        if run.run_id is not None:
             ledger = RunLedgerStore(self.ap.persistence_mgr.get_db_engine())
-            events = await self._run_events(ledger, run_id, after_sequence)
+            events = await self._run_events(ledger, run.run_id, after_sequence)
         if events:
             # Live frames up to the last event read are already in the replay.
             after_sequence = events[-1]['sequence']
-        return WorkbenchStream(run, frames, replay_frames(events), after=after_sequence)
+        return WorkbenchStream(run, frames, replay_frames(events), after=after_sequence, follows=run_id or None)
 
     @staticmethod
     async def _run_events(ledger: RunLedgerStore, run_id: str, after: int | None) -> list[dict]:

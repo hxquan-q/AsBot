@@ -848,14 +848,38 @@ async def test_a_sequence_from_an_earlier_run_does_not_cut_the_next_run(ap, serv
     same.close()
 
 
-async def test_a_run_that_has_not_named_itself_is_not_the_one_the_client_follows(service):
+async def test_a_run_with_no_id_yet_is_told_apart_by_its_first_frame(service):
     task = await new_task(service)
-    # The next run has started but produced no event yet, so it has no run id.
-    start(service, task)
+    # A run has started but produced no event yet, so it has no run id.
+    run = start(service, task)
+    # One client followed a run that ended while it was away; the other saw this run's first
+    # event in the history before the run took its id from it.
+    other = await service.stream(EMPLOYEE, task, '3', 'run-0')
+    same = await service.stream(EMPLOYEE, task, '1', 'run-1')
+    waiting = asyncio.ensure_future(other.next())
+    await asyncio.sleep(0.01)
+    assert not waiting.done()
+
+    run.run_id = 'run-1'
+    for event in (delta(1, '好', 1), delta(2, '好的', 2)):
+        run.publish(visible_frame(event))
+
+    # The first reads the history again, which has this run's turn by now; the second goes on.
+    assert await asyncio.wait_for(waiting, timeout=5) == IDLE_FRAME
+    assert (await asyncio.wait_for(same.next(), timeout=5))['data']['sequence'] == 2
+    other.close()
+    same.close()
+    assert run.subscribers == []
+
+
+async def test_a_run_that_ends_with_no_id_is_not_the_one_the_client_follows(service):
+    task = await new_task(service)
+    run = start(service, task)
 
     stream = await service.stream(EMPLOYEE, task, '3', 'run-0')
+    run.publish(dict(CANCELLED_FRAME))
 
-    assert [await stream.next()] == [IDLE_FRAME]
+    assert await asyncio.wait_for(stream.next(), timeout=5) == IDLE_FRAME
 
 
 async def test_a_stream_resumes_after_an_integer_sequence(service):

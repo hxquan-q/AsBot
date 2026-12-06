@@ -403,6 +403,13 @@ export async function openTask(
     const task = getTaskState(taskUuid);
     if (task.streaming) return;
     last = task.turns.at(-1);
+    // The run may have started too recently to be in the history. Following
+    // the ended turn's run, the server waits for the new run's first frame and
+    // answers idle; the history read after that has the new run's turn.
+    if (last && turnEnded(last) && turnRunId(last)) {
+      await attachRun(taskUuid);
+      return;
+    }
   }
   if (!last || turnEnded(last)) return;
   await attachRun(taskUuid);
