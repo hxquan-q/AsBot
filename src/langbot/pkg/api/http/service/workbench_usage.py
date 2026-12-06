@@ -280,7 +280,8 @@ class WorkbenchUsageService:
                     )
                 )
             ).scalar()
-        return {'used': await self.used_tokens(employee, bot_uuid), 'limit': workbench_token_limit(config)}
+        # A bot deleted since the caller checked it has no limit left to show.
+        return {'used': await self.used_tokens(employee, bot_uuid), 'limit': workbench_token_limit(config or {})}
 
 
 __all__ = ['WorkbenchUsageService']

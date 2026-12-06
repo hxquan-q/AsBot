@@ -276,11 +276,11 @@
 ```
 
 - 机器人不在 `/bots` 里返回 403 `not_assigned`；路由和 Runner 不可用时的错误码同 S3（422 `no_route`、`processor_not_found`、`runner_*`）。
-- 清单与真实运行一致：`WorkbenchRunService.capabilities` 走发消息的准备步骤（同一个路由、执行绑定和 Runner 描述，临时的 `query_uuid`），再调 `resource_builder.build_resources_from_binding`。准备时 `admit=False`：不查两种额度，不启动运行，不写记录。
+- 清单与真实运行一致：`WorkbenchRunService.capabilities` 走发消息的准备步骤（同一个路由、执行绑定和 Runner 描述，临时的 `query_uuid`），再调 `resource_builder.build_resources_from_binding`。准备时 `admit=False`：不查两种额度，不启动运行，不写数据库记录；建资源时会像真实运行一样重新加载一次技能。
 - 只给名称和说明：`description` 截到 300 个字符；不返回参数结构、来源 id 和模型。三类各自排序：技能、知识库按名称，工具按 `(source, group, name)`。
-- `group` 取工具目录条目的 `source_name`，只对 `mcp` 和 `plugin` 有值，是 MCP 服务器名或插件名。没有 `source_id` 的目录条目（MCP 资源的合成工具，`source_name` 为 `MCP resources`）不属于任何服务器，`group` 为空串，界面归到“MCP 服务器”这一组。
-- `month_tokens` 见 S3 的“每月令牌上限”，`limit` 为 0 表示不限。
-- 前端：数字员工详情页的“能力”标签（`components/bot-capabilities.tsx`，行样式改编自 paperclip `AgentSkillRow` 的只读版，用量条改编自 `QuotaBar`），每次打开标签时加载。
+- `group` 取工具目录条目的 `source_name`，只对 `mcp` 和 `plugin` 有值，是 MCP 服务器名或插件名。工具按 `(名称, source, source_id)` 对回目录条目，两个服务器的同名工具各归各组。没有 `source_id` 的目录条目（MCP 资源的合成工具，`source_name` 为 `MCP resources`）不属于任何服务器，`group` 为空串，界面归到“MCP 服务器”这一组。
+- `month_tokens` 见 S3 的“每月令牌上限”，`limit` 为 0 表示不限。机器人在检查之后被删时 `limit` 为 0。
+- 前端：数字员工详情页的“能力”标签（`components/bot-capabilities.tsx`，行样式改编自 paperclip `AgentSkillRow` 的只读版，用量条改编自 `QuotaBar`），每次打开标签时加载。个人助手不显示用量这一行：它的额度是宿主的 `assistant_monthly_tokens`，还包括微信里的用量，这里的数只是工作台部分。
 
 **拦截 bind-authorize-url**：A 在自己的路由组里用 `quart_app.before_request` 注册钩子。路径精确等于 `/api/v1/user/space/bind-authorize-url`、并且令牌属于有员工记录的账号时，返回 403 `not_allowed`。其他路径只做一次字符串比较，不查库。
 
@@ -330,6 +330,7 @@
 | 403 | `not_employee` | 见“通用约定” |
 | 403 | `not_assigned` | 任务的机器人已经不在 `/bots` 里 |
 | 422 | `no_route` / `processor_not_found` | 同第 0 步 |
+| 422 | `runner_*` / `invalid_request` | 准备运行时 Runner 不可用（如插件已卸载）或流水线没配 Runner；与能力清单共用 `_unprepared` 的映射 |
 | 429 / 403 | 三个额度码 | 同第 0 步 |
 | 429 | `workbench_monthly_tokens_exhausted` | 这位员工本月使用这个机器人的令牌已达上限（四期 P2） |
 | 409 | `task_busy` | 同第 0 步 |
@@ -340,7 +341,7 @@
 
 - 计数不加表：`WorkbenchUsageService.used_tokens` 汇总 `monitoring_llm_calls.total_tokens`，条件为 `bot_id` 是这个机器人、`session_id` 以 `person_wb_<工号>_` 开头（`autoescape=True`）且长度等于前缀加 36（task_uuid 恒为 36 位 uuid4，排除工号是它前缀的其他员工）、`timestamp` 不早于本月开始。不 join 任务表，已删除任务的用量照算。
 - “本月开始”按服务器本地时间的月初，换算成不带时区的 UTC 再比较，与个人助手额度的口径相同。
-- 检查在发消息的准备阶段、找到机器人之后、启动运行之前；已用 `>=` 上限时返回 429。这是软上限：越过上限的那次运行照常完成，下一条才被拒绝。
+- 检查在发消息的准备阶段、找到机器人之后、启动运行之前；已用 `>=` 上限时返回 429。这是软上限：越过上限的那次运行照常完成，下一条才被拒绝。检查不加锁，同一员工同时开始的几个任务（包括同时到点的定时任务）各自通过检查，都会跑完，所以越过的量最多是这几轮之和。被拒的消息不保存，额度恢复后要重新发。
 - 定时任务走同一条准备路径，被拒时这次运行的原因是 `workbench_monthly_tokens_exhausted`，按 `TEMPORARY_UNAVAILABLE` 处理，与个人助手额度用完相同。
 - 个人助手仍只受宿主的 `assistant_monthly_tokens` 约束；个人助手的机器人没有这一项，所以不受它限制。
 

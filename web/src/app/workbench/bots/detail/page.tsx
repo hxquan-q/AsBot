@@ -178,7 +178,10 @@ export default function WorkbenchBotPage() {
             />
           </TabsContent>
           <TabsContent value="capabilities">
-            <BotCapabilities botUuid={botUuid} />
+            <BotCapabilities
+              botUuid={botUuid}
+              withTokens={bot?.kind === 'digital_employee'}
+            />
           </TabsContent>
         </Tabs>
       </div>

@@ -146,9 +146,9 @@ spec:
         zh_Hans: 每位员工每月令牌额度
         zh_Hant: 每位員工每月權杖額度
       description:
-        en_US: Tokens each employee may use with this bot on the employee workbench per calendar month. Once used up, the workbench refuses new messages to this bot until next month; the message that crosses the limit still completes. 0 means no limit.
-        zh_Hans: 每位员工每个自然月在员工工作台使用这个机器人可用的令牌数。用完后工作台拒绝发给这个机器人的新消息，直到下个月；越过额度的那条消息仍会完成。0 表示不限制。
-        zh_Hant: 每位員工每個自然月在員工工作台使用這個機器人可用的權杖數。用完後工作台拒絕發給這個機器人的新訊息，直到下個月；越過額度的那則訊息仍會完成。0 表示不限制。
+        en_US: Tokens each employee may use with this bot on the employee workbench per calendar month. Once used up, the workbench refuses new messages to this bot until next month; replies already started, including ones running at the same time, still complete. 0 means no limit.
+        zh_Hans: 每位员工每个自然月在员工工作台使用这个机器人可用的令牌数。用完后工作台拒绝发给这个机器人的新消息，直到下个月；已经开始的回复（包括同时进行的）仍会完成。0 表示不限制。
+        zh_Hant: 每位員工每個自然月在員工工作台使用這個機器人可用的權杖數。用完後工作台拒絕發給這個機器人的新訊息，直到下個月；已經開始的回覆（包括同時進行的）仍會完成。0 表示不限制。
       type: integer
       required: false
       default: 0

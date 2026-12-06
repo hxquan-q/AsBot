@@ -254,9 +254,16 @@ function MonthTokens({ used, limit }: WorkbenchCapabilities['month_tokens']) {
 /**
  * The "Capabilities" tab of a digital employee's page: the skills, knowledge
  * bases and tools its runs can use, and the employee's tokens with it this
- * month. Loaded each time the tab opens.
+ * month. Loaded each time the tab opens. A personal assistant's quota is its
+ * own monthly limit, not the workbench one, so its tokens are left out.
  */
-export function BotCapabilities({ botUuid }: { botUuid: string }) {
+export function BotCapabilities({
+  botUuid,
+  withTokens,
+}: {
+  botUuid: string;
+  withTokens: boolean;
+}) {
   const { t } = useTranslation();
   const [state, setState] = useState<Capabilities>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -312,7 +319,7 @@ export function BotCapabilities({ botUuid }: { botUuid: string }) {
 
   return (
     <div data-testid="workbench-capabilities" className="flex flex-col gap-5">
-      <MonthTokens {...month_tokens} />
+      {withTokens ? <MonthTokens {...month_tokens} /> : null}
       <Section
         title={t('workbench.capabilities.skills')}
         testId="workbench-capability-skills"

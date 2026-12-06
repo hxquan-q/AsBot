@@ -369,6 +369,12 @@ def _failure(exc: Exception) -> tuple[str, str]:
     return 'runner_error', t('Agent runner execution failed.')
 
 
+def _unprepared(exc: RunnerError | ValueError) -> WorkbenchError:
+    """The refusal of a run the bot cannot start, such as a Pipeline without a Runner."""
+    code, message = _failure(exc)
+    return WorkbenchError(422, code, message)
+
+
 def _short(text: str | None) -> str:
     return (text or '')[:MAX_DESCRIPTION_LENGTH]
 
@@ -376,16 +382,24 @@ def _short(text: str | None) -> str:
 def capability_lists(resources: dict, catalog: typing.Iterable[dict]) -> dict:
     """What an employee sees of a run's resources: names and descriptions, never schemas or ids.
 
-    A MCP or plugin tool is grouped by the ``source_name`` of its catalog entry. An entry
-    without a ``source_id`` (the MCP resource tools) belongs to no server, so its group is empty.
+    A MCP or plugin tool is grouped by the ``source_name`` of its catalog entry, matched by name,
+    source and ``source_id`` so same-named tools of two servers stay apart. An entry without a
+    ``source_id`` (the MCP resource tools) belongs to no server, so its group is empty.
     """
-    groups = {(item['name'], item['source']): item['source_name'] if item.get('source_id') else '' for item in catalog}
+    groups = {
+        (item['name'], item['source'], item.get('source_id') or None): item['source_name']
+        if item.get('source_id')
+        else ''
+        for item in catalog
+    }
     tools = [
         {
             'name': tool['tool_name'],
             'description': _short(tool['description']),
             'source': tool['source'],
-            'group': groups.get((tool['tool_name'], tool['source']), '') if tool['source'] in GROUPED_SOURCES else '',
+            'group': groups.get((tool['tool_name'], tool['source'], tool.get('source_id') or None), '')
+            if tool['source'] in GROUPED_SOURCES
+            else '',
         }
         for tool in resources['tools']
     ]
@@ -454,7 +468,10 @@ class WorkbenchRunService:
         """
         workspace_uuid = employee.workspace_uuid
         async with self.ap.persistence_mgr.tenant_scope(workspace_uuid):
-            prepared = await self._prepare(employee, bot_uuid, task_uuid, text, files)
+            try:
+                prepared = await self._prepare(employee, bot_uuid, task_uuid, text, files)
+            except (RunnerError, ValueError) as exc:
+                raise _unprepared(exc) from exc
 
         key = (workspace_uuid, employee.user_id, task_uuid)
         # Checked and claimed with no await in between, so two sends cannot both pass.
@@ -499,8 +516,7 @@ class WorkbenchRunService:
                         include_mcp_resource_tools=True,
                     )
             except (RunnerError, ValueError) as exc:
-                code, message = _failure(exc)
-                raise WorkbenchError(422, code, message) from exc
+                raise _unprepared(exc) from exc
         return capability_lists(resources, catalog or ())
 
     def cancel(self, workspace_uuid: str, user_id: str, task_uuid: str) -> bool:

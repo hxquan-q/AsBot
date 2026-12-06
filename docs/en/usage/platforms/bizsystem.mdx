@@ -340,13 +340,14 @@ Open a digital employee on the **Digital employees** page. Its **Capabilities** 
 
 - **Skills** and **Knowledge bases**: names and descriptions.
 - **Tools**: built-in, skill and platform tools form a group each; every MCP server and plugin forms a group under its name. Open a group to see its tools and their descriptions.
-- At the top, the tokens the employee has used with this digital employee this month.
+- At the top, the tokens the employee has used with this digital employee this month. Personal assistants do not show this line; their limit is described below.
 
 When an administrator fills in **Monthly Tokens per Employee** in the bot configuration (see [Create the bot](#create-the-bot)), the top shows a usage bar instead:
 
 - It counts every workbench task of this employee with this digital employee in the current calendar month, including deleted tasks. Months follow the server's time zone. Embedded chat page conversations do not count.
 - Once the limit is used up, new messages to this digital employee are refused and the workbench says the limit is used up and to contact an administrator; its scheduled tasks fail for that run. The limit resets next month, or at once when an administrator raises it or sets it to `0`.
-- The limit is checked before a reply starts, so the turn that crosses it still completes and the next message is refused.
+- The limit is checked before a reply starts, so the turn that crosses it still completes and the next message is refused. Tasks that start at the same time, including scheduled tasks due at the same time, all complete.
+- A refused message is not kept; send it again once the limit allows.
 - Personal assistants still use **Monthly Tokens per Assistant** and are not affected by this setting.
 
 ### Usage
