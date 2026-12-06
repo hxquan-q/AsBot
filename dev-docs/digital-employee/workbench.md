@@ -281,9 +281,19 @@
 
 **发消息**：`POST /tasks/<task_uuid>/messages`，请求 `{"text": "..."}`，回答的机器人是任务绑定的机器人，成功时返回 A6 的事件流。
 
+带文件时（三期 W1）改用 `multipart/form-data`：字段 `text`（可以为空）和可重复的 `files`，`text` 和文件至少有一个。
+
+- 最多 5 个文件，合计不超过 10,420,224 字节（10 MiB 减 64 KiB）。上游 HTTP 请求体的全局上限是 10 MiB 加 64 KiB，差出的 128 KiB 留给文字和表单本身，所以不会先被上游拒掉。
+- 文件名不能为空、不超过 255 字、不含 `/`、`\` 和控制字符，规则同上游产物文件名。
+- 类型取浏览器给的 `Content-Type`；缺失或为 `application/octet-stream` 时按扩展名猜，猜不到用 `application/octet-stream`。
+- 运行输入按平台消息的做法建：图片变成 `platform_message.Image`，其余变成 `platform_message.File`，排在文字后面，交给上游 `RuntimeBot._build_agent_input`。所以 `contents` 带 `[attachment att-n: ...]` 标记，`attachments` 带内联内容，之后由上游 `prepare_input_files` 登记，Runner 用 `read_input_attachment` 读或导入 Box。图片组件没有名称和大小，从上传的文件补上。
+- 文件只随这次运行存在，不作为任务文件保留，历史里只显示名称。
+
 | HTTP | code | 原因 |
 | --- | --- | --- |
-| 400 | `bad_request` | 请求体不是对象，`text` 为空或过长 |
+| 400 | `bad_request` | 请求体不是对象；`text` 和文件都为空；`text` 过长；文件名不合规则 |
+| 400 | `too_many_files` | 超过 5 个文件 |
+| 413 | `file_too_large` | 文件合计超过上限；整个请求体超过上游上限时由上游直接返回 413 |
 | 404 | `task_not_found` | 见 S2 |
 | 403 | `not_employee` | 见“通用约定” |
 | 403 | `not_assigned` | 任务的机器人已经不在 `/bots` 里 |
@@ -307,6 +317,12 @@
 
 **停止**：`POST /tasks/<task_uuid>/cancel`，不需要请求体，返回 `{"cancelled": true|false}`。这是停止运行的唯一方式；停止后所有流都以 `error/cancelled` 结束。
 
+**评价**（三期 W2）：`POST /tasks/<task_uuid>/feedback`，请求 `{"run_id": "...", "value": "like" | "dislike" | "none"}`，返回 `{"value": ...}`。
+
+- 写上游 `monitoring_service.record_feedback`，运行上下文同 S8 读文件用的执行绑定：`feedback_id = wb_<run_id>`，`message_id = run_id`，`session_id` 是任务的对话 id，`bot_id`、`bot_name` 是任务的机器人，`user_id` 是工号，`platform = workbench`。`like` 记 1，`dislike` 记 2；`none` 记 3，上游按 3 删除这条评价。同一 `feedback_id` 再次评价时上游覆盖原记录，所以每次运行最多一条。
+- 管理员在监控页的反馈列表能看到这些评价，M2 的用量也从这里取。
+- `run_id` 不是这个任务对话里的运行返回 404 `run_not_found`；`run_id` 缺失或 `value` 不在三者之内返回 400 `bad_request`；任务不存在或不是本人的返回 404 `task_not_found`。
+
 运行的其他约定：
 
 - A1 的运行身份不变，`actor` 是员工记录里的工号和姓名。
@@ -321,6 +337,8 @@
 ```json
 {"turns": [
   {"event_id": "wb:<task_uuid>:<uuid4>", "text": "员工发的话", "created_at": "...",
+   "attachments": [{"name": "演示清单.csv", "mime_type": "text/csv", "size": 120}],
+   "feedback": "like",
    "frames": [
      {"kind": "result", "data": {"type": "tool.call.started", "data": {}, "sequence": 3, "timestamp": null, "run_id": "...", "usage": null}},
      {"kind": "result", "data": {"type": "message.delta", "data": {}, "sequence": 5, "timestamp": null, "run_id": "...", "usage": null}},
@@ -331,6 +349,8 @@
 ```
 
 - 一轮就是一次运行。按 `list_runs(conversation_id=任务的对话 id)` 分页，运行的事件用 `page_run_events` 读，员工的话用 `event_id` 和对话记录里员工那条对上（`wb:<task_uuid>:<uuid4>`，运行记录和对话记录都带）。对不上时 `text` 为空字符串。
+- `attachments`（三期 W1）取自对话记录里员工那条的 `attachment_refs`，没有时为空数组。带文件时运行输入的文字后面跟着每个文件一个标记，`text` 去掉这些标记，只留员工打的字。
+- `feedback`（三期 W2）是员工对这一轮回复的评价，`like`、`dislike` 或 `null`，一页的评价用一条查询从 `monitoring_feedback` 取出。
 - 从新往旧翻页，页内从旧往新排。`limit` 取 1–50，默认 20。游标是不透明字符串，`next_before` 为 `null` 表示没有更早的。
 - `frames` 的每一项和实时流的一行同形，过滤规则也相同：只有 A6 列出的 6 种类型和 6 个键，`run.failed` 只留 `code` 和 `retryable`，不返回 `status_reason`。没有 `artifact` 帧，文件按 `run_id` 从 S8 的列表挂到对应的轮次。
 - 同一条消息的 `message.delta` 可以只留最后一个（`chunk.content` 是累计快照），前提是前端合并后和实时结果一样。单测用 `tests/fixtures/workbench/` 的三段录制流比对。
@@ -465,9 +485,41 @@ class WorkbenchAccountService:
 - 员工定时任务的运行不占工作区的并发槽位（`ScheduledWorkspaceCounter`，每个工作区 5 个），也不受它限制：领取、手动触发、结束、取消、租约过期和重新计数都跳过 `owner_type='employee'` 的运行（`UNCOUNTED_OWNER_TYPES`）。它们受三层限制：每位员工最多 10 个定时任务；同一个定时任务不并发；每个进程同时最多跑 16 个员工定时运行（`MAX_RUNNING`），超出的直接跳过。调度引擎的执行池（64 个执行位、80 个在途任务，进程内所有工作区共用，排队超过 60 秒的触发按错过处理）因此至少给其他定时任务留出 48 个执行位。这个上限按进程计，不按工作区计：多个进程时总数按进程数相乘，一个工作区的员工也可能用满本进程的 16 个，让同进程其他工作区的员工定时运行被跳过。名额按发起计：引擎取消一次运行时，执行器发出取消后就归还名额，被取消的运行收尾期间实际在跑的数量可能短暂超过 16。
 - 运行记录不带 `agent_run_id`：上游引擎不保存执行器返回的这个字段。前端从运行记录跳到对话时，用定时任务的 `task_uuid`。
 
+### S10 管理端员工（三期 M1）
+
+鉴权 `USER_TOKEN`，权限 `MEMBER_INVITE`，同 S1 的开账号；都登记为 Workspace 操作，exposure 为 `none`。云模式返回 400 `not_supported`。
+
+| 方法和路径 | 请求 | 响应 | 操作 |
+| --- | --- | --- | --- |
+| `GET /admin/employees` | — | `{"employees": [员工]}`，按最近活跃倒序 | `workbench.employees.list` |
+| `POST /admin/employees/<user_id>/account/password` | `{"password": "<可选>"}`，也可以没有请求体 | `{"password": "..."}` 只在自动生成时出现，否则 `{}`；`Cache-Control: no-store` | `workbench.accounts.reset_password` |
+| `PUT /admin/employees/<user_id>/account/status` | `{"status": "active" \| "disabled"}` | `{"status": ...}` | `workbench.accounts.set_status` |
+
+- 员工对象：`{"user_id", "user_name", "last_seen_at", "account": null | {"status": "active" | "disabled"}, "bots": [{"uuid", "name"}]}`。`bots` 是分配给这位员工的数字员工；设为“所有登录用户”的机器人不分配给具体的人，不列出。整个列表两条查询。
+- 重置密码：给了就用（至少 8 位），没给就随机生成，用上游 argon2 哈希写回账号。已经登录的会话仍然有效，同上游的重置密码。明文密码只在响应里出现一次：操作记录只记以 `_id`、`_uuid` 结尾的字段。
+- 停用写 `users.status = disabled`，从下一次请求起上游鉴权返回 401，已经打开的流不中断；启用写回 `active`。
+- 员工不存在返回 404 `employee_not_found`；员工没有账号返回 404 `account_not_found`；密码少于 8 位、状态不是两者之一返回 400 `bad_request`。
+- 管理端页面 `/home/employees` 的“员工”标签用这三个接口和 S1 的开账号。没有 `member.invite` 权限或云模式下左栏不显示入口。分配仍在机器人的“员工”标签里做。
+
+### S11 工作台用量（三期 M2）
+
+`GET /admin/usage?days=7|30`，鉴权和模式限制同 S10，操作 `workbench.usage.read`，`days` 缺省为 7，其他值返回 400 `bad_request`。
+
+```json
+{"since": "...",
+ "totals": {"employees": 0, "tasks": 0, "runs": 0, "failed_runs": 0, "tokens": 0, "likes": 0, "dislikes": 0},
+ "employees": [{"user_id": "demo-0001", "user_name": "演示员工甲", "tasks": 0, "runs": 0, "failed_runs": 0, "tokens": 0, "last_active_at": "..."}],
+ "bots": [{"bot_uuid": "...", "name": "...", "employees": 0, "runs": 0, "failed_runs": 0, "tokens": 0, "likes": 0, "dislikes": 0}]}
+```
+
+- 固定四条查询：工作区的任务表（连员工姓名和机器人名），`agent_run` 按对话分组，`monitoring_llm_calls` 按 `session_id` 分组，`monitoring_feedback`（`platform = workbench`）按对话和类型分组。后三条都只取 `person_wb_` 开头、窗口内的记录，再用任务表把对话 id 对回员工和机器人，不拆对话 id（工号可能含下划线）。已删除任务的记录对不回，不计入。
+- `failed_runs` 的口径同 S2：失败、超时，以及账本里没结束、而 Core 里也没在跑的运行。
+- `tasks` 是窗口内有运行的任务数；`employees`（机器人一行里）是窗口内用过它的员工数；`last_active_at` 是该员工最后一次运行的时间。评价按记录时间计入窗口，改评价会更新时间。
+- 管理端页面 `/home/employees` 的“用量”标签：一行汇总数字，按员工和按数字员工两张表，时间窗可选 7 天或 30 天。
+
 ### 不在第 1 步
 
-未读标记、部门、批量导入、重置密码的界面、改品牌。
+未读标记、部门、批量导入、改品牌。重置密码的界面已在三期 S10 完成。
 
 后续顺序：
 
