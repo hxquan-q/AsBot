@@ -930,7 +930,7 @@ class ArtifactService:
                 business_holder=business_holder,
             )
             if business_holder is not None:
-                await self._require_business_file(uow, context, artifact_id, business_holder[1])
+                await self._require_business_file(uow, context, artifact_id, business_holder[1], business_holder[0])
             if row['size'] > max_bytes:
                 raise ArtifactError('artifact_too_large', 'Artifact exceeds the read size limit', 413)
             content_row = await self.content._row(uow, context.workspace_uuid, row['content_ref'])
@@ -993,12 +993,19 @@ class ArtifactService:
 
     @staticmethod
     def _business_holder(holder_type, holder_id):
-        # Internal KB adapter only; arbitrary caller-selected reference kinds are never accepted.
-        if holder_type != 'knowledge_file' or not isinstance(holder_id, str) or not 1 <= len(holder_id) <= 255:
+        # Internal KB and workbench adapters only; arbitrary caller-selected reference kinds are never accepted.
+        if (
+            holder_type not in {'knowledge_file', 'workbench_task'}
+            or not isinstance(holder_id, str)
+            or not 1 <= len(holder_id) <= 255
+        ):
             raise ValueError('Invalid artifact reference')
         return holder_type, holder_id
 
-    async def _require_business_file(self, uow, context, artifact_id, holder_id):
+    async def _require_business_file(self, uow, context, artifact_id, holder_id, holder_type='knowledge_file'):
+        if holder_type == 'workbench_task':
+            # The workbench service authorizes the employee's own task before it reads; the pin is the grant.
+            return
         from ..entity.persistence.rag import File, KnowledgeBase
 
         row = (
@@ -1081,8 +1088,87 @@ class ArtifactService:
         await self.content._validate(context)
         async with self.ap.persistence_mgr.tenant_uow(context.workspace_uuid) as uow:
             await self._row(uow, context, artifact_id, business_holder=holder)
-            await self._require_business_file(uow, context, artifact_id, holder_id)
+            await self._require_business_file(uow, context, artifact_id, holder_id, holder_type)
         return result
+
+    async def retain_run_outputs(self, context, run_id, *, holder_type, holder_id):
+        """Pin a run's live outputs to one business holder and return those it newly pinned.
+
+        Only a trusted Host service that authorized the holder may call this. A pinned output
+        leaves run-end expiry and collection until ``release_holder`` drops the pin.
+        """
+        self._business_holder(holder_type, holder_id)
+        await self.content._validate(context)
+        pinned = sa.exists(
+            sa.select(ArtifactReference.artifact_id).where(
+                ArtifactReference.workspace_uuid == Artifact.workspace_uuid,
+                ArtifactReference.artifact_id == Artifact.id,
+                ArtifactReference.holder_type == holder_type,
+                ArtifactReference.holder_id == holder_id,
+            )
+        )
+        async with self.ap.persistence_mgr.tenant_uow(context.workspace_uuid) as uow:
+            rows = (
+                (
+                    await uow.execute(
+                        sa.select(Artifact.__table__)
+                        .where(
+                            Artifact.workspace_uuid == context.workspace_uuid,
+                            Artifact.owner_type == 'run_output',
+                            Artifact.owner_id == run_id,
+                            Artifact.deleted_at.is_(None),
+                            sa.or_(Artifact.expires_at.is_(None), Artifact.expires_at > _now()),
+                            ~pinned,
+                        )
+                        .order_by(Artifact.created_at, Artifact.id)
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            for row in rows:
+                await uow.execute(
+                    sa.insert(ArtifactReference).values(
+                        workspace_uuid=context.workspace_uuid,
+                        artifact_id=row['id'],
+                        holder_type=holder_type,
+                        holder_id=holder_id,
+                    )
+                )
+            if rows:
+                await uow.execute(
+                    sa.update(Artifact)
+                    .where(Artifact.workspace_uuid == context.workspace_uuid, Artifact.id.in_([r['id'] for r in rows]))
+                    .values(expires_at=None)
+                )
+        return [self._public({**row, 'expires_at': None}) for row in rows]
+
+    async def release_holder(self, context, *, holder_type, holder_id):
+        """Drop every pin of one business holder; files nothing else holds expire now for collection.
+
+        Unlike ``release``, there is no grace period: the holder is gone, so are its files.
+        """
+        self._business_holder(holder_type, holder_id)
+        await self.content._validate(context)
+        holder = (
+            ArtifactReference.workspace_uuid == context.workspace_uuid,
+            ArtifactReference.holder_type == holder_type,
+            ArtifactReference.holder_id == holder_id,
+        )
+        selected = sa.select(ArtifactReference.artifact_id).where(*holder).order_by(ArtifactReference.artifact_id)
+        async with self.ap.persistence_mgr.tenant_uow(context.workspace_uuid) as uow:
+            ids = (await uow.execute(selected)).scalars().all()
+            if not ids:
+                return 0
+            await self._lock_artifacts(uow, Artifact.workspace_uuid == context.workspace_uuid, Artifact.id.in_(ids))
+            await uow.execute(sa.delete(ArtifactReference).where(*holder))
+            now = _now()
+            for artifact_id in ids:
+                if not await self._has_references(uow, context, artifact_id, durable_only=True):
+                    await uow.execute(
+                        sa.update(Artifact).where(*self._scope(context, artifact_id)).values(expires_at=now)
+                    )
+            return len(ids)
 
     def _references(self, context, artifact_id, *, durable_only=False):
         return sa.select(ArtifactReference.artifact_id).where(

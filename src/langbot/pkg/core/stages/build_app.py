@@ -31,6 +31,7 @@ from ...api.http.service import bot as bot_service
 from ...api.http.service import bizsystem_assistant as bizsystem_assistant_service
 from ...api.http.service import workbench_account as workbench_account_service
 from ...api.http.service import workbench_task as workbench_task_service
+from ...api.http.service import workbench_schedule as workbench_schedule_service
 from ...api.http.service import knowledge as knowledge_service
 from ...api.http.service import mcp as mcp_service
 from ...api.http.service import apikey as apikey_service
@@ -146,6 +147,7 @@ class BuildAppStage(stage.BootingStage):
         ap.bizsystem_assistant_service = bizsystem_assistant_service.BizSystemAssistantService(ap)
         ap.workbench_account_service = workbench_account_service.WorkbenchAccountService(ap)
         ap.workbench_task_service = workbench_task_service.WorkbenchTaskService(ap)
+        ap.workbench_schedule_service = workbench_schedule_service.WorkbenchScheduleService(ap)
 
         knowledge_service_inst = knowledge_service.KnowledgeService(ap)
         ap.knowledge_service = knowledge_service_inst
@@ -425,6 +427,7 @@ class BuildAppStage(stage.BootingStage):
         ap.scheduler_mgr.registry.replace('bot_message', BotMessageScheduledExecutor(ap))
         ap.scheduler_mgr.registry.replace('plugin_handler', PluginScheduledExecutor(ap))
         ap.scheduler_mgr.registry.replace('workflow', WorkflowScheduledExecutor(ap))
+        ap.scheduler_mgr.registry.replace('workbench', workbench_schedule_service.WorkbenchScheduledExecutor(ap))
 
         def schedule_alert(workspace_uuid: str, event: str, details: dict) -> None:
             if event == 'circuit_open' and getattr(ap, 'alert_service', None) is not None:

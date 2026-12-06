@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import hashlib
 import json
 import pathlib
 import re
@@ -17,6 +18,8 @@ import quart
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from langbot.pkg.core import app as _app  # noqa: F401 - Load Core before the workbench modules, as the app does.
+from langbot.pkg.api.context import PrincipalType
 from langbot.pkg.api.http.controller.groups import workbench as workbench_routes
 from langbot.pkg.api.http.controller.groups.workbench import WorkbenchRouterGroup
 from langbot.pkg.api.http.service.workbench_run import (
@@ -30,14 +33,18 @@ from langbot.pkg.api.http.service.workbench_run import (
 from langbot.pkg.api.http.service.workbench_run import conversation_id as task_conversation
 from langbot.pkg.api.http.service.workbench_task import MAX_TASKS, WorkbenchTaskService, history_frames
 from langbot.pkg.entity.persistence.agent_run import AgentRun, AgentRunEvent
+from langbot.pkg.entity.persistence.artifact import Artifact, ArtifactReference
 from langbot.pkg.entity.persistence.base import Base
 from langbot.pkg.entity.persistence.bizsystem import BizSystemEmployee
 from langbot.pkg.entity.persistence.bot import Bot
+from langbot.pkg.entity.persistence.content import ContentObject
 from langbot.pkg.entity.persistence.transcript import Transcript
 from langbot.pkg.entity.persistence.workbench import WorkbenchTask
 from langbot.pkg.entity.persistence.workspace import Workspace
 from langbot.pkg.persistence.databases.sqlite import _enable_foreign_keys
 from langbot.pkg.persistence.mgr import PersistenceManager
+from langbot.pkg.storage.artifacts import ArtifactService
+from langbot.pkg.storage.content import ContentStore
 
 # Made-up identities: nothing here names a real employee, bot or Workspace.
 WORKSPACE = str(uuid.uuid4())
@@ -293,11 +300,20 @@ async def ap(tmp_path):
                 for who in (EMPLOYEE, COLLEAGUE)
             ],
         )
-    yield SimpleNamespace(
+    binding = SimpleNamespace(instance_uuid='instance', workspace_uuid=WORKSPACE, placement_generation=1)
+    ap = SimpleNamespace(
         persistence_mgr=CorePersistence(engine),
         workbench_account_service=SimpleNamespace(may_use=AsyncMock(return_value=True)),
+        workbench_schedule_service=SimpleNamespace(delete_for_task=AsyncMock()),
+        workspace_service=SimpleNamespace(get_execution_binding=AsyncMock(return_value=binding)),
         logger=Mock(),
     )
+    ap.artifact_service = ArtifactService(ap)
+    content = ContentStore(ap)
+    # The placement check needs Core's registry; the context the store gets is asserted instead.
+    content._validate = AsyncMock()
+    ap.storage_mgr = SimpleNamespace(content_store=content)
+    yield ap
     await engine.dispose()
 
 
@@ -507,6 +523,7 @@ async def test_deleting_a_task_stops_its_run_and_keeps_its_record(ap, service):
     assert await service.delete(EMPLOYEE, task) == {'deleted': True}
 
     assert service.runs.cancelled == [(WORKSPACE, EMPLOYEE.user_id, task)] * 2
+    ap.workbench_schedule_service.delete_for_task.assert_awaited_once_with(EMPLOYEE, task)
     with pytest.raises(WorkbenchError):
         await service.get(EMPLOYEE, task)
     assert [item['uuid'] for item in (await service.list_tasks(EMPLOYEE))['tasks']] == [kept]
@@ -522,6 +539,117 @@ async def test_deleting_the_bot_deletes_its_tasks(ap, service):
         await conn.execute(sa.delete(Bot).where(Bot.uuid == BOT))
 
     assert [item['uuid'] for item in (await service.list_tasks(EMPLOYEE))['tasks']] == [kept]
+
+
+# -- files --------------------------------------------------------------------------------------
+
+
+async def held_file(ap, task: str, name: str, mime_type: str, body: bytes, minute: int) -> str:
+    """A run output the task holds, as the run channel pins it when a tool exports it."""
+    artifact_id = 'art_' + uuid.uuid4().hex
+    ref = 'ct1_' + hashlib.sha256(artifact_id.encode()).hexdigest()
+    digest = hashlib.sha256(body).hexdigest()
+    async with ap.persistence_mgr.get_db_engine().begin() as conn:
+        await conn.execute(
+            sa.insert(ContentObject).values(
+                ref=ref,
+                workspace_uuid=WORKSPACE,
+                owner_type='run_output',
+                owner='run-1',
+                key=name,
+                digest=digest,
+                size=len(body),
+                backend='database',
+                value=body,
+            )
+        )
+        await conn.execute(
+            sa.insert(Artifact).values(
+                id=artifact_id,
+                workspace_uuid=WORKSPACE,
+                owner_type='run_output',
+                owner_id='run-1',
+                name=name,
+                mime_type=mime_type,
+                size=len(body),
+                digest=digest,
+                content_ref=ref,
+                created_at=datetime.datetime(2026, 12, 6, 9, minute),
+            )
+        )
+        await conn.execute(
+            sa.insert(ArtifactReference).values(
+                workspace_uuid=WORKSPACE, artifact_id=artifact_id, holder_type='workbench_task', holder_id=task
+            )
+        )
+    return artifact_id
+
+
+async def test_a_task_lists_the_files_it_holds_newest_first(ap, service):
+    task = await new_task(service)
+    other = await new_task(service)
+    csv = await held_file(ap, task, 'demo-inspection.csv', 'text/csv', b'DEMO-1,ok\n', 1)
+    html = await held_file(ap, task, 'demo-report.html', 'text/html', b'<p>DEMO</p>', 2)
+    await held_file(ap, other, 'demo-other.csv', 'text/csv', b'DEMO-2\n', 3)
+
+    listed = (await service.list_artifacts(EMPLOYEE, task))['artifacts']
+
+    assert [item['artifact_id'] for item in listed] == [html, csv]
+    assert listed[1] == {
+        'artifact_id': csv,
+        'name': 'demo-inspection.csv',
+        'mime_type': 'text/csv',
+        'size': 10,
+        'run_id': 'run-1',
+        'created_at': '2026-12-06T09:01:00+00:00',
+    }
+    assert [item['name'] for item in (await service.list_artifacts(EMPLOYEE, other))['artifacts']] == ['demo-other.csv']
+    with pytest.raises(WorkbenchError) as error:
+        await service.list_artifacts(COLLEAGUE, task)
+    assert denied(error) == (404, 'task_not_found')
+
+
+async def test_a_file_is_read_only_through_the_task_that_holds_it(ap, service):
+    task = await new_task(service)
+    other = await new_task(service)
+    held = await held_file(ap, task, 'demo-inspection.csv', 'text/csv', b'DEMO-1,ok\n', 1)
+
+    read = await service.artifact_content(EMPLOYEE, task, held)
+
+    assert read['content'] == b'DEMO-1,ok\n' and read['metadata']['name'] == 'demo-inspection.csv'
+    # The Workspace's own trusted context, not one the employee supplies.
+    context = ap.storage_mgr.content_store._validate.await_args.args[0]
+    assert (context.workspace_uuid, context.placement_generation, context.trigger_principal.principal_type) == (
+        WORKSPACE,
+        1,
+        PrincipalType.SYSTEM,
+    )
+    for who, task_uuid, artifact_id, code in [
+        (COLLEAGUE, task, held, 'task_not_found'),
+        (EMPLOYEE, other, held, 'artifact_not_found'),
+        (EMPLOYEE, task, 'art_' + 'f' * 32, 'artifact_not_found'),
+        (EMPLOYEE, task, 'demo-inspection.csv', 'artifact_not_found'),
+    ]:
+        with pytest.raises(WorkbenchError) as error:
+            await service.artifact_content(who, task_uuid, artifact_id)
+        assert denied(error) == (404, code)
+    # A read leaves no lease behind.
+    assert [row.holder_type for row in await rows(ap, ArtifactReference)] == ['workbench_task']
+
+
+async def test_deleting_a_task_lets_go_of_its_files(ap, service):
+    task = await new_task(service)
+    kept = await new_task(service)
+    gone = await held_file(ap, task, 'demo-inspection.csv', 'text/csv', b'DEMO-1,ok\n', 1)
+    still = await held_file(ap, kept, 'demo-other.csv', 'text/csv', b'DEMO-2\n', 2)
+
+    await service.delete(EMPLOYEE, task)
+
+    assert [(row.artifact_id, row.holder_id) for row in await rows(ap, ArtifactReference)] == [(still, kept)]
+    # Collection removes the released file next; the other task's file stays.
+    expiry = {row.id: row.expires_at for row in await rows(ap, Artifact)}
+    assert expiry[gone] is not None and expiry[still] is None
+    assert (await service.artifact_content(EMPLOYEE, kept, still))['content'] == b'DEMO-2\n'
 
 
 # -- task status --------------------------------------------------------------------------------
@@ -952,6 +1080,30 @@ async def test_routes_serve_the_signed_in_employee(ap, client):
     ap.workbench_account_service.current_employee.assert_awaited_with(
         ap.user_service.get_authenticated_account.return_value
     )
+
+
+async def test_a_file_downloads_unless_it_is_safe_to_show(ap, service, client):
+    task = await new_task(service)
+    csv = await held_file(ap, task, 'demo-检验.csv', 'text/csv', b'DEMO-1,ok\n', 1)
+    html = await held_file(ap, task, 'demo-report.html', 'text/html', b'<script>DEMO</script>', 2)
+    files = f'/api/v1/workbench/tasks/{task}/artifacts'
+
+    listed = await client.get(files, headers=HEADERS)
+    shown = await client.get(f'{files}/{csv}/content?inline=1', headers=HEADERS)
+    downloaded = await client.get(f'{files}/{csv}/content', headers=HEADERS)
+    page = await client.get(f'{files}/{html}/content?inline=1', headers=HEADERS)
+    missing = await client.get(f'{files}/art_{"f" * 32}/content', headers=HEADERS)
+
+    assert [item['artifact_id'] for item in (await listed.get_json())['data']['artifacts']] == [html, csv]
+    assert await shown.get_data() == b'DEMO-1,ok\n' and shown.headers['Content-Type'] == 'text/csv'
+    assert shown.headers['Content-Disposition'] == "inline; filename*=UTF-8''demo-%E6%A3%80%E9%AA%8C.csv"
+    assert downloaded.headers['Content-Disposition'].startswith('attachment;')
+    # HTML never runs on the workbench's origin; the page previews it in a sandboxed frame.
+    assert page.headers['Content-Disposition'] == "attachment; filename*=UTF-8''demo-report.html"
+    for response in (shown, downloaded, page):
+        assert response.headers['X-Content-Type-Options'] == 'nosniff'
+        assert response.headers['Cache-Control'] == 'private, no-store'
+    assert missing.status_code == 404 and (await missing.get_json())['code'] == 'artifact_not_found'
 
 
 async def wait_for_subscriber(run: WorkbenchRun) -> None:

@@ -272,11 +272,17 @@ class ScheduleService:
     ) -> list[dict]:
         workspace_uuid = require_workspace_uuid(context)
         rows = await self.repository.list_tasks(workspace_uuid, include_archived=include_archived)
+        # Employees manage their own schedules in the workbench; unless asked for by owner,
+        # they are neither listed here nor counted against the Workspace quota.
         return [
             _dump(row)
             for row in rows
             if (status is None or _value(row, 'status') == status)
-            and (owner_type is None or _value(row, 'owner_type') == owner_type)
+            and (
+                _value(row, 'owner_type') != 'employee'
+                if owner_type is None
+                else _value(row, 'owner_type') == owner_type
+            )
             and (action_type is None or _value(row, 'action_type') == action_type)
         ]
 

@@ -2,16 +2,16 @@
 
 读者：维护 AsBot 的开发者和代码代理。本文记录第 0 步定下的运行通道：员工在工作台的一个任务里发一条消息，Core 跑一次所选机器人的处理器，把运行事件逐行流回同一个 HTTP 请求。
 
-第 1 步（员工账号、任务和历史、前端数据层）的接口见文末“第 1 步契约”。第 1 步合并后，下面“接口”一节的请求头、请求体和错误码，以及 A2 的业务系统令牌入口，都以该节为准。
+第 1 步（员工账号、任务和历史、前端数据层）的接口见文末“第 1 步契约”。第 1 步合并后，下面“接口”一节的请求头、请求体和错误码，以及 A2 的业务系统令牌入口，都以该节为准。二期的产物见 A7 和 S8。
 
 代码：
 
 - 服务：`src/langbot/pkg/api/http/service/workbench_run.py`（运行）、`workbench_task.py`（任务、历史和接上，挂在 `ap.workbench_task_service`）
 - 接口：`src/langbot/pkg/api/http/controller/groups/workbench.py`
-- 单测：`tests/unit_tests/api/test_workbench_run.py`、`test_workbench_task.py`
+- 单测：`tests/unit_tests/api/test_workbench_run.py`、`test_workbench_task.py`；产物的存储行为见 `tests/integration/storage/test_artifact_workbench_task.py`
 - 样例事件流：`tests/fixtures/workbench/*.ndjson`
 
-本步没有改上游文件。运行直接调用 `agent_run_orchestrator.run`，不经过消息平台，也不要求目标机器人在运行。
+第 0 步没有改上游文件；二期 C3 只改了上游 `storage/artifacts.py`（保留和释放两个方法）和 `plugin/handler.py`（工作台交付文件的分支），见 A7。运行直接调用 `agent_run_orchestrator.run`，不经过消息平台，也不要求目标机器人在运行。
 
 ## 接口
 
@@ -113,11 +113,13 @@
 
 ```text
 {"kind": "result", "data": {"type": "message.delta", "data": {...}, "sequence": 5, "timestamp": null, "run_id": "...", "usage": null}}
+{"kind": "artifact", "data": {"artifact_id": "art_...", "name": "demo-inspection.csv", "mime_type": "text/csv", "size": 216, "run_id": "...", "created_at": "..."}}
 {"kind": "completed", "data": {"run_id": "..."}}
 {"kind": "error", "code": "cancelled", "msg": "the run was cancelled"}
 ```
 
 - `result` 原样带上游运行事件，只保留 `type`、`data`、`sequence`、`timestamp`、`run_id`、`usage`，形状和运行历史接口一致。没有自定义事件类型。
+- `artifact`：任务保留下一个文件时发一帧，紧跟在导出它的那个 `tool.call.completed` 之后，见 A7。`data` 和 S8 列表里的一项同形。它不进运行账本，所以接上时的回放（S3）和历史（S4）里都没有；前端以 S8 的列表为准。
 - 转发的类型：`message.delta`、`message.completed`、`tool.call.started`、`tool.call.completed`、`run.completed`、`run.failed`。
 - 最后一行一定是 `completed`（带 `run_id`）或 `error`。唯一的例外是接上运行的接口在任务没有运行时只返回一行 `{"kind": "idle"}`，见 S3。`error` 的 `code`：
   - `cancelled`：员工调停止接口；
@@ -131,13 +133,17 @@
 - 前端约定：
   - `message.delta` 的 `chunk.content` 是累计快照，不是增量，合并逻辑复用 `web/src/app/home/agents/components/debug-execution.ts`。
   - 断开连接不停止运行，只有停止接口能停。刷新、关页或切到别的任务后，用 `GET /tasks/<task_uuid>/stream` 接上，见 S3 和 S7。
-- `tests/fixtures/workbench/` 里有三段录制的事件流（调工具后回答、中途停止、模型失败），身份都换成了编造的值，可直接用作前端样例。单测会检查它们只含本节列出的内容。
+- `tests/fixtures/workbench/` 里有录制的事件流，身份都换成了编造的值，可直接用作前端样例：`agent_run`（调工具后回答）、`cancelled_run`（中途停止）、`failed_run`（模型失败）、`artifact_run`（导出一个 CSV，带一帧 `artifact`）、`idle_stream`（接上时没有运行）。单测会检查前四段只含本节列出的内容。
 
-## A7 沙箱和产物（第 3 步实现）
+## A7 沙箱和产物（二期 C3）
 
 - 每个任务一个 Box 会话：Agent 配置 `box-session-id-template = {conversation_id}`，要显式设置，因为默认模板在对话带 `session_id` 时会改用它。
 - 空闲回收时间默认 300 秒，建议设 1800 秒；这是工作区级设置，会影响同工作区的其他 Agent。沙箱会话上限默认 64 个。回收后文件即删除。
-- 保存产物：先确认任务属于员工，再用 `storage_mgr.save_scoped(owner_type='workbench_task', ...)`。文件从运行导出还是从沙箱读，第 3 步实测后定。
+- 产物只来自 Box 导出：LocalAgent 的 `export_box_files` 导出时，上游建一行 `Artifact`（`owner_type = run_output`，`owner_id = run_id`）。MCP 工具返回的文件只交给模型，不是产物。单个文件上限沿用上游的 10 MiB。
+- 保留：工作台的结果观察者每收到一个 `tool.call.completed`，就调 `artifact_service.retain_run_outputs`，把这次运行里还没被这个任务保留的运行产物各加一条引用（`holder_type = workbench_task`，`holder_id = task_uuid`），并清空 `expires_at`；每保留一个发一帧 A6 的 `artifact`。编排器先等观察者再往下走，所以保留一定早于运行结束时的过期。有引用的文件，运行结束的过期和存储维护的回收都会跳过，停止的运行也一样。
+- 释放：删除任务（S2）时调 `artifact_service.release_holder` 删掉这个任务的全部引用。没有其他持久引用的文件，`expires_at` 设为当前时间，不给上游 `release` 的 24 小时宽限，由下一轮存储维护（`storage.cleanup.check_interval_hours`，默认 1 小时）回收。
+- 读取：员工不是工作区成员，读文件时用工作区执行绑定建的系统身份上下文，授权就是“任务属于本人，且文件被这个任务引用”，见 S8。
+- Agent 交付文件：LocalAgent 导出后会调 `reply_files`，走 `CALL_PLATFORM_API`（`context_tool = event_reply`、`action = send_message`，只有 `file_ids`）。运行冻结的投递信息里 `surface` 是 `workbench` 时，Core 的 `call_run_platform_api` 只标记这些文件已交付并返回成功，不调用任何平台；文件已经按上面的规则进了任务。带文字的调用和其他 `surface` 的运行仍走原路径。
 
 ## A8 员工账号能用的上游账号接口（第 1 步实现）
 
@@ -257,7 +263,7 @@
 | `GET /tasks` | — | `{"tasks": [...]}` | 本人的任务，按 `updated_at` 倒序，最多 200 个，不分页。每个任务另带 `status` 和 `last_run_at`，见下文 |
 | `GET /tasks/<task_uuid>` | — | 任务对象 | |
 | `PATCH /tasks/<task_uuid>` | `{"title": "..."}` | 任务对象 | 去掉首尾空白后 1–100 字，否则 400 `bad_request` |
-| `DELETE /tasks/<task_uuid>` | — | `{"deleted": true}` | 任务在跑时先停掉。只删任务行，对话记录和运行记录留着，管理员在监控里仍看得到 |
+| `DELETE /tasks/<task_uuid>` | — | `{"deleted": true}` | 先删往这个任务发指令的定时任务（S9），再停掉在跑的运行。删任务行并释放任务保留的文件（A7），之后下载返回 404；对话记录和运行记录留着，管理员在监控里仍看得到 |
 
 - 新建任务的标题为空。第一条消息开始运行后，标题设为这条消息去掉首尾空白后的前 30 个字；员工可以改。
 - 每开始一次运行，`updated_at` 更新为当时。
@@ -291,7 +297,7 @@
 
 **接上**：`GET /tasks/<task_uuid>/stream?after=<sequence>`，返回 A6 的事件流。
 
-- 任务有运行在跑时，先从运行账本回放这次运行里 `sequence > after` 的事件，再接实时帧，直到 `completed` 或 `error`。回放只含 A6 转发的类型，格式和实时帧相同；被后续快照覆盖的 `message.delta` 只留最后一个，同 S4。
+- 任务有运行在跑时，先从运行账本回放这次运行里 `sequence > after` 的事件，再接实时帧，直到 `completed` 或 `error`。回放只含 A6 转发的类型，格式和实时帧相同；被后续快照覆盖的 `message.delta` 只留最后一个，同 S4。接上之前发过的 `artifact` 帧不回放，接上之后的照常收到。
 - 不带 `after` 时从头回放。运行刚开始、账本里还没有事件时不回放，只接实时帧。
 - 没有运行在跑时只返回一行 `{"kind": "idle"}`，然后结束。
 - 不重复：服务端先登记这条流，再读账本，两步之间不让出事件循环；编排器先写账本再广播，所以不漏帧。实时帧的 `sequence` 不大于 `after` 或回放的最后一个时，服务端不再发。前端按 `(run_id, sequence)` 去重仍然成立，无害。
@@ -325,7 +331,7 @@
 
 - 一轮就是一次运行。按 `list_runs(conversation_id=任务的对话 id)` 分页，运行的事件用 `page_run_events` 读，员工的话用 `event_id` 和对话记录里员工那条对上（`wb:<task_uuid>:<uuid4>`，运行记录和对话记录都带）。对不上时 `text` 为空字符串。
 - 从新往旧翻页，页内从旧往新排。`limit` 取 1–50，默认 20。游标是不透明字符串，`next_before` 为 `null` 表示没有更早的。
-- `frames` 的每一项和实时流的一行同形，过滤规则也相同：只有 A6 列出的 6 种类型和 6 个键，`run.failed` 只留 `code` 和 `retryable`，不返回 `status_reason`。
+- `frames` 的每一项和实时流的一行同形，过滤规则也相同：只有 A6 列出的 6 种类型和 6 个键，`run.failed` 只留 `code` 和 `retryable`，不返回 `status_reason`。没有 `artifact` 帧，文件按 `run_id` 从 S8 的列表挂到对应的轮次。
 - 同一条消息的 `message.delta` 可以只留最后一个（`chunk.content` 是累计快照），前提是前端合并后和实时结果一样。单测用 `tests/fixtures/workbench/` 的三段录制流比对。
 - 每轮最后补一条结尾帧：
 
@@ -336,6 +342,8 @@
   | 失败 | `kind` 为 `error`，`code` 取最后一个 `run.failed` 的 `code`，没有就用 `runner_error`；`msg` 用 `runner_error` 的固定句 |
   | 还在跑（比如另一个标签页发的，或刷新前发的） | 不补；前端用这一轮最后一个 `sequence` 调 S3 的接上接口跟到结束 |
   | 账本里没结束，但 Core 里没有在跑这次运行（Core 重启时中断） | 按失败处理，和 S2 列表里的 `failed` 一致 |
+
+- 运行记录建好之前就被停止的运行（发出后几十毫秒内停止）没有运行记录，历史里没有这一轮，和 S2 列表的处理一致。前端在当次会话里显示“已停止”，刷新后这条消息不再出现。
 
 ### S5 迁移编号
 
@@ -382,6 +390,69 @@ class WorkbenchAccountService:
 - 组件照搬成熟的开源实现，不自己画：登录页取 shadcn/ui 的 login-03 区块，外壳取 sidebar-07，另加 shadcn 的 field 组件；对话取 assistant-ui（thread、tool-fallback、tool-group、reasoning、markdown-text），用 `useExternalStoreRuntime` 接上面的数据层。assistant-ui 的文件放在 `web/src/components/assistant-ui/`，带它的 MIT 许可；它的样式放在同目录的 `assistant-ui.css`，`global.css` 里只加一行引入。不改上游 `components/ui/` 里已有的文件。
 - 员工看到的文字都在 `web/src/i18n/locales/workbench/`，8 种语言。
 - 运行失败时按错误码显示提示，不展示供应商或插件的原始报错；`cancelled` 显示“已停止”。历史回放同样显示。
+- 产物（S8）：实时收到 `artifact` 帧就在这一轮显示文件卡；打开任务、刷新或接上运行后都重新取一次 S8 的列表，按 `run_id` 挂到对应轮次。HTML 以文本方式取回，放进 `<iframe sandbox srcdoc>` 显示，不给 `allow-scripts` 和 `allow-same-origin`；其他可预览的类型用 `?inline=1`。
+
+### S8 产物（二期 C3）
+
+文件怎么进任务、何时释放见 A7。两个接口都要求任务属于本人，否则返回 404 `task_not_found`（同 S2）。
+
+**列表**：`GET /tasks/<task_uuid>/artifacts`
+
+```json
+{"artifacts": [
+  {"artifact_id": "art_...", "name": "demo-inspection.csv", "mime_type": "text/csv", "size": 216,
+   "run_id": "...", "created_at": "2026-12-06T09:00:05+00:00"}
+]}
+```
+
+- 任务保留的全部文件，最新的在前（`created_at` 倒序，同一时刻按 `artifact_id` 倒序），不分页。每项和 A6 的 `artifact` 帧的 `data` 同形，`run_id` 是导出它的那次运行。
+
+**内容**：`GET /tasks/<task_uuid>/artifacts/<artifact_id>/content[?inline=1]`
+
+- 文件必须被这个任务引用。没有被引用、id 不存在或格式不对，都返回 404 `artifact_not_found`；别的任务或别的员工保留的文件同样如此。
+- 成功时返回文件字节，`Content-Type` 是保存时的类型，原样返回。
+- 默认 `Content-Disposition: attachment`。带 `?inline=1` 且类型是 `image/png`、`image/jpeg`、`image/gif`、`image/webp`、`application/pdf`、`text/csv`、`text/plain` 之一时改为 `inline`；其他类型（包括 `text/html`、`image/svg+xml`）仍是 `attachment`。文件名用 `filename*=UTF-8''<百分号编码>`。
+- 总带 `X-Content-Type-Options: nosniff` 和 `Cache-Control: private, no-store`，与上游产物下载接口一致。
+- HTML 预览由前端用沙箱 iframe 完成（S7），服务端从不内联返回 HTML。
+
+### S9 员工定时任务（二期 C4）
+
+路径前缀 `/api/v1/workbench/schedules`，鉴权同其他工作台接口（ACCOUNT_TOKEN）。
+
+| 方法和路径 | 请求 | 响应 |
+| --- | --- | --- |
+| `GET /schedules` | — | `{"schedules": [定时任务]}`，新建的在前 |
+| `POST /schedules` | `{"bot_uuid", "instruction", "schedule"}` | 定时任务 |
+| `POST /schedules/preview` | `{"schedule"}` | `{"next_runs": [接下来 3 次触发，UTC ISO 时间], "timezone": "..."}` |
+| `GET /schedules/<uuid>` | — | 定时任务 |
+| `PATCH /schedules/<uuid>` | `instruction`、`schedule` 至少给一个 | 定时任务 |
+| `DELETE /schedules/<uuid>` | — | `{"deleted": true}`，它的任务和已有的对话保留 |
+| `POST /schedules/<uuid>/pause`、`/resume` | — | 定时任务 |
+| `GET /schedules/<uuid>/runs` | — | `{"runs": [运行记录]}`，最近 20 条，新的在前 |
+
+- `schedule`：`{"frequency": "daily" | "weekdays" | "weekly", "time": "HH:MM", "weekdays": [1..7]}`。`weekly` 必须给 `weekdays`，1 是周一；`daily`、`weekdays` 可不给。不接受原始 cron，所以不会有短于一天的间隔。
+- 定时任务：`{uuid, task_uuid, bot_uuid, instruction, schedule, timezone, status: "active" | "paused", next_run_at, last_run_at, last_run_status, created_at}`。
+- 运行记录：`{uuid, scheduled_for, started_at, finished_at, status, status_reason}`。不返回错误原文，原文可能来自 Runner。
+- 错误：
+  - 400 `bad_request`：请求体不对，或 `instruction` 为空、过长；
+  - 403 `not_employee`：同“通用约定”；
+  - 403 `not_assigned`：新建时机器人不在 `/bots` 里；
+  - 404 `schedule_not_found`：不存在，或不是本人的；
+  - 409 `schedule_limit`：每位员工最多 10 个。
+- 新建时同时新建一个任务（S2），标题取指令前 30 个字。每次触发，把 `instruction` 当作一条普通消息发进这个任务（S3），所以历史里是普通的一轮对话。
+- 触发时依次检查员工、任务、机器人分配和任务是否在跑。不通过就不发起运行，这次运行记为失败，`status_reason` 是：
+  - `not_assigned`：员工已不在，或机器人不再分配给这位员工；
+  - `task_not_found`：任务已被删除；
+  - `task_busy`：任务还在跑上一次。
+
+  通过后发起的运行没有订阅者，执行器等运行结束：结束帧是 `completed` 记成功；是 `error` 记失败，`status_reason` 取错误码。
+- 时区取新建时工作区的时区，没设时按 UTC。
+- 定时运行和手动运行一样，不带员工的业务系统身份（S3）。
+- 调度引擎侧的设置：
+  - 不重试，错过的触发跳过，同一个定时任务不并发。
+  - 引擎超时设为字段允许的最大值 3600 秒，运行正常由 Runner 自己的截止时间结束。引擎超时只作兜底，触发时连同这次运行一起取消。
+- 所有者存成 `owner_type='employee'`、`owner_ref=<工号>`，动作类型 `workbench`。工作台服务直接走调度仓储层，按所有者过滤。管理端的定时任务列表在没有指定 `owner_type` 时不含员工的行，所以员工的定时任务既不出现在管理端列表里，也不占管理员配额。
+- 运行记录不带 `agent_run_id`：上游引擎不保存执行器返回的这个字段。前端从运行记录跳到对话时，用定时任务的 `task_uuid`。
 
 ### 不在第 1 步
 
@@ -390,4 +461,4 @@ class WorkbenchAccountService:
 后续顺序：
 
 1. 第 2 步：从 MES 进入工作台，用业务系统令牌换员工会话，让运行重新带上员工的业务系统身份。方案先评审再动代码。
-2. 第 3 步：管理员界面、产物、每个任务一个沙箱。公开文档 `docs/` 等这一步有了管理员界面再写。
+2. 第 3 步：管理员界面、每个任务一个沙箱。产物和员工定时任务已在二期完成（S8、S9）。公开文档 `docs/` 等这一步有了管理员界面再写。

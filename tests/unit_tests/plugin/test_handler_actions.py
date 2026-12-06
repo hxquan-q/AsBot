@@ -2209,6 +2209,83 @@ async def test_public_platform_api_preserves_runner_authorization_and_mock(mode)
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ('surface', 'params', 'kept'),
+    [
+        ('workbench', {}, True),
+        ('webui', {}, False),
+        # Text goes with the files, so it still takes the platform path.
+        ('workbench', {'message': [{'type': 'Plain', 'text': 'DEMO'}]}, False),
+    ],
+)
+async def test_workbench_reply_files_stay_with_the_task(monkeypatch, surface, params, kept):
+    from langbot.pkg.agent.runner.host_models import AgentEventEnvelope
+    from langbot.pkg.agent.runner.platform_tools import build_platform_tool_resources, freeze_platform_context
+    from langbot.pkg.agent.runner.session_registry import get_session_registry
+    from langbot.pkg.box import runner as box_runner
+    from langbot_plugin.api.entities.builtin.runner import AgentInput, DeliveryContext
+
+    app = Mock()
+    app.logger = Mock()
+    app.persistence_mgr.execute_async = AsyncMock(return_value=make_result(SimpleNamespace(uuid='bot')))
+    app.platform_mgr.get_bot_by_uuid = AsyncMock(side_effect=AssertionError('the workbench has no platform'))
+    delivered = AsyncMock(side_effect=ValueError('platform delivery'))
+    monkeypatch.setattr(box_runner, 'exported_message', delivered)
+    event = AgentEventEnvelope(
+        event_id='wb-event',
+        event_type='message.received',
+        source='api',
+        bot_id='bot',
+        input=AgentInput(text='DEMO'),
+        delivery=DeliveryContext(
+            surface=surface,
+            reply_target={'target_type': 'person', 'target_id': 'wb_demo-0001'},
+            platform_capabilities={'supported_apis': []},
+        ),
+    )
+    tools, _ = build_platform_tool_resources(event, ['event_reply'], ['call'])
+    binding = box_runner.RunBoxBinding(
+        run_id='run', session_id='session', spec={}, io_scope='scope', exported={'file-1': {'artifact_id': 'x'}}
+    )
+    registry = get_session_registry()
+    run_id = f'workbench-files-{surface}-{kept}'
+    await registry.register(
+        workspace_id='workspace-a',
+        run_id=run_id,
+        runner_id='plugin:test-author/test-plugin/runner',
+        query_id=None,
+        plugin_identity='test-author/test-plugin',
+        resources=make_agent_resources(tools=tools),
+        bot_id='bot',
+        platform_context=freeze_platform_context(event),
+        execution_query=SimpleNamespace(_box_binding=binding),
+    )
+    data = {
+        'run_id': run_id,
+        'context_tool': 'event_reply',
+        'bot_uuid': 'bot',
+        'action': 'send_message',
+        'params': params,
+        'file_ids': ['file-1'],
+    }
+    try:
+        result = await make_handler(app).actions[PluginToRuntimeAction.CALL_PLATFORM_API.value](data)
+    finally:
+        await registry.unregister(run_id)
+
+    if kept:
+        assert result.code == 0, result.message
+        assert result.data == {'result': None} and binding.submitted == {'file-1'}
+        delivered.assert_not_awaited()
+    else:
+        assert result.code != 0 and 'platform delivery' in result.message
+        assert binding.submitted == set()
+        delivered.assert_awaited_once()
+    app.platform_mgr.get_bot_by_uuid.assert_not_awaited()
+    assert not binding.lock.locked()
+
+
+@pytest.mark.asyncio
 async def test_embedding_api_rejects_model_outside_runner_grants():
     from langbot.pkg.agent.runner.session_registry import get_session_registry
 

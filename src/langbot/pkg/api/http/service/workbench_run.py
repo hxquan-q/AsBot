@@ -69,6 +69,8 @@ QUOTA_DENIALS = {
     'not_assigned': (403, 'assistant_owner_not_assigned'),
     'disabled': (403, 'assistant_disabled'),
 }
+# The artifact reference kind by which a task holds the files its runs exported.
+ARTIFACT_HOLDER = 'workbench_task'
 CANCELLED_FRAME = {'kind': 'error', 'code': 'cancelled', 'msg': 'the run was cancelled'}
 IDLE_FRAME = {'kind': 'idle'}
 # A stream ends after one of these.
@@ -292,6 +294,18 @@ def visible_frame(result: dict) -> dict | None:
     return {'kind': 'result', 'data': copy.deepcopy(visible)}
 
 
+def artifact_item(artifact: dict, run_id: str) -> dict:
+    """What the workbench shows of one file a task holds: the artifact frame and list entry."""
+    return {
+        'artifact_id': artifact['id'],
+        'name': artifact['name'],
+        'mime_type': artifact['mime_type'],
+        'size': artifact['size'],
+        'run_id': run_id,
+        'created_at': artifact['created_at'],
+    }
+
+
 class WorkbenchRunService:
     """Starts, cancels and streams the runs of workbench tasks; one run per task at a time."""
 
@@ -442,6 +456,16 @@ class WorkbenchRunService:
             frame = visible_frame(result)
             if frame is not None:
                 run.publish(frame)
+            if result.get('type') == 'tool.call.completed' and run.run_id is not None:
+                # Keep the files a tool exported before the run end expires them; the task holds them.
+                retained = await self.ap.artifact_service.retain_run_outputs(
+                    prepared.adapter_context['_execution_context'],
+                    run.run_id,
+                    holder_type=ARTIFACT_HOLDER,
+                    holder_id=run.key[2],
+                )
+                for artifact in retained:
+                    run.publish({'kind': 'artifact', 'data': artifact_item(artifact, run.run_id)})
 
         adapter_context = {**prepared.adapter_context, '_result_observer': observe}
         try:
@@ -467,6 +491,7 @@ class WorkbenchRunService:
 
 
 __all__ = [
+    'ARTIFACT_HOLDER',
     'CANCELLED_FRAME',
     'FINAL_KINDS',
     'IDLE_FRAME',
@@ -475,6 +500,7 @@ __all__ = [
     'WorkbenchRun',
     'WorkbenchRunService',
     'WorkbenchStream',
+    'artifact_item',
     'build_event',
     'conversation_id',
     'visible_frame',

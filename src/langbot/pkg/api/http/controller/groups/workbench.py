@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import typing
+from urllib.parse import quote
 
 import quart
 
@@ -14,6 +15,10 @@ from ...service.workbench_run import FINAL_KINDS, WorkbenchError, WorkbenchStrea
 # A blank line keeps proxies from closing a stream while the model thinks.
 KEEPALIVE_SECONDS = 15
 ACCOUNT = group.AuthType.ACCOUNT_TOKEN
+# Types a browser shows without running anything; every other file downloads.
+INLINE_TYPES = frozenset(
+    {'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf', 'text/csv', 'text/plain'}
+)
 
 
 @group.group_class('workbench', '/api/v1/workbench')
@@ -68,6 +73,21 @@ class WorkbenchRouterGroup(group.RouterGroup):
                 account, lambda employee: self.ap.workbench_task_service.history(employee, task_uuid, before, limit)
             )
 
+        @self.route('/tasks/<task_uuid>/artifacts', methods=['GET'], auth_type=ACCOUNT)
+        async def artifacts(account, task_uuid: str):
+            return await self._serve(
+                account, lambda employee: self.ap.workbench_task_service.list_artifacts(employee, task_uuid)
+            )
+
+        @self.route('/tasks/<task_uuid>/artifacts/<artifact_id>/content', methods=['GET'], auth_type=ACCOUNT)
+        async def artifact_content(account, task_uuid: str, artifact_id: str):
+            inline = quart.request.args.get('inline') == '1'
+            return await self._serve(
+                account,
+                lambda employee: self.ap.workbench_task_service.artifact_content(employee, task_uuid, artifact_id),
+                lambda result: _content_response(result, inline),
+            )
+
     async def _serve(
         self,
         account: typing.Any,
@@ -104,3 +124,21 @@ def _stream_response(stream: WorkbenchStream) -> quart.Response:
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Accel-Buffering'] = 'no'
     return response
+
+
+def _content_response(result: dict, inline: bool) -> quart.Response:
+    """A task's file as a download, or shown in place when asked for and of a type safe to show.
+
+    HTML and every other type always download; the workbench previews HTML in a sandboxed frame.
+    """
+    metadata = result['metadata']
+    disposition = 'inline' if inline and metadata['mime_type'] in INLINE_TYPES else 'attachment'
+    return quart.Response(
+        result['content'],
+        content_type=metadata['mime_type'],
+        headers={
+            'Content-Disposition': f"{disposition}; filename*=UTF-8''" + quote(metadata['name'], safe=''),
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff',
+        },
+    )

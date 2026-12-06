@@ -15,17 +15,21 @@ import sqlalchemy
 
 from ....agent.runner.run_ledger_store import RunLedgerStore
 from ....entity.persistence.agent_run import AgentRun
+from ....entity.persistence.artifact import Artifact, ArtifactReference
 from ....entity.persistence.transcript import Transcript
 from ....entity.persistence.workbench import WorkbenchTask
 from ....i18n import t
 from ....platform.adapters.bizsystem.message_converter import transcript_text
 from ....platform.adapters.bizsystem.types import MAX_TEXT_LENGTH
+from ..context import ExecutionContext, PrincipalContext, PrincipalType
 from .tenant import scope_statement
 from .workbench_run import (
+    ARTIFACT_HOLDER,
     CANCELLED_FRAME,
     WorkbenchError,
     WorkbenchRunService,
     WorkbenchStream,
+    artifact_item,
     conversation_id,
     visible_frame,
 )
@@ -42,6 +46,7 @@ HISTORY_MAX_LIMIT = 50
 EVENT_PAGE = 100
 
 TASK_NOT_FOUND = (404, 'task_not_found', 'no task with this uuid')
+ARTIFACT_NOT_FOUND = (404, 'artifact_not_found', 'the task holds no file with this id')
 NOT_ASSIGNED = (403, 'not_assigned', 'this bot is not assigned to the employee')
 
 
@@ -231,6 +236,8 @@ class WorkbenchTaskService:
 
     async def delete(self, employee: WorkbenchEmployee, task_uuid: str) -> dict:
         task = await self._owned(employee, task_uuid)
+        # Its schedules go first, so none fires into the task once its run is stopped.
+        await self.ap.workbench_schedule_service.delete_for_task(employee, task['uuid'])
         self.runs.cancel(employee.workspace_uuid, employee.user_id, task['uuid'])
         # Its transcript and runs stay for the admin's monitoring.
         async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
@@ -243,7 +250,62 @@ class WorkbenchTaskService:
                     employee.workspace_uuid,
                 )
             )
+        # The task is gone, so are its files: those nothing else holds are collected next.
+        await self.ap.artifact_service.release_holder(
+            await self._artifact_context(employee), holder_type=ARTIFACT_HOLDER, holder_id=task['uuid']
+        )
         return {'deleted': True}
+
+    async def list_artifacts(self, employee: WorkbenchEmployee, task_uuid: str) -> dict:
+        """The files the task holds, newest first."""
+        task = await self._owned(employee, task_uuid)
+        async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
+            result = await self.ap.persistence_mgr.execute_async(
+                scope_statement(
+                    sqlalchemy.select(Artifact.__table__)
+                    .join(
+                        ArtifactReference,
+                        sqlalchemy.and_(
+                            ArtifactReference.workspace_uuid == Artifact.workspace_uuid,
+                            ArtifactReference.artifact_id == Artifact.id,
+                        ),
+                    )
+                    .where(
+                        ArtifactReference.holder_type == ARTIFACT_HOLDER,
+                        ArtifactReference.holder_id == task['uuid'],
+                        Artifact.deleted_at.is_(None),
+                    )
+                    .order_by(Artifact.created_at.desc(), Artifact.id.desc()),
+                    Artifact,
+                    employee.workspace_uuid,
+                )
+            )
+            rows = result.mappings().all()
+        return {
+            'artifacts': [
+                artifact_item({**row, 'created_at': _iso(row['created_at'])}, row['owner_id']) for row in rows
+            ]
+        }
+
+    async def artifact_content(self, employee: WorkbenchEmployee, task_uuid: str, artifact_id: str) -> dict:
+        """One file the task holds: ``metadata`` and ``content`` bytes."""
+        task = await self._owned(employee, task_uuid)
+        try:
+            return await self.ap.artifact_service.read_business(
+                await self._artifact_context(employee), artifact_id, holder_type=ARTIFACT_HOLDER, holder_id=task['uuid']
+            )
+        except FileNotFoundError:
+            raise WorkbenchError(*ARTIFACT_NOT_FOUND) from None
+
+    async def _artifact_context(self, employee: WorkbenchEmployee) -> ExecutionContext:
+        """The trusted context the workbench reads and releases a task's files in, as its runs do."""
+        binding = await self.ap.workspace_service.get_execution_binding(employee.workspace_uuid)
+        return ExecutionContext(
+            instance_uuid=binding.instance_uuid,
+            workspace_uuid=binding.workspace_uuid,
+            placement_generation=binding.placement_generation,
+            trigger_principal=PrincipalContext(PrincipalType.SYSTEM),
+        )
 
     async def cancel(self, employee: WorkbenchEmployee, task_uuid: str) -> dict:
         task = await self._owned(employee, task_uuid)

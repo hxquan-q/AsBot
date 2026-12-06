@@ -152,13 +152,28 @@ class BoxScriptActionSpec(BaseModel):
     output_policy: dict = Field(default_factory=dict)
 
 
+class WorkbenchActionSpec(BaseModel):
+    """Send ``instruction`` as a message into one task of an employee's workbench.
+
+    Written only by the workbench schedule service; the task belongs to the schedule's owner.
+    """
+
+    model_config = ConfigDict(extra='forbid')
+
+    type: Literal['workbench']
+    task_uuid: str = Field(min_length=1, max_length=36)
+    bot_uuid: str = Field(min_length=1, max_length=255)
+    instruction: str = Field(min_length=1, max_length=100_000)
+
+
 ActionSpec: TypeAlias = Annotated[
     AgentActionSpec
     | BotMessageActionSpec
     | ConversationActionSpec
     | WorkflowActionSpec
     | PluginHandlerActionSpec
-    | BoxScriptActionSpec,
+    | BoxScriptActionSpec
+    | WorkbenchActionSpec,
     Field(discriminator='type'),
 ]
 
@@ -181,6 +196,7 @@ __all__ = [
     'ResponseDelivery',
     'RouteProcessor',
     'ScheduleTarget',
+    'WorkbenchActionSpec',
     'WorkflowActionSpec',
     'validate_action_spec',
 ]

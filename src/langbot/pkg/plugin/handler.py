@@ -1466,6 +1466,16 @@ class RuntimeConnectionHandler(handler.Handler):
                     output_lock = binding_for(query).lock
                     await output_lock.acquire()
                     output_lock_acquired = True
+                    platform_context = (session.get('authorization') or {}).get('platform_context') or {}
+                    if (
+                        (platform_context.get('delivery') or {}).get('surface') == 'workbench'
+                        and data.get('context_tool') == 'event_reply'
+                        and data['action'] == 'send_message'
+                        and not (data.get('params') or {}).get('message')
+                    ):
+                        # The workbench task already holds these files and shows them; no platform to send to.
+                        mark_exported_files(query, data['file_ids'])
+                        return handler.ActionResponse.success(data={'result': None})
                     files = await exported_message(self.ap, query, data['file_ids'])
                     data = {**data, 'params': {**(data.get('params') or {}), 'message': files.model_dump(mode='json')}}
                 tool_name, parameters, message = resolve_platform_api_call(

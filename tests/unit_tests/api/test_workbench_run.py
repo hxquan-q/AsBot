@@ -242,6 +242,54 @@ async def test_every_stream_of_a_run_gets_its_frames():
     assert [frame['kind'] for frame in first_frames] == ['result', 'result', 'completed']
 
 
+class ExportingOrchestrator:
+    """A run whose tools complete twice; the first exported a file."""
+
+    async def run(self, event, binding, *, bound_plugins=None, adapter_context=None):
+        observe = adapter_context['_result_observer']
+        await observe({'type': 'run.started', 'run_id': 'run-1', 'sequence': 0})
+        for sequence in (1, 2):
+            await observe({'type': 'tool.call.completed', 'run_id': 'run-1', 'sequence': sequence, 'data': {}})
+        await observe({'type': 'run.completed', 'run_id': 'run-1', 'sequence': 3})
+        yield None
+
+
+@pytest.mark.asyncio
+async def test_a_task_keeps_the_files_its_tools_export_and_streams_each_once():
+    ap = application(orchestrator=ExportingOrchestrator())
+    exported = {
+        'id': 'art_' + 'a' * 32,
+        'name': 'demo-inspection.csv',
+        'mime_type': 'text/csv',
+        'size': 216,
+        'digest': 'b' * 64,
+        'created_at': '2026-12-06T09:00:05+00:00',
+        'expires_at': None,
+    }
+    # The storage pins each output once, so a later tool finds nothing new.
+    ap.artifact_service = SimpleNamespace(retain_run_outputs=AsyncMock(side_effect=[[exported], []]))
+    service = WorkbenchRunService(ap)
+    task = str(uuid.uuid4())
+
+    frames = await frames_of(await send(service, task))
+
+    assert [frame['kind'] for frame in frames] == ['result', 'artifact', 'result', 'result', 'completed']
+    assert frames[1]['data'] == {
+        'artifact_id': exported['id'],
+        'name': 'demo-inspection.csv',
+        'mime_type': 'text/csv',
+        'size': 216,
+        'run_id': 'run-1',
+        'created_at': '2026-12-06T09:00:05+00:00',
+    }
+    first, second = ap.artifact_service.retain_run_outputs.await_args_list
+    assert first == second
+    context, run_id = first.args
+    assert run_id == 'run-1' and first.kwargs == {'holder_type': 'workbench_task', 'holder_id': task}
+    # The run's own trusted context, not one the employee supplies.
+    assert (context.workspace_uuid, context.placement_generation, context.bot_uuid) == (WORKSPACE, 1, TARGET)
+
+
 @pytest.mark.asyncio
 async def test_a_stream_skips_live_frames_it_already_gave():
     orchestrator = FakeOrchestrator(hold=True)
@@ -409,12 +457,17 @@ def test_frames_carry_only_the_visible_keys():
     assert workbench_run.visible_frame({'type': 'run.started', 'run_id': 'run-1'}) is None
 
 
-@pytest.mark.parametrize('name', ['agent_run', 'cancelled_run', 'failed_run'])
+@pytest.mark.parametrize('name', ['agent_run', 'cancelled_run', 'failed_run', 'artifact_run'])
 def test_recorded_streams_hold_only_what_the_channel_forwards(name):
     lines = (RECORDED / f'{name}.ndjson').read_text(encoding='utf-8').splitlines()
-    *results, last = [json.loads(line) for line in lines]
+    *frames, last = [json.loads(line) for line in lines]
+    results = [frame for frame in frames if frame['kind'] == 'result']
+    artifacts = [frame['data'] for frame in frames if frame['kind'] == 'artifact']
 
-    assert results and all(frame['kind'] == 'result' for frame in results)
+    assert results and len(results) + len(artifacts) == len(frames)
+    assert all(
+        set(artifact) == {'artifact_id', 'name', 'mime_type', 'size', 'run_id', 'created_at'} for artifact in artifacts
+    )
     assert {frame['data']['type'] for frame in results} <= workbench_run.FORWARDED_RESULTS
     assert all(set(frame['data']) <= set(workbench_run.VISIBLE_KEYS) for frame in results)
     failures = [frame['data']['data'] for frame in results if frame['data']['type'] == 'run.failed']
