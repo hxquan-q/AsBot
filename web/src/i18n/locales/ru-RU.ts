@@ -593,6 +593,13 @@ const ruRU = {
     error:
       'Этот шаг не завершён. Проверьте ресурсы и результаты и отправьте сообщение, чтобы продолжить; изменения не повторяются автоматически.',
     placeholder: 'Опишите ваше приложение…',
+    inspectAttachments: 'Пожалуйста, изучите прикреплённые файлы.',
+    addAttachment: 'Добавить вложение',
+    removeAttachment: 'Удалить вложение',
+    dropFiles: 'Перетащите файлы сюда',
+    attachmentUnsupported:
+      'Поддерживаются JSON, YAML, TXT, CSV, DOCX, XLSX, PDF, PNG, JPEG, GIF и WebP',
+    attachmentTooLarge: 'Размер файла превышает ограничение',
     send: 'Отправить',
   },
   sidebarGuide: {
@@ -1189,6 +1196,21 @@ const ruRU = {
     scrollToBottom: 'Прокрутить вниз',
     editionCommunity: 'Сообщество',
     editionCloud: 'Cloud',
+    search: 'Поиск',
+    create: 'Создать',
+    createItem: 'Создать: {{name}}',
+    createPlugin: 'Плагин',
+    searchPlaceholder:
+      'Поиск ботов, обработчиков, знаний, расширений, настроек…',
+    searchEmpty: 'Ничего не найдено',
+    searchDisabled: 'Отключён',
+    searchKeySelect: 'Выбрать',
+    searchKeyOpen: 'Открыть',
+    searchKeyClose: 'Закрыть',
+    searchGroups: {
+      recent: 'Недавние',
+      page: 'Перейти',
+    },
   },
   common: {
     refresh: 'Обновить',
@@ -1369,6 +1391,14 @@ const ruRU = {
     mcpGlobalKeyNote:
       'Также можно задать глобальный API-ключ в config.yaml (api.global_api_key), чтобы использовать его без входа.',
     mcpClientConfigTitle: 'Пример конфигурации клиента MCP',
+    cliTitle: 'LangBot CLI',
+    cliHint:
+      'Инструмент командной строки lbctl с API-ключом позволяет управлять ботами, пайплайнами, Agent, моделями и базами знаний из терминала. Подходит и для ИИ-агентов, таких как Claude Code и Codex.',
+    cliDownload: 'Скачать LangBot CLI',
+    cliQuickStartTitle: 'Быстрый старт',
+    cliQuickStartDesc:
+      'После установки lbctl сохраните API-ключ из списка выше в переменной окружения, чтобы подключиться к этому экземпляру:',
+    cliCreatedKeyHint: 'Этот ключ можно использовать и в LangBot CLI (lbctl).',
     webhooks: 'Вебхуки',
     createWebhook: 'Создать вебхук',
     webhookName: 'Имя вебхука',
@@ -1988,6 +2018,9 @@ const ruRU = {
         hint: 'Только входящие сообщения, раньше маршрутов. При совпадении имён побеждают системные команды, затем плагины выше в списке.',
         title: 'Команды',
         enable: 'Включить команды',
+        groupDirect: 'Отвечать на команды в группах без @',
+        groupDirectHint:
+          'Команда {{example}} в группе срабатывает без упоминания бота. Списки доступа, ограничения частоты и права на команды по-прежнему действуют.',
         prefixHint:
           'Системные команды и команды плагинов используют эти префиксы, например {{example}}.',
         systemHint: 'Встроенные команды LangBot, например /help, /new и /stop.',
@@ -2138,6 +2171,9 @@ const ruRU = {
     noMatchingAdapters: 'Подходящие адаптеры не найдены',
     legacyAdapters: 'Устаревшие адаптеры',
     legacyAdapterBadge: 'Устаревший',
+    communityMaintainedBadge: 'Сообщество',
+    communityMaintainedHint:
+      'Поддерживается сообществом, а не командой LangBot. Не входит в официальное тестирование.',
     legacyAdaptersHint:
       'Старые адаптеры в основном обмениваются сообщениями и сохраняются для совместимости.\nНовые подключают ту же платформу через события: сообщения, поддерживаемые запросы в друзья и изменения в группах, направляя их обработчикам.\nДля новых ботов выбирайте новые адаптеры. Старые боты могут работать как прежде. При переходе проверьте подключение и маршруты; аккаунт платформы не обновляется.',
     adapterConfig: 'Настройка адаптера',
@@ -2228,6 +2264,7 @@ const ruRU = {
     targetAgent: 'Agent',
     targetPipeline: 'Чат',
     targetDiscard: 'Отбросить',
+    targetCommand: 'Команда',
     selectTarget: 'Выберите обработчик',
     searchTarget: 'Поиск обработчиков…',
     noTargetFound: 'Совместимые обработчики не найдены',
@@ -2306,6 +2343,9 @@ const ruRU = {
       not_matched: 'Ни один настроенный маршрут не соответствует событию.',
     },
     routeFailure: {
+      message_policy: 'Остановлено политикой сообщений: {{rule}}.',
+      unknown_filter_field:
+        'В условии используется поле, которого нет у этого события.',
       binding_disabled: 'Этот маршрут отключён.',
       event_pattern_mismatch: 'Событие не соответствует маршруту.',
       filters_mismatch: 'Тестовые данные не соответствуют условиям маршрута.',
@@ -2347,6 +2387,8 @@ const ruRU = {
     dryRunDiagnosticSelected: 'Выбран маршрут {{route}}.',
     dryRunDiagnosticMatched: '{{route}} соответствует. {{reason}}',
     dryRunDiagnosticSkipped: '{{route}} пропущен. {{reason}}',
+    dryRunGroupRulesBypassed:
+      'Зарегистрированная команда: в группах ответ без @ (правила ответа в группах пропущены).',
     eventCustom: 'Пользовательское событие',
     eventWildcard: 'Все события',
     eventNamespaceWildcard: '{{namespace}}.*',
@@ -2376,6 +2418,7 @@ const ruRU = {
       bot_removed_from_group: 'Бот удалён из группы',
       bot_muted: 'Боту запрещено отправлять сообщения',
       bot_unmuted: 'Боту разрешено отправлять сообщения',
+      schedule_triggered: 'Запуск по расписанию',
       platform_specific: 'Событие конкретной платформы',
     },
     eventDescriptions: {
@@ -2430,6 +2473,8 @@ const ruRU = {
       bot_removed_from_group: 'Бот удалён из группы.',
       bot_muted: 'Боту запрещено отправлять сообщения в группе.',
       bot_unmuted: 'Боту разрешено отправлять сообщения в группе.',
+      schedule_triggered:
+        'Наступило время задачи по расписанию или напоминания, и бот сам пишет в чат.',
       platform_specific: 'Событие платформы, специфичное для адаптера.',
     },
     conditions: 'Условия',
@@ -3462,6 +3507,7 @@ const ruRU = {
     noReadme: 'Этот плагин не предоставляет документацию README',
     tabDocs: 'Документация',
     tabLogs: 'Журналы',
+    logsCount: 'Строк: {{count}}',
     logsLevelAll: 'Все уровни',
     logsRefresh: 'Обновить',
     logsAutoRefresh: 'Автообновление',
@@ -4565,6 +4611,32 @@ const ruRU = {
       },
     },
     execution: {
+      webhook: {
+        kindWebhook: 'Webhook',
+        kindProactive: 'Проактивная отправка',
+        trigger: 'Внешний webhook-запрос',
+        proactiveTrigger: 'Отправлено плагином самостоятельно',
+        httpStatus: 'HTTP {{status}}',
+        commandReply: 'Ответ команды',
+        request: 'Webhook-запрос',
+        responseStatus: 'Возвращённый статус',
+        duration: 'Длительность',
+        size: 'Размер',
+        caller: 'Источник',
+        headers: 'Заголовки',
+        query: 'Параметры запроса',
+        queryMasked: 'значения не сохраняются',
+        body: 'Тело',
+        bodyTruncated: 'Показаны первые 4 КБ',
+        bodyNotKept: 'Не текстовое тело; сохранён только размер ({{size}})',
+        noBody: 'Без тела',
+        redactionHint:
+          'LangBot не хранит учётные данные: заголовки авторизации, подписи и cookie, а также все значения параметров отбрасываются.',
+        sends: 'Сообщения, отправленные плагином',
+        noSends: 'Плагин не отправил сообщений при обработке этого запроса.',
+        proactiveHint:
+          'Эту отправку не вызвало сообщение пользователя: плагин отправил её сам, например из webhook или фоновой задачи.',
+      },
       handling: {
         ai: 'ИИ',
         command: 'Команда',
@@ -5637,6 +5709,44 @@ const ruRU = {
     dismiss: 'Закрыть',
   },
   workflows: {
+    market: {
+      title: 'Маркет шаблонов',
+      hint: 'Готовые сценарии из LangBot Space — выберите и используйте',
+      browse: 'Все шаблоны',
+      search: 'Поиск шаблонов сценариев',
+      allTriggers: 'Все',
+      empty: 'Шаблоны не найдены',
+      loadError: 'Маркет шаблонов сейчас недоступен',
+      use: 'Использовать шаблон',
+      uses: 'Использований: {{count}}',
+      steps: 'Шагов: {{count}}',
+      requirementsTitle: 'Нужно:',
+      settingsTitle: 'Настройки:',
+      openInSpace: 'Открыть в LangBot Space',
+      applied: 'Шаблон «{{name}}» применён — проверьте и сохраните',
+      unfilled:
+        'Шагов, где нужно выбрать вручную (бот, база знаний и т. п.): {{count}}',
+      share: 'Поделиться в маркете шаблонов',
+      useTitle: 'Использовать шаблон сценария',
+      useHint:
+        'В этом рабочем пространстве будет создан выключенный сценарий с уже выбранными моделями. Проверьте и включите его.',
+      createFromTemplate: 'Создать сценарий',
+      created: 'Сценарий «{{name}}» создан',
+      notFound: 'Шаблон не найден или снят с публикации',
+      noPermission:
+        'Чтобы создавать сценарии в этом пространстве, нужны права управления.',
+      requirements: {
+        model: 'Модель',
+        agent: 'Agent',
+        bot: 'Бот',
+        knowledge_base: 'База знаний',
+        processor: 'Другой обработчик',
+        tool: 'Инструменты',
+        data_table: 'Таблица данных',
+        sandbox: 'Песочница',
+        network: 'Доступ в интернет',
+      },
+    },
     badge: 'Сценарий',
     title: 'Сценарий',
     description:
@@ -7022,6 +7132,22 @@ const ruRU = {
       'В этом Workspace у вас только просмотр. Обратитесь к администратору или переключитесь на Workspace, которым управляете.',
   },
   spaceShare: {
+    icon: 'Значок (необязательно)',
+    chooseIcon: 'Выбрать изображение',
+    clearIcon: 'Очистить',
+    iconHint: 'PNG, JPEG, WebP или GIF, до 2 МБ; лучше квадратное изображение.',
+    iconUpdateHint:
+      'Оставьте пустым, чтобы сохранить текущий значок. PNG, JPEG, WebP или GIF, до 2 МБ.',
+    iconInvalid:
+      'Выберите изображение PNG, JPEG, WebP или GIF размером до 2 МБ',
+    workflowTitle: 'Поделиться сценарием в маркете шаблонов',
+    workflowDescription:
+      'Опубликуйте в маркете шаблонов LangBot Space, чтобы другие могли использовать его в один клик. Значения секретных настроек, секреты webhook и модели, боты и базы знаний этого пространства не загружаются.',
+    workflowSaveFirst:
+      'Есть несохранённые изменения. Сначала сохраните: публикуется сохранённая версия.',
+    workflowCleared:
+      'Удалено привязок к этому пространству: {{count}}; пользователь выберет свои',
+    workflowSteps: 'Шагов: {{count}}',
     modeNew: 'Опубликовать как новое',
     modeUpdate: 'Обновить существующее ({{count}})',
     pickExisting: 'Выберите, что обновить',
@@ -7096,6 +7222,8 @@ const ruRU = {
       email: 'Адрес эл. почты',
       phone: 'Номер телефона',
       private_url: 'Внутренний URL',
+      credential: 'Учётные данные',
+      account: 'Аккаунт или чат',
     },
   },
   embedChat: {

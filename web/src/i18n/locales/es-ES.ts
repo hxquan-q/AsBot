@@ -598,6 +598,13 @@ const esES = {
     error:
       'Este turno no terminó. Revisa los recursos y resultados y envía un mensaje para continuar; los cambios no se reintentan automáticamente.',
     placeholder: 'Describe tu aplicación…',
+    inspectAttachments: 'Revisa los archivos adjuntos.',
+    addAttachment: 'Añadir archivo adjunto',
+    removeAttachment: 'Quitar archivo adjunto',
+    dropFiles: 'Suelta los archivos para adjuntarlos',
+    attachmentUnsupported:
+      'Se admiten JSON, YAML, TXT, CSV, DOCX, XLSX, PDF, PNG, JPEG, GIF y WebP',
+    attachmentTooLarge: 'El archivo adjunto supera el tamaño máximo',
     send: 'Enviar',
   },
   sidebarGuide: {
@@ -1200,6 +1207,21 @@ const esES = {
     scrollToBottom: 'Desplazar al final',
     editionCommunity: 'Comunidad',
     editionCloud: 'Cloud',
+    search: 'Buscar',
+    create: 'Nuevo',
+    createItem: 'Nuevo: {{name}}',
+    createPlugin: 'Plugin',
+    searchPlaceholder:
+      'Buscar bots, procesadores, conocimiento, extensiones, ajustes…',
+    searchEmpty: 'No hay resultados',
+    searchDisabled: 'Desactivado',
+    searchKeySelect: 'Seleccionar',
+    searchKeyOpen: 'Abrir',
+    searchKeyClose: 'Cerrar',
+    searchGroups: {
+      recent: 'Recientes',
+      page: 'Ir a',
+    },
   },
   common: {
     refresh: 'Actualizar',
@@ -1383,6 +1405,15 @@ const esES = {
     mcpGlobalKeyNote:
       'También puedes definir una clave de API global en config.yaml (api.global_api_key) para usarla sin iniciar sesión.',
     mcpClientConfigTitle: 'Ejemplo de configuración de cliente MCP',
+    cliTitle: 'LangBot CLI',
+    cliHint:
+      'Usa la herramienta de línea de comandos lbctl con una clave API para gestionar bots, pipelines, Agents, modelos y bases de conocimiento desde la terminal. También es ideal para agentes de IA como Claude Code y Codex.',
+    cliDownload: 'Descargar LangBot CLI',
+    cliQuickStartTitle: 'Inicio rápido',
+    cliQuickStartDesc:
+      'Después de instalar lbctl, guarda una clave API de arriba en una variable de entorno para conectarte a esta instancia:',
+    cliCreatedKeyHint:
+      'También puedes usar esta clave con LangBot CLI (lbctl).',
     webhooks: 'Webhooks',
     createWebhook: 'Crear Webhook',
     webhookName: 'Nombre del Webhook',
@@ -2006,6 +2037,9 @@ const esES = {
         hint: 'Solo mensajes recibidos, antes que las rutas. Si coinciden nombres, ganan los comandos del sistema y luego los plugins más arriba en la lista.',
         title: 'Comandos',
         enable: 'Activar comandos',
+        groupDirect: 'Responder a comandos en grupos sin @',
+        groupDirectHint:
+          'Enviar {{example}} en un grupo funciona sin mencionar al bot. Las listas de acceso, los límites de frecuencia y los permisos de comandos se siguen aplicando.',
         prefixHint:
           'Los comandos del sistema y de plugins usan estos prefijos, p. ej. {{example}}.',
         systemHint: 'Comandos integrados en LangBot, como /help, /new y /stop.',
@@ -2155,6 +2189,9 @@ const esES = {
     noMatchingAdapters: 'No se encontraron adaptadores coincidentes',
     legacyAdapters: 'Adaptadores heredados',
     legacyAdapterBadge: 'Heredado',
+    communityMaintainedBadge: 'Comunidad',
+    communityMaintainedHint:
+      'Mantenido por la comunidad, no por el equipo de LangBot. No está cubierto por las pruebas oficiales.',
     legacyAdaptersHint:
       'Los adaptadores antiguos se centran en mensajes y conservan la compatibilidad con bots existentes.\nLos nuevos conectan la misma plataforma mediante eventos, incluidos mensajes y solicitudes de amistad o cambios de grupo compatibles.\nUsa los nuevos para bots nuevos. Los existentes pueden seguir con los antiguos. Al cambiar, revisa la conexión y las rutas; no se actualiza la cuenta de la plataforma.',
     adapterConfig: 'Configuración del adaptador',
@@ -2245,6 +2282,7 @@ const esES = {
     targetAgent: 'Agent',
     targetPipeline: 'Chat',
     targetDiscard: 'Descartar',
+    targetCommand: 'Comando',
     selectTarget: 'Seleccionar procesador',
     searchTarget: 'Buscar procesadores…',
     noTargetFound: 'No se encontraron procesadores compatibles',
@@ -2321,6 +2359,9 @@ const esES = {
       not_matched: 'Ninguna ruta configurada coincide con el evento.',
     },
     routeFailure: {
+      message_policy: 'Detenido por la política de mensajes: {{rule}}.',
+      unknown_filter_field:
+        'Una condición usa un campo que este evento no tiene.',
       binding_disabled: 'Esta ruta está desactivada.',
       event_pattern_mismatch: 'El evento no coincide con esta ruta.',
       filters_mismatch:
@@ -2362,6 +2403,8 @@ const esES = {
     dryRunDiagnosticSelected: 'Se seleccionó {{route}}.',
     dryRunDiagnosticMatched: '{{route}} coincide. {{reason}}',
     dryRunDiagnosticSkipped: 'Se omitió {{route}}. {{reason}}',
+    dryRunGroupRulesBypassed:
+      'Comando registrado: se responde en grupos sin @ (se omiten las reglas de respuesta de grupo).',
     eventCustom: 'Evento personalizado',
     eventWildcard: 'Todos los eventos',
     eventNamespaceWildcard: '{{namespace}}.*',
@@ -2391,6 +2434,7 @@ const esES = {
       bot_removed_from_group: 'Bot eliminado del grupo',
       bot_muted: 'Bot silenciado',
       bot_unmuted: 'Bot ya no silenciado',
+      schedule_triggered: 'Tarea programada activada',
       platform_specific: 'Evento específico de la plataforma',
     },
     eventDescriptions: {
@@ -2443,6 +2487,8 @@ const esES = {
       bot_removed_from_group: 'El bot es expulsado de un grupo.',
       bot_muted: 'El bot es silenciado en un grupo.',
       bot_unmuted: 'Se retira el silencio del bot en un grupo.',
+      schedule_triggered:
+        'Llegó la hora de una tarea programada o un recordatorio y el bot escribe primero en el chat.',
       platform_specific: 'Evento de plataforma específico del adaptador.',
     },
     conditions: 'Condiciones',
@@ -3484,6 +3530,7 @@ const esES = {
     noReadme: 'Este plugin no proporciona documentación README',
     tabDocs: 'Documentación',
     tabLogs: 'Registros',
+    logsCount: '{{count}} líneas',
     logsLevelAll: 'Todos los niveles',
     logsRefresh: 'Actualizar',
     logsAutoRefresh: 'Auto-actualizar',
@@ -4610,6 +4657,34 @@ const esES = {
       },
     },
     execution: {
+      webhook: {
+        kindWebhook: 'Webhook',
+        kindProactive: 'Envío proactivo',
+        trigger: 'Solicitud de webhook externa',
+        proactiveTrigger: 'Enviado por el plugin por iniciativa propia',
+        httpStatus: 'HTTP {{status}}',
+        commandReply: 'Respuesta del comando',
+        request: 'Solicitud de webhook',
+        responseStatus: 'Estado devuelto',
+        duration: 'Duración',
+        size: 'Tamaño',
+        caller: 'Origen',
+        headers: 'Cabeceras',
+        query: 'Parámetros de consulta',
+        queryMasked: 'valores no guardados',
+        body: 'Cuerpo',
+        bodyTruncated: 'Se muestran los primeros 4 KB',
+        bodyNotKept:
+          'No es un cuerpo de texto; solo se guarda su tamaño ({{size}})',
+        noBody: 'Sin cuerpo',
+        redactionHint:
+          'LangBot nunca guarda credenciales: se descartan las cabeceras de autorización, firma y cookies y todos los valores de consulta.',
+        sends: 'Mensajes enviados por el plugin',
+        noSends:
+          'El plugin no envió ningún mensaje al gestionar esta solicitud.',
+        proactiveHint:
+          'Ningún mensaje provocó este envío: el plugin lo envió por su cuenta, por ejemplo desde un webhook o una tarea en segundo plano.',
+      },
       handling: {
         ai: 'IA',
         command: 'Comando',
@@ -5697,6 +5772,44 @@ const esES = {
     dismiss: 'Cerrar',
   },
   workflows: {
+    market: {
+      title: 'Mercado de plantillas',
+      hint: 'Flujos de trabajo listos compartidos en LangBot Space: elige uno y úsalo',
+      browse: 'Ver todos',
+      search: 'Buscar plantillas de flujo',
+      allTriggers: 'Todos',
+      empty: 'No se encontraron plantillas',
+      loadError: 'El mercado de plantillas no está disponible ahora',
+      use: 'Usar esta plantilla',
+      uses: '{{count}} usos',
+      steps: '{{count}} pasos',
+      requirementsTitle: 'Necesita:',
+      settingsTitle: 'Ajustes a revisar:',
+      openInSpace: 'Ver en LangBot Space',
+      applied: 'Plantilla «{{name}}» aplicada: revísala y guarda para usarla',
+      unfilled:
+        '{{count}} pasos necesitan que elijas algo a mano (por ejemplo un bot o una base de conocimiento)',
+      share: 'Compartir en el mercado de plantillas',
+      useTitle: 'Usar una plantilla de flujo',
+      useHint:
+        'Crea un flujo desactivado en este espacio de trabajo con los modelos ya elegidos. Revísalo y actívalo.',
+      createFromTemplate: 'Crear flujo',
+      created: 'Flujo «{{name}}» creado',
+      notFound: 'La plantilla no existe o fue retirada',
+      noPermission:
+        'Necesitas permiso de gestión para crear flujos en este espacio de trabajo.',
+      requirements: {
+        model: 'Modelo',
+        agent: 'Agent',
+        bot: 'Bot',
+        knowledge_base: 'Base de conocimiento',
+        processor: 'Otro procesador',
+        tool: 'Herramientas',
+        data_table: 'Tabla de datos',
+        sandbox: 'Sandbox',
+        network: 'Acceso a internet',
+      },
+    },
     badge: 'Flujo',
     title: 'Flujo de trabajo',
     description:
@@ -7091,6 +7204,21 @@ const esES = {
       'Solo puedes ver recursos en este Workspace. Pide ayuda a un administrador o cambia a un Workspace que gestiones.',
   },
   spaceShare: {
+    icon: 'Icono (opcional)',
+    chooseIcon: 'Elegir imagen',
+    clearIcon: 'Quitar',
+    iconHint: 'PNG, JPEG, WebP o GIF, hasta 2 MB; mejor una imagen cuadrada.',
+    iconUpdateHint:
+      'Déjalo vacío para conservar el icono actual. PNG, JPEG, WebP o GIF, hasta 2 MB.',
+    iconInvalid: 'Elige una imagen PNG, JPEG, WebP o GIF de hasta 2 MB',
+    workflowTitle: 'Compartir flujo en el mercado de plantillas',
+    workflowDescription:
+      'Publícalo en el mercado de plantillas de LangBot Space para que otros lo usen con un clic. No se suben los valores de ajustes secretos, los secretos de webhook ni los modelos, bots y bases de conocimiento de este espacio.',
+    workflowSaveFirst:
+      'Tienes cambios sin guardar. Guarda primero: se comparte la versión guardada.',
+    workflowCleared:
+      'Se quitaron {{count}} vínculos a este espacio; quien lo use elegirá los suyos',
+    workflowSteps: '{{count}} pasos',
     modeNew: 'Publicar como nuevo',
     modeUpdate: 'Actualizar existente ({{count}})',
     pickExisting: 'Elige el elemento a actualizar',
@@ -7164,6 +7292,8 @@ const esES = {
       email: 'Correo electrónico',
       phone: 'Número de teléfono',
       private_url: 'URL interna',
+      credential: 'Credencial',
+      account: 'Cuenta o chat',
     },
   },
   embedChat: {

@@ -576,6 +576,13 @@ const thTH = {
     error:
       'รอบนี้ไม่เสร็จ ตรวจสอบทรัพยากรและผลลัพธ์ก่อน แล้วส่งข้อความเพื่อทำต่อ ระบบจะไม่ลองเปลี่ยนแปลงซ้ำเอง',
     placeholder: 'อธิบายแอปที่คุณต้องการ…',
+    inspectAttachments: 'โปรดตรวจสอบไฟล์แนบ',
+    addAttachment: 'เพิ่มไฟล์แนบ',
+    removeAttachment: 'นำไฟล์แนบออก',
+    dropFiles: 'วางไฟล์เพื่อแนบ',
+    attachmentUnsupported:
+      'รองรับ JSON, YAML, TXT, CSV, DOCX, XLSX, PDF, PNG, JPEG, GIF และ WebP',
+    attachmentTooLarge: 'ไฟล์แนบมีขนาดเกินกำหนด',
     send: 'ส่ง',
   },
   sidebarGuide: {
@@ -1157,6 +1164,20 @@ const thTH = {
     scrollToBottom: 'เลื่อนไปด้านล่าง',
     editionCommunity: 'รุ่นชุมชน',
     editionCloud: 'Cloud',
+    search: 'ค้นหา',
+    create: 'สร้างใหม่',
+    createItem: 'สร้าง{{name}}ใหม่',
+    createPlugin: 'ปลั๊กอิน',
+    searchPlaceholder: 'ค้นหาบอท ตัวประมวลผล ความรู้ ส่วนขยาย การตั้งค่า…',
+    searchEmpty: 'ไม่พบผลลัพธ์ที่ตรงกัน',
+    searchDisabled: 'ปิดใช้งาน',
+    searchKeySelect: 'เลือก',
+    searchKeyOpen: 'เปิด',
+    searchKeyClose: 'ปิด',
+    searchGroups: {
+      recent: 'ล่าสุด',
+      page: 'ไปที่',
+    },
   },
   common: {
     refresh: 'รีเฟรช',
@@ -1332,6 +1353,14 @@ const thTH = {
     mcpGlobalKeyNote:
       'คุณยังตั้ง API key ส่วนกลางใน config.yaml (api.global_api_key) เพื่อใช้โดยไม่ต้องเข้าสู่ระบบได้',
     mcpClientConfigTitle: 'ตัวอย่างการตั้งค่าไคลเอนต์ MCP',
+    cliTitle: 'LangBot CLI',
+    cliHint:
+      'ใช้เครื่องมือบรรทัดคำสั่ง lbctl กับ API Key เพื่อจัดการบอท ไปป์ไลน์ Agent โมเดล และฐานความรู้จากเทอร์มินัล และเหมาะกับเอเจนต์ AI อย่าง Claude Code และ Codex',
+    cliDownload: 'ดาวน์โหลด LangBot CLI',
+    cliQuickStartTitle: 'เริ่มต้นอย่างรวดเร็ว',
+    cliQuickStartDesc:
+      'หลังติดตั้ง lbctl ให้ใส่ API Key จากด้านบนในตัวแปรสภาพแวดล้อมเพื่อเชื่อมต่อกับอินสแตนซ์นี้:',
+    cliCreatedKeyHint: 'คุณสามารถใช้คีย์นี้กับ LangBot CLI (lbctl) ได้ด้วย',
     webhooks: 'Webhooks',
     createWebhook: 'สร้าง Webhook',
     webhookName: 'ชื่อ Webhook',
@@ -1935,6 +1964,9 @@ const thTH = {
         hint: 'เฉพาะข้อความที่ได้รับ และตรวจก่อนเส้นทาง ถ้าชื่อซ้ำ คำสั่งระบบมาก่อน แล้วจึงเป็นปลั๊กอินที่อยู่สูงกว่าในรายการ',
         title: 'คำสั่ง',
         enable: 'เปิดใช้คำสั่ง',
+        groupDirect: 'ตอบคำสั่งในกลุ่มโดยไม่ต้อง @',
+        groupDirectHint:
+          'ส่ง {{example}} ในกลุ่มได้เลยโดยไม่ต้อง @ บอท รายการอนุญาต/บล็อก การจำกัดอัตรา และสิทธิ์คำสั่งยังมีผลตามเดิม',
         prefixHint:
           'คำสั่งระบบและคำสั่งปลั๊กอินใช้คำนำหน้าเหล่านี้ เช่น {{example}}',
         systemHint: 'คำสั่งที่มีมาใน LangBot เช่น /help, /new และ /stop',
@@ -2080,6 +2112,9 @@ const thTH = {
     noMatchingAdapters: 'ไม่พบอะแดปเตอร์ที่ตรงกัน',
     legacyAdapters: 'อะแดปเตอร์รุ่นเก่า',
     legacyAdapterBadge: 'เก่า',
+    communityMaintainedBadge: 'ชุมชน',
+    communityMaintainedHint:
+      'ดูแลโดยชุมชน ไม่ได้ดูแลโดยทีม LangBot และไม่อยู่ในการทดสอบอย่างเป็นทางการ',
     legacyAdaptersHint:
       'อะแดปเตอร์รุ่นเก่าเน้นรับส่งข้อความ และคงไว้เพื่อรองรับการตั้งค่าบอทเดิม\nรุ่นใหม่เชื่อมต่อแพลตฟอร์มเดียวกันผ่านเหตุการณ์ ทั้งข้อความ คำขอเป็นเพื่อนหรือการเปลี่ยนแปลงกลุ่มที่รองรับ แล้วส่งให้ตัวประมวลผล\nแนะนำรุ่นใหม่สำหรับบอทใหม่ บอทเดิมยังใช้รุ่นเก่าได้ เมื่อเปลี่ยนให้ตรวจการเชื่อมต่อและเส้นทางเหตุการณ์ ไม่ใช่การอัปเกรดบัญชีแพลตฟอร์ม',
     adapterConfig: 'การกำหนดค่าอะแดปเตอร์',
@@ -2166,6 +2201,7 @@ const thTH = {
     targetAgent: 'Agent',
     targetPipeline: 'แชท',
     targetDiscard: 'ละทิ้ง',
+    targetCommand: 'คำสั่ง',
     selectTarget: 'เลือกตัวประมวลผล',
     searchTarget: 'ค้นหาตัวประมวลผล…',
     noTargetFound: 'ไม่พบตัวประมวลผลที่รองรับ',
@@ -2241,6 +2277,8 @@ const thTH = {
       not_matched: 'ไม่มีเส้นทางที่ตั้งค่าไว้ตรงกับเหตุการณ์',
     },
     routeFailure: {
+      message_policy: 'ถูกหยุดโดยนโยบายข้อความ: {{rule}}',
+      unknown_filter_field: 'เงื่อนไขใช้ฟิลด์ที่เหตุการณ์นี้ไม่มี',
       binding_disabled: 'เส้นทางนี้ปิดใช้งานอยู่',
       event_pattern_mismatch: 'เหตุการณ์ไม่ตรงกับเส้นทางนี้',
       filters_mismatch: 'ข้อมูลทดสอบไม่ตรงตามเงื่อนไขเส้นทาง',
@@ -2278,6 +2316,8 @@ const thTH = {
     dryRunDiagnosticSelected: 'เลือก {{route}} แล้ว',
     dryRunDiagnosticMatched: '{{route}} ตรงกัน {{reason}}',
     dryRunDiagnosticSkipped: 'ข้าม {{route}} แล้ว {{reason}}',
+    dryRunGroupRulesBypassed:
+      'เป็นคำสั่งที่ลงทะเบียนไว้ จึงตอบในกลุ่มได้โดยไม่ต้อง @ (ข้ามกฎการตอบในกลุ่ม)',
     eventCustom: 'เหตุการณ์กำหนดเอง',
     eventWildcard: 'ทุกเหตุการณ์',
     eventNamespaceWildcard: '{{namespace}}.*',
@@ -2307,6 +2347,7 @@ const thTH = {
       bot_removed_from_group: 'บอตถูกนำออกจากกลุ่ม',
       bot_muted: 'บอตถูกปิดสิทธิ์ส่งข้อความ',
       bot_unmuted: 'บอตได้รับสิทธิ์ส่งข้อความคืน',
+      schedule_triggered: 'งานตามกำหนดเวลาทำงาน',
       platform_specific: 'เหตุการณ์เฉพาะแพลตฟอร์ม',
     },
     eventDescriptions: {
@@ -2352,6 +2393,8 @@ const thTH = {
       bot_removed_from_group: 'บอทถูกนำออกจากกลุ่ม',
       bot_muted: 'บอทถูกปิดเสียงในกลุ่ม',
       bot_unmuted: 'บอทถูกยกเลิกการปิดเสียงในกลุ่ม',
+      schedule_triggered:
+        'ถึงเวลาของงานตามกำหนดเวลาหรือการเตือน บอตจะส่งข้อความในแชตก่อน',
       platform_specific: 'เหตุการณ์แพลตฟอร์มเฉพาะอะแดปเตอร์',
     },
     conditions: 'เงื่อนไข',
@@ -3356,6 +3399,7 @@ const thTH = {
     noReadme: 'ปลั๊กอินนี้ไม่มีเอกสาร README',
     tabDocs: 'เอกสาร',
     tabLogs: 'บันทึก',
+    logsCount: '{{count}} บรรทัด',
     logsLevelAll: 'ทุกระดับ',
     logsRefresh: 'รีเฟรช',
     logsAutoRefresh: 'รีเฟรชอัตโนมัติ',
@@ -4435,6 +4479,32 @@ const thTH = {
       },
     },
     execution: {
+      webhook: {
+        kindWebhook: 'Webhook',
+        kindProactive: 'ส่งเชิงรุก',
+        trigger: 'คำขอ Webhook ภายนอก',
+        proactiveTrigger: 'ปลั๊กอินส่งเอง',
+        httpStatus: 'HTTP {{status}}',
+        commandReply: 'คำตอบของคำสั่ง',
+        request: 'คำขอ Webhook',
+        responseStatus: 'สถานะที่ส่งกลับ',
+        duration: 'ระยะเวลา',
+        size: 'ขนาด',
+        caller: 'ผู้เรียก',
+        headers: 'ส่วนหัว',
+        query: 'พารามิเตอร์คิวรี',
+        queryMasked: 'ไม่เก็บค่า',
+        body: 'เนื้อหา',
+        bodyTruncated: 'แสดงเฉพาะ 4 KB แรก',
+        bodyNotKept: 'ไม่ใช่เนื้อหาข้อความ เก็บเฉพาะขนาด ({{size}})',
+        noBody: 'ไม่มีเนื้อหา',
+        redactionHint:
+          'LangBot ไม่เก็บข้อมูลรับรองใด ๆ: ส่วนหัวการยืนยันตัวตน ลายเซ็น คุกกี้ และค่าคิวรีทั้งหมดจะถูกทิ้ง',
+        sends: 'ข้อความที่ปลั๊กอินส่ง',
+        noSends: 'ปลั๊กอินไม่ได้ส่งข้อความขณะจัดการคำขอนี้',
+        proactiveHint:
+          'ไม่มีข้อความใดกระตุ้นการส่งนี้ ปลั๊กอินส่งเอง เช่น จาก Webhook หรืองานเบื้องหลัง',
+      },
       handling: {
         ai: 'AI',
         command: 'คำสั่ง',
@@ -5487,6 +5557,43 @@ const thTH = {
     dismiss: 'ปิด',
   },
   workflows: {
+    market: {
+      title: 'ตลาดเทมเพลต',
+      hint: 'เวิร์กโฟลว์สำเร็จรูปที่แชร์บน LangBot Space เลือกแล้วใช้ได้เลย',
+      browse: 'ดูทั้งหมด',
+      search: 'ค้นหาเทมเพลตเวิร์กโฟลว์',
+      allTriggers: 'ทั้งหมด',
+      empty: 'ไม่พบเทมเพลต',
+      loadError: 'ไม่สามารถเข้าถึงตลาดเทมเพลตได้ในขณะนี้',
+      use: 'ใช้เทมเพลตนี้',
+      uses: 'ใช้แล้ว {{count}} ครั้ง',
+      steps: '{{count}} ขั้นตอน',
+      requirementsTitle: 'ต้องใช้:',
+      settingsTitle: 'การตั้งค่าที่ปรับได้:',
+      openInSpace: 'ดูบน LangBot Space',
+      applied: 'ใช้เทมเพลต “{{name}}” แล้ว ตรวจสอบแล้วบันทึกเพื่อใช้งาน',
+      unfilled:
+        'ยังมี {{count}} ขั้นตอนที่ต้องเลือกเอง (เช่น บอท หรือฐานความรู้)',
+      share: 'แชร์ไปยังตลาดเทมเพลต',
+      useTitle: 'ใช้เทมเพลตเวิร์กโฟลว์',
+      useHint:
+        'จะสร้างเวิร์กโฟลว์ที่ปิดใช้งานไว้ในเวิร์กสเปซนี้ พร้อมเลือกโมเดลให้ ตรวจสอบแล้วเปิดใช้งาน',
+      createFromTemplate: 'สร้างเวิร์กโฟลว์',
+      created: 'สร้างเวิร์กโฟลว์ “{{name}}” แล้ว',
+      notFound: 'ไม่พบเทมเพลตหรือถูกนำออกแล้ว',
+      noPermission: 'ต้องมีสิทธิ์จัดการจึงจะสร้างเวิร์กโฟลว์ในเวิร์กสเปซนี้ได้',
+      requirements: {
+        model: 'โมเดล',
+        agent: 'Agent',
+        bot: 'บอท',
+        knowledge_base: 'ฐานความรู้',
+        processor: 'ตัวประมวลผลอื่น',
+        tool: 'เครื่องมือ',
+        data_table: 'ตารางข้อมูล',
+        sandbox: 'แซนด์บ็อกซ์',
+        network: 'อินเทอร์เน็ต',
+      },
+    },
     badge: 'เวิร์กโฟลว์',
     title: 'เวิร์กโฟลว์',
     description:
@@ -6851,6 +6958,22 @@ const thTH = {
       'คุณดูได้อย่างเดียวใน Workspace นี้ โปรดติดต่อผู้ดูแล หรือสลับไปยัง Workspace ที่คุณจัดการได้',
   },
   spaceShare: {
+    icon: 'ไอคอน (ไม่บังคับ)',
+    chooseIcon: 'เลือกรูปภาพ',
+    clearIcon: 'ล้าง',
+    iconHint:
+      'PNG, JPEG, WebP หรือ GIF ไม่เกิน 2 MB แนะนำให้ใช้ภาพสี่เหลี่ยมจัตุรัส',
+    iconUpdateHint:
+      'เว้นว่างไว้เพื่อใช้ไอคอนเดิม PNG, JPEG, WebP หรือ GIF ไม่เกิน 2 MB',
+    iconInvalid: 'โปรดเลือกภาพ PNG, JPEG, WebP หรือ GIF ขนาดไม่เกิน 2 MB',
+    workflowTitle: 'แชร์เวิร์กโฟลว์ไปยังตลาดเทมเพลต',
+    workflowDescription:
+      'เผยแพร่ไปยังตลาดเทมเพลตของ LangBot Space เพื่อให้ผู้อื่นใช้ได้ในคลิกเดียว ค่าการตั้งค่าลับ ความลับของ Webhook และโมเดล บอท ฐานความรู้ของเวิร์กสเปซนี้จะไม่ถูกอัปโหลด',
+    workflowSaveFirst:
+      'มีการแก้ไขที่ยังไม่บันทึก กรุณาบันทึกก่อน เพราะจะแชร์เวอร์ชันที่บันทึกไว้',
+    workflowCleared:
+      'นำการเชื่อมโยงกับเวิร์กสเปซนี้ออก {{count}} รายการ ผู้ใช้จะเลือกเอง',
+    workflowSteps: '{{count}} ขั้นตอน',
     modeNew: 'เผยแพร่เป็นรายการใหม่',
     modeUpdate: 'อัปเดตที่มีอยู่ ({{count}})',
     pickExisting: 'เลือกรายการที่จะอัปเดต',
@@ -6919,6 +7042,8 @@ const thTH = {
       email: 'อีเมล',
       phone: 'เบอร์โทร',
       private_url: 'URL ภายใน',
+      credential: 'ข้อมูลรับรอง',
+      account: 'บัญชีหรือแชต',
     },
   },
   embedChat: {

@@ -586,6 +586,13 @@ const viVN = {
     error:
       'Lượt này chưa hoàn tất. Hãy kiểm tra tài nguyên và kết quả rồi nhắn để tiếp tục; thay đổi không được tự động thử lại.',
     placeholder: 'Mô tả ứng dụng của bạn…',
+    inspectAttachments: 'Vui lòng xem các tệp đính kèm.',
+    addAttachment: 'Thêm tệp đính kèm',
+    removeAttachment: 'Xóa tệp đính kèm',
+    dropFiles: 'Thả tệp để đính kèm',
+    attachmentUnsupported:
+      'Hỗ trợ JSON, YAML, TXT, CSV, DOCX, XLSX, PDF, PNG, JPEG, GIF và WebP',
+    attachmentTooLarge: 'Tệp đính kèm vượt quá giới hạn kích thước',
     send: 'Gửi',
   },
   sidebarGuide: {
@@ -1178,6 +1185,20 @@ const viVN = {
     scrollToBottom: 'Cuộn xuống cuối',
     editionCommunity: 'Bản cộng đồng',
     editionCloud: 'Cloud',
+    search: 'Tìm kiếm',
+    create: 'Tạo mới',
+    createItem: 'Tạo {{name}} mới',
+    createPlugin: 'Plugin',
+    searchPlaceholder: 'Tìm bot, bộ xử lý, kiến thức, tiện ích, cài đặt…',
+    searchEmpty: 'Không có kết quả phù hợp',
+    searchDisabled: 'Đã tắt',
+    searchKeySelect: 'Chọn',
+    searchKeyOpen: 'Mở',
+    searchKeyClose: 'Đóng',
+    searchGroups: {
+      recent: 'Gần đây',
+      page: 'Đi tới',
+    },
   },
   common: {
     refresh: 'Làm mới',
@@ -1355,6 +1376,14 @@ const viVN = {
     mcpGlobalKeyNote:
       'Bạn cũng có thể đặt API key toàn cục trong config.yaml (api.global_api_key) để dùng mà không cần đăng nhập.',
     mcpClientConfigTitle: 'Ví dụ cấu hình MCP client',
+    cliTitle: 'LangBot CLI',
+    cliHint:
+      'Dùng công cụ dòng lệnh lbctl với API key để quản lý bot, pipeline, Agent, mô hình và cơ sở tri thức từ terminal. Cũng phù hợp cho các AI agent như Claude Code và Codex.',
+    cliDownload: 'Tải LangBot CLI',
+    cliQuickStartTitle: 'Bắt đầu nhanh',
+    cliQuickStartDesc:
+      'Sau khi cài lbctl, đặt một API key ở trên vào biến môi trường để kết nối tới phiên bản này:',
+    cliCreatedKeyHint: 'Bạn cũng có thể dùng key này với LangBot CLI (lbctl).',
     webhooks: 'Webhooks',
     createWebhook: 'Tạo Webhook',
     webhookName: 'Tên Webhook',
@@ -1968,6 +1997,9 @@ const viVN = {
         hint: 'Chỉ tin nhắn nhận được, khớp trước các tuyến. Nếu trùng tên, lệnh hệ thống được ưu tiên, sau đó là plugin cao hơn trong danh sách.',
         title: 'Lệnh',
         enable: 'Bật lệnh',
+        groupDirect: 'Trả lời lệnh trong nhóm không cần @',
+        groupDirectHint:
+          'Gửi {{example}} trong nhóm là được, không cần @ bot. Danh sách truy cập, giới hạn tần suất và quyền lệnh vẫn áp dụng.',
         prefixHint:
           'Lệnh hệ thống và lệnh plugin dùng chung các tiền tố này, ví dụ {{example}}.',
         systemHint: 'Lệnh có sẵn trong LangBot, như /help, /new và /stop.',
@@ -2116,6 +2148,9 @@ const viVN = {
     noMatchingAdapters: 'Không tìm thấy adapter phù hợp',
     legacyAdapters: 'Adapter cũ',
     legacyAdapterBadge: 'Cũ',
+    communityMaintainedBadge: 'Cộng đồng',
+    communityMaintainedHint:
+      'Do cộng đồng duy trì, không phải đội ngũ LangBot. Không nằm trong phạm vi kiểm thử chính thức.',
     legacyAdaptersHint:
       'Adapter cũ chủ yếu gửi và nhận tin nhắn, được giữ để tương thích với cấu hình bot hiện có.\nAdapter mới kết nối cùng nền tảng qua sự kiện, gồm tin nhắn và các yêu cầu kết bạn hoặc thay đổi nhóm được hỗ trợ, rồi chuyển đến bộ xử lý.\nƯu tiên bản mới khi tạo bot. Bot hiện có vẫn dùng được bản cũ. Khi chuyển đổi, kiểm tra kết nối và tuyến sự kiện; tài khoản nền tảng không được nâng cấp.',
     adapterConfig: 'Cấu hình Adapter',
@@ -2205,6 +2240,7 @@ const viVN = {
     targetAgent: 'Agent',
     targetPipeline: 'Chat',
     targetDiscard: 'Loại bỏ',
+    targetCommand: 'Lệnh',
     selectTarget: 'Chọn bộ xử lý',
     searchTarget: 'Tìm bộ xử lý…',
     noTargetFound: 'Không tìm thấy bộ xử lý tương thích',
@@ -2281,6 +2317,9 @@ const viVN = {
       not_matched: 'Không có tuyến đã cấu hình nào khớp sự kiện.',
     },
     routeFailure: {
+      message_policy: 'Bị chính sách tin nhắn chặn: {{rule}}.',
+      unknown_filter_field:
+        'Điều kiện dùng một trường mà sự kiện này không có.',
       binding_disabled: 'Tuyến này đã bị tắt.',
       event_pattern_mismatch: 'Sự kiện không khớp tuyến này.',
       filters_mismatch: 'Dữ liệu mẫu không đáp ứng điều kiện tuyến.',
@@ -2319,6 +2358,8 @@ const viVN = {
     dryRunDiagnosticSelected: 'Đã chọn {{route}}.',
     dryRunDiagnosticMatched: '{{route}} khớp. {{reason}}',
     dryRunDiagnosticSkipped: 'Đã bỏ qua {{route}}. {{reason}}',
+    dryRunGroupRulesBypassed:
+      'Lệnh đã đăng ký: trả lời trong nhóm mà không cần @ (bỏ qua quy tắc phản hồi nhóm).',
     eventCustom: 'Sự kiện tùy chỉnh',
     eventWildcard: 'Tất cả sự kiện',
     eventNamespaceWildcard: '{{namespace}}.*',
@@ -2348,6 +2389,7 @@ const viVN = {
       bot_removed_from_group: 'Bot bị xóa khỏi nhóm',
       bot_muted: 'Bot bị cấm gửi tin nhắn',
       bot_unmuted: 'Bot được phép gửi tin nhắn trở lại',
+      schedule_triggered: 'Tác vụ hẹn giờ kích hoạt',
       platform_specific: 'Sự kiện riêng của nền tảng',
     },
     eventDescriptions: {
@@ -2395,6 +2437,8 @@ const viVN = {
       bot_removed_from_group: 'Bot bị xóa khỏi nhóm.',
       bot_muted: 'Bot bị tắt tiếng trong nhóm.',
       bot_unmuted: 'Bot được bỏ tắt tiếng trong nhóm.',
+      schedule_triggered:
+        'Đến giờ của tác vụ hẹn giờ hoặc lời nhắc, bot chủ động nhắn trong cuộc trò chuyện.',
       platform_specific: 'Sự kiện nền tảng riêng của bộ chuyển đổi.',
     },
     conditions: 'Điều kiện',
@@ -3414,6 +3458,7 @@ const viVN = {
     noReadme: 'Plugin này không cung cấp tài liệu README',
     tabDocs: 'Tài liệu',
     tabLogs: 'Nhật ký',
+    logsCount: '{{count}} dòng',
     logsLevelAll: 'Tất cả cấp độ',
     logsRefresh: 'Làm mới',
     logsAutoRefresh: 'Tự động làm mới',
@@ -4508,6 +4553,33 @@ const viVN = {
       },
     },
     execution: {
+      webhook: {
+        kindWebhook: 'Webhook',
+        kindProactive: 'Gửi chủ động',
+        trigger: 'Yêu cầu webhook bên ngoài',
+        proactiveTrigger: 'Plugin tự gửi',
+        httpStatus: 'HTTP {{status}}',
+        commandReply: 'Phản hồi lệnh',
+        request: 'Yêu cầu webhook',
+        responseStatus: 'Trạng thái trả về',
+        duration: 'Thời gian',
+        size: 'Kích thước',
+        caller: 'Nguồn gọi',
+        headers: 'Header',
+        query: 'Tham số truy vấn',
+        queryMasked: 'không lưu giá trị',
+        body: 'Nội dung',
+        bodyTruncated: 'Chỉ hiển thị 4 KB đầu',
+        bodyNotKept:
+          'Không phải nội dung văn bản; chỉ lưu kích thước ({{size}})',
+        noBody: 'Không có nội dung',
+        redactionHint:
+          'LangBot không lưu thông tin xác thực: header xác thực, chữ ký, cookie và mọi giá trị truy vấn đều bị loại bỏ.',
+        sends: 'Tin nhắn plugin đã gửi',
+        noSends: 'Plugin không gửi tin nhắn nào khi xử lý yêu cầu này.',
+        proactiveHint:
+          'Không có tin nhắn nào kích hoạt lần gửi này: plugin tự gửi, ví dụ từ webhook hoặc tác vụ nền.',
+      },
       handling: {
         ai: 'AI',
         command: 'Lệnh',
@@ -5575,6 +5647,44 @@ const viVN = {
     dismiss: 'Đóng',
   },
   workflows: {
+    market: {
+      title: 'Chợ mẫu',
+      hint: 'Quy trình làm sẵn được chia sẻ trên LangBot Space — chọn và dùng ngay',
+      browse: 'Xem tất cả',
+      search: 'Tìm mẫu quy trình',
+      allTriggers: 'Tất cả',
+      empty: 'Không tìm thấy mẫu',
+      loadError: 'Hiện không truy cập được chợ mẫu',
+      use: 'Dùng mẫu này',
+      uses: '{{count}} lượt dùng',
+      steps: '{{count}} bước',
+      requirementsTitle: 'Cần:',
+      settingsTitle: 'Cài đặt có thể chỉnh:',
+      openInSpace: 'Xem trên LangBot Space',
+      applied: 'Đã áp dụng mẫu “{{name}}” — kiểm tra rồi lưu để dùng',
+      unfilled:
+        'Còn {{count}} bước cần bạn tự chọn (ví dụ bot hoặc kho tri thức)',
+      share: 'Chia sẻ lên chợ mẫu',
+      useTitle: 'Dùng mẫu quy trình',
+      useHint:
+        'Tạo một quy trình đang tắt trong không gian làm việc này, mô hình đã được chọn sẵn. Kiểm tra rồi bật lên.',
+      createFromTemplate: 'Tạo quy trình',
+      created: 'Đã tạo quy trình “{{name}}”',
+      notFound: 'Mẫu không tồn tại hoặc đã bị gỡ',
+      noPermission:
+        'Bạn cần quyền quản lý để tạo quy trình trong không gian làm việc này.',
+      requirements: {
+        model: 'Mô hình',
+        agent: 'Agent',
+        bot: 'Bot',
+        knowledge_base: 'Kho tri thức',
+        processor: 'Bộ xử lý khác',
+        tool: 'Công cụ',
+        data_table: 'Bảng dữ liệu',
+        sandbox: 'Sandbox',
+        network: 'Truy cập internet',
+      },
+    },
     badge: 'Quy trình làm việc',
     title: 'Quy trình làm việc',
     description:
@@ -6953,6 +7063,21 @@ const viVN = {
       'Bạn chỉ có quyền xem trong Workspace này. Hãy liên hệ quản trị viên hoặc chuyển sang Workspace bạn quản lý.',
   },
   spaceShare: {
+    icon: 'Biểu tượng (tùy chọn)',
+    chooseIcon: 'Chọn ảnh',
+    clearIcon: 'Xóa',
+    iconHint: 'PNG, JPEG, WebP hoặc GIF, tối đa 2 MB; nên dùng ảnh vuông.',
+    iconUpdateHint:
+      'Để trống để giữ biểu tượng hiện tại. PNG, JPEG, WebP hoặc GIF, tối đa 2 MB.',
+    iconInvalid: 'Hãy chọn ảnh PNG, JPEG, WebP hoặc GIF tối đa 2 MB',
+    workflowTitle: 'Chia sẻ quy trình lên chợ mẫu',
+    workflowDescription:
+      'Đăng lên chợ mẫu của LangBot Space để người khác dùng chỉ với một cú nhấp. Giá trị cài đặt bí mật, bí mật webhook và mô hình, bot, kho tri thức của không gian này sẽ không được tải lên.',
+    workflowSaveFirst:
+      'Có thay đổi chưa lưu. Hãy lưu trước: phiên bản đã lưu sẽ được chia sẻ.',
+    workflowCleared:
+      'Đã gỡ {{count}} liên kết tới không gian này; người dùng sẽ tự chọn',
+    workflowSteps: '{{count}} bước',
     modeNew: 'Đăng mới',
     modeUpdate: 'Cập nhật mục có sẵn ({{count}})',
     pickExisting: 'Chọn mục cần cập nhật',
@@ -7026,6 +7151,8 @@ const viVN = {
       email: 'Địa chỉ email',
       phone: 'Số điện thoại',
       private_url: 'URL nội bộ',
+      credential: 'Thông tin xác thực',
+      account: 'Tài khoản hoặc cuộc trò chuyện',
     },
   },
   embedChat: {

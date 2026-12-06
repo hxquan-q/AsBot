@@ -693,8 +693,10 @@ class PluginsRouterGroup(group.RouterGroup):
             except (TypeError, ValueError):
                 limit = 200
             level = quart.request.args.get('level') or None
-            logs = await self.ap.plugin_connector.get_plugin_logs(author, plugin_name, limit=limit, level=level)
-            return self.success(data={'logs': logs})
+            snapshot = await self.ap.plugin_connector.get_plugin_logs_snapshot(
+                author, plugin_name, limit=limit, level=level
+            )
+            return self.success(data={'logs': snapshot['logs'], 'supported': snapshot['supported']})
 
         @self.route(
             '/<author>/<plugin_name>/authenticated-icon',
@@ -844,6 +846,35 @@ class PluginsRouterGroup(group.RouterGroup):
                 data = await self.ap.application_api.execute(
                     'plugin.webhooks', request_context, {'author': author, 'plugin_name': plugin_name}
                 )
+            except ApplicationAPIException as exc:
+                return quart.jsonify(
+                    {'code': exc.error.code, 'msg': exc.error.message, 'data': exc.error.details}
+                ), exc.error.status_code
+            return self.success(data=data)
+
+        @self.route(
+            '/<author>/<plugin_name>/webhooks/deliveries',
+            methods=['GET'],
+            auth_type=group.AuthType.USER_TOKEN_OR_API_KEY,
+            permission=Permission.RESOURCE_VIEW,
+        )
+        async def _(author: str, plugin_name: str, request_context: RequestContext) -> str:
+            """Recent requests received by a plugin's Webhook components."""
+            from .....api.application.contracts import ApplicationAPIException
+
+            args = quart.request.args
+            payload: dict = {'author': author, 'plugin_name': plugin_name}
+            for key in ('webhook_name', 'status'):
+                if args.get(key):
+                    payload[key] = args[key]
+            for key in ('limit', 'offset'):
+                if args.get(key):
+                    try:
+                        payload[key] = int(args[key])
+                    except ValueError:
+                        return self.http_status(400, 'invalid_input', f'{key} must be an integer')
+            try:
+                data = await self.ap.application_api.execute('plugin.webhooks.deliveries', request_context, payload)
             except ApplicationAPIException as exc:
                 return quart.jsonify(
                     {'code': exc.error.code, 'msg': exc.error.message, 'data': exc.error.details}

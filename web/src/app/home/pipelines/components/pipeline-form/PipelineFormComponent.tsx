@@ -21,6 +21,7 @@ import { systemInfo } from '@/app/infra/http';
 import { GetPipelineResponseData, Pipeline } from '@/app/infra/entities/api';
 import { PipelineConfigTab } from '@/app/infra/entities/pipeline';
 import { getDefaultValues } from '@/app/home/components/dynamic-form/DynamicFormItemConfig';
+import { withNewChatRunnerDefaults } from '@/app/home/pipelines/new-chat-runner-defaults';
 import { Button } from '@/components/ui/button';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -205,10 +206,7 @@ const PipelineFormComponent = forwardRef<
   });
   useWatch({
     control: form.control,
-    compute: (values) => [
-      values.ai?.runner?.id,
-      values.output?.misc?.['remove-think'],
-    ],
+    compute: (values) => [values.ai?.runner?.id],
   });
   const runnerInstallScope = `pipeline:${pipelineId || 'new'}`;
   const applyInstalledRunner = useCallback((installed: InstalledRunner) => {
@@ -525,37 +523,16 @@ const PipelineFormComponent = forwardRef<
         if (runnerStage) {
           nextValues.runner_config = {
             ...runnerConfigs,
-            [selectedRunner]: getDefaultValues(runnerStage.config),
+            [selectedRunner]: withNewChatRunnerDefaults(
+              getDefaultValues(runnerStage.config),
+              runnerStage.config,
+            ),
           };
         }
       }
     }
 
     form.setValue(formName, nextValues);
-    if (formName === 'output' && stageName === 'misc') {
-      const removeThink = (values as Record<string, unknown>)['remove-think'];
-      const previousThink = (
-        currentValues.misc as Record<string, unknown> | undefined
-      )?.['remove-think'];
-      const runnerId = form.getValues('ai.runner.id') as string;
-      const supported = aiConfigTabSchema?.stages.some(
-        (stage) =>
-          stage.name === runnerId &&
-          stage.config.some((item) => item.name === 'remove-think'),
-      );
-      if (
-        supported &&
-        typeof removeThink === 'boolean' &&
-        removeThink !== previousThink
-      ) {
-        const configs = form.getValues('ai.runner_config') || {};
-        form.setValue('ai.runner_config', {
-          ...configs,
-          [runnerId]: { ...configs[runnerId], 'remove-think': removeThink },
-        });
-      }
-    }
-
     if (isFirstEmission) {
       initializedStagesRef.current.add(stageKey);
       // Only re-capture the snapshot when the form has no other pending
@@ -576,19 +553,10 @@ const PipelineFormComponent = forwardRef<
         string,
         Record<string, unknown>
       >) || {};
-    const removeThink = (values as Record<string, unknown>)['remove-think'];
-    const previousThink = currentRunnerConfigs[stageName]?.['remove-think'];
     form.setValue('ai.runner_config', {
       ...currentRunnerConfigs,
       [stageName]: values,
     });
-    if (typeof removeThink === 'boolean' && removeThink !== previousThink) {
-      const output = form.getValues('output') || {};
-      form.setValue('output', {
-        ...output,
-        misc: { ...output.misc, 'remove-think': removeThink },
-      });
-    }
   }
 
   const handleDelete = () => {

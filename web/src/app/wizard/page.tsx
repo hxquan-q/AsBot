@@ -50,6 +50,7 @@ import {
   parseDynamicFormItemType,
 } from '@/app/home/components/dynamic-form/DynamicFormItemConfig';
 import DynamicFormComponent from '@/app/home/components/dynamic-form/DynamicFormComponent';
+import { withNewChatRunnerDefaults } from '@/app/home/pipelines/new-chat-runner-defaults';
 import { BotLogListComponent } from '@/app/home/bots/components/bot-log/view/BotLogListComponent';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import {
@@ -95,6 +96,7 @@ type AIChoice = 'more-features' | 'external' | 'own-model';
 
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import CommunityMaintainedBadge from '@/app/home/bots/components/bot-form/CommunityMaintainedBadge';
 import type { AsyncTask } from '@/app/infra/entities/api';
 import {
   InstallStage,
@@ -516,7 +518,12 @@ export default function WizardPage() {
     ) => {
       setSelectedRunner(runner);
       const configStage = configTab?.stages.find((s) => s.name === runner);
-      const defaults = configStage ? getDefaultValues(configStage.config) : {};
+      const defaults = configStage
+        ? withNewChatRunnerDefaults(
+            getDefaultValues(configStage.config),
+            configStage.config,
+          )
+        : {};
       setRunnerConfig(defaults);
       saveProgress({ step: 2, selected_runner: runner });
     },
@@ -883,7 +890,10 @@ export default function WizardPage() {
         Record<string, unknown>
       >;
       const localConfig = {
-        ...getDefaultValues(localStage.config),
+        ...withNewChatRunnerDefaults(
+          getDefaultValues(localStage.config),
+          localStage.config,
+        ),
         ...configs[LOCAL_AGENT_RUNNER_ID],
       };
       const model = localConfig.model as { primary?: string } | undefined;
@@ -1411,10 +1421,13 @@ function StepPlatform({
                       alt=""
                       className="w-10 h-10 rounded-lg shrink-0"
                     />
-                    <div className="min-w-0">
+                    <div className="min-w-0 space-y-1">
                       <CardTitle className="text-base truncate">
                         {extractI18nObject(adapter.label)}
                       </CardTitle>
+                      {adapter.spec.community_maintained && (
+                        <CommunityMaintainedBadge />
+                      )}
                     </div>
                     {selected === adapter.name && (
                       <div className="ml-auto shrink-0">
@@ -1492,10 +1505,13 @@ function StepPlatform({
                           alt=""
                           className="w-10 h-10 rounded-lg shrink-0 grayscale"
                         />
-                        <div className="min-w-0">
+                        <div className="min-w-0 space-y-1">
                           <CardTitle className="text-base truncate">
                             {extractI18nObject(adapter.label)}
                           </CardTitle>
+                          {adapter.spec.community_maintained && (
+                            <CommunityMaintainedBadge />
+                          )}
                         </div>
                         {selected === adapter.name && (
                           <div className="ml-auto shrink-0">

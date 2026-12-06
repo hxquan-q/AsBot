@@ -91,6 +91,7 @@ class FakePluginManager:
     def __init__(self):
         self.plugins = [FakePlugin()]
         self.calls = []
+        self.tool_timeouts = []
         self.worker_policy = None
         self.runtime_profile = None
 
@@ -134,6 +135,10 @@ class FakePluginManager:
     async def get_plugin_logs(self, author, plugin_name, limit=200, level=None):
         self.calls.append(("get_plugin_logs", author, plugin_name, limit, level))
         return [{"level": level, "text": "ready"}]
+
+    async def get_plugin_logs_supported(self, author, plugin_name):
+        self.calls.append(("get_plugin_logs_supported", author, plugin_name))
+        return True
 
     async def notify_plugin_diagnostic(self, diagnostic):
         self.calls.append(("notify_plugin_diagnostic", diagnostic))
@@ -223,7 +228,10 @@ class FakePluginManager:
         query_id,
         include_plugins=None,
         query_uuid=None,
+        timeout=None,
     ):
+        if timeout is not None:
+            self.tool_timeouts.append(timeout)
         call = (
             "call_tool",
             tool_name,
@@ -759,8 +767,14 @@ async def test_control_handler_get_plugin_logs_delegates_limit_and_level():
             },
         )
 
-    assert manager.calls == [("get_plugin_logs", "tester", "demo", 5, "INFO")]
-    assert response["data"] == {"logs": [{"level": "INFO", "text": "ready"}]}
+    assert manager.calls == [
+        ("get_plugin_logs", "tester", "demo", 5, "INFO"),
+        ("get_plugin_logs_supported", "tester", "demo"),
+    ]
+    assert response["data"] == {
+        "logs": [{"level": "INFO", "text": "ready"}],
+        "supported": True,
+    }
 
 
 async def test_control_handler_plugin_diagnostic_delegates_to_plugin_manager():
@@ -1308,6 +1322,32 @@ async def test_control_handler_call_tool_delegates_session_and_query_context():
             "query-opaque-7",
         )
     ]
+
+
+@pytest.mark.parametrize(
+    ("timeout_seconds", "expected"),
+    [(300, [300.0]), (0.5, [0.5]), (0, []), (-1, []), ("300", []), (True, [])],
+)
+async def test_control_handler_call_tool_forwards_optional_timeout(
+    timeout_seconds, expected
+):
+    handler, manager = _handler()
+    manager.tool_timeouts = []
+
+    async with ProtocolSession(handler) as session:
+        response = await session.request(
+            LangBotToRuntimeAction.CALL_TOOL.value,
+            {
+                "tool_name": "weather",
+                "tool_parameters": {},
+                "session": {},
+                "query_id": 7,
+                "timeout_seconds": timeout_seconds,
+            },
+        )
+
+    assert response["code"] == 0
+    assert manager.tool_timeouts == expected
 
 
 async def test_control_handler_rag_and_parser_discovery_actions():

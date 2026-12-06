@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import contextvars
 import copy
@@ -81,7 +82,12 @@ from ..entity.persistence import bstorage as persistence_bstorage
 from ..entity.persistence import plugin as persistence_plugin
 from ..api.http.context import ExecutionContext
 from ..api.http.service.tenant import TenantContext, require_workspace_uuid
-from .webhook_ingress import WEBHOOK_NAME_PATTERN
+from .webhook_ingress import (
+    WEBHOOK_NAME_PATTERN,
+    WebhookDeliveryTracker,
+    webhook_error_status,
+    webhook_request_preview,
+)
 from ..workspace.errors import WorkspaceError, WorkspaceNotFoundError
 
 
@@ -90,6 +96,10 @@ _PLUGIN_ARTIFACT_KEY = 'package.lbpkg'
 _PLUGIN_ARTIFACT_STORAGE_MARKER = 'tenant_binary_storage_v1'
 _GITHUB_PLUGIN_DOWNLOAD_MAX_BYTES = 10 * 1024 * 1024
 _MARKETPLACE_METADATA_MAX_BYTES = 1024 * 1024
+# Workspaces read concurrently during a shared reconcile replay. Reads are
+# mostly Python-bound, so a small value gets the I/O overlap without
+# starving the shared connection pool during boot.
+_RECONCILE_WORKSPACE_READ_CONCURRENCY = 4
 _MARKETPLACE_PLUGIN_DOWNLOAD_MAX_BYTES = 64 * 1024 * 1024
 _MARKETPLACE_SKILL_DOWNLOAD_MAX_BYTES = 10 * 1024 * 1024
 _GITHUB_PLUGIN_DOWNLOAD_MAX_REDIRECTS = 5
@@ -355,6 +365,7 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
             default=None,
         )
         self._known_desired_states: dict[str, PluginInstallationDesiredState] = {}
+        self.webhook_deliveries = WebhookDeliveryTracker()
         self._workspace_installations: dict[str, set[str]] = {}
         self._installation_failures: dict[str, dict[str, str]] = {}
         self._workspace_sync_revision = 0
@@ -1158,11 +1169,10 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
         async with self._state_lock:
             all_states: dict[str, PluginInstallationDesiredState] = {}
             workspace_installations: dict[str, set[str]] = {}
-            workspace_count = 0
-            for context in contexts:
-                workspace_count += 1
-                execution_context = await self._validate_execution_context(context)
-                states = await self._load_workspace_desired_states(execution_context)
+            context_list = list(contexts)
+            workspace_count = len(context_list)
+            loaded = await self._load_projected_workspaces(context_list)
+            for execution_context, states in loaded:
                 installation_ids = {state.binding.installation_uuid for state in states}
                 if installation_ids:
                     # A newly registered Cloud Workspace normally has no
@@ -1175,10 +1185,12 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
             reconcile_timeout_seconds = max(
                 300.0, self._runtime_connect_timeout(self.ap.instance_config.data.get('plugin', {}))
             )
+            load_seconds = time.monotonic() - started_at
             result = await runtime_handler.reconcile_plugin_installations(
                 tuple(all_states.values()),
                 timeout=reconcile_timeout_seconds,
             )
+            runtime_seconds = time.monotonic() - started_at - load_seconds
             await self._repair_reconcile_missing_artifacts(all_states, result)
             self._record_reconcile_failures(all_states, result)
             self._record_reconcile_outcome(
@@ -1194,12 +1206,49 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
             self._invalidate_workspace_caches()
             self.ap.logger.info(
                 'Shared plugin runtime reconcile completed: workspaces=%d desired_installations=%d '
-                'elapsed_seconds=%.3f',
+                'elapsed_seconds=%.3f core_load_seconds=%.3f runtime_apply_seconds=%.3f',
                 workspace_count,
                 len(all_states),
                 time.monotonic() - started_at,
+                load_seconds,
+                runtime_seconds,
             )
             return result
+
+    async def _load_projected_workspaces(
+        self,
+        contexts: list[ExecutionContext],
+    ) -> list[tuple[ExecutionContext, tuple[PluginInstallationDesiredState, ...]]]:
+        """Validate and read every projected Workspace for one reconcile.
+
+        Each Workspace is validated and read inside a single tenant transaction
+        (both helpers join it) instead of two, and a few Workspaces are read
+        concurrently. Results keep the caller's order so duplicate detection
+        and the desired-state replay stay deterministic.
+        """
+
+        tenant_uow = getattr(self.ap.persistence_mgr, 'tenant_uow', None)
+        limiter = asyncio.Semaphore(_RECONCILE_WORKSPACE_READ_CONCURRENCY)
+
+        async def load_one(
+            context: ExecutionContext,
+        ) -> tuple[ExecutionContext, tuple[PluginInstallationDesiredState, ...]]:
+            async with limiter:
+                workspace_uuid = require_workspace_uuid(context)
+                scope = tenant_uow(workspace_uuid) if callable(tenant_uow) else contextlib.nullcontext()
+                async with scope:
+                    execution_context = await self._validate_execution_context(context)
+                    states = await self._load_workspace_desired_states(execution_context)
+                return execution_context, states
+
+        tasks = [asyncio.create_task(load_one(context)) for context in contexts]
+        try:
+            return list(await asyncio.gather(*tasks))
+        except BaseException:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
 
     async def _validate_execution_context(self, context: TenantContext) -> ExecutionContext:
         workspace_uuid = require_workspace_uuid(context)
@@ -3237,6 +3286,18 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
         with runtime_handler.installation_scope(binding):
             return await runtime_handler.get_plugin_logs(plugin_author, plugin_name, limit, level)
 
+    async def get_plugin_logs_snapshot(
+        self,
+        plugin_author: str,
+        plugin_name: str,
+        limit: int = 200,
+        level: str | None = None,
+    ) -> dict[str, Any]:
+        runtime_handler = self._runtime_handler()
+        binding = await self._target_binding(plugin_author, plugin_name)
+        with runtime_handler.installation_scope(binding):
+            return await runtime_handler.get_plugin_logs_snapshot(plugin_author, plugin_name, limit, level)
+
     async def get_plugin_assets(self, plugin_author: str, plugin_name: str, filepath: str) -> dict[str, Any]:
         runtime_handler = self._runtime_handler()
         binding = await self._target_binding(plugin_author, plugin_name)
@@ -3328,18 +3389,149 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
         setting = next((item for item in settings if item.installation_uuid == installation_uuid), None)
         if setting is None:
             return None
-        if not setting.enabled:
-            return {'error': 'plugin_disabled'}
-
-        binding = await self._target_binding(setting.plugin_author, setting.plugin_name)
-        runtime_handler = self._runtime_handler()
-        with runtime_handler.installation_scope(binding):
-            return await runtime_handler.handle_webhook_request(
-                setting.plugin_author,
-                setting.plugin_name,
-                webhook_name,
-                request,
+        delivery_id = f'webhook:{uuid.uuid4()}'
+        started = time.monotonic()
+        result: dict[str, Any] | None = None
+        error: BaseException | None = None
+        try:
+            if not setting.enabled:
+                result = {'error': 'plugin_disabled'}
+                return result
+            binding = await self._target_binding(setting.plugin_author, setting.plugin_name)
+            runtime_handler = self._runtime_handler()
+            with (
+                runtime_handler.installation_scope(binding),
+                self.webhook_deliveries.track(installation_uuid, delivery_id),
+            ):
+                result = await runtime_handler.handle_webhook_request(
+                    setting.plugin_author,
+                    setting.plugin_name,
+                    webhook_name,
+                    request,
+                )
+            return result
+        except BaseException as exc:
+            error = exc
+            raise
+        finally:
+            await self._record_webhook_delivery(
+                execution_context,
+                setting,
+                delivery_id=delivery_id,
+                webhook_name=webhook_name,
+                request=request,
+                result=result,
+                error=error,
+                duration_ms=int((time.monotonic() - started) * 1000),
             )
+
+    async def _record_webhook_delivery(
+        self,
+        execution_context: ExecutionContext,
+        setting: Any,
+        *,
+        delivery_id: str,
+        webhook_name: str,
+        request: dict[str, Any],
+        result: dict[str, Any] | None,
+        error: BaseException | None,
+        duration_ms: int,
+    ) -> None:
+        """Log one delivery and keep it in the Workspace event log.
+
+        Observability never changes the webhook response: failures are logged.
+        """
+        from langbot_plugin.entities.io.errors import ActionCallTimeoutError
+
+        plugin = f'{setting.plugin_author}/{setting.plugin_name}'
+        response = (result or {}).get('response') or {}
+        error_code = None
+        detail = f'{type(error).__name__}: {error}'[:500] if error is not None else ''
+        if isinstance(error, asyncio.CancelledError):
+            # The caller went away (or Core is stopping) before the plugin answered.
+            error_code, detail = 'webhook_cancelled', 'request cancelled before the plugin answered'
+        elif error is not None:
+            error_code = (
+                'webhook_timeout'
+                if isinstance(error, (ActionCallTimeoutError, TimeoutError, asyncio.TimeoutError))
+                else 'webhook_handler_failed'
+            )
+        elif result is None:
+            error_code = 'webhook_not_found'
+        elif result.get('error'):
+            error_code = str(result['error'])
+            detail = str(result.get('error_detail') or '')[:500]
+        if error_code:
+            response_status = webhook_error_status(error_code)
+        else:
+            try:
+                response_status = int(response.get('status', 200))
+            except (TypeError, ValueError):
+                response_status = webhook_error_status('webhook_handler_failed')
+        try:
+            body = base64.b64decode(request.get('body_base64') or '')
+        except (ValueError, TypeError):
+            body = b''
+        try:
+            response_bytes = len(base64.b64decode(response.get('body_base64') or ''))
+        except (ValueError, TypeError):
+            response_bytes = 0
+        status = 'completed' if not error_code and response_status < 400 else 'failed'
+        if status == 'failed' and not error_code:
+            # The plugin itself answered with an error status.
+            detail = f'plugin responded HTTP {response_status}'
+        method = str(request.get('method') or '')
+        path = str(request.get('path') or '')
+        log = self.ap.logger.info if status == 'completed' else self.ap.logger.warning
+        log(
+            f'Plugin webhook delivery={delivery_id} plugin={plugin} webhook={webhook_name} '
+            f'method={method} path={path or "/"} status={response_status} '
+            f'{f"error={error_code} " if error_code else ""}duration_ms={duration_ms} bytes={len(body)}'
+            f'{f" detail={detail!r}" if detail else ""}'
+        )
+        monitoring = getattr(self.ap, 'monitoring_service', None)
+        if monitoring is None:
+            return
+        headers = request.get('headers') or {}
+        handled_by = f'plugin:{plugin}'
+        metadata = {
+            'status': status,
+            'handled_by': handled_by,
+            'plugin': plugin,
+            'installation_uuid': setting.installation_uuid,
+            'webhook_name': webhook_name,
+            'method': method,
+            'path': path,
+            'response_status': response_status,
+            'error_code': error_code,
+            'reason': ': '.join(filter(None, (error_code, detail))) or None,
+            'duration_ms': duration_ms,
+            'request_bytes': len(body),
+            'response_bytes': response_bytes,
+            'content_type': headers.get('content-type'),
+            'user_agent': headers.get('user-agent'),
+            'remote_addr': request.get('remote_addr'),
+            'routes': [
+                {
+                    'status': 'delivered' if status == 'completed' else 'failed',
+                    'target_type': 'plugin',
+                    'target_uuid': handled_by,
+                    'failure_code': error_code,
+                    'reason': ': '.join(filter(None, (error_code, detail))) or None,
+                    'route_ref': f'webhook:{webhook_name}',
+                }
+            ],
+        }
+        try:
+            await monitoring.record_plugin_webhook_delivery(
+                execution_context,
+                event_id=delivery_id,
+                summary=f'{method} {webhook_name}{path}',
+                preview=webhook_request_preview(request, body),
+                metadata=metadata,
+            )
+        except Exception as exc:
+            self.ap.logger.warning(f'Failed to record plugin webhook delivery {delivery_id}: {exc}')
 
     async def list_plugin_webhooks(self, plugin_author: str, plugin_name: str) -> list[dict[str, Any]]:
         """Describe the public webhook URLs of one installed plugin."""

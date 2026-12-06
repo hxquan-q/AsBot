@@ -434,9 +434,15 @@ class PluginRuntimeHandler(Handler):
                 try:
                     result = await component.component_instance.handle(request)
                     response = WebhookResponse.coerce(result).to_wire()
-                except Exception:
+                except Exception as exc:
                     logger.exception("Webhook %s failed", webhook_name)
-                    return ActionResponse.success({"error": "webhook_handler_failed"})
+                    # The detail is for the Workspace's monitoring, never the caller.
+                    return ActionResponse.success(
+                        {
+                            "error": "webhook_handler_failed",
+                            "error_detail": f"{type(exc).__name__}: {exc}"[:500],
+                        }
+                    )
                 return ActionResponse.success({"response": response})
             return ActionResponse.success({"error": "webhook_not_found"})
 
@@ -1097,10 +1103,17 @@ class PluginRuntimeHandler(Handler):
         # Dedicated workers have no shared slot. All subsequent calls must
         # match the exact installation binding; other bindings need a slot.
         if self.bound_action_context == action_context:
+            # A dedicated worker serves exactly one installation, so:
+            # - no config snapshot: ``get_config()`` reads the plugin's own
+            #   config, which INITIALIZE_PLUGIN writes *inside* this scope
+            #   (a snapshot taken here would be empty during initialize());
+            # - not revocable: background tasks started by initialize() or a
+            #   webhook keep calling Host APIs after the handler returns.
             with bind_invocation(
                 self,
-                config=self.plugin_container.plugin_config,
+                config=None,
                 binding=action_context,
+                revocable=False,
             ):
                 yield
             return

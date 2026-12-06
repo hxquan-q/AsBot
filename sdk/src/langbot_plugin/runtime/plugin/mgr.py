@@ -104,6 +104,7 @@ _PLUGIN_READY_TIMEOUT_SEC = 30.0
 _SHARED_TRANSPORT_READY_TIMEOUT_SEC = 120.0
 _SHARED_SLOT_ATTACH_TIMEOUT_SEC = 120.0
 _PLUGIN_WORKER_STOP_TIMEOUT_SEC = 5.0
+_RECONCILE_APPLY_WINDOW = 16
 
 
 def _next_restart_delay(delay: float, consecutive_failures: int) -> float:
@@ -1185,69 +1186,71 @@ class PluginManager:
         if enabled:
             current.error_code = None
             current.error_message = None
-            async with self._installation_lifecycle_semaphore():
-                current.dependency_environment = None
-                if (
-                    self.dependency_environment_store.base_path
-                    != self.artifact_store.base_path
-                ):
-                    # Tests and embedders may replace the artifact store after
-                    # construction; dependency state must follow that same
-                    # Runtime-owned volume.
-                    self.dependency_environment_store = (
-                        PluginDependencyEnvironmentStore(
-                            self.artifact_store.base_path,
-                            metrics=self.ops_metrics,
-                        )
-                    )
-                try:
-                    current.dependency_environment = (
-                        await self.worker_launcher.prepare_dependency_environment(
-                            self.dependency_environment_store,
-                            artifact,
-                            execution_mode=execution_mode.value,
-                        )
-                    )
-                except DependencyEnvironmentPreparationError as exc:
-                    await self._stop_installation_worker(current)
-                    current.state = "failed"
-                    current.error_code = "dependency_prepare_failed"
-                    current.error_message = str(exc)
-                    logger.error(
-                        "Plugin dependency preparation failed for installation %s: %s",
-                        binding.installation_uuid,
-                        exc,
-                    )
-                    return self._installation_state_result(current)
-                except Exception:
-                    await self._stop_installation_worker(current)
-                    current.state = "failed"
-                    current.error_code = "dependency_prepare_failed"
-                    current.error_message = (
-                        "Plugin dependency environment preparation failed"
-                    )
-                    logger.exception(
-                        "Unexpected plugin dependency preparation failure for %s",
-                        binding.installation_uuid,
-                    )
-                    return self._installation_state_result(current)
-
-                # A concurrent newer apply/remove can fence this binding while
-                # its dependency environment is being prepared. Never launch it.
-                is_current_runtime = self._installations.get(binding) is current
-                is_current_binding = self.context.is_current_installation_binding(
-                    binding
+            current.dependency_environment = None
+            if (
+                self.dependency_environment_store.base_path
+                != self.artifact_store.base_path
+            ):
+                # Tests and embedders may replace the artifact store after
+                # construction; dependency state must follow that same
+                # Runtime-owned volume.
+                self.dependency_environment_store = PluginDependencyEnvironmentStore(
+                    self.artifact_store.base_path,
+                    metrics=self.ops_metrics,
                 )
-                if not is_current_runtime or not is_current_binding:
-                    return {
-                        "installation_uuid": binding.installation_uuid,
-                        "state": "superseded",
-                    }
-                current.state = "starting"
-                if execution_mode is PluginExecutionMode.SHARED_CERTIFIED:
-                    self._attach_shared_worker(current)
-                else:
-                    self._schedule_installation_worker(current)
+            try:
+                # The store returns an already-published environment without
+                # entering the gate, so only real installs are serialized by
+                # the lifecycle limiter (restart/reconnect replays stay fast).
+                dependency_environment = (
+                    await self.worker_launcher.prepare_dependency_environment(
+                        self.dependency_environment_store,
+                        artifact,
+                        execution_mode=execution_mode.value,
+                        install_gate=self._installation_lifecycle_semaphore(),
+                    )
+                )
+                current.dependency_environment = dependency_environment
+            except DependencyEnvironmentPreparationError as exc:
+                async with self._installation_lifecycle_semaphore():
+                    await self._stop_installation_worker(current)
+                current.state = "failed"
+                current.error_code = "dependency_prepare_failed"
+                current.error_message = str(exc)
+                logger.error(
+                    "Plugin dependency preparation failed for installation %s: %s",
+                    binding.installation_uuid,
+                    exc,
+                )
+                return self._installation_state_result(current)
+            except Exception:
+                async with self._installation_lifecycle_semaphore():
+                    await self._stop_installation_worker(current)
+                current.state = "failed"
+                current.error_code = "dependency_prepare_failed"
+                current.error_message = (
+                    "Plugin dependency environment preparation failed"
+                )
+                logger.exception(
+                    "Unexpected plugin dependency preparation failure for %s",
+                    binding.installation_uuid,
+                )
+                return self._installation_state_result(current)
+
+            # A concurrent newer apply/remove can fence this binding while
+            # its dependency environment is being prepared. Never launch it.
+            is_current_runtime = self._installations.get(binding) is current
+            is_current_binding = self.context.is_current_installation_binding(binding)
+            if not is_current_runtime or not is_current_binding:
+                return {
+                    "installation_uuid": binding.installation_uuid,
+                    "state": "superseded",
+                }
+            current.state = "starting"
+            if execution_mode is PluginExecutionMode.SHARED_CERTIFIED:
+                self._attach_shared_worker(current)
+            else:
+                self._schedule_installation_worker(current)
         else:
             current.state = "disabled"
             current.error_code = None
@@ -1402,19 +1405,33 @@ class PluginManager:
                     lock,
                 )
 
-        results: list[dict[str, typing.Any]] = []
-        lifecycle_limit = policy.max_concurrent_restarts
-        for offset in range(0, len(desired_states), lifecycle_limit):
-            batch = desired_states[offset : offset + lifecycle_limit]
-            tasks = [asyncio.create_task(apply_desired(item)) for item in batch]
-            try:
-                results.extend(await asyncio.gather(*tasks))
-            except BaseException:
-                for task in tasks:
-                    if not task.done():
-                        task.cancel()
-                await asyncio.gather(*tasks, return_exceptions=True)
-                raise
+        # Sliding window instead of fixed batches: one slow install (for
+        # example a dependency build that eventually fails) must not stall
+        # every other installation in its batch. Real installs, worker stops
+        # and launches stay bounded by the lifecycle limiter inside the apply
+        # path; the window only bounds how many cheap applies are in flight.
+        started_at = time.monotonic()
+        cache_hits_before = self.ops_metrics.dependency_cache_hits_total
+        cache_misses_before = self.ops_metrics.dependency_cache_misses_total
+        apply_window = asyncio.Semaphore(
+            max(policy.max_concurrent_restarts, _RECONCILE_APPLY_WINDOW)
+        )
+
+        async def apply_windowed(
+            desired: PluginInstallationDesiredState,
+        ) -> dict[str, typing.Any]:
+            async with apply_window:
+                return await apply_desired(desired)
+
+        tasks = [asyncio.create_task(apply_windowed(item)) for item in desired_states]
+        try:
+            results: list[dict[str, typing.Any]] = list(await asyncio.gather(*tasks))
+        except BaseException:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
         for desired, result in zip(desired_states, results, strict=True):
             applied.append(desired.binding.installation_uuid)
             if result["state"] == "artifact_missing":
@@ -1430,6 +1447,18 @@ class PluginManager:
 
         await self._reconcile_installation_watermarks_locked(
             tuple(desired.binding for desired in desired_states)
+        )
+        logger.info(
+            "Plugin installation reconcile applied %d installation(s) in %.1fs "
+            "(removed=%d, failed=%d, missing_artifacts=%d, "
+            "dependency_cache_hits=%d, dependency_installs=%d)",
+            len(applied),
+            time.monotonic() - started_at,
+            len(removed),
+            len(failed_installations),
+            len(missing_artifacts),
+            self.ops_metrics.dependency_cache_hits_total - cache_hits_before,
+            self.ops_metrics.dependency_cache_misses_total - cache_misses_before,
         )
 
         return {
@@ -3437,17 +3466,38 @@ class PluginManager:
         Each entry: {"ts": float, "level": str, "text": str}.
         Returns an empty list if the plugin is not running.
         """
+        log_buffer = self._plugin_log_buffer(plugin_author, plugin_name)
+        if log_buffer is not None:
+            return log_buffer.get_logs(limit=limit, level=level)
+        return []
+
+    async def get_plugin_logs_supported(
+        self, plugin_author: str, plugin_name: str
+    ) -> bool | None:
+        """Whether this plugin's output is captured for the logs view.
+
+        Plugins attached over WebSocket (``lbp run`` debug sessions) and shared
+        worker slots have no per-plugin stderr reader, so the UI hides the logs
+        tab for them instead of showing a permanently empty pane. Returns None
+        when the plugin is not connected, so callers can keep their default.
+        """
+        log_buffer = self._plugin_log_buffer(plugin_author, plugin_name)
+        if log_buffer is None:
+            return None
+        return bool(getattr(log_buffer, "captures_output", False))
+
+    def _plugin_log_buffer(
+        self, plugin_author: str, plugin_name: str
+    ) -> typing.Any | None:
         binding = self._current_control_binding()
         if binding is not None:
             runtime = self._installations.get(binding)
             if runtime is not None and runtime.log_buffer is not None:
-                return runtime.log_buffer.get_logs(limit=limit, level=level)
+                return runtime.log_buffer
         plugin = self.find_plugin(plugin_author, plugin_name)
         if plugin is not None and plugin._runtime_plugin_handler is not None:
-            log_buffer = getattr(plugin._runtime_plugin_handler, "log_buffer", None)
-            if log_buffer is not None:
-                return log_buffer.get_logs(limit=limit, level=level)
-        return []
+            return getattr(plugin._runtime_plugin_handler, "log_buffer", None)
+        return None
 
     async def get_plugin_assets_file(
         self, plugin_author: str, plugin_name: str, file_key: str
@@ -3655,6 +3705,7 @@ class PluginManager:
         include_plugins: list[str] | None = None,
         query_uuid: str | None = None,
         binding: InstallationBinding | None = None,
+        timeout: float | None = None,
     ) -> dict[str, typing.Any]:
         plugins = (
             self.plugins_for_binding(binding)
@@ -3678,21 +3729,18 @@ class PluginManager:
                     if plugin._runtime_plugin_handler is None:
                         continue
 
-                    if query_uuid is None:
-                        resp = await plugin._runtime_plugin_handler.call_tool(
-                            tool_name,
-                            tool_parameters,
-                            session,
-                            query_id,
-                        )
-                    else:
-                        resp = await plugin._runtime_plugin_handler.call_tool(
-                            tool_name,
-                            tool_parameters,
-                            session,
-                            query_id,
-                            query_uuid,
-                        )
+                    call_kwargs: dict[str, typing.Any] = {}
+                    if query_uuid is not None:
+                        call_kwargs["query_uuid"] = query_uuid
+                    if timeout is not None:
+                        call_kwargs["timeout"] = timeout
+                    resp = await plugin._runtime_plugin_handler.call_tool(
+                        tool_name,
+                        tool_parameters,
+                        session,
+                        query_id,
+                        **call_kwargs,
+                    )
 
                     return resp["tool_response"]
 

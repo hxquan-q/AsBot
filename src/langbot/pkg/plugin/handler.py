@@ -4,6 +4,7 @@ from contextlib import aclosing
 
 import asyncio
 import inspect
+import math
 import typing
 from typing import Any, Union
 import base64
@@ -112,6 +113,23 @@ def _langbot_to_runtime_action(enum_name: str, fallback_value: str) -> Any:
 
 
 _serialize_plugin_api_result = capabilities.plain
+
+
+DEFAULT_TOOL_CALL_TIMEOUT_SECONDS = 180.0
+# Core waits slightly longer than the Runtime so that the Runtime's own timeout
+# (and its error message) surfaces first instead of a bare Core-side timeout.
+TOOL_CALL_TIMEOUT_MARGIN_SECONDS = 10.0
+
+
+def _tool_call_timeout_seconds(ap: Any) -> float:
+    """Resolve ``plugin.tool_call_timeout_seconds`` with a safe fallback."""
+    instance_config = getattr(ap, 'instance_config', None)
+    config_data = getattr(instance_config, 'data', None)
+    plugin_config = config_data.get('plugin') if isinstance(config_data, dict) else None
+    value = (plugin_config or {}).get('tool_call_timeout_seconds', DEFAULT_TOOL_CALL_TIMEOUT_SECONDS)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        return DEFAULT_TOOL_CALL_TIMEOUT_SECONDS
+    return float(value)
 
 
 def _make_rag_error_response(error: Exception, error_type: str, **extra_context) -> handler.ActionResponse:
@@ -443,14 +461,22 @@ def _plugin_monitoring_variables(
 
 
 def _resolve_remove_think(data: dict[str, Any], query: Any | None) -> bool:
-    """Resolve remove-think using explicit action override, then pipeline config."""
+    """Resolve remove-think from the caller, then the pipeline's selected Runner config.
+
+    ``remove-think`` lives only in the Runner config (e.g. LocalAgent's field).
+    Runners send their value explicitly; plugins that call the model from a
+    pipeline query without one inherit the selected Runner's setting.
+    """
     if 'remove_think' in data:
         return bool(data.get('remove_think'))
 
-    if query and getattr(query, 'pipeline_config', None):
-        return bool(query.pipeline_config.get('output', {}).get('misc', {}).get('remove-think', False))
-
-    return False
+    pipeline_config = getattr(query, 'pipeline_config', None) if query else None
+    if not isinstance(pipeline_config, dict):
+        return False
+    ai_config = pipeline_config.get('ai') or {}
+    runner_id = (ai_config.get('runner') or {}).get('id')
+    runner_config = (ai_config.get('runner_config') or {}).get(runner_id) if runner_id else None
+    return isinstance(runner_config, dict) and runner_config.get('remove-think') is True
 
 
 _merge_model_extra_args = capabilities.merge_model_extra_args
@@ -979,6 +1005,20 @@ class RuntimeConnectionHandler(handler.Handler):
         origin_variables = (getattr(origin, 'variables', None) or {}) if origin is not None else {}
         target_type_value = getattr(target_type, 'value', target_type)
         bot_entity = getattr(bot, 'bot_entity', None)
+        parent_message_id = origin_variables.get('_monitoring_message_id')
+        if origin is None and plugin_identity is not None:
+            # A send without a triggering message most likely answers the
+            # plugin's webhook request still in progress, when there is one.
+            deliveries = getattr(getattr(self.ap, 'plugin_connector', None), 'webhook_deliveries', None)
+            if deliveries is not None:
+                parent_message_id = deliveries.sole_delivery(plugin_identity.installation_uuid)
+        log = self.ap.logger.warning if error is not None else self.ap.logger.info
+        log(
+            f'Plugin send plugin={_plugin_handler_ref(plugin_identity).removeprefix("plugin:")} '
+            f'bot={getattr(bot_entity, "uuid", None)} target={target_type_value}:{target_id} '
+            f'origin={getattr(origin, "query_uuid", None) or parent_message_id or "none"} '
+            f'result={f"error({type(error).__name__}: {error})" if error is not None else "ok"}'
+        )
         await MonitoringHelper.record_plugin_message(
             self.ap,
             execution_context,
@@ -991,7 +1031,7 @@ class RuntimeConnectionHandler(handler.Handler):
             session_id=f'{target_type_value}_{target_id}',
             platform=str(target_type_value),
             user_id=str(target_id) if target_type_value == 'person' else None,
-            parent_message_id=origin_variables.get('_monitoring_message_id'),
+            parent_message_id=parent_message_id,
             error=error,
             error_type='PluginSendError',
         )
@@ -3207,6 +3247,21 @@ class RuntimeConnectionHandler(handler.Handler):
         level: str | None = None,
     ) -> list[dict[str, Any]]:
         """Get recent log lines captured from the plugin's stderr."""
+        result = await self.get_plugin_logs_snapshot(plugin_author, plugin_name, limit, level)
+        return result['logs']
+
+    async def get_plugin_logs_snapshot(
+        self,
+        plugin_author: str,
+        plugin_name: str,
+        limit: int = 200,
+        level: str | None = None,
+    ) -> dict[str, Any]:
+        """Get recent log lines plus whether the runtime captures them at all.
+
+        ``supported`` is None when the runtime predates the flag; callers then
+        fall back to their own heuristics (e.g. hide logs for debug plugins).
+        """
         try:
             result = await self.call_action(
                 LangBotToRuntimeAction.GET_PLUGIN_LOGS,
@@ -3220,9 +3275,13 @@ class RuntimeConnectionHandler(handler.Handler):
             )
         except Exception:
             self.ap.logger.exception('Failed to read plugin logs for %s/%s', plugin_author, plugin_name)
-            return []
+            return {'logs': [], 'supported': None}
 
-        return result.get('logs', [])
+        supported = result.get('supported')
+        return {
+            'logs': result.get('logs', []),
+            'supported': supported if isinstance(supported, bool) else None,
+        }
 
     async def get_plugin_assets(self, plugin_author: str, plugin_name: str, filepath: str) -> dict[str, Any]:
         """Get plugin assets"""
@@ -3333,6 +3392,9 @@ class RuntimeConnectionHandler(handler.Handler):
             if isinstance(binding, InstallationBinding)
             else contextlib.nullcontext(None)
         )
+        # Older Runtimes ignore ``timeout_seconds`` and keep their built-in
+        # 180s limit; newer Runtimes apply it to the Runtime -> plugin call.
+        tool_timeout = _tool_call_timeout_seconds(self.ap)
         with scope as correlation:
             result = await self.call_action(
                 LangBotToRuntimeAction.CALL_TOOL,
@@ -3342,9 +3404,10 @@ class RuntimeConnectionHandler(handler.Handler):
                     'session': session,
                     **query_ref,
                     'include_plugins': include_plugins,
+                    'timeout_seconds': tool_timeout,
                     **({AUDIT_CORRELATION_FIELD: correlation} if correlation is not None else {}),
                 },
-                timeout=180,
+                timeout=tool_timeout + TOOL_CALL_TIMEOUT_MARGIN_SECONDS,
             )
 
         return result['tool_response']

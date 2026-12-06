@@ -226,14 +226,23 @@ class MessagePolicyRuntime:
     # --------------------------------------------------------------- rate limit
 
     @contextlib.asynccontextmanager
-    async def admit(self, query, text=None, *, preview=False):
+    async def admit(self, query, text=None, *, preview=False, skip_group_rules=False):
+        """Yield the policy item that drops ``query``, or None when it is admitted.
+
+        ``skip_group_rules`` admits a group message without the group respond
+        rules (a registered command on a bot that allows it). Every other check
+        still applies; ``query._group_rules_bypassed`` records that the rules
+        were skipped.
+        """
         from ..i18n import pipeline_notice
 
         object.__setattr__(query, '_policy_drop_notice', None)
         launcher = query.launcher_type.value
+        bypassed = launcher == 'group' and skip_group_rules
+        object.__setattr__(query, '_group_rules_bypassed', bypassed)
         if not self.check_access(launcher, query.launcher_id, query.sender_id).allowed:
             yield 'trigger.access-control'
-        elif launcher == 'group' and not await self.match_group_rules(query):
+        elif launcher == 'group' and not bypassed and not await self.match_group_rules(query):
             yield 'trigger.group-respond-rules'
         elif (
             self.policy['safety']['rate-limit'].get('enabled', True) and self.rate_limiter.would_drop(query)
@@ -404,13 +413,28 @@ class MessagePolicyRuntime:
         await self.finish_output(query, delay, len(chain) != length)
         return chain
 
-    async def send_command_reply(self, query, chain, quote_origin=False):
+    async def send_command_reply(self, query, chain, quote_origin=False, *, handled_by=None, run_id=None):
+        """Send a command's reply and keep it in monitoring.
+
+        ``handled_by`` names who answered (``command:<name>``, or the plugin that
+        intercepted the command); ``run_id`` links a command processor run.
+        """
+        from ..pipeline.monitoring_helper import MonitoringHelper
+
         chain = await self.prepare_reply_chain(query, chain)
         if chain is None:
             return
-        await query.adapter.reply_message(
-            message_source=query.message_event, message=chain, quote_origin=quote_origin or self.quote_origin
-        )
+        handled_by = handled_by or 'command'
+        try:
+            await query.adapter.reply_message(
+                message_source=query.message_event, message=chain, quote_origin=quote_origin or self.quote_origin
+            )
+        except Exception as exc:
+            await MonitoringHelper.record_command_reply(
+                self.ap, query, chain, handled_by=handled_by, run_id=run_id, error=exc
+            )
+            raise
+        await MonitoringHelper.record_command_reply(self.ap, query, chain, handled_by=handled_by, run_id=run_id)
 
     async def send_reply(self, query: pipeline_query.Query) -> None:
         """Send the latest reply chain of a query back to its conversation."""

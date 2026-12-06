@@ -593,6 +593,13 @@ const enUS = {
     error:
       'This turn did not finish. Check resources and results first; send a message to go on. Changes are never retried automatically.',
     placeholder: 'Describe your application…',
+    addAttachment: 'Add attachment',
+    removeAttachment: 'Remove attachment',
+    inspectAttachments: 'Please inspect the attached file(s).',
+    dropFiles: 'Drop files to attach',
+    attachmentUnsupported:
+      'Supported: JSON, YAML, TXT, CSV, DOCX, XLSX, PDF, PNG, JPEG, GIF, and WebP',
+    attachmentTooLarge: 'Attachment exceeds the size limit',
     send: 'Send',
   },
   sidebarGuide: {
@@ -1182,6 +1189,21 @@ const enUS = {
     scrollToBottom: 'Scroll to bottom',
     editionCommunity: 'Community',
     editionCloud: 'Cloud',
+    search: 'Search',
+    create: 'New',
+    createItem: 'New {{name}}',
+    createPlugin: 'Plugin',
+    searchPlaceholder:
+      'Search bots, processors, knowledge, extensions, settings…',
+    searchEmpty: 'No matching results',
+    searchDisabled: 'Disabled',
+    searchKeySelect: 'Select',
+    searchKeyOpen: 'Open',
+    searchKeyClose: 'Close',
+    searchGroups: {
+      recent: 'Recent',
+      page: 'Go to',
+    },
   },
   common: {
     refresh: 'Refresh',
@@ -1361,6 +1383,14 @@ const enUS = {
     mcpGlobalKeyNote:
       'You can also set a global API key in config.yaml (api.global_api_key) to use without logging in.',
     mcpClientConfigTitle: 'Example MCP client config',
+    cliTitle: 'LangBot CLI',
+    cliHint:
+      'Use the lbctl command-line tool with an API key to manage bots, pipelines, Agents, models and knowledge bases from a terminal. It also works well for AI agents such as Claude Code and Codex.',
+    cliDownload: 'Download LangBot CLI',
+    cliQuickStartTitle: 'Quick start',
+    cliQuickStartDesc:
+      'After installing lbctl, put an API key from above in an environment variable to connect to this instance:',
+    cliCreatedKeyHint: 'You can also use this key with LangBot CLI (lbctl).',
     webhooks: 'Webhooks',
     createWebhook: 'Create Webhook',
     webhookName: 'Webhook Name',
@@ -1972,6 +2002,9 @@ const enUS = {
         hint: 'Received messages only, matched before routes. On a name clash, system commands win, then plugins higher in the list.',
         title: 'Commands',
         enable: 'Enable commands',
+        groupDirect: 'Reply to commands in groups without @',
+        groupDirectHint:
+          'Sending {{example}} in a group works without @-mentioning the bot. Access lists, rate limits and command permissions still apply.',
         prefixHint:
           'System and plugin commands share these prefixes, e.g. {{example}}.',
         systemHint:
@@ -2122,6 +2155,9 @@ const enUS = {
     noMatchingAdapters: 'No matching adapters found',
     legacyAdapters: 'Legacy adapters',
     legacyAdapterBadge: 'Legacy',
+    communityMaintainedBadge: 'Community maintained',
+    communityMaintainedHint:
+      'Maintained by the community, not by the LangBot team. Not covered by official testing.',
     legacyAdaptersHint:
       'Legacy adapters mainly send and receive messages and remain available for existing bot configurations.\nNew adapters connect to the same platform using events, including messages and supported friend requests or group changes, routed to processors.\nPrefer the new adapter for new bots. Existing bots can keep using legacy adapters. When switching, review connection settings and event routes; this does not upgrade your platform account.',
     adapterConfig: 'Adapter Configuration',
@@ -2211,6 +2247,7 @@ const enUS = {
     targetAgent: 'Agent',
     targetPipeline: 'Chat',
     targetDiscard: 'Discard',
+    targetCommand: 'Command',
     selectTarget: 'Select processor',
     searchTarget: 'Search processors…',
     noTargetFound: 'No compatible processors found',
@@ -2289,6 +2326,9 @@ const enUS = {
       not_matched: 'No configured route matched the event.',
     },
     routeFailure: {
+      message_policy: 'Stopped by the message policy: {{rule}}.',
+      unknown_filter_field:
+        'A condition uses a field this event does not have.',
       binding_disabled: 'This route is disabled.',
       event_pattern_mismatch: 'The event does not match this route.',
       filters_mismatch: 'The sample data does not meet the route conditions.',
@@ -2328,6 +2368,8 @@ const enUS = {
     dryRunDiagnosticSelected: '{{route}} was selected.',
     dryRunDiagnosticMatched: '{{route}} matched. {{reason}}',
     dryRunDiagnosticSkipped: '{{route}} was skipped. {{reason}}',
+    dryRunGroupRulesBypassed:
+      'A registered command: answered in groups without @ (group response rules skipped).',
     eventCustom: 'Custom event',
     eventWildcard: 'All events',
     eventNamespaceWildcard: '{{namespace}}.*',
@@ -2357,6 +2399,7 @@ const enUS = {
       bot_removed_from_group: 'Bot removed from group',
       bot_muted: 'Bot muted',
       bot_unmuted: 'Bot unmuted',
+      schedule_triggered: 'Scheduled task fired',
       platform_specific: 'Platform-specific event',
     },
     eventDescriptions: {
@@ -2407,6 +2450,8 @@ const enUS = {
       bot_removed_from_group: 'The bot is removed from a group.',
       bot_muted: 'The bot is muted in a group.',
       bot_unmuted: 'The bot is unmuted in a group.',
+      schedule_triggered:
+        'A scheduled task or chat reminder came due and the bot speaks first in the chat.',
       platform_specific: 'An adapter-specific platform event.',
     },
     conditions: 'Conditions',
@@ -3431,6 +3476,7 @@ const enUS = {
     noReadme: 'This plugin does not provide README documentation',
     tabDocs: 'Documentation',
     tabLogs: 'Logs',
+    logsCount: '{{count}} lines',
     logsLevelAll: 'All levels',
     logsRefresh: 'Refresh',
     logsAutoRefresh: 'Auto-refresh',
@@ -4533,6 +4579,32 @@ const enUS = {
       },
     },
     execution: {
+      webhook: {
+        kindWebhook: 'Webhook',
+        kindProactive: 'Proactive send',
+        trigger: 'External webhook request',
+        proactiveTrigger: 'Sent by the plugin on its own',
+        httpStatus: 'HTTP {{status}}',
+        commandReply: 'Command reply',
+        request: 'Webhook request',
+        responseStatus: 'Returned',
+        duration: 'Duration',
+        size: 'Size',
+        caller: 'Caller',
+        headers: 'Headers',
+        query: 'Query parameters',
+        queryMasked: 'values not kept',
+        body: 'Body',
+        bodyTruncated: 'Showing the first 4 KB',
+        bodyNotKept: 'Not a text body; only its size ({{size}}) is kept',
+        noBody: 'No body',
+        redactionHint:
+          'LangBot never keeps credentials: authorization, signature and cookie headers and all query values are dropped.',
+        sends: 'Messages the plugin sent',
+        noSends: 'The plugin sent no message while handling this request.',
+        proactiveHint:
+          'No message triggered this send: the plugin sent it on its own, for example from a webhook or a background task.',
+      },
       handling: {
         ai: 'AI',
         command: 'Command',
@@ -5598,6 +5670,44 @@ const enUS = {
     dismiss: 'Dismiss',
   },
   workflows: {
+    market: {
+      title: 'Template market',
+      hint: 'Ready-made workflows shared on LangBot Space — pick one and use it',
+      browse: 'Browse all',
+      search: 'Search workflow templates',
+      allTriggers: 'All',
+      empty: 'No templates found',
+      loadError: 'The template market is unavailable right now',
+      use: 'Use this template',
+      uses: '{{count}} uses',
+      steps: '{{count}} steps',
+      requirementsTitle: 'Needs:',
+      settingsTitle: 'Settings to adjust:',
+      openInSpace: 'View on LangBot Space',
+      applied: 'Template “{{name}}” applied — review it and save to use it',
+      unfilled:
+        '{{count}} steps still need something picked by hand (such as a bot or knowledge base)',
+      share: 'Share to template market',
+      useTitle: 'Use a workflow template',
+      useHint:
+        'Creates a disabled workflow in this Workspace with models picked for you. Review it, then enable it.',
+      createFromTemplate: 'Create workflow',
+      created: 'Workflow “{{name}}” created',
+      notFound: 'This template does not exist or was removed',
+      noPermission:
+        'You need manage permission to create workflows in this Workspace.',
+      requirements: {
+        model: 'Model',
+        agent: 'Agent',
+        bot: 'Bot',
+        knowledge_base: 'Knowledge base',
+        processor: 'Another processor',
+        tool: 'Tools',
+        data_table: 'Data table',
+        sandbox: 'Sandbox',
+        network: 'Internet access',
+      },
+    },
     badge: 'Workflow',
     title: 'Workflow',
     description:
@@ -6996,6 +7106,21 @@ const enUS = {
       'You can only view resources in this Workspace. Ask an admin, or switch to a Workspace you manage.',
   },
   spaceShare: {
+    icon: 'Icon (optional)',
+    chooseIcon: 'Choose image',
+    clearIcon: 'Clear',
+    iconHint: 'PNG, JPEG, WebP or GIF, up to 2 MB; square images work best.',
+    iconUpdateHint:
+      'Leave empty to keep the current icon. PNG, JPEG, WebP or GIF, up to 2 MB.',
+    iconInvalid: 'Choose a PNG, JPEG, WebP or GIF image up to 2 MB',
+    workflowTitle: 'Share workflow to the template market',
+    workflowDescription:
+      'Publish to the LangBot Space template market so others can use it in one click. Secret setting values, webhook secrets and this Workspace’s models, bots and knowledge bases are not uploaded.',
+    workflowSaveFirst:
+      'You have unsaved changes. Save first: the saved version is what gets shared.',
+    workflowCleared:
+      '{{count}} links to this Workspace were removed; whoever uses it picks their own',
+    workflowSteps: '{{count}} steps',
     modeNew: 'Publish as new',
     modeUpdate: 'Update existing ({{count}})',
     pickExisting: 'Choose the item to update',
@@ -7070,6 +7195,8 @@ const enUS = {
       email: 'Email address',
       phone: 'Phone number',
       private_url: 'Internal URL',
+      credential: 'Credential',
+      account: 'Account or chat',
     },
   },
   embedChat: {

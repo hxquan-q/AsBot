@@ -598,6 +598,13 @@ const jaJP = {
     error:
       'このターンは完了しませんでした。リソースと結果を確認してからメッセージを送って続けてください。変更は自動では再試行されません。',
     placeholder: '作りたいアプリを説明…',
+    addAttachment: '添付ファイルを追加',
+    removeAttachment: '添付ファイルを削除',
+    inspectAttachments: '添付ファイルを確認してください。',
+    dropFiles: 'ドロップして添付',
+    attachmentUnsupported:
+      'JSON、YAML、TXT、CSV、DOCX、XLSX、PDF、PNG、JPEG、GIF、WebP に対応しています',
+    attachmentTooLarge: '添付ファイルのサイズが上限を超えています',
     send: '送信',
   },
   sidebarGuide: {
@@ -1185,6 +1192,20 @@ const jaJP = {
     scrollToBottom: '一番下までスクロール',
     editionCommunity: 'コミュニティ版',
     editionCloud: 'Cloud',
+    search: '検索',
+    create: '新規作成',
+    createItem: '{{name}}を新規作成',
+    createPlugin: 'プラグイン',
+    searchPlaceholder: 'ボット、プロセッサー、ナレッジ、拡張機能、設定を検索…',
+    searchEmpty: '一致する結果がありません',
+    searchDisabled: '無効',
+    searchKeySelect: '選択',
+    searchKeyOpen: '開く',
+    searchKeyClose: '閉じる',
+    searchGroups: {
+      recent: '最近',
+      page: '移動',
+    },
   },
   common: {
     refresh: '更新',
@@ -1365,6 +1386,14 @@ const jaJP = {
     mcpGlobalKeyNote:
       'config.yaml にグローバル API キー（api.global_api_key）を設定すると、ログインなしで使用できます。',
     mcpClientConfigTitle: 'MCP クライアント設定の例',
+    cliTitle: 'LangBot CLI',
+    cliHint:
+      'コマンドラインツール lbctl と API キーで、ターミナルから Bot、パイプライン、Agent、モデル、ナレッジベースを管理できます。Claude Code や Codex などの AI エージェントからの利用にも向いています。',
+    cliDownload: 'LangBot CLI をダウンロード',
+    cliQuickStartTitle: 'クイックスタート',
+    cliQuickStartDesc:
+      'lbctl をインストールしたら、上で作成した API キーを環境変数に設定して、このインスタンスに接続します：',
+    cliCreatedKeyHint: 'このキーは LangBot CLI（lbctl）でもそのまま使えます。',
     webhooks: 'Webhooks',
     createWebhook: 'Webhook を作成',
     webhookName: 'Webhook 名',
@@ -1980,6 +2009,9 @@ const jaJP = {
         hint: '受信メッセージのみが対象で、ルートより先に判定します。名前が重なる場合はシステムコマンドが優先され、次にリストの上にあるプラグインです。',
         title: 'コマンド',
         enable: 'コマンドを有効化',
+        groupDirect: 'グループでは @ なしでコマンドに応答',
+        groupDirectHint:
+          'グループで {{example}} を送るだけで、ボットを @ しなくても応答します。ブラック/ホワイトリスト、レート制限、コマンド権限はそのまま適用されます。',
         prefixHint:
           'システムコマンドとプラグインコマンドは同じプレフィックスを使います（例：{{example}}）。',
         systemHint:
@@ -2130,6 +2162,9 @@ const jaJP = {
     noMatchingAdapters: '一致するアダプターが見つかりません',
     legacyAdapters: '旧式アダプター',
     legacyAdapterBadge: '旧式',
+    communityMaintainedBadge: 'コミュニティ',
+    communityMaintainedHint:
+      'コミュニティが保守しています。LangBot チームは保守せず、公式テストの対象外です。',
     legacyAdaptersHint:
       '旧版は主にメッセージ送受信用で、既存の設定との互換性のために残されています。\n新版は同じプラットフォームにイベント方式で接続し、対応する友達申請やグループの変化も処理器へ振り分けます。\n新規ボットには新版を推奨します。既存ボットは旧版を継続利用できます。切り替え時は接続設定とイベントルートを確認してください。アカウントの更新ではありません。',
     adapterConfig: 'アダプター設定',
@@ -2219,6 +2254,7 @@ const jaJP = {
     targetAgent: 'Agent',
     targetPipeline: 'チャット',
     targetDiscard: '破棄',
+    targetCommand: 'コマンド',
     selectTarget: 'プロセッサーを選択',
     searchTarget: 'プロセッサーを検索…',
     noTargetFound: '対応するプロセッサーが見つかりません',
@@ -2297,6 +2333,9 @@ const jaJP = {
       not_matched: '設定済みルートに一致しませんでした。',
     },
     routeFailure: {
+      message_policy: 'メッセージポリシーで止められました：{{rule}}。',
+      unknown_filter_field:
+        'このイベントにないフィールドが条件に使われています。',
       binding_disabled: 'このルートは無効です。',
       event_pattern_mismatch: 'イベントがこのルートに一致しません。',
       filters_mismatch: 'サンプルデータがルート条件を満たしていません。',
@@ -2336,6 +2375,8 @@ const jaJP = {
     dryRunDiagnosticSelected: '{{route}}を選択しました。',
     dryRunDiagnosticMatched: '{{route}}が一致しました。{{reason}}',
     dryRunDiagnosticSkipped: '{{route}}をスキップしました。{{reason}}',
+    dryRunGroupRulesBypassed:
+      '登録済みのコマンドのため、グループでも @ なしで応答します（グループ応答ルールはスキップ）。',
     eventCustom: 'カスタムイベント',
     eventWildcard: 'すべてのイベント',
     eventNamespaceWildcard: '{{namespace}}.*',
@@ -2365,6 +2406,7 @@ const jaJP = {
       bot_removed_from_group: 'ボットがグループから削除された',
       bot_muted: 'ボットがミュートされた',
       bot_unmuted: 'ボットのミュート解除',
+      schedule_triggered: 'スケジュール実行',
       platform_specific: 'プラットフォーム固有イベント',
     },
     eventDescriptions: {
@@ -2418,6 +2460,8 @@ const jaJP = {
       bot_removed_from_group: 'ボットがグループから削除されました。',
       bot_muted: 'ボットがグループでミュートされました。',
       bot_unmuted: 'ボットのグループでのミュートが解除されました。',
+      schedule_triggered:
+        'スケジュールタスクまたは会話リマインダーの時刻になり、ボットが会話で自分から発言します。',
       platform_specific: 'アダプター固有のプラットフォームイベントです。',
     },
     conditions: '条件',
@@ -3446,6 +3490,7 @@ const jaJP = {
     noReadme: 'このプラグインはREADMEドキュメントを提供していません',
     tabDocs: 'ドキュメント',
     tabLogs: 'ログ',
+    logsCount: '{{count}} 件',
     logsLevelAll: 'すべてのレベル',
     logsRefresh: '更新',
     logsAutoRefresh: '自動更新',
@@ -4551,6 +4596,33 @@ const jaJP = {
       },
     },
     execution: {
+      webhook: {
+        kindWebhook: 'Webhook',
+        kindProactive: '能動送信',
+        trigger: '外部 Webhook リクエスト',
+        proactiveTrigger: 'プラグインが自ら送信',
+        httpStatus: 'HTTP {{status}}',
+        commandReply: 'コマンドの返信',
+        request: 'Webhook リクエスト',
+        responseStatus: '返したステータス',
+        duration: '所要時間',
+        size: 'サイズ',
+        caller: '送信元',
+        headers: 'ヘッダー',
+        query: 'クエリパラメータ',
+        queryMasked: '値は保存しません',
+        body: 'ボディ',
+        bodyTruncated: '先頭 4 KB のみ表示',
+        bodyNotKept: 'テキスト以外のボディのため、サイズ（{{size}}）のみ記録',
+        noBody: 'ボディなし',
+        redactionHint:
+          'LangBot は認証情報を保存しません。認証・署名・Cookie ヘッダーとすべてのクエリ値は破棄されます。',
+        sends: 'プラグインが送信したメッセージ',
+        noSends:
+          'このリクエストの処理中にプラグインはメッセージを送信しませんでした。',
+        proactiveHint:
+          'このメッセージはユーザーのメッセージがきっかけではなく、Webhook やバックグラウンド処理などからプラグインが自ら送信したものです。',
+      },
       handling: {
         ai: 'AI',
         command: 'コマンド',
@@ -5615,6 +5687,45 @@ const jaJP = {
     dismiss: '閉じる',
   },
   workflows: {
+    market: {
+      title: 'テンプレートマーケット',
+      hint: 'LangBot Space で共有されたワークフロー。選んですぐ使えます',
+      browse: 'すべて見る',
+      search: 'ワークフローテンプレートを検索',
+      allTriggers: 'すべて',
+      empty: 'テンプレートが見つかりません',
+      loadError: 'テンプレートマーケットに接続できません',
+      use: 'このテンプレートを使う',
+      uses: '{{count}} 回使用',
+      steps: '{{count}} ステップ',
+      requirementsTitle: '必要なもの：',
+      settingsTitle: '調整できる設定：',
+      openInSpace: 'LangBot Space で見る',
+      applied:
+        'テンプレート「{{name}}」を適用しました。確認して保存すると有効になります',
+      unfilled:
+        '{{count}} 個のステップは手動で選択が必要です（ボット、ナレッジベースなど）',
+      share: 'テンプレートマーケットに共有',
+      useTitle: 'ワークフローテンプレートを使う',
+      useHint:
+        'このワークスペースに無効状態のワークフローを作成し、モデルは自動で選択します。確認してから有効にしてください。',
+      createFromTemplate: 'ワークフローを作成',
+      created: 'ワークフロー「{{name}}」を作成しました',
+      notFound: 'テンプレートが存在しないか、公開停止されています',
+      noPermission:
+        'このワークスペースでワークフローを作成するには管理権限が必要です。',
+      requirements: {
+        model: 'モデル',
+        agent: 'Agent',
+        bot: 'ボット',
+        knowledge_base: 'ナレッジベース',
+        processor: '他のプロセッサ',
+        tool: 'ツール',
+        data_table: 'データテーブル',
+        sandbox: 'サンドボックス',
+        network: 'インターネット',
+      },
+    },
     badge: 'ワークフロー',
     title: 'ワークフロー',
     description:
@@ -6996,6 +7107,21 @@ const jaJP = {
       'この Workspace では閲覧のみ可能です。管理者に依頼するか、管理できる Workspace に切り替えてください。',
   },
   spaceShare: {
+    icon: 'アイコン（任意）',
+    chooseIcon: '画像を選択',
+    clearIcon: 'クリア',
+    iconHint: 'PNG、JPEG、WebP、GIF（2 MB まで）。正方形の画像を推奨します。',
+    iconUpdateHint:
+      '選択しない場合は現在のアイコンを維持します。PNG、JPEG、WebP、GIF（2 MB まで）。',
+    iconInvalid: '2 MB 以下の PNG、JPEG、WebP、GIF 画像を選択してください',
+    workflowTitle: 'ワークフローをテンプレートマーケットに共有',
+    workflowDescription:
+      'LangBot Space のテンプレートマーケットに公開し、他の人がワンクリックで使えるようにします。シークレット設定の値、Webhook シークレット、このワークスペースのモデル・ボット・ナレッジベースはアップロードされません。',
+    workflowSaveFirst:
+      '未保存の変更があります。共有されるのは保存済みの版なので、先に保存してください。',
+    workflowCleared:
+      'このワークスペースへの紐付けを {{count}} 件削除しました。利用者が自分で選びます',
+    workflowSteps: '{{count}} ステップ',
     modeNew: '新規として公開',
     modeUpdate: '既存を更新（{{count}}）',
     pickExisting: '更新する投稿を選択',
@@ -7069,6 +7195,8 @@ const jaJP = {
       email: 'メールアドレス',
       phone: '電話番号',
       private_url: '内部 URL',
+      credential: '認証情報',
+      account: 'アカウントまたはチャット',
     },
   },
   embedChat: {

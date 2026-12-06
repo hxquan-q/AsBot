@@ -78,12 +78,15 @@ from ..api.application import ApplicationAPI
 if TYPE_CHECKING:
     from ..workflow.scheduler import WorkflowScheduler
     from ..agent.runner import RunnerRegistry, AgentRunOrchestrator, RunnerDefaultConfigService
+    from .startup_timing import StartupTimer
 
 
 class Application:
     """Runtime application object and context"""
 
     event_loop: asyncio.AbstractEventLoop = None
+
+    startup_timer: StartupTimer | None = None
 
     # asyncio_tasks: list[asyncio.Task] = []
     task_mgr: taskmgr.AsyncTaskManager = None
@@ -388,6 +391,8 @@ class Application:
     async def _initialize_plugin_runtime(self) -> None:
         try:
             await self.plugin_connector.initialize()
+            if self.startup_timer is not None:
+                self.startup_timer.finish('plugin_runtime_ready')
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -422,6 +427,8 @@ class Application:
         from ..persistence.session_summary_backfill import initialize_application_summaries
 
         await initialize_application_summaries(self)
+        if self.startup_timer is not None:
+            self.startup_timer.lap('session_summaries')
         self.event_loop_monitor.start()
         self._start_gc_maintenance()
         from ..utils.execution_lease import maintain_execution_leases
@@ -788,6 +795,8 @@ class Application:
             )
 
             await self.print_web_access_info()
+            if self.startup_timer is not None:
+                self.startup_timer.milestone('application_tasks_started')
             await self.task_mgr.wait_all()
         except asyncio.CancelledError:
             pass

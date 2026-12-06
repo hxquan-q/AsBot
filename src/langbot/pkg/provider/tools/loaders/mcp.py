@@ -281,6 +281,15 @@ PERSONAL_MCP_SERVER_PREFIX = 'bizsystem-assistant-'
 tool_call_serves_run = contextvars.ContextVar('mcp_tool_call_serves_run', default=False)
 
 
+class MCPConnectionLostError(ConnectionError):
+    """The MCP connection dropped while a tool call was waiting for its result.
+
+    The call is not retried automatically: the server may already have executed
+    a non-idempotent tool. The model sees the error and can decide to call again
+    after the lifecycle loop reconnects.
+    """
+
+
 class RuntimeMCPSession:
     """运行时 MCP 会话"""
 
@@ -373,6 +382,10 @@ class RuntimeMCPSession:
         self._reconnected_event: asyncio.Event | None = None
         self._pending_caller_reconnect = False
         self._connection_generation = 0
+        # Set when the current connection is torn down. In-flight tool calls
+        # wait on it so a dropped transport fails them immediately instead of
+        # leaving them blocked until the per-call read timeout.
+        self._connection_closed_event = asyncio.Event()
         # Set transiently when a WS transport drop should NOT stop the managed
         # process (it will be re-attached on the next initialize()).
         self._preserve_managed_process = False
@@ -558,6 +571,29 @@ class RuntimeMCPSession:
     async def _init_streamable_http_server(self):
         self.session = await self.exit_stack.enter_async_context(self._streamable_http_session())
 
+    def _validate_remote_headers(self) -> None:
+        """Reject header names/values that HTTP cannot carry before connecting.
+
+        HTTPX encodes headers as ASCII; a non-ASCII value (e.g. a pasted
+        placeholder in the user's language) otherwise fails deep in the
+        transport with a bare UnicodeEncodeError, gets retried, and surfaces as
+        "Connection failed, please check URL".
+        """
+        headers = self.server_config.get('headers') or {}
+        if not isinstance(headers, dict):
+            return
+        for name, value in headers.items():
+            for part, label in ((str(name), 'name'), (str(value), 'value')):
+                try:
+                    part.encode('ascii')
+                except UnicodeEncodeError:
+                    self.error_phase = MCPSessionErrorPhase.CONFIG_ERROR
+                    raise ValueError(
+                        f'MCP request header {label} for {str(name)!r} contains non-ASCII characters; '
+                        'HTTP headers only allow ASCII. Check that the header value is the real token, '
+                        'not placeholder text.'
+                    ) from None
+
     async def _init_remote_server(self):
         """Connect to a remote MCP server, auto-detecting the transport.
 
@@ -620,10 +656,13 @@ class RuntimeMCPSession:
             if self.server_config['mode'] == 'stdio':
                 await self._init_stdio_python_server()
             elif self.server_config['mode'] == 'remote':
+                self._validate_remote_headers()
                 await self._init_remote_server()
             elif self.server_config['mode'] == 'sse':
+                self._validate_remote_headers()
                 await self._init_sse_server()
             elif self.server_config['mode'] == 'http':
+                self._validate_remote_headers()
                 await self._init_streamable_http_server()
             else:
                 raise ValueError(f'Unknown MCP server mode for {self.server_name}')
@@ -744,12 +783,25 @@ class RuntimeMCPSession:
                     except asyncio.CancelledError as exc:
                         if self._shutdown_event.is_set():
                             return
-                        if not self._uses_box_stdio():
+                        current_task = asyncio.current_task()
+                        if current_task is not None and current_task.cancelling():
+                            # The retry loop itself is being cancelled.
                             raise
-                        error = self._prepare_box_transport_retry('Box MCP transport task was cancelled unexpectedly')
+                        # The MCP SDK reports transport failures (e.g. a DNS
+                        # error on a tool-call POST) by cancelling the task that
+                        # owns its TaskGroup, i.e. the lifecycle task. That is a
+                        # dropped connection, not a shutdown: reconnect.
+                        if self._uses_box_stdio():
+                            error = self._prepare_box_transport_retry(
+                                'Box MCP transport task was cancelled unexpectedly'
+                            )
+                        else:
+                            error = self._prepare_transport_retry('MCP transport task was cancelled unexpectedly')
                         raise error from exc
-                    if self._uses_box_stdio() and not self._shutdown_event.is_set():
-                        raise self._prepare_box_transport_retry('Box MCP lifecycle ended unexpectedly')
+                    if not self._shutdown_event.is_set():
+                        if self._uses_box_stdio():
+                            raise self._prepare_box_transport_retry('Box MCP lifecycle ended unexpectedly')
+                        raise self._prepare_transport_retry('MCP lifecycle ended unexpectedly')
                     return  # Normal shutdown, don't retry
                 except _TransportReconnect as e:
                     # Transient WS transport drop while the managed process is still
@@ -895,10 +947,18 @@ class RuntimeMCPSession:
             self._notify_caller_reconnect_waiters()
 
     def _prepare_box_transport_retry(self, message: str) -> RuntimeError:
+        return self._prepare_transport_retry(message, phase=MCPSessionErrorPhase.RELAY_CONNECT)
+
+    def _prepare_transport_retry(
+        self,
+        message: str,
+        *,
+        phase: MCPSessionErrorPhase = MCPSessionErrorPhase.RUNTIME,
+    ) -> RuntimeError:
         error = RuntimeError(message)
         self.status = MCPSessionStatus.ERROR
         self.error_message = str(error)
-        self.error_phase = MCPSessionErrorPhase.RELAY_CONNECT
+        self.error_phase = phase
         self.ap.logger.error(f'Error in MCP session lifecycle {self.server_name}: {error}')
         self.functions.clear()
         self.resources.clear()
@@ -909,6 +969,9 @@ class RuntimeMCPSession:
         return error
 
     async def _cleanup_lifecycle_attempt(self) -> None:
+        # Fail in-flight calls on this connection before tearing it down.
+        closed_event, self._connection_closed_event = self._connection_closed_event, asyncio.Event()
+        closed_event.set()
         stale_exit_stack = self.exit_stack
         self.exit_stack = AsyncExitStack()
         try:
@@ -1332,12 +1395,8 @@ class RuntimeMCPSession:
             try:
                 await self._assert_execution_active()
                 read_timeout = timedelta(seconds=self.tool_call_timeout_sec) if self.tool_call_timeout_sec > 0 else None
-                caller_meta = self._caller_meta(query)
-                result = await self.session.call_tool(
-                    tool_name,
-                    arguments,
-                    read_timeout_seconds=read_timeout,
-                    **({'meta': caller_meta} if caller_meta else {}),
+                result = await self._call_tool_on_current_connection(
+                    tool_name, arguments, read_timeout, self._caller_meta(query)
                 )
                 await self._assert_execution_active()
             except Exception as e:
@@ -1390,6 +1449,47 @@ class RuntimeMCPSession:
             return None
         caller = describe(query.message_event)
         return {MCP_CALLER_META_KEY: caller} if caller else None
+
+    async def _call_tool_on_current_connection(
+        self,
+        tool_name: str,
+        arguments: dict,
+        read_timeout: timedelta | None,
+        caller_meta: dict | None = None,
+    ):
+        """Call a tool, failing fast if the connection drops before it answers.
+
+        When the transport dies (DNS/connect errors on the POST), the MCP SDK
+        tears its TaskGroup down without delivering "Connection closed" to the
+        pending request, which would otherwise wait for the full read timeout.
+        ``caller_meta`` is the request ``_meta`` from ``_caller_meta``, if any.
+        """
+        closed_event = self._connection_closed_event
+        call_task = asyncio.ensure_future(
+            self.session.call_tool(
+                tool_name,
+                arguments,
+                read_timeout_seconds=read_timeout,
+                **({'meta': caller_meta} if caller_meta else {}),
+            )
+        )
+        closed_task = asyncio.ensure_future(closed_event.wait())
+        try:
+            await asyncio.wait({call_task, closed_task}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            closed_task.cancel()
+            if not call_task.done():
+                call_task.cancel()
+                await asyncio.gather(call_task, return_exceptions=True)
+        if call_task.cancelled():
+            self.ap.logger.warning(
+                f'MCP tool {tool_name} on {self.server_name} lost its connection before returning a result'
+            )
+            raise MCPConnectionLostError(
+                f"MCP server '{self.server_name}' connection was lost while tool '{tool_name}' was running; "
+                'the connection is being re-established, the tool may be called again'
+            )
+        return call_task.result()
 
     @staticmethod
     def _is_tool_call_timeout(exc: BaseException) -> bool:
