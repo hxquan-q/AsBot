@@ -511,6 +511,24 @@ _BINDINGS = (
         False,
     ),
     (
+        'workbench.employee_tasks.list',
+        'workbench_task_service',
+        'workbench_task',
+        'WorkbenchTaskService',
+        'employee_tasks',
+        'MEMBER_INVITE',
+        False,
+    ),
+    (
+        'workbench.employee_tasks.history',
+        'workbench_task_service',
+        'workbench_task',
+        'WorkbenchTaskService',
+        'employee_history',
+        'MEMBER_INVITE',
+        False,
+    ),
+    (
         'knowledge.base.list',
         'knowledge_service',
         'knowledge',
@@ -972,6 +990,8 @@ _LIST_OPS_BY_ENTITY = {
 def _field_description(name: str, operation_id: str) -> str | None:
     if name == 'run_uuid' and operation_id == 'schedule.run_cancel':
         return 'UUID of the scheduled run; get it from schedule.runs'
+    if name == 'task_uuid' and operation_id == 'workbench.employee_tasks.history':
+        return "UUID of the employee's task; get it from workbench.employee_tasks.list"
     if name == 'include_secret':
         return 'Whether to include secret values (e.g. API keys or tokens) in the response'
     if name in {'limit', 'max_count', 'max_entries'}:

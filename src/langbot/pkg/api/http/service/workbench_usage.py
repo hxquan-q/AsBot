@@ -19,12 +19,17 @@ from ....entity.persistence.bizsystem import BizSystemEmployee
 from ....entity.persistence.monitoring import MonitoringFeedback, MonitoringLLMCall
 from ....entity.persistence.workbench import WorkbenchTask
 from .tenant import TenantContext, require_workspace_uuid, scope_statement
-from .workbench_run import WorkbenchError, conversation_id
+from .workbench_run import WorkbenchError, conversation_id, workbench_token_limit
 from .workbench_task import TERMINAL_RUN_STATUSES
+
+if typing.TYPE_CHECKING:
+    from .workbench_account import WorkbenchEmployee
 
 WINDOW_DAYS = (7, 30)
 # What every workbench conversation id starts with; see ``conversation_id``.
 CONVERSATION_PREFIX = 'person_wb_'
+# A task uuid is a uuid4 string, so every conversation id of one employee has the same length.
+TASK_UUID_LENGTH = 36
 # The workbench records its ratings under this platform, as like 1 and dislike 2.
 FEEDBACK_PLATFORM = 'workbench'
 LIKE = 1
@@ -33,6 +38,12 @@ DISLIKE = 2
 
 def _iso(value: datetime.datetime) -> str:
     return value.replace(tzinfo=datetime.UTC).isoformat()
+
+
+def month_start() -> datetime.datetime:
+    """The start of the server's local month as naive UTC, the month the assistants' quota counts in."""
+    start = datetime.datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return start.astimezone(datetime.UTC).replace(tzinfo=None)
 
 
 class WorkbenchUsageService:
@@ -227,6 +238,40 @@ class WorkbenchUsageService:
             'employees': employee_list,
             'bots': bot_list,
         }
+
+    async def used_tokens(self, employee: WorkbenchEmployee, bot_uuid: str) -> int:
+        """Tokens the employee's workbench tasks used on the bot this month, deleted tasks included.
+
+        The length test keeps out employees whose ID starts with this one's followed by ``_``.
+        """
+        prefix = conversation_id(employee.user_id, '')
+        async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
+            result = await self.ap.persistence_mgr.execute_async(
+                scope_statement(
+                    sqlalchemy.select(sqlalchemy.func.sum(MonitoringLLMCall.total_tokens)).where(
+                        MonitoringLLMCall.bot_id == bot_uuid,
+                        MonitoringLLMCall.session_id.startswith(prefix, autoescape=True),
+                        sqlalchemy.func.length(MonitoringLLMCall.session_id) == len(prefix) + TASK_UUID_LENGTH,
+                        MonitoringLLMCall.timestamp >= month_start(),
+                    ),
+                    MonitoringLLMCall,
+                    employee.workspace_uuid,
+                )
+            )
+        return int(result.scalar() or 0)
+
+    async def month_tokens(self, employee: WorkbenchEmployee, bot_uuid: str) -> dict:
+        """The employee's tokens on the bot this month and the bot's monthly limit, 0 for none."""
+        Bot = persistence_bot.Bot
+        async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
+            config = (
+                await self.ap.persistence_mgr.execute_async(
+                    scope_statement(
+                        sqlalchemy.select(Bot.adapter_config).where(Bot.uuid == bot_uuid), Bot, employee.workspace_uuid
+                    )
+                )
+            ).scalar()
+        return {'used': await self.used_tokens(employee, bot_uuid), 'limit': workbench_token_limit(config)}
 
 
 __all__ = ['WorkbenchUsageService']

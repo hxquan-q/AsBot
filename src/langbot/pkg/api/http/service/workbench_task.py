@@ -16,6 +16,7 @@ import sqlalchemy
 from ....agent.runner.run_ledger_store import RunLedgerStore
 from ....entity.persistence.agent_run import AgentRun
 from ....entity.persistence.artifact import Artifact, ArtifactReference
+from ....entity.persistence.bizsystem import BizSystemEmployee
 from ....entity.persistence.bot import Bot
 from ....entity.persistence.monitoring import MonitoringFeedback
 from ....entity.persistence.transcript import Transcript
@@ -24,7 +25,8 @@ from ....i18n import t
 from ....platform.adapters.bizsystem.message_converter import transcript_text
 from ....platform.adapters.bizsystem.types import MAX_TEXT_LENGTH
 from ..context import ExecutionContext, PrincipalContext, PrincipalType
-from .tenant import scope_statement
+from .tenant import TenantContext, require_workspace_uuid, scope_statement
+from .workbench_account import WorkbenchEmployee
 from .workbench_run import (
     ARTIFACT_HOLDER,
     CANCELLED_FRAME,
@@ -36,9 +38,6 @@ from .workbench_run import (
     conversation_id,
     visible_frame,
 )
-
-if typing.TYPE_CHECKING:
-    from .workbench_account import WorkbenchEmployee
 
 MAX_TASKS = 200
 MAX_ARTIFACTS = 200
@@ -444,6 +443,15 @@ class WorkbenchTaskService:
 
         return await self.runs.send(employee, task['uuid'], task['bot_uuid'], text, on_start, *files)
 
+    async def capabilities(self, employee: WorkbenchEmployee, bot_uuid: str) -> dict:
+        """What a run of the bot may use, and the employee's tokens on it this month."""
+        if not await self.ap.workbench_account_service.may_use(employee, bot_uuid):
+            raise WorkbenchError(*NOT_ASSIGNED)
+        return {
+            **await self.runs.capabilities(employee, bot_uuid),
+            'month_tokens': await self.ap.workbench_usage_service.month_tokens(employee, bot_uuid),
+        }
+
     async def feedback(self, employee: WorkbenchEmployee, task_uuid: str, payload: typing.Any) -> dict:
         """Like or dislike the reply of one of the task's runs, or take that back.
 
@@ -574,6 +582,42 @@ class WorkbenchTaskService:
                 }
             )
         return {'turns': turns, 'next_before': str(next_cursor) if next_cursor is not None else None}
+
+    # -- the admin reading an employee's tasks ---------------------------------
+
+    async def employee_tasks(self, context: TenantContext, user_id: str) -> dict:
+        """An employee's tasks, as the employee lists them."""
+        return await self.list_tasks(await self._employee(context, user_id))
+
+    async def employee_history(
+        self,
+        context: TenantContext,
+        user_id: str,
+        task_uuid: str,
+        before: int | None = None,
+        limit: int | None = None,
+    ) -> dict:
+        """One page of an employee's task, as the employee reads it."""
+        employee = await self._employee(context, user_id)
+        return await self.history(
+            employee, task_uuid, None if before is None else str(before), None if limit is None else str(limit)
+        )
+
+    async def _employee(self, context: TenantContext, user_id: str) -> WorkbenchEmployee:
+        """The employee of the admin's Workspace with this ID, or ``employee_not_found``."""
+        self.ap.workbench_account_service.require_local()
+        row = (
+            await self.ap.persistence_mgr.execute_async(
+                scope_statement(
+                    sqlalchemy.select(BizSystemEmployee.user_name).where(BizSystemEmployee.user_id == user_id),
+                    BizSystemEmployee,
+                    context,
+                )
+            )
+        ).first()
+        if row is None:
+            raise WorkbenchError(404, 'employee_not_found', 'no employee with this ID')
+        return WorkbenchEmployee(require_workspace_uuid(context), user_id, row.user_name)
 
     async def _messages(self, employee: WorkbenchEmployee, conversation: str, event_ids: list[str]) -> dict[str, dict]:
         """What the employee sent to start each run, by the run's event id."""

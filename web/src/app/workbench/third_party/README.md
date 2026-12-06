@@ -35,6 +35,8 @@ logos were copied from any of them.
 | `components/ArtifactsPanel.tsx`                                                                                                             | `files/page.tsx`                      |
 | `pages/ProfileSettings.tsx`                                                                                                                 | `components/settings-dialog.tsx`      |
 | `pages/BoardChat.tsx` (suggestion chips)                                                                                                    | `components/starter-prompts.tsx`      |
+| `components/QuotaBar.tsx`                                                                                                                   | `components/quota-bar.tsx`            |
+| `pages/agent-skills/AgentSkillRow.tsx`                                                                                                      | `components/bot-capabilities.tsx`     |
 
 ## StaffDeck
 

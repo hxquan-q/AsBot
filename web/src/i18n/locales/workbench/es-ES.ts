@@ -59,6 +59,24 @@ export default {
       noSchedules:
         'Todavía no hay tareas programadas con este empleado digital.',
       starters: 'Sugerencias para empezar',
+      capabilitiesTab: 'Capacidades',
+    },
+  },
+  capabilities: {
+    loading: 'Cargando capacidades',
+    retry: 'Reintentar',
+    monthTokens: 'Tokens este mes',
+    usedThisMonth: '{{tokens}} tokens usados este mes',
+    none: 'Ninguno',
+    skills: 'Skills',
+    knowledgeBases: 'Bases de conocimiento',
+    tools: 'Herramientas',
+    groups: {
+      builtin: 'Integradas',
+      skill: 'Skills',
+      platform: 'Plataforma',
+      mcp: 'Servidor MCP',
+      plugin: 'Plugin',
     },
   },
   tasks: {
@@ -327,6 +345,8 @@ export default {
       'El flujo de este empleado digital no está disponible. Contacta con tu administrador.',
     assistant_monthly_tokens_exhausted:
       'Tu asistente personal ha agotado su cuota de este mes.',
+    workbench_monthly_tokens_exhausted:
+      'Has agotado la cuota de este mes para este empleado digital. Contacta con tu administrador.',
     assistant_owner_not_assigned:
       'El asistente personal aún no está vinculado a ti. Contacta con tu administrador.',
     assistant_disabled: 'El asistente personal está desactivado.',

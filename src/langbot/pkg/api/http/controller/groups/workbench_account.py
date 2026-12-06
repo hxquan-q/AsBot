@@ -80,6 +80,32 @@ class WorkbenchAccountRouterGroup(group.RouterGroup):
                 await self.ap.application_api.execute('workbench.usage.read', request_context, {'days': int(days)})
             )
 
+        @self.route('/admin/employees/<path:user_id>/tasks', methods=['GET'], permission=Permission.MEMBER_INVITE)
+        async def employee_tasks(user_id: str, request_context: RequestContext):
+            return self.success(
+                await self.ap.application_api.execute(
+                    'workbench.employee_tasks.list', request_context, {'user_id': user_id}
+                )
+            )
+
+        @self.route(
+            '/admin/employees/<path:user_id>/tasks/<task_uuid>/history',
+            methods=['GET'],
+            permission=Permission.MEMBER_INVITE,
+        )
+        async def employee_task_history(user_id: str, task_uuid: str, request_context: RequestContext):
+            try:
+                page = {name: int(value) for name in ('before', 'limit') if (value := quart.request.args.get(name))}
+            except ValueError:
+                return self.http_status(400, 'bad_request', 'before and limit must be integers')
+            return self.success(
+                await self.ap.application_api.execute(
+                    'workbench.employee_tasks.history',
+                    request_context,
+                    {'user_id': user_id, 'task_uuid': task_uuid, **page},
+                )
+            )
+
         @self.route('/auth/login', methods=['POST'], auth_type=group.AuthType.NONE)
         async def login():
             try:

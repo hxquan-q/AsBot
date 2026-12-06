@@ -24,6 +24,23 @@ export interface WorkbenchBot {
   starter_prompts: string[];
 }
 
+/** A tool a bot's runs can call; `group` names the MCP server or plugin, '' for the other sources. */
+export interface WorkbenchTool {
+  name: string;
+  description: string;
+  source: 'builtin' | 'skill' | 'mcp' | 'plugin' | 'platform';
+  group: string;
+}
+
+/** What a bot's runs can use for the employee, and the employee's tokens with it this month. */
+export interface WorkbenchCapabilities {
+  skills: { name: string; display_name: string; description: string }[];
+  knowledge_bases: { name: string }[];
+  tools: WorkbenchTool[];
+  /** `limit` 0 means no monthly limit. */
+  month_tokens: { used: number; limit: number };
+}
+
 /** A file one of the employee's tasks keeps, with the task it belongs to. */
 export interface WorkbenchTaskArtifact extends WorkbenchArtifact {
   task_uuid: string;
@@ -210,6 +227,10 @@ export async function changePassword(
 
 export async function listBots() {
   return (await call<{ bots: WorkbenchBot[] }>('GET', '/bots')).bots;
+}
+
+export function getCapabilities(botUuid: string) {
+  return call<WorkbenchCapabilities>('GET', `/bots/${botUuid}/capabilities`);
 }
 
 /** Every file the employee's tasks keep, newest first, at most 200. */

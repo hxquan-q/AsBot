@@ -57,6 +57,24 @@ export default {
       schedules: '你给这位数字员工设的定时任务',
       noSchedules: '还没有给这位数字员工设定时任务。',
       starters: '开场建议',
+      capabilitiesTab: '能力',
+    },
+  },
+  capabilities: {
+    loading: '正在加载能力',
+    retry: '重试',
+    monthTokens: '本月 Token',
+    usedThisMonth: '本月已用 {{tokens}} Token',
+    none: '无',
+    skills: '技能',
+    knowledgeBases: '知识库',
+    tools: '工具',
+    groups: {
+      builtin: '内置',
+      skill: '技能',
+      platform: '平台',
+      mcp: 'MCP 服务器',
+      plugin: '插件',
     },
   },
   tasks: {
@@ -310,6 +328,8 @@ export default {
     no_route: '这个数字员工还没有配置好，请联系管理员。',
     processor_not_found: '这个数字员工的处理流程不可用，请联系管理员。',
     assistant_monthly_tokens_exhausted: '个人助手本月额度已用完。',
+    workbench_monthly_tokens_exhausted:
+      '你本月使用这位数字员工的额度已用完，请联系管理员。',
     assistant_owner_not_assigned: '个人助手还没有绑定到你，请联系管理员。',
     assistant_disabled: '个人助手已停用。',
     task_busy: '这个任务还在回答上一条消息，请等它结束或先停止。',

@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Loader2, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ListChecks, Loader2, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import type { WorkbenchUsage } from '@/app/infra/http/BackendClient';
+import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -16,6 +17,7 @@ import {
 } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
+import type { EmployeeRef } from './EmployeeTasksSheet';
 import { errorMessage, formatTime } from './helpers';
 
 type Days = 7 | 30;
@@ -40,7 +42,11 @@ function Failed({ value }: { value: number }) {
 }
 
 /** Workbench usage over the last 7 or 30 days, by employee and by digital employee. */
-export default function UsageTab() {
+export default function UsageTab({
+  onViewTasks,
+}: {
+  onViewTasks: (employee: EmployeeRef) => void;
+}) {
   const { t } = useTranslation();
   const [days, setDays] = useState<Days>(7);
   const [usage, setUsage] = useState<WorkbenchUsage | null>(null);
@@ -157,6 +163,9 @@ export default function UsageTab() {
                       {t('employeesAdmin.usage.tokens')}
                     </TableHead>
                     <TableHead>{t('employeesAdmin.lastActive')}</TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.actions')}
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -184,6 +193,16 @@ export default function UsageTab() {
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {formatTime(employee.last_active_at)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onViewTasks(employee)}
+                        >
+                          <ListChecks />
+                          {t('employeesAdmin.tasks.view')}
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}

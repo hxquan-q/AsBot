@@ -57,6 +57,24 @@ export default {
       schedules: '你為這位數位員工設定的排程任務',
       noSchedules: '還沒有為這位數位員工設定排程任務。',
       starters: '開場建議',
+      capabilitiesTab: '能力',
+    },
+  },
+  capabilities: {
+    loading: '正在載入能力',
+    retry: '重試',
+    monthTokens: '本月 Token',
+    usedThisMonth: '本月已用 {{tokens}} Token',
+    none: '無',
+    skills: '技能',
+    knowledgeBases: '知識庫',
+    tools: '工具',
+    groups: {
+      builtin: '內建',
+      skill: '技能',
+      platform: '平台',
+      mcp: 'MCP 伺服器',
+      plugin: '外掛',
     },
   },
   tasks: {
@@ -310,6 +328,8 @@ export default {
     no_route: '這個數位員工還沒有設定好，請聯絡管理員。',
     processor_not_found: '這個數位員工的處理流程無法使用，請聯絡管理員。',
     assistant_monthly_tokens_exhausted: '個人助理本月額度已用完。',
+    workbench_monthly_tokens_exhausted:
+      '你本月使用這位數位員工的額度已用完，請聯絡管理員。',
     assistant_owner_not_assigned: '個人助理還沒有綁定到你，請聯絡管理員。',
     assistant_disabled: '個人助理已停用。',
     task_busy: '這個任務還在回答上一則訊息，請等它結束或先停止。',

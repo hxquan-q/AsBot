@@ -6900,6 +6900,29 @@ const zhHans = {
       empty: '这段时间没有工作台使用记录。',
       loadError: '加载用量失败',
     },
+    tasks: {
+      view: '查看任务',
+      title: '{{name}} 的任务',
+      description:
+        '只读查看。已删除的任务不在列表中，它的运行仍可在“监控 > 执行记录”中查看。',
+      updated: '更新于 {{time}}',
+      empty: '这位员工还没有任务。',
+      loadError: '加载任务失败',
+      historyError: '加载对话失败',
+      employeeNotFound: '这位员工已不存在。',
+      taskNotFound: '这个任务已不存在，可能已被员工删除。',
+      back: '返回',
+      loadEarlier: '加载更早的消息',
+      noTurns: '这个任务还没有消息。',
+      liked: '员工评价：有帮助',
+      disliked: '员工评价：没帮助',
+      status: {
+        running: '运行中',
+        completed: '已完成',
+        failed: '失败',
+        cancelled: '已停止',
+      },
+    },
   },
 };
 export default zhHans;

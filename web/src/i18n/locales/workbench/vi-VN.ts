@@ -58,6 +58,24 @@ export default {
       schedules: 'Nhiệm vụ định kỳ của bạn với nhân viên số này',
       noSchedules: 'Chưa có nhiệm vụ định kỳ nào với nhân viên số này.',
       starters: 'Gợi ý mở đầu',
+      capabilitiesTab: 'Năng lực',
+    },
+  },
+  capabilities: {
+    loading: 'Đang tải năng lực',
+    retry: 'Thử lại',
+    monthTokens: 'Token tháng này',
+    usedThisMonth: 'Tháng này đã dùng {{tokens}} token',
+    none: 'Không có',
+    skills: 'Kỹ năng',
+    knowledgeBases: 'Cơ sở tri thức',
+    tools: 'Công cụ',
+    groups: {
+      builtin: 'Tích hợp sẵn',
+      skill: 'Kỹ năng',
+      platform: 'Nền tảng',
+      mcp: 'Máy chủ MCP',
+      plugin: 'Plugin',
     },
   },
   tasks: {
@@ -322,6 +340,8 @@ export default {
       'Quy trình của nhân viên số này không khả dụng. Hãy liên hệ quản trị viên.',
     assistant_monthly_tokens_exhausted:
       'Trợ lý cá nhân đã dùng hết hạn mức tháng này.',
+    workbench_monthly_tokens_exhausted:
+      'Bạn đã dùng hết hạn mức tháng này cho nhân viên số này. Hãy liên hệ quản trị viên.',
     assistant_owner_not_assigned:
       'Trợ lý cá nhân chưa được gắn với bạn. Hãy liên hệ quản trị viên.',
     assistant_disabled: 'Trợ lý cá nhân đã bị tắt.',

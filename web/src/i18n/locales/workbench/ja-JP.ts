@@ -59,6 +59,24 @@ export default {
       schedules: 'このデジタル社員に設定した定期タスク',
       noSchedules: 'このデジタル社員の定期タスクはまだありません。',
       starters: '依頼の例',
+      capabilitiesTab: '機能',
+    },
+  },
+  capabilities: {
+    loading: '機能を読み込み中',
+    retry: '再試行',
+    monthTokens: '今月のトークン',
+    usedThisMonth: '今月 {{tokens}} トークン使用',
+    none: 'なし',
+    skills: 'スキル',
+    knowledgeBases: '知識ベース',
+    tools: 'ツール',
+    groups: {
+      builtin: '組み込み',
+      skill: 'スキル',
+      platform: 'プラットフォーム',
+      mcp: 'MCPサーバー',
+      plugin: 'プラグイン',
     },
   },
   tasks: {
@@ -323,6 +341,8 @@ export default {
       'このデジタル社員の処理フローを利用できません。管理者に連絡してください。',
     assistant_monthly_tokens_exhausted:
       'パーソナルアシスタントの今月の利用枠を使い切りました。',
+    workbench_monthly_tokens_exhausted:
+      'このデジタル社員の今月の利用枠を使い切りました。管理者に連絡してください。',
     assistant_owner_not_assigned:
       'パーソナルアシスタントがまだあなたに紐付けられていません。管理者に連絡してください。',
     assistant_disabled: 'パーソナルアシスタントは無効になっています。',

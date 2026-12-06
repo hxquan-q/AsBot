@@ -71,6 +71,11 @@ QUOTA_DENIALS = {
     'not_assigned': (403, 'assistant_owner_not_assigned'),
     'disabled': (403, 'assistant_disabled'),
 }
+TOKENS_EXHAUSTED = (429, 'workbench_monthly_tokens_exhausted', "this month's tokens for the bot are used up")
+# Capabilities show at most this many characters of a description.
+MAX_DESCRIPTION_LENGTH = 300
+# Tool sources whose tools are grouped by the MCP server or plugin providing them.
+GROUPED_SOURCES = frozenset({'mcp', 'plugin'})
 # The artifact reference kind by which a task holds the files its runs exported.
 ARTIFACT_HOLDER = 'workbench_task'
 CANCELLED_FRAME = {'kind': 'error', 'code': 'cancelled', 'msg': 'the run was cancelled'}
@@ -259,6 +264,12 @@ def conversation_id(user_id: str, task_uuid: str) -> str:
     return f'person_{launcher_id(user_id, task_uuid)}'
 
 
+def workbench_token_limit(config: dict) -> int:
+    """Tokens each employee may use on a digital employee per month; 0 means no limit."""
+    value = config.get('workbench_monthly_tokens')
+    return value if type(value) is int and value > 0 else 0
+
+
 def _message_event(
     user_id: str, chat_id: str, bot_uuid: str, chain: list[platform_message.MessageComponent]
 ) -> platform_events.MessageReceivedEvent:
@@ -358,6 +369,43 @@ def _failure(exc: Exception) -> tuple[str, str]:
     return 'runner_error', t('Agent runner execution failed.')
 
 
+def _short(text: str | None) -> str:
+    return (text or '')[:MAX_DESCRIPTION_LENGTH]
+
+
+def capability_lists(resources: dict, catalog: typing.Iterable[dict]) -> dict:
+    """What an employee sees of a run's resources: names and descriptions, never schemas or ids.
+
+    A MCP or plugin tool is grouped by the ``source_name`` of its catalog entry. An entry
+    without a ``source_id`` (the MCP resource tools) belongs to no server, so its group is empty.
+    """
+    groups = {(item['name'], item['source']): item['source_name'] if item.get('source_id') else '' for item in catalog}
+    tools = [
+        {
+            'name': tool['tool_name'],
+            'description': _short(tool['description']),
+            'source': tool['source'],
+            'group': groups.get((tool['tool_name'], tool['source']), '') if tool['source'] in GROUPED_SOURCES else '',
+        }
+        for tool in resources['tools']
+    ]
+    skills = [
+        {
+            'name': skill['skill_name'],
+            'display_name': skill['display_name'],
+            'description': _short(skill['description']),
+        }
+        for skill in resources['skills']
+    ]
+    return {
+        'skills': sorted(skills, key=lambda skill: skill['name']),
+        'knowledge_bases': sorted(
+            ({'name': kb['kb_name']} for kb in resources['knowledge_bases']), key=lambda kb: kb['name']
+        ),
+        'tools': sorted(tools, key=lambda tool: (tool['source'], tool['group'], tool['name'])),
+    }
+
+
 def visible_frame(result: dict) -> dict | None:
     """The stream frame of one run event, or None for an event the employee does not see.
 
@@ -419,6 +467,42 @@ class WorkbenchRunService:
         run.task.add_done_callback(lambda task: self._settle(run, task))
         return stream
 
+    async def capabilities(self, employee: WorkbenchEmployee, bot_uuid: str) -> dict:
+        """The skills, knowledge bases and tools the next run of the bot gets, as a message would start it.
+
+        Nothing runs and nothing is written; the token limits are not checked.
+        """
+        async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
+            orchestrator = self.ap.agent_run_orchestrator
+            try:
+                prepared = await self._prepare(employee, bot_uuid, str(uuid.uuid4()), '', (), admit=False)
+                context = prepared.adapter_context['_execution_context']
+                descriptor = await orchestrator.registry.get(
+                    context, prepared.binding.runner_id, prepared.bound_plugins
+                )
+                # Bound by a Pipeline route whose Runner uses Host tools, as the run gets it.
+                catalog = getattr(prepared.adapter_context.get('_query'), '_host_tool_catalog', None)
+                resources = await orchestrator.resource_builder.build_resources_from_binding(
+                    execution_context=context,
+                    event=prepared.event,
+                    binding=prepared.binding,
+                    descriptor=descriptor,
+                    tool_catalog=catalog,
+                )
+                if catalog is None and any(tool['source'] in GROUPED_SOURCES for tool in resources['tools']):
+                    # The builder resolved the catalog itself; it names the server or plugin of each tool.
+                    catalog = await self.ap.tool_mgr.get_resolved_tool_catalog(
+                        context,
+                        prepared.bound_plugins,
+                        None,
+                        include_skill_authoring=True,
+                        include_mcp_resource_tools=True,
+                    )
+            except (RunnerError, ValueError) as exc:
+                code, message = _failure(exc)
+                raise WorkbenchError(422, code, message) from exc
+        return capability_lists(resources, catalog or ())
+
     def cancel(self, workspace_uuid: str, user_id: str, task_uuid: str) -> bool:
         """Stop the run a task is answering with; False if it is not running one."""
         run = self._runs.get((workspace_uuid, user_id, task_uuid))
@@ -448,7 +532,9 @@ class WorkbenchRunService:
         task_uuid: str,
         text: str,
         files: typing.Sequence[WorkbenchFile],
+        admit: bool = True,
     ) -> _Prepared:
+        """The run a message would start; ``admit`` also checks the token limits that refuse it."""
         # The same context the bot's own runs get, as the bot manager builds it.
         binding = await self.ap.workspace_service.get_execution_binding(employee.workspace_uuid)
         context = ExecutionContext(
@@ -459,10 +545,15 @@ class WorkbenchRunService:
             query_uuid=str(uuid.uuid4()),
             trigger_principal=PrincipalContext(PrincipalType.SYSTEM),
         )
-        bot = await self.ap.bot_service.get_bot(context, bot_uuid)
+        # With its adapter config, which holds the token limit; it stays in this process.
+        bot = await self.ap.bot_service.get_bot(context, bot_uuid, include_secret=True)
         if bot is None:
             # Deleting a bot deletes its tasks.
             raise WorkbenchError(404, 'task_not_found', 'no task with this uuid')
+        # Checked before the run, so the run that crosses the limit still completes.
+        limit = workbench_token_limit(bot['adapter_config'])
+        if admit and limit and await self.ap.workbench_usage_service.used_tokens(employee, bot_uuid) >= limit:
+            raise WorkbenchError(*TOKENS_EXHAUSTED)
         event = build_event(employee, bot_uuid, task_uuid, text, files)
         route = self._route(bot, employee.user_id, task_uuid)
         adapter = WorkbenchCaller(
@@ -491,7 +582,7 @@ class WorkbenchRunService:
         if not pipeline:
             raise WorkbenchError(422, 'processor_not_found', "the bot's route has no usable Pipeline")
         # The assistant's quota stage belongs to the Pipeline stages this run skips.
-        denial = await self.ap.bizsystem_assistant_service.check_quota(context, pipeline_uuid)
+        denial = await self.ap.bizsystem_assistant_service.check_quota(context, pipeline_uuid) if admit else None
         if denial is not None:
             status, code = QUOTA_DENIALS.get(denial['reason'], (403, 'assistant_disabled'))
             raise WorkbenchError(status, code, f'the assistant may not run now: {denial["reason"]}')

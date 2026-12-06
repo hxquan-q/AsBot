@@ -4,6 +4,7 @@ import { ExternalLink } from 'lucide-react';
 import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import EmployeeTasksSheet, { type EmployeeRef } from './EmployeeTasksSheet';
 import EmployeesTab from './EmployeesTab';
 import UsageTab from './UsageTab';
 
@@ -15,6 +16,7 @@ export default function EmployeesPage() {
   const workspace = useCurrentWorkspace();
   const canManage = workspace?.permissions.includes('member.invite') ?? false;
   const [view, setView] = useState<View>('employees');
+  const [viewing, setViewing] = useState<EmployeeRef | null>(null);
 
   if (!canManage || systemInfo.deployment_mode === 'cloud') {
     return (
@@ -49,8 +51,13 @@ export default function EmployeesPage() {
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {view === 'employees' ? <EmployeesTab /> : <UsageTab />}
+        {view === 'employees' ? (
+          <EmployeesTab onViewTasks={setViewing} />
+        ) : (
+          <UsageTab onViewTasks={setViewing} />
+        )}
       </div>
+      <EmployeeTasksSheet employee={viewing} onClose={() => setViewing(null)} />
     </div>
   );
 }

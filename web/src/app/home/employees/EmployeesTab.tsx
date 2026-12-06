@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Info, KeyRound, Loader2, Power, UserPlus } from 'lucide-react';
+import {
+  Info,
+  KeyRound,
+  ListChecks,
+  Loader2,
+  Power,
+  UserPlus,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import type { WorkbenchAdminEmployee } from '@/app/infra/http/BackendClient';
@@ -32,6 +39,7 @@ import {
   type AccountAction,
   type RevealedPassword,
 } from './AccountDialogs';
+import type { EmployeeRef } from './EmployeeTasksSheet';
 import { errorMessage, formatTime } from './helpers';
 
 function displayName(employee: WorkbenchAdminEmployee): string {
@@ -51,7 +59,11 @@ function AccountBadge({ employee }: { employee: WorkbenchAdminEmployee }) {
 }
 
 /** Every employee of the Workspace with their workbench account and assigned digital employees. */
-export default function EmployeesTab() {
+export default function EmployeesTab({
+  onViewTasks,
+}: {
+  onViewTasks: (employee: EmployeeRef) => void;
+}) {
   const { t } = useTranslation();
   const [employees, setEmployees] = useState<WorkbenchAdminEmployee[] | null>(
     null,
@@ -212,6 +224,14 @@ export default function EmployeesTab() {
                 </TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onViewTasks(employee)}
+                    >
+                      <ListChecks />
+                      {t('employeesAdmin.tasks.view')}
+                    </Button>
                     {employee.account === null ? (
                       <Button
                         variant="outline"

@@ -7296,6 +7296,30 @@ const jaJP = {
       empty: 'この期間のワークベンチ利用はありません。',
       loadError: '利用状況の読み込みに失敗しました',
     },
+    tasks: {
+      view: 'タスクを表示',
+      title: '{{name}} のタスク',
+      description:
+        '閲覧のみです。削除されたタスクは一覧に表示されませんが、その実行は「モニタリング > 実行履歴」で確認できます。',
+      updated: '{{time}} に更新',
+      empty: 'この従業員にはタスクがありません。',
+      loadError: 'タスクの読み込みに失敗しました',
+      historyError: '会話の読み込みに失敗しました',
+      employeeNotFound: 'この従業員はすでに存在しません。',
+      taskNotFound:
+        'このタスクはすでに存在しません。従業員が削除した可能性があります。',
+      back: '戻る',
+      loadEarlier: '以前のメッセージを読み込む',
+      noTurns: 'このタスクにはまだメッセージがありません。',
+      liked: '評価：役に立った',
+      disliked: '評価：役に立たなかった',
+      status: {
+        running: '実行中',
+        completed: '完了',
+        failed: '失敗',
+        cancelled: '停止済み',
+      },
+    },
   },
 };
 export default jaJP;

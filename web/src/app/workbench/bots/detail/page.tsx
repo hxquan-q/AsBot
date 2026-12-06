@@ -5,6 +5,7 @@ import { ArrowLeftIcon, ArrowRightIcon, MessageSquareIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { BotCapabilities } from '../../components/bot-capabilities';
 import { EmployeeIcon } from '../../components/employee-icon';
 import { ScheduleList } from '../../components/schedule-list';
 import { SidebarNavItem } from '../../components/sidebar-nav-item';
@@ -16,8 +17,8 @@ import { taskBadge } from '../../task-groups';
 
 /**
  * A digital employee's page: what it does, its starter prompts (each opens a
- * new task with the text filled in), and the employee's tasks and schedules
- * with it.
+ * new task with the text filled in), the employee's tasks and schedules with
+ * it, and what its runs can use.
  */
 export default function WorkbenchBotPage() {
   const { t } = useTranslation();
@@ -118,6 +119,12 @@ export default function WorkbenchBotPage() {
             >
               {t('workbench.bots.detail.schedulesTab')}
             </TabsTrigger>
+            <TabsTrigger
+              value="capabilities"
+              data-testid="workbench-bot-tab-capabilities"
+            >
+              {t('workbench.bots.detail.capabilitiesTab')}
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="tasks" className="flex flex-col gap-2">
             <h2 className="text-muted-foreground px-1 text-xs font-medium">
@@ -169,6 +176,9 @@ export default function WorkbenchBotPage() {
                 </h2>
               }
             />
+          </TabsContent>
+          <TabsContent value="capabilities">
+            <BotCapabilities botUuid={botUuid} />
           </TabsContent>
         </Tabs>
       </div>

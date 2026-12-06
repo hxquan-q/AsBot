@@ -7391,6 +7391,30 @@ const esES = {
       empty: 'No hubo uso del panel en este periodo.',
       loadError: 'No se pudo cargar el uso',
     },
+    tasks: {
+      view: 'Ver tareas',
+      title: 'Tareas de {{name}}',
+      description:
+        'Solo lectura. Las tareas eliminadas no aparecen; sus ejecuciones siguen en Monitorización > Ejecuciones.',
+      updated: 'Actualizada {{time}}',
+      empty: 'Este empleado no tiene tareas.',
+      loadError: 'No se pudieron cargar las tareas',
+      historyError: 'No se pudo cargar la conversación',
+      employeeNotFound: 'Este empleado ya no existe.',
+      taskNotFound:
+        'Esta tarea ya no existe. Es posible que el empleado la haya eliminado.',
+      back: 'Volver',
+      loadEarlier: 'Cargar mensajes anteriores',
+      noTurns: 'Esta tarea aún no tiene mensajes.',
+      liked: 'Valorada como útil',
+      disliked: 'Valorada como no útil',
+      status: {
+        running: 'En curso',
+        completed: 'Completada',
+        failed: 'Fallida',
+        cancelled: 'Detenida',
+      },
+    },
   },
 };
 export default esES;

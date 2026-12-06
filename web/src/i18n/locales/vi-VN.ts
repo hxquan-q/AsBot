@@ -7247,6 +7247,30 @@ const viVN = {
       empty: 'Không có hoạt động bàn làm việc trong khoảng thời gian này.',
       loadError: 'Không tải được mức sử dụng',
     },
+    tasks: {
+      view: 'Xem nhiệm vụ',
+      title: 'Nhiệm vụ của {{name}}',
+      description:
+        'Chỉ xem. Nhiệm vụ đã xóa không có trong danh sách; các lượt chạy của nó vẫn ở Giám sát > Lượt thực thi.',
+      updated: 'Cập nhật {{time}}',
+      empty: 'Nhân viên này chưa có nhiệm vụ nào.',
+      loadError: 'Không tải được nhiệm vụ',
+      historyError: 'Không tải được cuộc trò chuyện',
+      employeeNotFound: 'Nhân viên này không còn tồn tại.',
+      taskNotFound:
+        'Nhiệm vụ này không còn tồn tại. Có thể nhân viên đã xóa nó.',
+      back: 'Quay lại',
+      loadEarlier: 'Tải tin nhắn cũ hơn',
+      noTurns: 'Nhiệm vụ này chưa có tin nhắn.',
+      liked: 'Đánh giá: Hữu ích',
+      disliked: 'Đánh giá: Không hữu ích',
+      status: {
+        running: 'Đang chạy',
+        completed: 'Hoàn tất',
+        failed: 'Thất bại',
+        cancelled: 'Đã dừng',
+      },
+    },
   },
 };
 export default viVN;

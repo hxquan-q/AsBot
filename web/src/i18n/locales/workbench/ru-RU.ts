@@ -58,6 +58,24 @@ export default {
       schedules: 'Ваши задачи по расписанию с этим цифровым сотрудником',
       noSchedules: 'С этим цифровым сотрудником пока нет задач по расписанию.',
       starters: 'Подсказки для начала',
+      capabilitiesTab: 'Возможности',
+    },
+  },
+  capabilities: {
+    loading: 'Загрузка возможностей',
+    retry: 'Повторить',
+    monthTokens: 'Токены за месяц',
+    usedThisMonth: 'Токенов за месяц: {{tokens}}',
+    none: 'Нет',
+    skills: 'Навыки',
+    knowledgeBases: 'Базы знаний',
+    tools: 'Инструменты',
+    groups: {
+      builtin: 'Встроенные',
+      skill: 'Навыки',
+      platform: 'Платформа',
+      mcp: 'MCP-сервер',
+      plugin: 'Плагин',
     },
   },
   tasks: {
@@ -323,6 +341,8 @@ export default {
       'Процесс этого цифрового сотрудника недоступен. Обратитесь к администратору.',
     assistant_monthly_tokens_exhausted:
       'Ваш личный ассистент исчерпал лимит на этот месяц.',
+    workbench_monthly_tokens_exhausted:
+      'Вы исчерпали месячный лимит для этого цифрового сотрудника. Обратитесь к администратору.',
     assistant_owner_not_assigned:
       'Личный ассистент ещё не привязан к вам. Обратитесь к администратору.',
     assistant_disabled: 'Личный ассистент отключён.',

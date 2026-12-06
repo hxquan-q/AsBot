@@ -266,6 +266,22 @@
 - 工作台首页在输入框下方显示所选数字员工的开场建议，点一条把文字填进输入框，不直接发送；数字员工列表按 `category` 分组，没有分类的排最后，归到“其他”；详情页列出开场建议，点一条带着 `?bot=<uuid>&prompt=<文字>` 回到首页，首页用 `prompt` 预填输入框。
 - “全员开放”以前指持有这台机器人所在 MES 有效令牌的人，现在指这个工作区的所有员工账号。单客户部署下两者相同。
 
+**能力清单**（四期 P1）：`GET /bots/<bot_uuid>/capabilities`
+
+```json
+{"skills": [{"name": "...", "display_name": "...", "description": "..."}],
+ "knowledge_bases": [{"name": "..."}],
+ "tools": [{"name": "...", "description": "...", "source": "builtin|skill|platform|mcp|plugin", "group": "..."}],
+ "month_tokens": {"used": 0, "limit": 0}}
+```
+
+- 机器人不在 `/bots` 里返回 403 `not_assigned`；路由和 Runner 不可用时的错误码同 S3（422 `no_route`、`processor_not_found`、`runner_*`）。
+- 清单与真实运行一致：`WorkbenchRunService.capabilities` 走发消息的准备步骤（同一个路由、执行绑定和 Runner 描述，临时的 `query_uuid`），再调 `resource_builder.build_resources_from_binding`。准备时 `admit=False`：不查两种额度，不启动运行，不写记录。
+- 只给名称和说明：`description` 截到 300 个字符；不返回参数结构、来源 id 和模型。三类各自排序：技能、知识库按名称，工具按 `(source, group, name)`。
+- `group` 取工具目录条目的 `source_name`，只对 `mcp` 和 `plugin` 有值，是 MCP 服务器名或插件名。没有 `source_id` 的目录条目（MCP 资源的合成工具，`source_name` 为 `MCP resources`）不属于任何服务器，`group` 为空串，界面归到“MCP 服务器”这一组。
+- `month_tokens` 见 S3 的“每月令牌上限”，`limit` 为 0 表示不限。
+- 前端：数字员工详情页的“能力”标签（`components/bot-capabilities.tsx`，行样式改编自 paperclip `AgentSkillRow` 的只读版，用量条改编自 `QuotaBar`），每次打开标签时加载。
+
 **拦截 bind-authorize-url**：A 在自己的路由组里用 `quart_app.before_request` 注册钩子。路径精确等于 `/api/v1/user/space/bind-authorize-url`、并且令牌属于有员工记录的账号时，返回 403 `not_allowed`。其他路径只做一次字符串比较，不查库。
 
 ### S2 任务（B）
@@ -315,9 +331,18 @@
 | 403 | `not_assigned` | 任务的机器人已经不在 `/bots` 里 |
 | 422 | `no_route` / `processor_not_found` | 同第 0 步 |
 | 429 / 403 | 三个额度码 | 同第 0 步 |
+| 429 | `workbench_monthly_tokens_exhausted` | 这位员工本月使用这个机器人的令牌已达上限（四期 P2） |
 | 409 | `task_busy` | 同第 0 步 |
 
 第 0 步的 `unauthorized`、`host_not_found`、`bot_not_found` 删除：不再经宿主机器人登录，机器人删除时任务级联删除。
+
+**每月令牌上限**（四期 P2）：业务系统适配器配置 `workbench_monthly_tokens`，整数，默认 0 = 不限；只取大于 0 的整数，其他值按不限处理（`workbench_token_limit`）。
+
+- 计数不加表：`WorkbenchUsageService.used_tokens` 汇总 `monitoring_llm_calls.total_tokens`，条件为 `bot_id` 是这个机器人、`session_id` 以 `person_wb_<工号>_` 开头（`autoescape=True`）且长度等于前缀加 36（task_uuid 恒为 36 位 uuid4，排除工号是它前缀的其他员工）、`timestamp` 不早于本月开始。不 join 任务表，已删除任务的用量照算。
+- “本月开始”按服务器本地时间的月初，换算成不带时区的 UTC 再比较，与个人助手额度的口径相同。
+- 检查在发消息的准备阶段、找到机器人之后、启动运行之前；已用 `>=` 上限时返回 429。这是软上限：越过上限的那次运行照常完成，下一条才被拒绝。
+- 定时任务走同一条准备路径，被拒时这次运行的原因是 `workbench_monthly_tokens_exhausted`，按 `TEMPORARY_UNAVAILABLE` 处理，与个人助手额度用完相同。
+- 个人助手仍只受宿主的 `assistant_monthly_tokens` 约束；个人助手的机器人没有这一项，所以不受它限制。
 
 **运行和连接分开**：一次运行的帧广播给它的所有流，发消息的请求是第一条。任何一条流断开都不停止运行，运行照常跑完，结果照常记进运行账本；运行仍受编排器原有截止时间的约束。
 
@@ -546,6 +571,20 @@ class WorkbenchAccountService:
 - `failed_runs` 的口径同 S2：失败、超时，以及账本里没结束、而 Core 里也没在跑的运行。
 - `tasks` 是窗口内有运行的任务数；`employees`（机器人一行里）是窗口内用过它的员工数；`last_active_at` 是该员工最后一次运行的时间。评价按记录时间计入窗口，改评价会更新时间。
 - 管理端页面 `/home/employees` 的“用量”标签：一行汇总数字，按员工和按数字员工两张表，时间窗可选 7 天或 30 天。
+
+### S12 管理员查看员工的任务（四期 P3）
+
+鉴权和模式限制同 S10，都登记为 Workspace 操作，exposure 为 `none`：
+
+| 方法和路径 | 请求 | 响应 | 操作 |
+| --- | --- | --- | --- |
+| `GET /admin/employees/<user_id>/tasks` | — | 同 S2 的任务列表 `{"tasks": [...]}` | `workbench.employee_tasks.list` |
+| `GET /admin/employees/<user_id>/tasks/<task_uuid>/history` | `before`、`limit`，同 S4 | 同 S4 的历史页 | `workbench.employee_tasks.history` |
+
+- `WorkbenchTaskService.employee_tasks` / `employee_history` 按工号查出员工记录，以这位员工的身份调 `list_tasks` 和 `history`，不另写查询。只读，不改任务、评价和运行。
+- 员工不存在返回 404 `employee_not_found`；任务不属于这位员工或已删除返回 404 `task_not_found`；`before`、`limit` 不是整数返回 400 `bad_request`。
+- 已删除的任务不在列表里，它的运行仍在监控的“执行记录”里。工作台运行不写 `monitoring_messages` 和 `monitoring_sessions`，所以不出现在监控的会话和消息列表里。
+- 前端：`/home/employees` 的员工表和用量的“按员工”表每行有“查看任务”，打开右侧抽屉 `EmployeeTasksSheet.tsx`：先列任务（标题、数字员工、最近更新、状态），点开后只读显示对话：员工的消息和附件名、运行过程（复用工作台的 `TaskTurn` 和 `mergeTurn`）、Markdown 回复（不渲染图片）、评价，“加载更早的消息”按 `next_before` 翻页。不显示产物文件，管理员也不能下载员工的文件。
 
 ### 不在第 1 步
 

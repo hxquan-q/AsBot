@@ -43,6 +43,7 @@ import type {
   CodexDeviceAuthorization,
   CodexDevicePoll,
 } from '@/app/infra/entities/codex';
+import type { HistoryPage, WorkbenchTask } from '@/app/workbench/api';
 import {
   ApiRespProviderRequesters,
   ApiRespProviderRequester,
@@ -1191,6 +1192,26 @@ export class BackendClient extends BaseHttpClient {
 
   public getWorkbenchUsage(days: 7 | 30): Promise<WorkbenchUsage> {
     return this.get('/api/v1/workbench/admin/usage', { days });
+  }
+
+  public getWorkbenchEmployeeTasks(
+    userId: string,
+  ): Promise<{ tasks: WorkbenchTask[] }> {
+    return this.get(
+      `/api/v1/workbench/admin/employees/${encodeURIComponent(userId)}/tasks`,
+    );
+  }
+
+  /** One page of an employee's task history; `before` is the previous page's `next_before`. */
+  public getWorkbenchEmployeeTaskHistory(
+    userId: string,
+    taskUuid: string,
+    before?: string,
+  ): Promise<HistoryPage> {
+    return this.get(
+      `/api/v1/workbench/admin/employees/${encodeURIComponent(userId)}/tasks/${encodeURIComponent(taskUuid)}/history`,
+      { before },
+    );
   }
 
   public getBotLogs(

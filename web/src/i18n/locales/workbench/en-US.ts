@@ -59,6 +59,24 @@ export default {
       schedules: 'Your scheduled tasks with this digital employee',
       noSchedules: 'No scheduled tasks with this digital employee yet.',
       starters: 'Starter prompts',
+      capabilitiesTab: 'Capabilities',
+    },
+  },
+  capabilities: {
+    loading: 'Loading capabilities',
+    retry: 'Retry',
+    monthTokens: 'Tokens this month',
+    usedThisMonth: '{{tokens}} tokens used this month',
+    none: 'None',
+    skills: 'Skills',
+    knowledgeBases: 'Knowledge bases',
+    tools: 'Tools',
+    groups: {
+      builtin: 'Built-in',
+      skill: 'Skills',
+      platform: 'Platform',
+      mcp: 'MCP server',
+      plugin: 'Plugin',
     },
   },
   tasks: {
@@ -323,6 +341,8 @@ export default {
       'The workflow of this digital employee is unavailable. Contact your administrator.',
     assistant_monthly_tokens_exhausted:
       'Your personal assistant has used up its quota for this month.',
+    workbench_monthly_tokens_exhausted:
+      "You have used up this month's quota for this digital employee. Contact your administrator.",
     assistant_owner_not_assigned:
       'The personal assistant is not linked to you yet. Contact your administrator.',
     assistant_disabled: 'The personal assistant is disabled.',

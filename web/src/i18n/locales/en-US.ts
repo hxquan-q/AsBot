@@ -7288,6 +7288,30 @@ const enUS = {
       empty: 'No workbench usage in this period.',
       loadError: 'Failed to load usage',
     },
+    tasks: {
+      view: 'View tasks',
+      title: 'Tasks of {{name}}',
+      description:
+        'Read-only. Deleted tasks are not listed; their runs stay in Monitoring > Executions.',
+      updated: 'Updated {{time}}',
+      empty: 'This employee has no tasks.',
+      loadError: 'Failed to load tasks',
+      historyError: 'Failed to load the conversation',
+      employeeNotFound: 'This employee no longer exists.',
+      taskNotFound:
+        'This task no longer exists. The employee may have deleted it.',
+      back: 'Back',
+      loadEarlier: 'Load earlier messages',
+      noTurns: 'No messages in this task yet.',
+      liked: 'Rated helpful',
+      disliked: 'Rated not helpful',
+      status: {
+        running: 'Running',
+        completed: 'Completed',
+        failed: 'Failed',
+        cancelled: 'Stopped',
+      },
+    },
   },
 };
 export default enUS;

@@ -58,6 +58,24 @@ export default {
       schedules: 'งานตามกำหนดเวลาของคุณกับพนักงานดิจิทัลคนนี้',
       noSchedules: 'ยังไม่มีงานตามกำหนดเวลากับพนักงานดิจิทัลคนนี้',
       starters: 'คำขอตัวอย่าง',
+      capabilitiesTab: 'ความสามารถ',
+    },
+  },
+  capabilities: {
+    loading: 'กำลังโหลดความสามารถ',
+    retry: 'ลองใหม่',
+    monthTokens: 'โทเค็นเดือนนี้',
+    usedThisMonth: 'เดือนนี้ใช้ไป {{tokens}} โทเค็น',
+    none: 'ไม่มี',
+    skills: 'สกิล',
+    knowledgeBases: 'ฐานความรู้',
+    tools: 'เครื่องมือ',
+    groups: {
+      builtin: 'ในตัว',
+      skill: 'สกิล',
+      platform: 'แพลตฟอร์ม',
+      mcp: 'เซิร์ฟเวอร์ MCP',
+      plugin: 'ปลั๊กอิน',
     },
   },
   tasks: {
@@ -316,6 +334,8 @@ export default {
       'ขั้นตอนการทำงานของพนักงานดิจิทัลนี้ใช้งานไม่ได้ โปรดติดต่อผู้ดูแลระบบ',
     assistant_monthly_tokens_exhausted:
       'ผู้ช่วยส่วนตัวใช้โควตาของเดือนนี้หมดแล้ว',
+    workbench_monthly_tokens_exhausted:
+      'คุณใช้โควตาของเดือนนี้สำหรับพนักงานดิจิทัลคนนี้หมดแล้ว โปรดติดต่อผู้ดูแลระบบ',
     assistant_owner_not_assigned:
       'ผู้ช่วยส่วนตัวยังไม่ได้ผูกกับคุณ โปรดติดต่อผู้ดูแลระบบ',
     assistant_disabled: 'ผู้ช่วยส่วนตัวถูกปิดใช้งาน',
