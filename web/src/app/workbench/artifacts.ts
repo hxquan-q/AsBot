@@ -1,0 +1,191 @@
+// Adapted from paperclip (https://github.com/paperclipai/paperclip)
+// ui/src/lib/csv-preview.ts, ui/src/lib/html-preview.ts and the byte format of
+// ui/src/components/FileViewerSheet.tsx
+// @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
+// (see ./third_party/paperclip/LICENSE).
+// Modified for AsBot: adds the preview kinds of a task's files, their type
+// label and the merge of listed and streamed files by run; the CSV table caps
+// rows and columns and reports what it left out; the HTML preview policy
+// allows no scripts, since the frame runs without allow-scripts.
+import type { WorkbenchArtifact } from './turns';
+
+/** How a file is previewed; `other` (XLSX and the rest) is download only. */
+export type ArtifactKind = 'csv' | 'image' | 'pdf' | 'text' | 'html' | 'other';
+
+// The types the server returns inline (S8), except CSV and plain text, which
+// the viewer reads as text.
+const IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+]);
+const TEXT_TYPES = new Set(['text/plain', 'text/markdown', 'application/json']);
+
+function baseType(mimeType: string) {
+  return mimeType.split(';')[0].trim().toLowerCase();
+}
+
+export function artifactKind(
+  artifact: Pick<WorkbenchArtifact, 'name' | 'mime_type'>,
+): ArtifactKind {
+  const type = baseType(artifact.mime_type);
+  const name = artifact.name.toLowerCase();
+  if (type === 'text/csv' || name.endsWith('.csv')) return 'csv';
+  if (
+    type === 'text/html' ||
+    type === 'application/xhtml+xml' ||
+    /\.html?$/.test(name)
+  )
+    return 'html';
+  if (IMAGE_TYPES.has(type)) return 'image';
+  if (type === 'application/pdf') return 'pdf';
+  if (TEXT_TYPES.has(type)) return 'text';
+  return 'other';
+}
+
+/** HTML is read through the download route: the server never serves it inline. */
+export function previewInline(kind: ArtifactKind): boolean {
+  return kind !== 'html' && kind !== 'other';
+}
+
+/** "CSV", "XLSX": the file extension, or the subtype of its MIME type. */
+export function fileTypeLabel(
+  artifact: Pick<WorkbenchArtifact, 'name' | 'mime_type'>,
+): string {
+  const extension = /\.([a-z0-9]{1,8})$/i.exec(artifact.name)?.[1];
+  if (extension) return extension.toUpperCase();
+  const subtype = baseType(artifact.mime_type).split('/')[1] ?? '';
+  return subtype.split(/[.+-]/).at(-1)!.toUpperCase();
+}
+
+export function formatBytes(size: number): string {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Thrown for a quoted field that never closes. */
+export class CsvError extends Error {}
+
+/** RFC 4180 records: quoted fields may hold commas, quotes and line breaks. */
+export function parseCsv(text: string): string[][] {
+  const source = text.replace(/^\uFEFF/, '');
+  if (!source) return [];
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (char === '"') {
+      if (quoted && source[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (quoted || field === '') quoted = !quoted;
+      else field += char;
+    } else if (!quoted && char === ',') {
+      row.push(field);
+      field = '';
+    } else if (!quoted && (char === '\n' || char === '\r')) {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+      if (char === '\r' && source[i + 1] === '\n') i++;
+    } else field += char;
+  }
+  if (quoted) throw new CsvError('a quoted field is incomplete');
+  if (field !== '' || row.length || !/[\r\n]$/.test(source)) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
+}
+
+export const MAX_CSV_ROWS = 500;
+export const MAX_CSV_COLUMNS = 100;
+
+export interface CsvTable {
+  /** The first record, padded to the shown columns. */
+  header: string[];
+  /** The shown records after the header, each padded to the shown columns. */
+  rows: string[][];
+  /** Records after the header in the whole file. */
+  rowCount: number;
+  columnCount: number;
+  truncated: boolean;
+}
+
+/** The part of a CSV file the preview shows; the first record is the header. */
+export function csvTable(
+  text: string,
+  maxRows = MAX_CSV_ROWS,
+  maxColumns = MAX_CSV_COLUMNS,
+): CsvTable {
+  const records = parseCsv(text);
+  const columnCount = records.reduce(
+    (count, record) => Math.max(count, record.length),
+    0,
+  );
+  const shown = Math.min(columnCount, maxColumns);
+  const pad = (record: string[] = []) =>
+    Array.from({ length: shown }, (_, index) => record[index] ?? '');
+  const body = records.slice(1);
+  return {
+    header: pad(records[0]),
+    rows: body.slice(0, maxRows).map(pad),
+    rowCount: body.length,
+    columnCount,
+    truncated: body.length > maxRows || columnCount > maxColumns,
+  };
+}
+
+// No scripts, network, forms or frames: only inline styles and data: media.
+// It comes before any markup of the file, and a later policy cannot loosen it.
+const HTML_PREVIEW_CSP = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline'",
+  'img-src data:',
+  'font-src data:',
+  'media-src data:',
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+
+/** The `srcdoc` of a sandboxed HTML preview. */
+export function htmlPreviewDocument(html: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${HTML_PREVIEW_CSP}"><meta name="referrer" content="no-referrer"></head><body>${html}</body></html>`;
+}
+
+/**
+ * The task's files: the server's list (newest first) and any streamed frames
+ * it does not have yet, put in front.
+ */
+export function mergeArtifacts(
+  listed: readonly WorkbenchArtifact[],
+  streamed: readonly WorkbenchArtifact[],
+): WorkbenchArtifact[] {
+  const known = new Set(listed.map((artifact) => artifact.artifact_id));
+  const extra = streamed.filter((artifact) => {
+    if (known.has(artifact.artifact_id)) return false;
+    known.add(artifact.artifact_id);
+    return true;
+  });
+  return [...extra.reverse(), ...listed];
+}
+
+/**
+ * The files of one run, in the order it made them: the streamed frames of its
+ * turn and the listed files with its `run_id`.
+ */
+export function runArtifacts(
+  listed: readonly WorkbenchArtifact[],
+  streamed: readonly WorkbenchArtifact[],
+  runId: string | undefined,
+): WorkbenchArtifact[] {
+  const own = runId
+    ? listed.filter((artifact) => artifact.run_id === runId)
+    : [];
+  return mergeArtifacts(own, streamed).reverse();
+}

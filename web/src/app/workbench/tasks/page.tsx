@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -20,6 +27,9 @@ import { MarkdownText } from '@/components/assistant-ui/elements/markdown-text';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WorkbenchError } from '../api';
+import { artifactKind, mergeArtifacts, runArtifacts } from '../artifacts';
+import { ArtifactCard, useArtifactDownload } from '../components/artifact-card';
+import { ArtifactViewer } from '../components/artifact-viewer';
 import { ChatComposer } from '../components/chat-composer';
 import { QueuedMessages } from '../components/queued-messages';
 import { SidePanel } from '../components/side-panel';
@@ -43,8 +53,25 @@ import {
   withdrawQueued,
   type TaskState,
 } from '../store';
+import type { WorkbenchArtifact } from '../turns';
 
 const PANEL_OPEN_KEY = 'workbench_panel_open';
+const NO_ARTIFACTS: WorkbenchArtifact[] = [];
+
+/** The task's files for the replies: the server's list and the file actions. */
+interface TaskFiles {
+  listed: WorkbenchArtifact[];
+  downloading: string | null;
+  preview: (artifact: WorkbenchArtifact) => void;
+  download: (artifact: WorkbenchArtifact) => void;
+}
+
+const TaskFilesContext = createContext<TaskFiles>({
+  listed: NO_ARTIFACTS,
+  downloading: null,
+  preview: () => {},
+  download: () => {},
+});
 
 /**
  * A task's conversation. Drafts stand for a task being created from the home
@@ -74,15 +101,18 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
   );
 
   // Load the first page and follow the run in progress: on opening, after a
-  // reload and when coming back to a task whose run went on in the background.
+  // reload, when coming back to a task whose run went on in the background and
+  // when the list shows a run this tab did not start.
+  const running =
+    tasks?.find((item) => item.uuid === taskUuid)?.status === 'running';
   useEffect(() => {
     if (!taskUuid || isDraft(taskUuid)) return;
-    openTask(taskUuid).catch((error) => {
+    openTask(taskUuid, running).catch((error) => {
       showError(error);
       if (error instanceof WorkbenchError && error.code === 'task_not_found')
         navigate('/workbench', { replace: true });
     });
-  }, [taskUuid, showError, navigate]);
+  }, [taskUuid, running, showError, navigate]);
 
   const [input, setInput] = useState('');
   const [panelOpen, setPanelOpen] = useState(
@@ -120,6 +150,26 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
   const newest = messages.at(-1)?.metadata?.custom as
     TurnMessageData | undefined;
 
+  const { downloading, download } = useArtifactDownload(taskUuid, showError);
+  const [previewing, setPreviewing] = useState<WorkbenchArtifact | null>(null);
+  const listed = task.artifacts ?? NO_ARTIFACTS;
+  const artifacts = useMemo(
+    () =>
+      mergeArtifacts(
+        listed,
+        task.turns.flatMap((turn) =>
+          turn.frames.flatMap((frame) =>
+            frame.kind === 'artifact' ? [frame.data] : [],
+          ),
+        ),
+      ),
+    [listed, task.turns],
+  );
+  const files = useMemo<TaskFiles>(
+    () => ({ listed, downloading, preview: setPreviewing, download }),
+    [listed, downloading, download],
+  );
+
   const send = () => {
     const text = input.trim();
     if (!text) return;
@@ -129,105 +179,120 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-4">
-            <h1
-              data-testid="workbench-task-title"
-              className="min-w-0 flex-1 truncate text-sm font-medium"
-              title={title}
-            >
-              {title}
-            </h1>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={togglePanel}
-              aria-pressed={panelOpen}
-              aria-label={t(
-                panelOpen ? 'workbench.panel.hide' : 'workbench.panel.show',
-              )}
-              title={t(
-                panelOpen ? 'workbench.panel.hide' : 'workbench.panel.show',
-              )}
-              className="text-muted-foreground hidden size-8 lg:inline-flex"
-            >
-              {panelOpen ? <PanelRightCloseIcon /> : <PanelRightOpenIcon />}
-            </Button>
-          </header>
-          <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col">
-            <ThreadPrimitive.Viewport
-              turnAnchor="top"
-              data-testid="workbench-thread"
-              className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
-            >
-              <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-6">
-                {loading ? <ThreadSkeleton /> : null}
-                <LoadEarlier />
-                <div className="mb-10 flex flex-col gap-6 empty:hidden">
-                  <ThreadPrimitive.Messages>
-                    {() => <TaskMessage />}
-                  </ThreadPrimitive.Messages>
+      <TaskFilesContext.Provider value={files}>
+        <div className="flex min-h-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-4">
+              <h1
+                data-testid="workbench-task-title"
+                className="min-w-0 flex-1 truncate text-sm font-medium"
+                title={title}
+              >
+                {title}
+              </h1>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={togglePanel}
+                aria-pressed={panelOpen}
+                aria-label={t(
+                  panelOpen ? 'workbench.panel.hide' : 'workbench.panel.show',
+                )}
+                title={t(
+                  panelOpen ? 'workbench.panel.hide' : 'workbench.panel.show',
+                )}
+                className="text-muted-foreground hidden size-8 lg:inline-flex"
+              >
+                {panelOpen ? <PanelRightCloseIcon /> : <PanelRightOpenIcon />}
+              </Button>
+            </header>
+            <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col">
+              <ThreadPrimitive.Viewport
+                turnAnchor="top"
+                data-testid="workbench-thread"
+                className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
+              >
+                <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-6">
+                  {loading ? <ThreadSkeleton /> : null}
+                  <LoadEarlier />
+                  <div className="mb-10 flex flex-col gap-6 empty:hidden">
+                    <ThreadPrimitive.Messages>
+                      {() => <TaskMessage />}
+                    </ThreadPrimitive.Messages>
+                  </div>
+                  <ThreadPrimitive.ViewportFooter className="bg-background sticky bottom-0 mt-auto flex flex-col pb-4">
+                    <ThreadPrimitive.ScrollToBottom asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={t('workbench.thread.scrollToBottom')}
+                        title={t('workbench.thread.scrollToBottom')}
+                        className="absolute -top-12 z-10 size-8 self-center rounded-full disabled:invisible"
+                      >
+                        <ArrowDownIcon />
+                      </Button>
+                    </ThreadPrimitive.ScrollToBottom>
+                    <QueuedMessages
+                      queue={task.queue}
+                      onWithdraw={(id) => withdrawQueued(taskUuid, id)}
+                    />
+                    <ChatComposer
+                      value={input}
+                      onChange={setInput}
+                      onSubmit={send}
+                      placeholder={t('workbench.thread.placeholder')}
+                      inputLabel={t('workbench.thread.inputLabel')}
+                      sendLabel={t('workbench.thread.send')}
+                      disabled={loading}
+                      autoFocus
+                      trailingTools={
+                        task.streaming ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            data-testid="workbench-stop"
+                            onClick={stop}
+                            disabled={draft || stopping}
+                            className="h-7 rounded-md px-2.5 text-xs"
+                          >
+                            {stopping ? (
+                              <Loader2Icon className="size-3 animate-spin" />
+                            ) : (
+                              <SquareIcon className="size-3 fill-current" />
+                            )}
+                            {t('workbench.thread.stop')}
+                          </Button>
+                        ) : null
+                      }
+                    />
+                  </ThreadPrimitive.ViewportFooter>
                 </div>
-                <ThreadPrimitive.ViewportFooter className="bg-background sticky bottom-0 mt-auto flex flex-col pb-4">
-                  <ThreadPrimitive.ScrollToBottom asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label={t('workbench.thread.scrollToBottom')}
-                      title={t('workbench.thread.scrollToBottom')}
-                      className="absolute -top-12 z-10 size-8 self-center rounded-full disabled:invisible"
-                    >
-                      <ArrowDownIcon />
-                    </Button>
-                  </ThreadPrimitive.ScrollToBottom>
-                  <QueuedMessages
-                    queue={task.queue}
-                    onWithdraw={(id) => withdrawQueued(taskUuid, id)}
-                  />
-                  <ChatComposer
-                    value={input}
-                    onChange={setInput}
-                    onSubmit={send}
-                    placeholder={t('workbench.thread.placeholder')}
-                    inputLabel={t('workbench.thread.inputLabel')}
-                    sendLabel={t('workbench.thread.send')}
-                    disabled={loading}
-                    autoFocus
-                    trailingTools={
-                      task.streaming ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          data-testid="workbench-stop"
-                          onClick={stop}
-                          disabled={draft || stopping}
-                          className="h-7 rounded-md px-2.5 text-xs"
-                        >
-                          {stopping ? (
-                            <Loader2Icon className="size-3 animate-spin" />
-                          ) : (
-                            <SquareIcon className="size-3 fill-current" />
-                          )}
-                          {t('workbench.thread.stop')}
-                        </Button>
-                      ) : null
-                    }
-                  />
-                </ThreadPrimitive.ViewportFooter>
-              </div>
-            </ThreadPrimitive.Viewport>
-          </ThreadPrimitive.Root>
+              </ThreadPrimitive.Viewport>
+            </ThreadPrimitive.Root>
+          </div>
+          <SidePanel
+            open={panelOpen}
+            view={newest?.view}
+            live={newest?.live ?? false}
+            artifacts={artifacts}
+            downloading={downloading}
+            onPreview={setPreviewing}
+            onDownload={download}
+          />
         </div>
-        <SidePanel
-          open={panelOpen}
-          view={newest?.view}
-          live={newest?.live ?? false}
+        <ArtifactViewer
+          taskUuid={taskUuid}
+          artifact={previewing}
+          onClose={() => setPreviewing(null)}
+          downloading={
+            downloading !== null && downloading === previewing?.artifact_id
+          }
+          onDownload={download}
         />
-      </div>
+      </TaskFilesContext.Provider>
     </AssistantRuntimeProvider>
   );
 }
@@ -262,7 +327,35 @@ function ReplyMessage() {
       <div className="text-foreground min-w-0 text-sm leading-relaxed empty:hidden">
         <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
       </div>
+      {data?.view ? <ReplyArtifacts view={data.view} /> : null}
     </MessagePrimitive.Root>
+  );
+}
+
+/** The files the reply's run kept: streamed frames, then the listed ones by `run_id`. */
+function ReplyArtifacts({ view }: { view: TurnMessageData['view'] }) {
+  const files = useContext(TaskFilesContext);
+  const own = runArtifacts(files.listed, view.artifacts, view.runId);
+  if (!own.length) return null;
+  return (
+    <div
+      data-testid="workbench-reply-artifacts"
+      className="flex max-w-[656px] flex-wrap gap-1.5"
+    >
+      {own.map((artifact) => (
+        <ArtifactCard
+          key={artifact.artifact_id}
+          artifact={artifact}
+          downloading={files.downloading === artifact.artifact_id}
+          onPreview={
+            artifactKind(artifact) === 'other'
+              ? undefined
+              : () => files.preview(artifact)
+          }
+          onDownload={() => files.download(artifact)}
+        />
+      ))}
+    </div>
   );
 }
 

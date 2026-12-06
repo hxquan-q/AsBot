@@ -4,6 +4,7 @@ import {
   createTask,
   getHistory,
   getToken,
+  listArtifacts,
   subscribeToken,
   type WorkbenchTask,
 } from './api';
@@ -11,6 +12,8 @@ import { streamMessage, streamTask } from './stream';
 import {
   lastSequence,
   turnEnded,
+  turnRunId,
+  type WorkbenchArtifact,
   type WorkbenchFrame,
   type WorkbenchTurn,
 } from './turns';
@@ -33,6 +36,12 @@ export interface TaskState {
   queue: QueuedMessage[];
   /** Set on a draft once its task exists: the task the draft became. */
   movedTo?: string;
+  /**
+   * The files the task keeps, newest first, as the server last listed them;
+   * undefined before the first list. Streamed `artifact` frames stay on their
+   * turns until a later list has them.
+   */
+  artifacts?: WorkbenchArtifact[];
 }
 
 export interface WorkbenchSnapshot {
@@ -46,12 +55,16 @@ export const EMPTY_TASK: TaskState = {
   queue: [],
 };
 
-// The server ends every run with a terminal frame; without one the connection broke.
+// A send whose fate this tab cannot tell: the request failed, or its stream
+// broke before any frame and the task has no run in progress now.
 const CONNECTION_LOST: WorkbenchFrame = {
   kind: 'error',
   code: 'network',
   msg: 'the connection to the server was lost',
 };
+// Waits before opening a broken run stream again: doubling from the first, up to the cap.
+const RECONNECT_FIRST_MS = 1000;
+const RECONNECT_MAX_MS = 30_000;
 
 let snapshot: WorkbenchSnapshot = { tasks: {} };
 const listeners = new Set<() => void>();
@@ -130,6 +143,36 @@ async function reloadNewest(taskUuid: string) {
   });
 }
 
+/** Fetch the task's file list again; files are matched to turns by `run_id`. */
+export async function refreshArtifacts(taskUuid: string): Promise<void> {
+  const started = generation;
+  let artifacts: WorkbenchArtifact[];
+  try {
+    artifacts = await listArtifacts(taskUuid);
+  } catch {
+    // The files already shown (streamed frames or an earlier list) stay; the
+    // next open, refresh or run end lists them again.
+    return;
+  }
+  if (generation !== started) return;
+  update(taskUuid, () => ({ artifacts }));
+}
+
+/** Resolve after `ms`, or at once when the signal aborts. */
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+}
+
 function sendNextQueued(taskUuid: string) {
   const next = getTaskState(taskUuid).queue[0];
   if (!next || runs.has(taskUuid)) return;
@@ -141,56 +184,87 @@ function sendNextQueued(taskUuid: string) {
  * Append the frames of a run stream to the last turn until a terminal frame.
  * Frames at or below the turn's highest sequence are replays already shown.
  * `timed` stamps result frames with their arrival; replays of a reattached run
- * arrive together and are left unstamped. Request failures end the turn with an
- * error frame carrying the server's code (`network` when the connection failed).
+ * arrive together and are left unstamped. An error from the server ends the
+ * turn with its code. A broken connection does not end the run: the stream is
+ * opened again from the last frame this tab has, after a growing wait, until a
+ * terminal or `idle` frame. Queued messages wait for that end.
  */
 async function follow(
   taskUuid: string,
   controller: AbortController,
-  frames: () => AsyncGenerator<WorkbenchFrame>,
+  open: () => AsyncGenerator<WorkbenchFrame>,
   timed: boolean,
 ) {
-  let failure = CONNECTION_LOST;
+  let failure: WorkbenchFrame | undefined;
   let idle = false;
   let seen = lastSequence(getTaskState(taskUuid).turns.at(-1));
-  try {
-    for await (const frame of frames()) {
-      if (runs.get(taskUuid) !== controller) return;
-      if (frame.kind === 'idle') {
-        idle = true;
-        break;
-      }
-      let stamped = frame;
-      if (frame.kind === 'result') {
-        const sequence = frame.data.sequence;
-        if (typeof sequence === 'number') {
-          if (sequence <= seen) continue;
-          seen = sequence;
+  let stamp = timed;
+  let delay = RECONNECT_FIRST_MS;
+  for (;;) {
+    let ended = false;
+    try {
+      for await (const frame of open()) {
+        if (runs.get(taskUuid) !== controller) return;
+        delay = RECONNECT_FIRST_MS;
+        if (frame.kind === 'idle') {
+          idle = ended = true;
+          break;
         }
-        if (timed) stamped = { ...frame, at: Date.now() };
-      } else if (frame.kind !== 'artifact') {
-        stamped = { ...frame, at: Date.now() };
+        let stamped = frame;
+        if (frame.kind === 'result') {
+          const sequence = frame.data.sequence;
+          if (typeof sequence === 'number') {
+            if (sequence <= seen) continue;
+            seen = sequence;
+          }
+          if (stamp) stamped = { ...frame, at: Date.now() };
+        } else if (frame.kind !== 'artifact') {
+          stamped = { ...frame, at: Date.now() };
+        }
+        update(taskUuid, (task) => appendFrame(task, stamped));
+        if (frame.kind === 'completed' || frame.kind === 'error') {
+          ended = true;
+          break;
+        }
       }
-      update(taskUuid, (task) => appendFrame(task, stamped));
-      if (frame.kind === 'completed' || frame.kind === 'error') break;
+    } catch (error) {
+      // Network failures and aborts leave the run going; only the server's answers end it.
+      if (error instanceof WorkbenchError) {
+        failure = failureFrame(error);
+        ended = true;
+      }
     }
-  } catch (error) {
-    failure = failureFrame(error);
+    if (runs.get(taskUuid) !== controller) return;
+    if (ended) break;
+    await wait(delay, controller.signal);
+    if (runs.get(taskUuid) !== controller) return;
+    delay = Math.min(delay * 2, RECONNECT_MAX_MS);
+    const runId = turnRunId(getTaskState(taskUuid).turns.at(-1));
+    open = () => streamTask(taskUuid, seen, runId, controller.signal);
+    stamp = false;
   }
-  if (runs.get(taskUuid) !== controller) return;
   runs.delete(taskUuid);
   try {
-    if (idle) {
-      // The run ended before the stream opened: the server's history has its end.
+    const live = getTaskState(taskUuid).turns.at(-1)!;
+    if (idle && !live.event_id && !live.frames.length) {
+      // This tab's send never showed a frame and no run is in progress: it may
+      // not have reached the server, so the message stays with an error.
+      update(taskUuid, (task) => ({
+        ...appendFrame(task, CONNECTION_LOST),
+        streaming: false,
+      }));
+    } else if (idle) {
+      // The run ended while no stream was open: the server's history has its end.
       update(taskUuid, () => ({ streaming: false }));
       await reloadNewest(taskUuid);
     } else {
       update(taskUuid, (task) => ({
-        ...(turnEnded(task.turns.at(-1)!) ? {} : appendFrame(task, failure)),
+        ...(failure && !turnEnded(live) ? appendFrame(task, failure) : {}),
         streaming: false,
       }));
     }
   } finally {
+    void refreshArtifacts(taskUuid);
     sendNextQueued(taskUuid);
   }
 }
@@ -258,25 +332,40 @@ export async function attachRun(taskUuid: string): Promise<void> {
   const controller = new AbortController();
   runs.set(taskUuid, controller);
   update(taskUuid, () => ({ streaming: true }));
-  const after = lastSequence(getTaskState(taskUuid).turns.at(-1));
+  const last = getTaskState(taskUuid).turns.at(-1);
+  const after = lastSequence(last);
+  const runId = turnRunId(last);
   await follow(
     taskUuid,
     controller,
-    () => streamTask(taskUuid, after, controller.signal),
+    () => streamTask(taskUuid, after, runId, controller.signal),
     false,
   );
 }
 
 /**
- * Load the first page of a task opened in this tab, then follow its run if the
- * newest turn has not ended. Rejects with the history request's error.
+ * Load the first page of a task opened in this tab and its file list, then
+ * follow its run if the newest turn has not ended. `running` is the task
+ * list's word that a run is in progress: one started after this tab read the
+ * turns (in another tab or by a schedule) is loaded and followed too. Rejects
+ * with the history request's error.
  */
-export async function openTask(taskUuid: string): Promise<void> {
+export async function openTask(
+  taskUuid: string,
+  running = false,
+): Promise<void> {
   if (getTaskState(taskUuid).nextBefore === undefined)
     await loadOlderTurns(taskUuid);
-  const task = getTaskState(taskUuid);
-  const last = task.turns.at(-1);
-  if (!last || turnEnded(last) || task.streaming) return;
+  void refreshArtifacts(taskUuid);
+  if (getTaskState(taskUuid).streaming) return;
+  let last = getTaskState(taskUuid).turns.at(-1);
+  if (running && (!last || turnEnded(last))) {
+    await reloadNewest(taskUuid);
+    const task = getTaskState(taskUuid);
+    if (task.streaming) return;
+    last = task.turns.at(-1);
+  }
+  if (!last || turnEnded(last)) return;
   await attachRun(taskUuid);
 }
 

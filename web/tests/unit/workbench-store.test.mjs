@@ -39,14 +39,16 @@ const settle = async () => {
 };
 
 // Serve each run as a stream the test writes to. `json` answers the other
-// requests (history, task creation) by URL; those are not recorded.
+// requests (history, task creation) by URL; those are not recorded. File lists,
+// fetched on open and after each run, are empty unless `json` names them.
 function serveStreams(json = {}) {
   const encoder = new TextEncoder();
   const requests = [];
   globalThis.fetch = async (url, init = {}) => {
     const path = url.replace('/api/v1/workbench', '').split('?')[0];
-    if (Object.hasOwn(json, path)) {
-      const data = json[path];
+    const artifacts = /^\/tasks\/[^/]+\/artifacts$/.test(path);
+    if (Object.hasOwn(json, path) || artifacts) {
+      const data = Object.hasOwn(json, path) ? json[path] : { artifacts: [] };
       return new Response(
         JSON.stringify({
           code: 0,
@@ -61,6 +63,8 @@ function serveStreams(json = {}) {
       start(controller) {
         request.push = (text) => controller.enqueue(encoder.encode(text));
         request.close = () => controller.close();
+        // The connection drops, as a browser reports it: not a server answer.
+        request.fail = () => controller.error(new TypeError('network error'));
         init.signal.addEventListener('abort', () => {
           request.aborted = true;
           controller.error(init.signal.reason);
@@ -154,7 +158,7 @@ test('one run per task: a second send while streaming is refused locally', async
   await Promise.all([sent, parallel]);
 });
 
-test('a refused send or a broken stream ends the turn with an error frame', async () => {
+test('a send the server refuses ends the turn with its error', async () => {
   const { store, mergeTurn } = load();
   globalThis.fetch = async () =>
     new Response(
@@ -162,24 +166,93 @@ test('a refused send or a broken stream ends the turn with an error frame', asyn
       { status: 403 },
     );
   await store.sendMessage('demo-task-a', '演示');
-  let task = store.getTaskState('demo-task-a');
+  const task = store.getTaskState('demo-task-a');
   assert.equal(task.streaming, false);
   assert.deepEqual(mergeTurn(task.turns[0]).state, {
     status: 'error',
     code: 'not_assigned',
     msg: 'bot not assigned',
   });
+});
 
+test('a broken stream is followed again from its last frame; the queue waits for the run to end', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { store, mergeTurn } = load();
   const requests = serveStreams();
   const sent = store.sendMessage('demo-task-a', '演示');
   await settle();
   requests[0].push(deltaLine(1, '一半'));
+  await settle();
+  store.submitMessage('demo-task-a', '下一条');
+  // The connection closes without a terminal frame: the run is still going.
   requests[0].close();
+  await settle();
+  let task = store.getTaskState('demo-task-a');
+  assert.equal(task.streaming, true);
+  assert.equal(mergeTurn(task.turns[0]).state.status, 'running');
+  assert.equal(task.queue.length, 1);
+  assert.equal(requests.length, 1);
+
+  t.mock.timers.tick(1000);
+  await settle();
+  const resumed =
+    '/api/v1/workbench/tasks/demo-task-a/stream?after=1&run_id=run-demo-0001';
+  assert.equal(requests[1].url, resumed);
+  // A failed attempt waits twice as long before the next.
+  requests[1].fail();
+  await settle();
+  t.mock.timers.tick(1000);
+  await settle();
+  assert.equal(requests.length, 2);
+  t.mock.timers.tick(1000);
+  await settle();
+  assert.equal(requests[2].url, resumed);
+  assert.equal(store.getTaskState('demo-task-a').queue.length, 1);
+
+  requests[2].push(deltaLine(1, '一半'));
+  requests[2].push(deltaLine(2, '一半，全部'));
+  requests[2].push(completedLine);
+  requests[2].close();
   await sent;
+  await settle();
   task = store.getTaskState('demo-task-a');
-  assert.equal(task.turns.length, 2);
-  assert.equal(mergeTurn(task.turns[1]).reply, '一半');
-  assert.equal(mergeTurn(task.turns[1]).state.code, 'network');
+  assert.equal(task.turns[0].frames.length, 3);
+  assert.equal(mergeTurn(task.turns[0]).reply, '一半，全部');
+  assert.equal(mergeTurn(task.turns[0]).state.status, 'completed');
+  // The run ended, so the queued message goes out.
+  assert.deepEqual(task.queue, []);
+  assert.equal(requests[3].init.method, 'POST');
+  assert.equal(JSON.parse(requests[3].init.body).text, '下一条');
+  requests[3].push(completedLine);
+  requests[3].close();
+  await settle();
+});
+
+test('a send that broke before any frame ends with network when no run is in progress', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { store, mergeTurn } = load();
+  const requests = serveStreams();
+  const sent = store.sendMessage('demo-task-a', '演示');
+  await settle();
+  requests[0].fail();
+  await settle();
+  t.mock.timers.tick(1000);
+  await settle();
+  assert.equal(
+    requests[1].url,
+    '/api/v1/workbench/tasks/demo-task-a/stream?after=0',
+  );
+  requests[1].push(`${JSON.stringify({ kind: 'idle' })}\n`);
+  requests[1].close();
+  await sent;
+  const task = store.getTaskState('demo-task-a');
+  assert.equal(task.streaming, false);
+  // The message stays, marked failed, instead of being replaced by history.
+  assert.deepEqual(
+    task.turns.map((turn) => turn.text),
+    ['演示'],
+  );
+  assert.equal(mergeTurn(task.turns[0]).state.code, 'network');
 });
 
 test('history pages put older turns in front until next_before is null', async () => {
@@ -266,7 +339,7 @@ test('opening a task with an unended turn follows its run after the last sequenc
   await settle();
   assert.equal(
     requests[0].url,
-    '/api/v1/workbench/tasks/demo-task-a/stream?after=1',
+    '/api/v1/workbench/tasks/demo-task-a/stream?after=1&run_id=run-demo-0001',
   );
   assert.equal(store.getTaskState('demo-task-a').streaming, true);
   // The stream replays from its own buffer; frames already shown are dropped.
@@ -286,6 +359,54 @@ test('opening a task with an unended turn follows its run after the last sequenc
   // An opened task with an ended newest turn is not followed again.
   await store.openTask('demo-task-a');
   assert.equal(requests.length, 1);
+});
+
+test('a run the task list reports is loaded and followed although the newest turn here ended', async () => {
+  const { store, mergeTurn } = load();
+  const ended = {
+    ...runningTurn(1),
+    frames: [
+      JSON.parse(deltaLine(1, '已完成')),
+      { kind: 'completed', data: { run_id: RUN } },
+    ],
+  };
+  const scheduledRun = 'run-demo-0002';
+  const started = JSON.parse(deltaLine(3, '定时汇总'));
+  started.data.run_id = scheduledRun;
+  const scheduled = {
+    event_id: 'wb:demo-task-a:2',
+    text: '每日汇总演示',
+    created_at: '2026-01-02T00:00:00Z',
+    frames: [started],
+  };
+  const requests = serveStreams({
+    '/tasks/demo-task-a/history': [
+      { turns: [ended], next_before: null },
+      { turns: [ended, scheduled], next_before: null },
+    ],
+  });
+  await store.openTask('demo-task-a');
+  assert.equal(requests.length, 0);
+
+  // The list says a run is in progress, started after these turns were read.
+  const opened = store.openTask('demo-task-a', true);
+  await settle();
+  assert.equal(
+    requests[0].url,
+    `/api/v1/workbench/tasks/demo-task-a/stream?after=3&run_id=${scheduledRun}`,
+  );
+  requests[0].push(
+    `${JSON.stringify({ kind: 'completed', data: { run_id: scheduledRun } })}\n`,
+  );
+  requests[0].close();
+  await opened;
+  const task = store.getTaskState('demo-task-a');
+  assert.equal(task.streaming, false);
+  assert.deepEqual(
+    task.turns.map((turn) => turn.text),
+    ['查询 RN-DEMO-0001', '每日汇总演示'],
+  );
+  assert.equal(mergeTurn(task.turns[1]).state.status, 'completed');
 });
 
 test('an idle stream reloads the newest turns from history', async () => {

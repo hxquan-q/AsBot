@@ -3,16 +3,17 @@
 // @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
 // (see ./third_party/paperclip/LICENSE).
 // Modified for AsBot: a resizable, collapsible rail with the workbench title,
-// two nav rows (new task, digital employees), the grouped task list and an
-// account menu that only shows the employee and signs out; companies, plugins,
-// projects, mobile drawers, banners and the breadcrumb bar are dropped; texts
-// are translated.
+// three nav rows (new task, digital employees, scheduled tasks), the grouped
+// task list and an account menu that only shows the employee and signs out;
+// companies, plugins, projects, mobile drawers, banners and the breadcrumb bar
+// are dropped; texts are translated.
 import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Outlet } from 'react-router-dom';
 import {
   BotIcon,
   BriefcaseBusinessIcon,
+  CalendarClockIcon,
   ChevronsUpDownIcon,
   LogOutIcon,
   PanelLeftCloseIcon,
@@ -149,7 +150,11 @@ function Rail({ onCollapse }: { onCollapse: () => void }) {
           label={t('workbench.nav.bots')}
           icon={BotIcon}
         />
-        {/* Phase 2 adds the scheduled tasks row here. */}
+        <SidebarNavItem
+          to="/workbench/schedules"
+          label={t('workbench.nav.schedules')}
+          icon={CalendarClockIcon}
+        />
       </nav>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
         <TaskList />

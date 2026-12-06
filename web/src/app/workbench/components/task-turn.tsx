@@ -4,9 +4,9 @@
 // (see ../third_party/paperclip/LICENSE).
 // Modified for AsBot: one status line per reply ("Working 12s · <step>" while
 // the run goes, "Done · 3 steps · 41s" after it) over the step timeline, which
-// is open while the run goes and folds when it settles (failed steps keep it
-// open); token counts, diff counts, whimsy words, runner turns and the
-// persistent protocol rows are dropped; texts are translated.
+// is open while the run goes and folds when it settles (failed steps and
+// draft cards keep it open); token counts, diff counts, whimsy words, runner
+// turns and the persistent protocol rows are dropped; texts are translated.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -18,6 +18,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { draftFromResult } from '../drafts';
 import { errorText } from '../errors';
 import { toolAction } from '../tool-taxonomy';
 import { elapsedLabel, summarizeTurn, type TurnPhase } from '../turn-summary';
@@ -52,13 +53,18 @@ export function TaskTurn({ view, live }: { view: TurnView; live: boolean }) {
   const running = live && view.state.status === 'running';
   const now = useNow(running);
   const summary = summarizeTurn(view, live, now);
-  const hasFailedStep = view.tools.some((tool) => tool.status === 'failed');
-  const [open, setOpen] = useState(running || hasFailedStep);
+  // Failed steps and draft cards stay in sight after the run.
+  const keepOpen = view.tools.some(
+    (tool) =>
+      tool.status === 'failed' ||
+      (tool.status === 'completed' && draftFromResult(tool.result) !== null),
+  );
+  const [open, setOpen] = useState(running || keepOpen);
   // Fold in the same render the run settles, so the open timeline never flashes.
   const [wasRunning, setWasRunning] = useState(running);
   if (running !== wasRunning) {
     setWasRunning(running);
-    setOpen(running || hasFailedStep);
+    setOpen(running || keepOpen);
   }
 
   const timeline = view.steps.flatMap((step, index) => {

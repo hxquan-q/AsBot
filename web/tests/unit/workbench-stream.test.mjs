@@ -125,21 +125,27 @@ test('streamTask follows the run after a sequence; another employee task is not 
       headers: { 'Content-Type': 'application/x-ndjson' },
     });
   };
-  assert.deepEqual(await collect(streamTask('demo-task', 4)), [
+  assert.deepEqual(await collect(streamTask('demo-task', 4, 'run-demo-0001')), [
     { kind: 'idle' },
   ]);
   assert.equal(
     requests[0].url,
-    '/api/v1/workbench/tasks/demo-task/stream?after=4',
+    '/api/v1/workbench/tasks/demo-task/stream?after=4&run_id=run-demo-0001',
   );
   assert.equal(requests[0].init.method, undefined);
+  // Before any frame names the run, only the sequence goes.
+  await collect(streamTask('demo-task', 0, undefined));
+  assert.equal(
+    requests[1].url,
+    '/api/v1/workbench/tasks/demo-task/stream?after=0',
+  );
 
   globalThis.fetch = async () =>
     new Response(
       JSON.stringify({ code: 'task_not_found', msg: 'task not found' }),
       { status: 404 },
     );
-  await assert.rejects(collect(streamTask('demo-task-other', 0)), {
+  await assert.rejects(collect(streamTask('demo-task-other', 0, undefined)), {
     status: 404,
     code: 'task_not_found',
   });

@@ -44,17 +44,21 @@ export async function* streamMessage(
 
 /**
  * Follow the task's run in progress: its frames with a sequence after `after`,
- * then live frames until a terminal frame. Yields a single `idle` frame when
- * no run is in progress.
+ * then live frames until a terminal frame. `after` counts within the run
+ * `runId`; when another run is in progress the server gives that one from its
+ * start. Yields a single `idle` frame when no run is in progress.
  */
 export async function* streamTask(
   taskUuid: string,
   after: number,
+  runId: string | undefined,
   signal?: AbortSignal,
 ): AsyncGenerator<WorkbenchFrame> {
-  const response = await workbenchFetch(
-    `/tasks/${taskUuid}/stream?after=${after}`,
-    { headers: { Accept: 'application/x-ndjson' }, signal },
-  );
+  const query = new URLSearchParams({ after: String(after) });
+  if (runId) query.set('run_id', runId);
+  const response = await workbenchFetch(`/tasks/${taskUuid}/stream?${query}`, {
+    headers: { Accept: 'application/x-ndjson' },
+    signal,
+  });
   yield* readFrames(response.body!);
 }

@@ -1,5 +1,5 @@
 import { getBackendBaseUrl } from '@/app/infra/http/backendUrl';
-import type { WorkbenchTurn } from './turns';
+import type { WorkbenchArtifact, WorkbenchTurn } from './turns';
 
 // Separate from the admin session so both can live in one browser.
 const TOKEN_KEY = 'workbench_token';
@@ -36,6 +36,45 @@ export interface WorkbenchTask {
 export interface HistoryPage {
   turns: WorkbenchTurn[];
   next_before: string | null;
+}
+
+/** When a schedule fires; weekdays run from 1 (Monday) to 7 (Sunday). */
+export interface ScheduleSpec {
+  frequency: 'daily' | 'weekdays' | 'weekly';
+  /** HH:MM in the schedule's time zone. */
+  time: string;
+  weekdays?: number[];
+}
+
+/** An employee's schedule: it sends `instruction` into its task at the preset times. */
+export interface WorkbenchSchedule {
+  uuid: string;
+  task_uuid: string;
+  bot_uuid: string;
+  instruction: string;
+  schedule: ScheduleSpec;
+  timezone: string;
+  status: 'active' | 'paused';
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_run_status: string | null;
+  created_at: string;
+}
+
+/** One firing of a schedule; `status_reason` is a code, never the error text. */
+export interface ScheduleRun {
+  uuid: string;
+  scheduled_for: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  status: string;
+  status_reason: string | null;
+}
+
+export interface SchedulePreview {
+  /** The next firings, UTC ISO times. */
+  next_runs: string[];
+  timezone: string;
 }
 
 /** A failed request; `code` is the server's error code, which selects the text shown. */
@@ -176,4 +215,77 @@ export function getHistory(taskUuid: string, before?: string, limit?: number) {
     'GET',
     `/tasks/${taskUuid}/history${search ? `?${search}` : ''}`,
   );
+}
+
+/** Every file the task keeps, newest first. */
+export async function listArtifacts(taskUuid: string) {
+  return (
+    await call<{ artifacts: WorkbenchArtifact[] }>(
+      'GET',
+      `/tasks/${taskUuid}/artifacts`,
+    )
+  ).artifacts;
+}
+
+/**
+ * The bytes of a task's file, fetched with the token header so the token never
+ * goes into a URL. `inline` uses the preview route of the types it allows.
+ */
+export async function getArtifactContent(
+  taskUuid: string,
+  artifactId: string,
+  inline: boolean,
+): Promise<Blob> {
+  const response = await workbenchFetch(
+    `/tasks/${taskUuid}/artifacts/${encodeURIComponent(artifactId)}/content${inline ? '?inline=1' : ''}`,
+  );
+  return response.blob();
+}
+
+export async function listSchedules() {
+  return (await call<{ schedules: WorkbenchSchedule[] }>('GET', '/schedules'))
+    .schedules;
+}
+
+/** A new schedule; the server creates the task its instruction goes into. */
+export function createSchedule(body: {
+  bot_uuid: string;
+  instruction: string;
+  schedule: ScheduleSpec;
+}) {
+  return call<WorkbenchSchedule>('POST', '/schedules', body);
+}
+
+export function previewSchedule(schedule: ScheduleSpec) {
+  return call<SchedulePreview>('POST', '/schedules/preview', { schedule });
+}
+
+export function updateSchedule(
+  scheduleUuid: string,
+  body: { instruction?: string; schedule?: ScheduleSpec },
+) {
+  return call<WorkbenchSchedule>('PATCH', `/schedules/${scheduleUuid}`, body);
+}
+
+/** Delete a schedule; its task and the turns it added stay. */
+export async function deleteSchedule(scheduleUuid: string): Promise<void> {
+  await call('DELETE', `/schedules/${scheduleUuid}`);
+}
+
+export function pauseSchedule(scheduleUuid: string) {
+  return call<WorkbenchSchedule>('POST', `/schedules/${scheduleUuid}/pause`);
+}
+
+export function resumeSchedule(scheduleUuid: string) {
+  return call<WorkbenchSchedule>('POST', `/schedules/${scheduleUuid}/resume`);
+}
+
+/** The schedule's latest runs, newest first. */
+export async function listScheduleRuns(scheduleUuid: string) {
+  return (
+    await call<{ runs: ScheduleRun[] }>(
+      'GET',
+      `/schedules/${scheduleUuid}/runs`,
+    )
+  ).runs;
 }

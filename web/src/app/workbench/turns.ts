@@ -55,6 +55,8 @@ export interface TurnView {
   state: TurnState;
   startedAt?: number;
   endedAt?: number;
+  /** The run of this turn, once a frame names it; listed files match it. */
+  runId?: string;
   artifacts: WorkbenchArtifact[];
 }
 
@@ -75,6 +77,15 @@ export function lastSequence(turn: WorkbenchTurn | undefined): number {
     if (typeof sequence === 'number' && sequence > last) last = sequence;
   }
   return last;
+}
+
+/** The run a turn's frames name; undefined until one has arrived. */
+export function turnRunId(turn: WorkbenchTurn | undefined): string | undefined {
+  for (const frame of turn?.frames ?? []) {
+    if (frame.kind === 'completed') return frame.data.run_id;
+    if (frame.kind === 'result' && frame.data.run_id) return frame.data.run_id;
+  }
+  return undefined;
 }
 
 // Runner timestamps are optional integers; treat small ones as seconds.
@@ -164,6 +175,7 @@ export function mergeTurn(turn: WorkbenchTurn): TurnView {
     state,
     startedAt: turn.sent_at ?? (Number.isNaN(created) ? undefined : created),
     endedAt,
+    runId: turnRunId(turn),
     artifacts,
   };
 }

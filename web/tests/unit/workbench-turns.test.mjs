@@ -108,8 +108,14 @@ test('a turn without a terminal frame is running and shows the text so far', () 
     state: { status: 'running' },
     startedAt: undefined,
     endedAt: undefined,
+    runId: undefined,
     artifacts: [],
   });
+  // A running turn knows its run from the first frame that names it.
+  assert.equal(
+    mergeTurn({ text: '演示', frames: liveFrames.slice(0, 1) }).runId,
+    RUN,
+  );
 });
 
 test('a cancelled run keeps its partial text and ends with the cancelled code', () => {

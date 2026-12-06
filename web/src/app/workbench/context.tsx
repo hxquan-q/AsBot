@@ -38,6 +38,9 @@ interface WorkbenchData {
 
 const WorkbenchContext = createContext<WorkbenchData | null>(null);
 
+// How often a visible workbench reloads the task list.
+const LIST_RELOAD_MS = 30_000;
+
 /**
  * The runs this tab follows and whether their reply has started arriving. The
  * server titles a task when its first run starts, moves it up on every run and
@@ -92,6 +95,21 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     listBots().then(setBots, showError);
     void refreshTasks();
   }, [showError, refreshTasks]);
+
+  // Runs this tab did not start, in another tab or by a schedule, reach the list
+  // this way. A failed reload is left for the next one instead of a toast.
+  useEffect(() => {
+    const reload = () => {
+      if (document.visibilityState === 'visible')
+        listTasks().then(setTasks, () => {});
+    };
+    const timer = window.setInterval(reload, LIST_RELOAD_MS);
+    document.addEventListener('visibilitychange', reload);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', reload);
+    };
+  }, []);
 
   const phases = useSyncExternalStore(subscribe, runPhases);
   const lastPhases = useRef(phases);

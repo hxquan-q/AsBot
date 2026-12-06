@@ -5,8 +5,9 @@
 // Modified for AsBot: the row leads with a plain-language title from the tool
 // taxonomy and keeps the tool name as its mono target; the parameters and raw
 // result sit behind a "details" toggle; a failed step is red and shows its
-// error under the row (never as a result); diffs, provider icons, approval
-// states, progress and the shimmer hook are dropped.
+// error under the row (never as a result); a result naming a business-system
+// draft through `form_url` adds a draft card under the row; diffs, provider
+// icons, approval states, progress and the shimmer hook are dropped.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -17,6 +18,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { draftFromResult } from '../drafts';
 import { mcpToolName, toolAction } from '../tool-taxonomy';
 import {
   elapsedLabel,
@@ -25,6 +27,7 @@ import {
   stepError,
 } from '../turn-summary';
 import type { ToolStep } from '../turns';
+import { DraftCard } from './draft-card';
 
 const STATUS_ICON = {
   running: { Icon: Loader2Icon, tone: 'text-muted-foreground animate-spin' },
@@ -73,6 +76,8 @@ export function ToolRow({ step, now }: { step: ToolStep; now: number }) {
   const error = stepError(step);
   const parameters = formatValue(step.parameters);
   const result = failed ? '' : formatValue(step.result);
+  const draft =
+    step.status === 'completed' ? draftFromResult(step.result) : null;
 
   return (
     <div
@@ -115,6 +120,11 @@ export function ToolRow({ step, now }: { step: ToolStep; now: number }) {
           </button>
         ) : null}
       </div>
+      {draft ? (
+        <div className="mt-0.5 mb-1.5 ml-7">
+          <DraftCard draft={draft} />
+        </div>
+      ) : null}
       {failed && error && !open ? (
         <p className="text-destructive mb-1 ml-7 line-clamp-2 text-[11px] leading-4 [overflow-wrap:anywhere]">
           {error}

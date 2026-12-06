@@ -1,3 +1,8 @@
+// `elapsedLabel` is adapted from paperclip (https://github.com/paperclipai/paperclip)
+// ui/src/components/task-chat/TaskChatStatusPill.tsx
+// @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
+// (see third_party/paperclip/LICENSE).
+// Modified for AsBot: a plain function over milliseconds, outside the status pill.
 import type { ToolStep, TurnView } from './turns';
 
 /** What a reply's status line says. */

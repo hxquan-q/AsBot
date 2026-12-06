@@ -383,12 +383,14 @@ class WorkbenchAccountService:
 - 路由 `/workbench`，放在 `RootLayout` 外面。用自己的 fetch 客户端和 localStorage 键，不用 `BaseHttpClient`，所以管理员会话和员工会话能在同一个浏览器里共存。
 - 实时和历史用同一个函数把帧合成对话轮次，工具步骤复用 `web/src/app/home/agents/components/debug-execution.ts` 的 `executionSteps`。发消息时先在本地建 `{text, frames: []}`，收到一行就追加一帧。
 - 刷新和关页都不停止运行，回来时接上：
-  - 打开任务时先读历史；列表里任务是 `running`，或历史最后一轮没有结尾帧，就用这一轮最后一个 `sequence` 调 S3 的接上接口，跟到 `completed` 或 `error`。收到 `idle` 说明运行已经结束，重新读一次历史，不再接上。
+  - 打开任务时先读历史；列表里任务是 `running`（而本页最后一轮已结束时先重读最新一页历史），或历史最后一轮没有结尾帧，就用这一轮最后一个 `sequence` 和它的 `run_id` 调 S3 的接上接口，跟到 `completed` 或 `error`。收到 `idle` 说明运行已经结束，重新读一次历史，不再接上。
+  - 流断开（网络错误或没有结尾帧就关闭）不算运行结束：从本页最后一帧重新接上，等待从 1 秒起翻倍、最长 30 秒，直到收到结尾帧或 `idle`；排队的消息等这时再发。只有服务端返回的错误才结束这一轮。本页发出的消息一帧都没收到、接上时又是 `idle`，这条消息标为网络错误并保留。
+  - 页面可见时每 30 秒和切回页面时重读任务列表，别的标签页或定时任务发起的运行由此显示，并按上一条接上。
   - 切到别的任务再切回来同样按上面接上，运行不中断。
   - 关页面前不再弹提示。
   - 只有“停止”按钮调停止接口。
 - 页面：`/workbench/login` 登录，`/workbench` 首页，`/workbench/bots` 数字员工列表，`/workbench/tasks/:taskUuid` 任务对话。
-- 组件照搬成熟的开源实现，不自己画：登录页取 shadcn/ui 的 login-03 区块，外壳取 sidebar-07，另加 shadcn 的 field 组件；对话取 assistant-ui（thread、tool-fallback、tool-group、reasoning、markdown-text），用 `useExternalStoreRuntime` 接上面的数据层。assistant-ui 的文件放在 `web/src/components/assistant-ui/`，带它的 MIT 许可；它的样式放在同目录的 `assistant-ui.css`，`global.css` 里只加一行引入。不改上游 `components/ui/` 里已有的文件。
+- 组件照搬成熟的开源实现，不自己画：登录页取 shadcn/ui 的 login-03 区块，外壳取 sidebar-07，另加 shadcn 的 field 组件；对话用 assistant-ui 的 `useExternalStoreRuntime` 接上面的数据层，轮次和工具步骤的组件改编自 paperclip 和 StaffDeck（来源和许可见 `web/src/app/workbench/third_party/README.md`）。保留的 assistant-ui 文件（markdown-text 及其依赖）放在 `web/src/components/assistant-ui/`，带它的 MIT 许可；它的样式放在同目录的 `assistant-ui.css`，`global.css` 里只加一行引入。不改上游 `components/ui/` 里已有的文件。
 - 员工看到的文字都在 `web/src/i18n/locales/workbench/`，8 种语言。
 - 运行失败时按错误码显示提示，不展示供应商或插件的原始报错；`cancelled` 显示“已停止”。历史回放同样显示。
 - 产物（S8）：实时收到 `artifact` 帧就在这一轮显示文件卡；打开任务、刷新或接上运行后都重新取一次 S8 的列表，按 `run_id` 挂到对应轮次。HTML 以文本方式取回，放进 `<iframe sandbox srcdoc>` 显示，不给 `allow-scripts` 和 `allow-same-origin`；其他可预览的类型用 `?inline=1`。

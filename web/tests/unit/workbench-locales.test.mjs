@@ -90,9 +90,31 @@ const DYNAMIC_KEYS = [
   ),
   ...['running', 'failed', 'stopped'].map((badge) => `tasks.status.${badge}`),
   ...['digital_employee', 'assistant'].map((kind) => `bots.kind.${kind}`),
+  ...['rendered', 'raw'].map((mode) => `artifact.${mode}`),
+  ...['daily', 'weekdays', 'weekly'].flatMap((frequency) => [
+    `schedules.frequencies.${frequency}`,
+    `schedules.every.${frequency}`,
+  ]),
+  ...['bot', 'instruction', 'instructionTooLong', 'time', 'weekdays'].map(
+    (problem) => `schedules.problem.${problem}`,
+  ),
+  ...[
+    'running',
+    'completed',
+    'failed',
+    'skipped',
+    'interrupted',
+    'cancelled',
+    'retry_scheduled',
+  ].map((status) => `schedules.runStatuses.${status}`),
   'errors.runner',
   'errors.network',
   'errors.unknown',
+  'errors.schedule_limit',
+  'errors.schedule_not_found',
+  'errors.artifact_not_found',
+  'errors.invalid_action_spec',
+  'errors.timeout',
 ];
 
 test('every workbench key the components use is defined', () => {
