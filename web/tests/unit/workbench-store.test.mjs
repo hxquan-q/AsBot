@@ -5,7 +5,7 @@ import { loadTs } from './load-ts.mjs';
 
 const source = (path) => new URL(`../../src/app/${path}.ts`, import.meta.url);
 
-// A fresh browser (storage, window) and fresh modules for each test.
+// A fresh browser storage and fresh modules for each test.
 function load() {
   const storage = new Map([['workbench_token', 'demo-token']]);
   Object.defineProperty(globalThis, 'localStorage', {
@@ -15,10 +15,6 @@ function load() {
       setItem: (key, value) => storage.set(key, String(value)),
       removeItem: (key) => storage.delete(key),
     },
-  });
-  Object.defineProperty(globalThis, 'window', {
-    configurable: true,
-    value: new EventTarget(),
   });
   const deps = {
     '@/app/infra/http/backendUrl': { getBackendBaseUrl: () => '' },
@@ -42,17 +38,23 @@ const settle = async () => {
     await new Promise((resolve) => setImmediate(resolve));
 };
 
-const unloadWarns = () => {
-  const event = new Event('beforeunload', { cancelable: true });
-  window.dispatchEvent(event);
-  return event.defaultPrevented;
-};
-
-// Serve each run as a stream the test writes to.
-function serveStreams() {
+// Serve each run as a stream the test writes to. `json` answers the other
+// requests (history, task creation) by URL; those are not recorded.
+function serveStreams(json = {}) {
   const encoder = new TextEncoder();
   const requests = [];
-  globalThis.fetch = async (url, init) => {
+  globalThis.fetch = async (url, init = {}) => {
+    const path = url.replace('/api/v1/workbench', '').split('?')[0];
+    if (Object.hasOwn(json, path)) {
+      const data = json[path];
+      return new Response(
+        JSON.stringify({
+          code: 0,
+          msg: 'ok',
+          data: Array.isArray(data) ? data.shift() : data,
+        }),
+      );
+    }
     const request = { url, init, aborted: false };
     requests.push(request);
     const body = new ReadableStream({
@@ -92,13 +94,16 @@ test('send appends each frame to a local turn until the run completes', async ()
   const requests = serveStreams();
   let notified = 0;
   store.subscribe(() => notified++);
-  assert.equal(unloadWarns(), false);
 
+  const before = Date.now();
   const sent = store.sendMessage('demo-task-a', '你好');
   let task = store.getTaskState('demo-task-a');
   assert.equal(task.streaming, true);
-  assert.deepEqual(task.turns, [{ text: '你好', frames: [] }]);
-  assert.equal(unloadWarns(), true);
+  // The turn keeps when it was sent; the status line counts from there.
+  assert.deepEqual(task.turns, [
+    { text: '你好', sent_at: task.turns[0].sent_at, frames: [] },
+  ]);
+  assert.ok(task.turns[0].sent_at >= before);
   await settle();
   assert.equal(requests[0].url, '/api/v1/workbench/tasks/demo-task-a/messages');
 
@@ -123,7 +128,6 @@ test('send appends each frame to a local turn until the run completes', async ()
     status: 'completed',
     run_id: RUN,
   });
-  assert.equal(unloadWarns(), false);
   assert.ok(notified >= 4);
   assert.equal(store.getSnapshot().tasks['demo-task-a'], task);
 });
@@ -176,7 +180,6 @@ test('a refused send or a broken stream ends the turn with an error frame', asyn
   assert.equal(task.turns.length, 2);
   assert.equal(mergeTurn(task.turns[1]).reply, '一半');
   assert.equal(mergeTurn(task.turns[1]).state.code, 'network');
-  assert.equal(unloadWarns(), false);
 });
 
 test('history pages put older turns in front until next_before is null', async () => {
@@ -230,7 +233,6 @@ test('clearing the token closes open streams and empties the store', async () =>
   await sent;
   assert.equal(requests[0].aborted, true);
   assert.deepEqual(store.getSnapshot().tasks, {});
-  assert.equal(unloadWarns(), false);
 });
 
 test('a 401 on the stream request clears the token and leaves no turn behind', async () => {
@@ -242,5 +244,150 @@ test('a 401 on the stream request clears the token and leaves no turn behind', a
   await store.sendMessage('demo-task-a', '演示');
   assert.equal(api.getToken(), null);
   assert.deepEqual(store.getSnapshot().tasks, {});
-  assert.equal(unloadWarns(), false);
+});
+
+// A history turn whose run had streamed up to `sequence` when the page loaded.
+const runningTurn = (sequence) => ({
+  event_id: 'wb:demo-task-a:1',
+  text: '查询 RN-DEMO-0001',
+  created_at: '2026-01-01T00:00:00Z',
+  frames: [JSON.parse(deltaLine(sequence, '正在查询'))],
+});
+
+test('opening a task with an unended turn follows its run after the last sequence', async () => {
+  const { store, mergeTurn } = load();
+  const requests = serveStreams({
+    '/tasks/demo-task-a/history': {
+      turns: [runningTurn(1)],
+      next_before: null,
+    },
+  });
+  const opened = store.openTask('demo-task-a');
+  await settle();
+  assert.equal(
+    requests[0].url,
+    '/api/v1/workbench/tasks/demo-task-a/stream?after=1',
+  );
+  assert.equal(store.getTaskState('demo-task-a').streaming, true);
+  // The stream replays from its own buffer; frames already shown are dropped.
+  requests[0].push(deltaLine(1, '正在查询'));
+  requests[0].push(deltaLine(2, '正在查询 RN-DEMO-0001'));
+  requests[0].push(deltaLine(2, '正在查询 RN-DEMO-0001'));
+  requests[0].push(completedLine);
+  requests[0].close();
+  await opened;
+  const task = store.getTaskState('demo-task-a');
+  assert.equal(task.streaming, false);
+  assert.equal(task.turns.length, 1);
+  assert.equal(task.turns[0].frames.length, 3);
+  assert.equal(mergeTurn(task.turns[0]).reply, '正在查询 RN-DEMO-0001');
+  assert.equal(mergeTurn(task.turns[0]).state.status, 'completed');
+
+  // An opened task with an ended newest turn is not followed again.
+  await store.openTask('demo-task-a');
+  assert.equal(requests.length, 1);
+});
+
+test('an idle stream reloads the newest turns from history', async () => {
+  const { store, mergeTurn } = load();
+  const ended = {
+    ...runningTurn(1),
+    frames: [
+      JSON.parse(deltaLine(1, '已完成')),
+      { kind: 'completed', data: { run_id: RUN } },
+    ],
+  };
+  const requests = serveStreams({
+    '/tasks/demo-task-a/history': [
+      { turns: [runningTurn(1)], next_before: null },
+      { turns: [ended], next_before: null },
+    ],
+  });
+  const opened = store.openTask('demo-task-a');
+  await settle();
+  requests[0].push(`${JSON.stringify({ kind: 'idle' })}\n`);
+  requests[0].close();
+  await opened;
+  const task = store.getTaskState('demo-task-a');
+  assert.equal(task.streaming, false);
+  assert.equal(task.turns.length, 1);
+  assert.equal(mergeTurn(task.turns[0]).state.status, 'completed');
+  assert.equal(mergeTurn(task.turns[0]).reply, '已完成');
+});
+
+test('messages typed during a run queue, can be withdrawn and go out after it', async () => {
+  const { store } = load();
+  const requests = serveStreams();
+  const sent = store.sendMessage('demo-task-a', '第一条');
+  await settle();
+  store.submitMessage('demo-task-a', '第二条');
+  store.submitMessage('demo-task-a', '第三条');
+  let task = store.getTaskState('demo-task-a');
+  assert.deepEqual(
+    task.queue.map((item) => item.text),
+    ['第二条', '第三条'],
+  );
+  store.withdrawQueued('demo-task-a', task.queue[0].id);
+  assert.deepEqual(
+    store.getTaskState('demo-task-a').queue.map((item) => item.text),
+    ['第三条'],
+  );
+  assert.equal(requests.length, 1);
+
+  requests[0].push(completedLine);
+  requests[0].close();
+  await sent;
+  await settle();
+  task = store.getTaskState('demo-task-a');
+  assert.deepEqual(task.queue, []);
+  assert.equal(task.streaming, true);
+  assert.equal(requests.length, 2);
+  assert.equal(JSON.parse(requests[1].init.body).text, '第三条');
+  assert.deepEqual(
+    task.turns.map((turn) => turn.text),
+    ['第一条', '第三条'],
+  );
+  requests[1].push(completedLine);
+  requests[1].close();
+  await settle();
+  assert.equal(store.getTaskState('demo-task-a').streaming, false);
+});
+
+test('startTask shows the message under a draft at once and moves it to the new task', async () => {
+  const { store } = load();
+  const created = {
+    uuid: 'demo-task-new',
+    bot_uuid: 'demo-bot',
+    title: '',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  };
+  const requests = serveStreams({ '/tasks': created });
+  const upserted = [];
+  const key = store.startTask('demo-bot', '查询 DM-0001 演示零件', (task) =>
+    upserted.push(task),
+  );
+  assert.equal(store.isDraft(key), true);
+  let draft = store.getTaskState(key);
+  assert.equal(draft.streaming, true);
+  assert.deepEqual(
+    draft.turns.map((turn) => turn.text),
+    ['查询 DM-0001 演示零件'],
+  );
+
+  await settle();
+  draft = store.getTaskState(key);
+  assert.equal(draft.movedTo, 'demo-task-new');
+  assert.deepEqual(upserted, [created]);
+  const task = store.getTaskState('demo-task-new');
+  assert.equal(task.streaming, true);
+  assert.equal(task.turns.length, 1);
+  assert.equal(
+    requests[0].url,
+    '/api/v1/workbench/tasks/demo-task-new/messages',
+  );
+  requests[0].push(completedLine);
+  requests[0].close();
+  await settle();
+  assert.equal(store.getTaskState('demo-task-new').streaming, false);
 });

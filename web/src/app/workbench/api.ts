@@ -20,12 +20,17 @@ export interface WorkbenchBot {
   kind: 'digital_employee' | 'assistant';
 }
 
+/** How the task's latest run went; null before its first run. */
+export type TaskRunStatus = 'running' | 'completed' | 'failed' | 'cancelled';
+
 export interface WorkbenchTask {
   uuid: string;
   bot_uuid: string;
   title: string;
   created_at: string;
   updated_at: string;
+  status?: TaskRunStatus | null;
+  last_run_at?: string | null;
 }
 
 export interface HistoryPage {

@@ -1,32 +1,26 @@
-// Shell from the shadcn/ui sidebar-07 block (https://ui.shadcn.com/blocks, MIT):
-// an icon-collapsible sidebar with a header, nav and user menu, beside an inset
-// with a breadcrumb header. AsBot: the team switcher is a fixed title, the nav is
-// flat, and the user menu only shows the employee and logs out.
-import { useSyncExternalStore } from 'react';
+// Adapted from paperclip (https://github.com/paperclipai/paperclip)
+// ui/src/components/Layout.tsx, Sidebar.tsx and SidebarAccountMenu.tsx
+// @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
+// (see ./third_party/paperclip/LICENSE).
+// Modified for AsBot: a resizable, collapsible rail with the workbench title,
+// two nav rows (new task, digital employees), the grouped task list and an
+// account menu that only shows the employee and signs out; companies, plugins,
+// projects, mobile drawers, banners and the breadcrumb bar are dropped; texts
+// are translated.
+import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Link,
-  Navigate,
-  Outlet,
-  useLocation,
-  useMatch,
-} from 'react-router-dom';
+import { Link, Navigate, Outlet } from 'react-router-dom';
 import {
   BotIcon,
   BriefcaseBusinessIcon,
   ChevronsUpDownIcon,
-  HouseIcon,
   LogOutIcon,
-  MessagesSquareIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  SquarePenIcon,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,196 +29,178 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Separator } from '@/components/ui/separator';
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarHeader,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-  SidebarRail,
-  SidebarTrigger,
-  useSidebar,
-} from '@/components/ui/sidebar';
 import { getToken, logout, subscribeToken } from './api';
+import { SidebarNavItem } from './components/sidebar-nav-item';
+import { SidebarShell } from './components/sidebar-shell';
+import { TaskList } from './components/task-list';
 import { WorkbenchProvider, useWorkbench } from './context';
 
-const NAV = [
-  { path: '/workbench', key: 'home', icon: HouseIcon },
-  { path: '/workbench/tasks', key: 'tasks', icon: MessagesSquareIcon },
-  { path: '/workbench/bots', key: 'bots', icon: BotIcon },
-] as const;
-
-function activeNav(pathname: string) {
-  return NAV.slice(1).find((item) => pathname.startsWith(item.path)) ?? NAV[0];
-}
+const RAIL_SIZES = { default: 240, min: 208, max: 420 };
+const RAIL_OPEN_KEY = 'workbench_rail_open';
 
 export default function WorkbenchLayout() {
   const token = useSyncExternalStore(subscribeToken, getToken);
   if (!token) return <Navigate to="/workbench/login" replace />;
   return (
     <WorkbenchProvider>
-      <SidebarProvider>
-        <WorkbenchSidebar />
-        <SidebarInset>
-          <WorkbenchHeader />
-          <div className="flex min-h-0 flex-1 flex-col">
-            <Outlet />
-          </div>
-        </SidebarInset>
-      </SidebarProvider>
+      <WorkbenchShell />
     </WorkbenchProvider>
   );
 }
 
-function WorkbenchSidebar() {
+function WorkbenchShell() {
   const { t } = useTranslation();
-  const { pathname } = useLocation();
-  const active = activeNav(pathname);
+  const [railOpen, setRailOpen] = useState(
+    () => localStorage.getItem(RAIL_OPEN_KEY) !== '0',
+  );
+  const setRail = (open: boolean) => {
+    localStorage.setItem(RAIL_OPEN_KEY, open ? '1' : '0');
+    setRailOpen(open);
+  };
 
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
-              <Link to="/workbench">
-                <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
-                  <BriefcaseBusinessIcon className="size-4" />
-                </div>
-                <span className="truncate font-medium">
-                  {t('workbench.title')}
-                </span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarMenu>
-            {NAV.map((item) => (
-              <SidebarMenuItem key={item.key}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={item === active}
-                  tooltip={t(`workbench.nav.${item.key}`)}
-                >
-                  <Link to={item.path}>
-                    <item.icon />
-                    <span>{t(`workbench.nav.${item.key}`)}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-        </SidebarGroup>
-      </SidebarContent>
-      <SidebarFooter>
-        <NavUser />
-      </SidebarFooter>
-      <SidebarRail />
-    </Sidebar>
-  );
-}
-
-function NavUser() {
-  const { t } = useTranslation();
-  const { isMobile } = useSidebar();
-  const { me } = useWorkbench();
-  const name = me?.user_name ?? '';
-  const userId = me ? t('workbench.account.userId', { id: me.user_id }) : '';
-  const avatar = (
-    <Avatar className="h-8 w-8 rounded-lg">
-      <AvatarFallback className="rounded-lg">{name.slice(0, 1)}</AvatarFallback>
-    </Avatar>
-  );
-  const identity = (
-    <div className="grid flex-1 text-left text-sm leading-tight">
-      <span className="truncate font-medium">{name}</span>
-      <span className="truncate text-xs">{userId}</span>
+    <div className="bg-background text-foreground flex h-dvh overflow-clip">
+      <SidebarShell
+        open={railOpen}
+        storageKey="workbench_rail_width"
+        sizes={RAIL_SIZES}
+        resizeLabel={t('workbench.rail.resize')}
+        className={railOpen ? 'border-border border-r' : undefined}
+      >
+        <Rail onCollapse={() => setRail(false)} />
+      </SidebarShell>
+      {railOpen ? null : (
+        <div
+          data-testid="workbench-rail-collapsed"
+          className="border-border bg-sidebar flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setRail(true)}
+            aria-label={t('workbench.rail.expand')}
+            title={t('workbench.rail.expand')}
+            className="text-muted-foreground size-8"
+          >
+            <PanelLeftOpenIcon />
+          </Button>
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className="text-muted-foreground size-8"
+          >
+            <Link
+              to="/workbench"
+              aria-label={t('workbench.nav.newTask')}
+              title={t('workbench.nav.newTask')}
+            >
+              <SquarePenIcon />
+            </Link>
+          </Button>
+        </div>
+      )}
+      <main className="flex min-w-0 flex-1 flex-col">
+        <Outlet />
+      </main>
     </div>
   );
+}
 
+function Rail({ onCollapse }: { onCollapse: () => void }) {
+  const { t } = useTranslation();
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
-              size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-            >
-              {avatar}
-              {identity}
-              <ChevronsUpDownIcon className="ml-auto size-4" />
-            </SidebarMenuButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
-            side={isMobile ? 'bottom' : 'right'}
-            align="end"
-            sideOffset={4}
-          >
-            <DropdownMenuLabel className="p-0 font-normal">
-              <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                {avatar}
-                {identity}
-              </div>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={logout}>
-              <LogOutIcon />
-              {t('workbench.account.logout')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </SidebarMenuItem>
-    </SidebarMenu>
+    <aside
+      data-testid="workbench-rail"
+      className="bg-sidebar flex h-full min-h-0 w-full flex-col"
+    >
+      <div className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-4">
+        <span className="bg-primary text-primary-foreground flex size-6 shrink-0 items-center justify-center rounded-md">
+          <BriefcaseBusinessIcon className="size-3.5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+          {t('workbench.title')}
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onCollapse}
+          aria-label={t('workbench.rail.collapse')}
+          title={t('workbench.rail.collapse')}
+          className="text-muted-foreground size-8 shrink-0"
+        >
+          <PanelLeftCloseIcon />
+        </Button>
+      </div>
+      <nav
+        aria-label={t('workbench.title')}
+        className="flex shrink-0 flex-col gap-0.5 pb-2"
+      >
+        <SidebarNavItem
+          to="/workbench"
+          end
+          label={t('workbench.nav.newTask')}
+          icon={SquarePenIcon}
+        />
+        <SidebarNavItem
+          to="/workbench/bots"
+          label={t('workbench.nav.bots')}
+          icon={BotIcon}
+        />
+        {/* Phase 2 adds the scheduled tasks row here. */}
+      </nav>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
+        <TaskList />
+      </div>
+      <AccountMenu />
+    </aside>
   );
 }
 
-function WorkbenchHeader() {
+function AccountMenu() {
   const { t } = useTranslation();
-  const { pathname } = useLocation();
-  const taskUuid = useMatch('/workbench/tasks/:taskUuid')?.params.taskUuid;
-  const { tasks } = useWorkbench();
-  const active = activeNav(pathname);
-  const task = taskUuid && tasks?.find((item) => item.uuid === taskUuid);
-
+  const { me } = useWorkbench();
+  const name = me?.user_name ?? '';
   return (
-    <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-      <div className="flex min-w-0 items-center gap-2 px-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator
-          orientation="vertical"
-          className="mr-2 data-[orientation=vertical]:h-4"
-        />
-        <Breadcrumb className="min-w-0">
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbPage>
-                {t(`workbench.nav.${active.key}`)}
-              </BreadcrumbPage>
-            </BreadcrumbItem>
-            {task && (
-              <>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem className="min-w-0">
-                  <BreadcrumbPage className="truncate">
-                    {task.title || t('workbench.tasks.untitled')}
-                  </BreadcrumbPage>
-                </BreadcrumbItem>
-              </>
-            )}
-          </BreadcrumbList>
-        </Breadcrumb>
-      </div>
-    </header>
+    <div className="border-border shrink-0 border-t p-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            data-testid="workbench-account"
+            aria-label={t('workbench.account.menu')}
+            className="text-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] font-medium transition-colors"
+          >
+            <Avatar className="size-6">
+              <AvatarFallback className="text-[11px]">
+                {Array.from(name)[0] ?? ''}
+              </AvatarFallback>
+            </Avatar>
+            <span className="min-w-0 flex-1 truncate">{name}</span>
+            <ChevronsUpDownIcon
+              className="text-muted-foreground size-3.5 shrink-0"
+              aria-hidden="true"
+            />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="start" className="w-56">
+          <DropdownMenuLabel className="font-normal">
+            <div className="truncate text-sm font-medium">{name}</div>
+            {me ? (
+              <div className="text-muted-foreground truncate text-xs">
+                {t('workbench.account.userId', { id: me.user_id })}
+              </div>
+            ) : null}
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={logout}>
+            <LogOutIcon />
+            {t('workbench.account.logout')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }

@@ -1,33 +1,5 @@
 /*
- * CSS required by the assistant-ui registry components in this directory
- * (thread, tool-fallback, tool-group, reasoning), copied from their registry
- * items' `css` field. Imported once from src/app/global.css.
+ * The `shimmer` utility the workbench shows on a running turn. Imported once
+ * from src/app/global.css.
  */
 @import 'tw-shimmer';
-
-@custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
-@custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
-
-@keyframes collapsible-down {
-  from {
-    height: 0;
-  }
-  to {
-    height: var(
-      --radix-collapsible-content-height,
-      var(--collapsible-panel-height, auto)
-    );
-  }
-}
-
-@keyframes collapsible-up {
-  from {
-    height: var(
-      --radix-collapsible-content-height,
-      var(--collapsible-panel-height, auto)
-    );
-  }
-  to {
-    height: 0;
-  }
-}

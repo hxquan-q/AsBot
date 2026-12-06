@@ -47,10 +47,13 @@ const WorkbenchLoginPage = React.lazy(
 );
 const WorkbenchLayout = React.lazy(() => import('@/app/workbench/layout'));
 const WorkbenchHomePage = React.lazy(() => import('@/app/workbench/page'));
-const WorkbenchTasksPage = React.lazy(
+const WorkbenchTaskPage = React.lazy(
   () => import('@/app/workbench/tasks/page'),
 );
 const WorkbenchBotsPage = React.lazy(() => import('@/app/workbench/bots/page'));
+const WorkbenchBotPage = React.lazy(
+  () => import('@/app/workbench/bots/detail/page'),
+);
 
 function lazyPage(page: React.ReactNode) {
   return <Suspense fallback={<PageLoading />}>{page}</Suspense>;
@@ -91,9 +94,11 @@ export const router = createBrowserRouter([
     errorElement: <ErrorPage />,
     children: [
       { index: true, element: lazyPage(<WorkbenchHomePage />) },
-      { path: 'tasks', element: lazyPage(<WorkbenchTasksPage />) },
-      { path: 'tasks/:taskUuid', element: lazyPage(<WorkbenchTasksPage />) },
+      // Tasks live in the rail; a bare /tasks goes to a new one.
+      { path: 'tasks', element: <Navigate to="/workbench" replace /> },
+      { path: 'tasks/:taskUuid', element: lazyPage(<WorkbenchTaskPage />) },
       { path: 'bots', element: lazyPage(<WorkbenchBotsPage />) },
+      { path: 'bots/:botUuid', element: lazyPage(<WorkbenchBotPage />) },
     ],
   },
   {

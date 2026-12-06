@@ -1,0 +1,134 @@
+import { useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeftIcon, ArrowRightIcon, MessageSquareIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { EmployeeIcon } from '../../components/employee-icon';
+import { SidebarNavItem } from '../../components/sidebar-nav-item';
+import { followedTasks } from '../../components/task-list';
+import { useWorkbench } from '../../context';
+import { subscribe } from '../../store';
+import { taskBadge } from '../../task-groups';
+
+/** A digital employee's page: what it does and the employee's tasks with it. */
+export default function WorkbenchBotPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { botUuid = '' } = useParams();
+  const { bots, tasks } = useWorkbench();
+  const followed = useSyncExternalStore(subscribe, followedTasks);
+  const bot = bots?.find((item) => item.uuid === botUuid);
+
+  const back = (
+    <Link
+      to="/workbench/bots"
+      className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 self-start text-sm transition-colors"
+    >
+      <ArrowLeftIcon className="size-4" aria-hidden="true" />
+      {t('workbench.bots.detail.back')}
+    </Link>
+  );
+
+  if (bots && !bot)
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 pt-8 pb-10">
+          {back}
+          <p
+            role="status"
+            className="text-muted-foreground border-border rounded-[20px] border border-dashed px-6 py-10 text-center text-sm"
+          >
+            {t('workbench.bots.detail.notFound')}
+          </p>
+        </div>
+      </div>
+    );
+
+  const following = new Set(followed.split(','));
+  const botTasks = tasks?.filter((task) => task.bot_uuid === botUuid) ?? null;
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 pt-8 pb-10"
+        aria-busy={!bot}
+      >
+        {back}
+        {bot ? (
+          <section
+            data-testid="workbench-bot-detail"
+            className="bg-card flex flex-col gap-4 rounded-[20px] px-3 py-3 shadow-[0_0_6px_rgba(0,0,0,0.05)]"
+          >
+            <div className="bg-muted flex min-h-[84px] flex-wrap items-center gap-3 rounded-[18px] p-3">
+              <EmployeeIcon kind={bot.kind} className="size-[60px]" />
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <h1 className="truncate text-lg font-semibold">{bot.name}</h1>
+                <span className="text-muted-foreground truncate text-xs">
+                  {t(`workbench.bots.kind.${bot.kind}`)}
+                </span>
+              </div>
+              <Button
+                className="rounded-full"
+                onClick={() =>
+                  navigate(`/workbench?bot=${encodeURIComponent(bot.uuid)}`)
+                }
+              >
+                {t('workbench.bots.start')}
+                <ArrowRightIcon aria-hidden="true" />
+              </Button>
+            </div>
+            <p className="text-muted-foreground px-2 pb-1 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {bot.description || t('workbench.bots.noDescription')}
+            </p>
+          </section>
+        ) : (
+          <Skeleton className="h-40 rounded-[20px]" />
+        )}
+        <section
+          aria-labelledby="workbench-bot-tasks"
+          className="flex flex-col gap-2"
+        >
+          <h2
+            id="workbench-bot-tasks"
+            className="text-muted-foreground px-1 text-xs font-medium"
+          >
+            {t('workbench.bots.detail.recentTasks')}
+          </h2>
+          {botTasks === null ? (
+            <Skeleton className="h-24 rounded-xl" />
+          ) : botTasks.length ? (
+            <div className="border-border bg-sidebar flex flex-col gap-0.5 rounded-xl border py-1.5">
+              {botTasks.map((task) => {
+                const badge = taskBadge(task.status, following.has(task.uuid));
+                return (
+                  <SidebarNavItem
+                    key={task.uuid}
+                    to={`/workbench/tasks/${task.uuid}`}
+                    label={task.title || t('workbench.tasks.untitled')}
+                    icon={MessageSquareIcon}
+                    liveLabel={
+                      badge === 'running'
+                        ? t('workbench.tasks.status.running')
+                        : undefined
+                    }
+                    textBadge={
+                      badge && badge !== 'running'
+                        ? t(`workbench.tasks.status.${badge}`)
+                        : undefined
+                    }
+                    textBadgeTone={badge === 'failed' ? 'danger' : 'default'}
+                  />
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-muted-foreground border-border rounded-xl border border-dashed px-4 py-6 text-center text-sm">
+              {t('workbench.bots.detail.noTasks')}
+            </p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

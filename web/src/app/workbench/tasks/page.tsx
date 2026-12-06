@@ -1,104 +1,310 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   AssistantRuntimeProvider,
+  MessagePrimitive,
+  ThreadPrimitive,
+  useAuiState,
   useExternalStoreRuntime,
   type ThreadMessageLike,
 } from '@assistant-ui/react';
-import { Thread } from '@/components/assistant-ui/elements/thread.aui';
-import { ThreadListSidebar } from '@/components/assistant-ui/elements/threadlist-sidebar.aui';
-import { WorkbenchError, cancelTask, deleteTask, renameTask } from '../api';
+import {
+  ArrowDownIcon,
+  Loader2Icon,
+  PanelRightCloseIcon,
+  PanelRightOpenIcon,
+  SquareIcon,
+} from 'lucide-react';
+import { MarkdownText } from '@/components/assistant-ui/elements/markdown-text';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { WorkbenchError } from '../api';
+import { ChatComposer } from '../components/chat-composer';
+import { QueuedMessages } from '../components/queued-messages';
+import { SidePanel } from '../components/side-panel';
+import { TaskTurn } from '../components/task-turn';
 import { useWorkbench } from '../context';
-import { asMessage, messageText, turnsToMessages } from '../runtime';
-import { getTaskState, loadOlderTurns, sendMessage, subscribe } from '../store';
+import {
+  asMessage,
+  messageText,
+  turnsToMessages,
+  type TurnMessageData,
+} from '../runtime';
+import {
+  EMPTY_TASK,
+  getTaskState,
+  isDraft,
+  loadOlderTurns,
+  openTask,
+  stopRun,
+  submitMessage,
+  subscribe,
+  withdrawQueued,
+  type TaskState,
+} from '../store';
 
-/** Task list on the left, the selected task's conversation beside it. */
-export default function WorkbenchTasksPage() {
+const PANEL_OPEN_KEY = 'workbench_panel_open';
+
+/**
+ * A task's conversation. Drafts stand for a task being created from the home
+ * page and move to the task's own address once it exists.
+ */
+export default function WorkbenchTaskPage() {
+  const { taskUuid = '' } = useParams();
+  const task = useSyncExternalStore(subscribe, () => getTaskState(taskUuid));
+  if (isDraft(taskUuid)) {
+    if (task.movedTo)
+      return <Navigate to={`/workbench/tasks/${task.movedTo}`} replace />;
+    // A draft from before a reload is gone.
+    if (task === EMPTY_TASK) return <Navigate to="/workbench" replace />;
+  }
+  // A fresh thread per task, so folds, scroll and the composer do not carry over.
+  return <TaskThread key={taskUuid} taskUuid={taskUuid} task={task} />;
+}
+
+function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { taskUuid = '' } = useParams();
-  const { tasks, refreshTasks, showError } = useWorkbench();
-  const task = useSyncExternalStore(subscribe, () => getTaskState(taskUuid));
+  const { tasks, showError } = useWorkbench();
+  const draft = isDraft(taskUuid);
   const messages = useMemo(
-    () => turnsToMessages(task.turns, task.streaming, t),
-    [task.turns, task.streaming, t],
+    () => turnsToMessages(task.turns, task.streaming),
+    [task.turns, task.streaming],
   );
 
-  // The first page of history loads when a task is opened in this tab.
+  // Load the first page and follow the run in progress: on opening, after a
+  // reload and when coming back to a task whose run went on in the background.
   useEffect(() => {
-    if (!taskUuid || getTaskState(taskUuid).nextBefore !== undefined) return;
-    loadOlderTurns(taskUuid).catch((error) => {
+    if (!taskUuid || isDraft(taskUuid)) return;
+    openTask(taskUuid).catch((error) => {
       showError(error);
       if (error instanceof WorkbenchError && error.code === 'task_not_found')
-        navigate('/workbench/tasks', { replace: true });
+        navigate('/workbench', { replace: true });
     });
   }, [taskUuid, showError, navigate]);
 
-  // The server titles a new task when its first run starts and moves a task up
-  // on every run: reload the list when a reply starts arriving and when it ends.
-  const phase = !task.streaming
-    ? 'idle'
-    : task.turns.at(-1)?.frames.length
-      ? 'answering'
-      : 'sending';
-  const lastPhase = useRef(phase);
-  useEffect(() => {
-    if (phase !== lastPhase.current && phase !== 'sending') void refreshTasks();
-    lastPhase.current = phase;
-  }, [phase, refreshTasks]);
+  const [input, setInput] = useState('');
+  const [panelOpen, setPanelOpen] = useState(
+    () => localStorage.getItem(PANEL_OPEN_KEY) !== '0',
+  );
+  const togglePanel = () => {
+    localStorage.setItem(PANEL_OPEN_KEY, panelOpen ? '0' : '1');
+    setPanelOpen(!panelOpen);
+  };
 
+  const [stopping, setStopping] = useState(false);
+  if (stopping && !task.streaming) setStopping(false);
+  const stop = () => {
+    setStopping(true);
+    stopRun(taskUuid).catch((error) => {
+      setStopping(false);
+      showError(error);
+    });
+  };
+
+  const loading = !draft && task.nextBefore === undefined;
   const runtime = useExternalStoreRuntime<ThreadMessageLike>({
     messages,
     convertMessage: asMessage,
     isRunning: task.streaming,
-    isLoading: !!taskUuid && task.nextBefore === undefined,
-    isSendDisabled: task.nextBefore === undefined,
+    isLoading: loading,
     hasEarlier: typeof task.nextBefore === 'string',
     onLoadEarlier: () => loadOlderTurns(taskUuid).catch(showError),
-    onNew: async (message) => {
-      sendMessage(taskUuid, messageText(message)).catch(showError);
-    },
-    onCancel: async () => {
-      await cancelTask(taskUuid).catch(showError);
-    },
-    adapters: {
-      threadList: {
-        threadId: taskUuid || undefined,
-        isLoading: tasks === null,
-        threads: (tasks ?? []).map((item) => ({
-          status: 'regular' as const,
-          id: item.uuid,
-          title: item.title || undefined,
-        })),
-        onSwitchToThread: (id) => navigate(`/workbench/tasks/${id}`),
-        onSwitchToNewThread: () => navigate('/workbench'),
-        onRename: (id, title) =>
-          renameTask(id, title).then(refreshTasks, showError),
-        onDelete: (id) =>
-          deleteTask(id).then(() => {
-            if (id === taskUuid)
-              navigate('/workbench/tasks', { replace: true });
-            return refreshTasks();
-          }, showError),
-      },
-    },
+    onNew: async (message) => submitMessage(taskUuid, messageText(message)),
   });
+
+  const title =
+    tasks?.find((item) => item.uuid === taskUuid)?.title ||
+    t('workbench.tasks.untitled');
+  const newest = messages.at(-1)?.metadata?.custom as
+    TurnMessageData | undefined;
+
+  const send = () => {
+    const text = input.trim();
+    if (!text) return;
+    submitMessage(taskUuid, text);
+    setInput('');
+  };
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <div className="flex min-h-0 flex-1 border-t">
-        <ThreadListSidebar collapsible="none" className="w-64 border-r" />
+      <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
-          {taskUuid ? (
-            <Thread />
-          ) : (
-            <p className="text-muted-foreground m-auto px-6 text-center text-sm">
-              {t('workbench.tasks.select')}
-            </p>
-          )}
+          <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-4">
+            <h1
+              data-testid="workbench-task-title"
+              className="min-w-0 flex-1 truncate text-sm font-medium"
+              title={title}
+            >
+              {title}
+            </h1>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={togglePanel}
+              aria-pressed={panelOpen}
+              aria-label={t(
+                panelOpen ? 'workbench.panel.hide' : 'workbench.panel.show',
+              )}
+              title={t(
+                panelOpen ? 'workbench.panel.hide' : 'workbench.panel.show',
+              )}
+              className="text-muted-foreground hidden size-8 lg:inline-flex"
+            >
+              {panelOpen ? <PanelRightCloseIcon /> : <PanelRightOpenIcon />}
+            </Button>
+          </header>
+          <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col">
+            <ThreadPrimitive.Viewport
+              turnAnchor="top"
+              data-testid="workbench-thread"
+              className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
+            >
+              <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-6">
+                {loading ? <ThreadSkeleton /> : null}
+                <LoadEarlier />
+                <div className="mb-10 flex flex-col gap-6 empty:hidden">
+                  <ThreadPrimitive.Messages>
+                    {() => <TaskMessage />}
+                  </ThreadPrimitive.Messages>
+                </div>
+                <ThreadPrimitive.ViewportFooter className="bg-background sticky bottom-0 mt-auto flex flex-col pb-4">
+                  <ThreadPrimitive.ScrollToBottom asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label={t('workbench.thread.scrollToBottom')}
+                      title={t('workbench.thread.scrollToBottom')}
+                      className="absolute -top-12 z-10 size-8 self-center rounded-full disabled:invisible"
+                    >
+                      <ArrowDownIcon />
+                    </Button>
+                  </ThreadPrimitive.ScrollToBottom>
+                  <QueuedMessages
+                    queue={task.queue}
+                    onWithdraw={(id) => withdrawQueued(taskUuid, id)}
+                  />
+                  <ChatComposer
+                    value={input}
+                    onChange={setInput}
+                    onSubmit={send}
+                    placeholder={t('workbench.thread.placeholder')}
+                    inputLabel={t('workbench.thread.inputLabel')}
+                    sendLabel={t('workbench.thread.send')}
+                    disabled={loading}
+                    autoFocus
+                    trailingTools={
+                      task.streaming ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          data-testid="workbench-stop"
+                          onClick={stop}
+                          disabled={draft || stopping}
+                          className="h-7 rounded-md px-2.5 text-xs"
+                        >
+                          {stopping ? (
+                            <Loader2Icon className="size-3 animate-spin" />
+                          ) : (
+                            <SquareIcon className="size-3 fill-current" />
+                          )}
+                          {t('workbench.thread.stop')}
+                        </Button>
+                      ) : null
+                    }
+                  />
+                </ThreadPrimitive.ViewportFooter>
+              </div>
+            </ThreadPrimitive.Viewport>
+          </ThreadPrimitive.Root>
         </div>
+        <SidePanel
+          open={panelOpen}
+          view={newest?.view}
+          live={newest?.live ?? false}
+        />
       </div>
     </AssistantRuntimeProvider>
+  );
+}
+
+function TaskMessage() {
+  const role = useAuiState((s) => s.message.role);
+  return role === 'user' ? <UserMessage /> : <ReplyMessage />;
+}
+
+function UserMessage() {
+  return (
+    <MessagePrimitive.Root
+      data-testid="workbench-user-message"
+      className="flex justify-end"
+    >
+      <div className="bg-muted text-foreground max-w-[85%] rounded-xl px-4 py-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+        <MessagePrimitive.Parts />
+      </div>
+    </MessagePrimitive.Root>
+  );
+}
+
+function ReplyMessage() {
+  const data = useAuiState((s) => s.message.metadata.custom) as
+    TurnMessageData | undefined;
+  return (
+    <MessagePrimitive.Root
+      data-testid="workbench-reply"
+      className="flex min-w-0 flex-col gap-2"
+    >
+      {data?.view ? <TaskTurn view={data.view} live={data.live} /> : null}
+      <div className="text-foreground min-w-0 text-sm leading-relaxed empty:hidden">
+        <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
+      </div>
+    </MessagePrimitive.Root>
+  );
+}
+
+function LoadEarlier() {
+  const { t } = useTranslation();
+  const hasEarlier = useAuiState((s) => s.thread.hasEarlier);
+  const loading = useAuiState((s) => s.thread.isLoadingEarlier);
+  if (!hasEarlier && !loading) return null;
+  return (
+    <ThreadPrimitive.LoadEarlier asChild>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={loading}
+        className="text-muted-foreground mb-4 self-center"
+      >
+        {loading ? <Loader2Icon className="animate-spin" /> : null}
+        {t(
+          loading
+            ? 'workbench.thread.loadingEarlier'
+            : 'workbench.thread.loadEarlier',
+        )}
+      </Button>
+    </ThreadPrimitive.LoadEarlier>
+  );
+}
+
+function ThreadSkeleton() {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="status"
+      aria-label={t('workbench.thread.loadingConversation')}
+      className="flex flex-col gap-6"
+    >
+      <Skeleton className="h-9 w-1/2 self-end rounded-xl" />
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
+    </div>
   );
 }

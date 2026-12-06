@@ -22,7 +22,8 @@ export async function* readFrames(
 
 /**
  * Send a message to a task and yield the frames of its run.
- * Aborting the signal closes the connection, which the server treats as a stop.
+ * Aborting the signal only closes this connection; the run goes on until it
+ * ends or is cancelled.
  */
 export async function* streamMessage(
   taskUuid: string,
@@ -38,5 +39,22 @@ export async function* streamMessage(
     body: JSON.stringify({ text }),
     signal,
   });
+  yield* readFrames(response.body!);
+}
+
+/**
+ * Follow the task's run in progress: its frames with a sequence after `after`,
+ * then live frames until a terminal frame. Yields a single `idle` frame when
+ * no run is in progress.
+ */
+export async function* streamTask(
+  taskUuid: string,
+  after: number,
+  signal?: AbortSignal,
+): AsyncGenerator<WorkbenchFrame> {
+  const response = await workbenchFetch(
+    `/tasks/${taskUuid}/stream?after=${after}`,
+    { headers: { Accept: 'application/x-ndjson' }, signal },
+  );
   yield* readFrames(response.body!);
 }

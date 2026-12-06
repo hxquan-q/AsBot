@@ -115,3 +115,32 @@ test('a request refused before the stream starts rejects with the server code', 
     code: 'task_busy',
   });
 });
+
+test('streamTask follows the run after a sequence; another employee task is not found', async () => {
+  const { streamTask } = load();
+  const requests = [];
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url, init });
+    return new Response(`${JSON.stringify({ kind: 'idle' })}\n`, {
+      headers: { 'Content-Type': 'application/x-ndjson' },
+    });
+  };
+  assert.deepEqual(await collect(streamTask('demo-task', 4)), [
+    { kind: 'idle' },
+  ]);
+  assert.equal(
+    requests[0].url,
+    '/api/v1/workbench/tasks/demo-task/stream?after=4',
+  );
+  assert.equal(requests[0].init.method, undefined);
+
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({ code: 'task_not_found', msg: 'task not found' }),
+      { status: 404 },
+    );
+  await assert.rejects(collect(streamTask('demo-task-other', 0)), {
+    status: 404,
+    code: 'task_not_found',
+  });
+});

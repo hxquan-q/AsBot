@@ -4,7 +4,9 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +21,7 @@ import {
   type WorkbenchTask,
 } from './api';
 import { failureText } from './errors';
+import { getSnapshot, isDraft, subscribe } from './store';
 
 interface WorkbenchData {
   me: WorkbenchEmployee | null;
@@ -26,11 +29,30 @@ interface WorkbenchData {
   bots: WorkbenchBot[] | null;
   tasks: WorkbenchTask[] | null;
   refreshTasks: () => Promise<void>;
+  /** Put a created or renamed task in the list before the next reload. */
+  upsertTask: (task: WorkbenchTask) => void;
+  removeTask: (taskUuid: string) => void;
   /** Toast the text for a failed call. */
   showError: (error: unknown) => void;
 }
 
 const WorkbenchContext = createContext<WorkbenchData | null>(null);
+
+/**
+ * The runs this tab follows and whether their reply has started arriving. The
+ * server titles a task when its first run starts, moves it up on every run and
+ * gives it the run's status when it ends, so the list is reloaded whenever this
+ * changes.
+ */
+function runPhases(): string {
+  return Object.entries(getSnapshot().tasks)
+    .filter(([key, task]) => !isDraft(key) && task.streaming)
+    .map(([key, task]) =>
+      task.turns.at(-1)?.frames.length ? `${key}:answering` : `${key}:sending`,
+    )
+    .sort()
+    .join(',');
+}
 
 /** The signed-in employee, their bots and their tasks, shared by the workbench pages. */
 export function WorkbenchProvider({ children }: { children: ReactNode }) {
@@ -52,15 +74,43 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     [showError],
   );
 
+  const upsertTask = useCallback((task: WorkbenchTask) => {
+    setTasks((current) => [
+      task,
+      ...(current ?? []).filter((item) => item.uuid !== task.uuid),
+    ]);
+  }, []);
+
+  const removeTask = useCallback((taskUuid: string) => {
+    setTasks(
+      (current) => current?.filter((item) => item.uuid !== taskUuid) ?? null,
+    );
+  }, []);
+
   useEffect(() => {
     getMe().then(setMe, showError);
     listBots().then(setBots, showError);
     void refreshTasks();
   }, [showError, refreshTasks]);
 
+  const phases = useSyncExternalStore(subscribe, runPhases);
+  const lastPhases = useRef(phases);
+  useEffect(() => {
+    if (phases !== lastPhases.current) void refreshTasks();
+    lastPhases.current = phases;
+  }, [phases, refreshTasks]);
+
   const value = useMemo(
-    () => ({ me, bots, tasks, refreshTasks, showError }),
-    [me, bots, tasks, refreshTasks, showError],
+    () => ({
+      me,
+      bots,
+      tasks,
+      refreshTasks,
+      upsertTask,
+      removeTask,
+      showError,
+    }),
+    [me, bots, tasks, refreshTasks, upsertTask, removeTask, showError],
   );
   return (
     <WorkbenchContext.Provider value={value}>
