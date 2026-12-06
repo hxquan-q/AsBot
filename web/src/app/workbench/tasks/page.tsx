@@ -18,6 +18,7 @@ import {
 } from '@assistant-ui/react';
 import {
   ArrowDownIcon,
+  DownloadIcon,
   Loader2Icon,
   PanelRightCloseIcon,
   PanelRightOpenIcon,
@@ -26,7 +27,7 @@ import {
 import { MarkdownText } from '@/components/assistant-ui/elements/markdown-text';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { WorkbenchError } from '../api';
+import { markTaskRead, WorkbenchError } from '../api';
 import { artifactKind, mergeArtifacts, runArtifacts } from '../artifacts';
 import {
   ArtifactCard,
@@ -40,6 +41,7 @@ import { ReplyActions } from '../components/reply-actions';
 import { SidePanel } from '../components/side-panel';
 import { TaskTurn } from '../components/task-turn';
 import { useWorkbench } from '../context';
+import { exportTask } from '../export';
 import {
   asMessage,
   messageText,
@@ -98,9 +100,9 @@ export default function WorkbenchTaskPage() {
 }
 
 function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { tasks, showError } = useWorkbench();
+  const { tasks, bots, patchTask, showError } = useWorkbench();
   const draft = isDraft(taskUuid);
   const messages = useMemo(
     () => turnsToMessages(task.turns, task.streaming),
@@ -110,8 +112,8 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
   // Load the first page and follow the run in progress: on opening, after a
   // reload, when coming back to a task whose run went on in the background and
   // when the list shows a run this tab did not start.
-  const running =
-    tasks?.find((item) => item.uuid === taskUuid)?.status === 'running';
+  const listedTask = tasks?.find((item) => item.uuid === taskUuid);
+  const running = listedTask?.status === 'running';
   useEffect(() => {
     if (!taskUuid || isDraft(taskUuid)) return;
     openTask(taskUuid, running).catch((error) => {
@@ -120,6 +122,14 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
         navigate('/workbench', { replace: true });
     });
   }, [taskUuid, running, showError, navigate]);
+
+  // The open task's replies are seen, including one that ends while it is open.
+  const unread = listedTask?.unread === true;
+  useEffect(() => {
+    if (!unread || isDraft(taskUuid)) return;
+    patchTask(taskUuid, { unread: false });
+    markTaskRead(taskUuid).catch(showError);
+  }, [taskUuid, unread, patchTask, showError]);
 
   const [input, setInput] = useState('');
   const [attached, setAttached] = useState<File[]>([]);
@@ -152,9 +162,7 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
     onNew: async (message) => submitMessage(taskUuid, messageText(message)),
   });
 
-  const title =
-    tasks?.find((item) => item.uuid === taskUuid)?.title ||
-    t('workbench.tasks.untitled');
+  const title = listedTask?.title || t('workbench.tasks.untitled');
   const newest = messages.at(-1)?.metadata?.custom as
     TurnMessageData | undefined;
 
@@ -178,6 +186,32 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
     [listed, downloading, download],
   );
 
+  const [exporting, setExporting] = useState(false);
+  const exportMarkdown = () => {
+    const time = new Intl.DateTimeFormat(i18n.language, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    setExporting(true);
+    exportTask(
+      taskUuid,
+      title,
+      {
+        me: t('workbench.thread.exportMe'),
+        assistant:
+          bots?.find((bot) => bot.uuid === listedTask?.bot_uuid)?.name ||
+          t('workbench.nav.bots'),
+        attachments: t('workbench.thread.exportAttachments'),
+        files: t('workbench.thread.exportFiles'),
+        stopped: t('workbench.tasks.status.stopped'),
+        failed: t('workbench.tasks.status.failed'),
+      },
+      (date) => time.format(date),
+    )
+      .catch(showError)
+      .finally(() => setExporting(false));
+  };
+
   const send = () => {
     const text = input.trim();
     if (!text && !attached.length) return;
@@ -199,6 +233,23 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
               >
                 {title}
               </h1>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={exportMarkdown}
+                disabled={draft || loading || exporting}
+                aria-label={t('workbench.thread.export')}
+                title={t('workbench.thread.export')}
+                data-testid="workbench-task-export"
+                className="text-muted-foreground size-8"
+              >
+                {exporting ? (
+                  <Loader2Icon className="animate-spin" />
+                ) : (
+                  <DownloadIcon />
+                )}
+              </Button>
               <Button
                 type="button"
                 variant="ghost"

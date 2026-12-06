@@ -286,15 +286,18 @@
 
 ### S2 任务（B）
 
-- 新表 `workbench_tasks`：`uuid`、`workspace_uuid`、`user_id`、`bot_uuid`、`title`、`created_at`、`updated_at`，索引 `(workspace_uuid, user_id, updated_at)`。它是租户表，PostgreSQL 上有 RLS。外键照 `bizsystem_employee_bots`：员工记录或机器人删除时，任务级联删除。
+- 新表 `workbench_tasks`：`uuid`、`workspace_uuid`、`user_id`、`bot_uuid`、`title`、`created_at`、`updated_at`，索引 `(workspace_uuid, user_id, updated_at)`。它是租户表，PostgreSQL 上有 RLS。外键照 `bizsystem_employee_bots`：员工记录或机器人删除时，任务级联删除。迁移 0072 加了两列可空的 `pinned_at`（置顶时间）和 `read_at`（员工上次打开任务的时间），见下文的置顶和未读。
 - 任务对象：`{"uuid": "...", "bot_uuid": "...", "title": "", "created_at": "...", "updated_at": "..."}`。
 
 | 方法和路径 | 请求 | 响应 | 说明 |
 | --- | --- | --- | --- |
 | `POST /tasks` | `{"bot_uuid": "..."}` | 任务对象 | uuid 由服务端生成。缺 `bot_uuid` 返回 400 `bad_request`；机器人不在 `/bots` 里返回 403 `not_assigned` |
-| `GET /tasks` | — | `{"tasks": [...]}` | 本人的任务，按 `updated_at` 倒序，最多 200 个，不分页。每个任务另带 `status` 和 `last_run_at`，见下文 |
+| `GET /tasks` | — | `{"tasks": [...]}` | 本人的任务，置顶的在前，各自按 `updated_at` 倒序，最多 200 个，不分页。每个任务另带 `status`、`last_run_at`、`pinned` 和 `unread`，见下文 |
 | `GET /tasks/<task_uuid>` | — | 任务对象 | |
 | `PATCH /tasks/<task_uuid>` | `{"title": "..."}` | 任务对象 | 去掉首尾空白后 1–100 字，否则 400 `bad_request` |
+| `PUT /tasks/<task_uuid>/pin` | — | `{"pinned": true}` | 置顶，`pinned_at` 设为当时 |
+| `DELETE /tasks/<task_uuid>/pin` | — | `{"pinned": false}` | 取消置顶，`pinned_at` 清空 |
+| `POST /tasks/<task_uuid>/read` | — | `{"unread": false}` | 员工看过了，`read_at` 设为当时 |
 | `DELETE /tasks/<task_uuid>` | — | `{"deleted": true}` | 先删往这个任务发指令的定时任务（S9），再停掉在跑的运行。删任务行并释放任务保留的文件（A7），之后下载返回 404；对话记录和运行记录留着，管理员在监控里仍看得到 |
 
 - 新建任务的标题为空。第一条消息开始运行后，标题设为这条消息去掉首尾空白后的前 30 个字，只有文件没有文字时取第一个文件名的前 30 个字；员工可以改。
@@ -307,6 +310,13 @@
   - 整个列表用一条查询取出所有任务的最近一条运行，SQL 条数不随任务数增加。`agent_run` 没有 RLS，查询在 `tenant_scope` 之外，靠显式的 `workspace_id` 条件只取本工作区的运行。
   - 发消息时就被拒绝的请求（如 `no_route`、`processor_not_found`）还没建运行记录，不改变状态。运行记录建好之前就被停止的运行同样没有记录，停止后列表保持原来的状态，新任务仍是 `null`。
   - 运行刚开始、运行记录还没建时，`status` 已是 `running`，`last_run_at` 仍是上一次运行的时间或 `null`。
+- 列表里的 `pinned` 和 `unread` 同样只在列表里有：
+  - `pinned`：`pinned_at` 不为空。置顶的排序在 SQL 里做，200 个的上限不会截掉置顶的任务。
+  - `unread`：最近一次运行已结束（不是 `running`），它的 `finished_at` 晚于 `read_at`。定时任务在员工不在时跑完的结果也算。
+  - 新建任务时 `read_at` 设为创建时间。0072 之前建的任务 `read_at` 为空，算已读，打开一次之后才开始判断。不用数据迁移回填：租户表开了强制 RLS，迁移里的 UPDATE 在 PostgreSQL 上改不到行。
+  - 置顶、取消置顶和标记已读都不改 `updated_at`，任务在分组里的位置不变。
+  - 前端打开任务时，列表说它未读就调一次 `/read`；任务开着时跑完的回复，下次刷新列表后同样立即标记。
+  - 管理员看员工任务（`GET /admin/employees/<user_id>/tasks`，见 S12）用同一个列表，顺序和字段一样。
 - 所有带 `<task_uuid>` 的接口：任务不存在、不是本人的、或 id 不是 uuid，都返回 404 `task_not_found`。
 
 ### S3 发消息、接上和停止（B）
@@ -412,6 +422,7 @@
 
 - A：`0069_workbench_employee_accounts`，接在 `0068_bizsystem_assistants` 后。
 - B：开发时写成 `0069_workbench_tasks`，也接在 0068 后。A 合入后，B rebase 时改名为 `0070_workbench_tasks`，`down_revision` 改为 `0069_workbench_employee_accounts`，再跑 `uv run pytest tests/integration/persistence/test_migrations.py -q -k one_head`。
+- 合并上游后：`0071_merge_workbench_heads` 汇合 `0070_workbench_tasks` 与上游的 `0067_remove_think_runner_only`；`0072_workbench_task_marks` 给任务加置顶和已读两列（五期，见 [workbench-phase5.md](workbench-phase5.md)）。
 
 ### S6 A 和 B 之间的 Python 接口
 

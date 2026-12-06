@@ -216,37 +216,44 @@ class WorkbenchTaskService:
             'title': '',
             'created_at': now,
             'updated_at': now,
+            'read_at': now,
         }
         async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
             await self.ap.persistence_mgr.execute_async(sqlalchemy.insert(WorkbenchTask).values(**values))
         return _task(values)
 
     async def list_tasks(self, employee: WorkbenchEmployee) -> dict:
-        """The employee's tasks, newest first, each with the status of its latest run."""
+        """The employee's tasks, pinned ones first, then newest first, each with its latest run."""
         async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
             result = await self.ap.persistence_mgr.execute_async(
                 scope_statement(
                     sqlalchemy.select(WorkbenchTask)
                     .where(WorkbenchTask.user_id == employee.user_id)
-                    .order_by(WorkbenchTask.updated_at.desc())
+                    .order_by(WorkbenchTask.pinned_at.is_(None), WorkbenchTask.updated_at.desc())
                     .limit(MAX_TASKS),
                     WorkbenchTask,
                     employee.workspace_uuid,
                 )
             )
-            tasks = [_task(row._mapping) for row in result.all()]
+            rows = [row._mapping for row in result.all()]
+        tasks = [_task(row) for row in rows]
         latest = await self._latest_runs(employee, [task['uuid'] for task in tasks])
-        for task in tasks:
-            status, created_at = latest.get(task['uuid'], (None, None))
+        for task, row in zip(tasks, rows):
+            status, created_at, finished_at = latest.get(task['uuid'], (None, None, None))
             running = self.runs.current(employee.workspace_uuid, employee.user_id, task['uuid']) is not None
             task['status'] = run_status(status, running)
             task['last_run_at'] = _iso(created_at) if created_at is not None else None
+            task['pinned'] = row['pinned_at'] is not None
+            # A reply that ended after the employee last opened the task, a scheduled one included.
+            task['unread'] = (
+                not running and finished_at is not None and row['read_at'] is not None and finished_at > row['read_at']
+            )
         return {'tasks': tasks}
 
     async def _latest_runs(
         self, employee: WorkbenchEmployee, task_uuids: list[str]
-    ) -> dict[str, tuple[str, datetime.datetime]]:
-        """The status and start of each task's latest run, by task, in one query."""
+    ) -> dict[str, tuple[str, datetime.datetime, datetime.datetime | None]]:
+        """The status, start and end of each task's latest run, by task, in one query."""
         if not task_uuids:
             return {}
         conversations = {conversation_id(employee.user_id, task_uuid): task_uuid for task_uuid in task_uuids}
@@ -262,11 +269,13 @@ class WorkbenchTaskService:
             .subquery()
         )
         result = await self.ap.persistence_mgr.execute_async(
-            sqlalchemy.select(AgentRun.conversation_id, AgentRun.status, AgentRun.created_at).join(
-                latest, AgentRun.id == latest.c.id
-            )
+            sqlalchemy.select(
+                AgentRun.conversation_id, AgentRun.status, AgentRun.created_at, AgentRun.finished_at
+            ).join(latest, AgentRun.id == latest.c.id)
         )
-        return {conversations[row.conversation_id]: (row.status, row.created_at) for row in result.all()}
+        return {
+            conversations[row.conversation_id]: (row.status, row.created_at, row.finished_at) for row in result.all()
+        }
 
     async def get(self, employee: WorkbenchEmployee, task_uuid: str) -> dict:
         return _task(await self._owned(employee, task_uuid))
@@ -279,6 +288,18 @@ class WorkbenchTaskService:
         task = await self._owned(employee, task_uuid)
         await self._update(employee, task['uuid'], title=title)
         return {**_task(task), 'title': title}
+
+    async def pin(self, employee: WorkbenchEmployee, task_uuid: str, pinned: bool) -> dict:
+        """Pin the task to the top of the list or unpin it; its last activity stays as it is."""
+        task = await self._owned(employee, task_uuid)
+        await self._update(employee, task['uuid'], pinned_at=_now() if pinned else None)
+        return {'pinned': pinned}
+
+    async def mark_read(self, employee: WorkbenchEmployee, task_uuid: str) -> dict:
+        """The employee has seen the task's replies so far."""
+        task = await self._owned(employee, task_uuid)
+        await self._update(employee, task['uuid'], read_at=_now())
+        return {'unread': False}
 
     async def delete(self, employee: WorkbenchEmployee, task_uuid: str) -> dict:
         task = await self._owned(employee, task_uuid)

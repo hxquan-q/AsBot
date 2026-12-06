@@ -78,6 +78,19 @@ export function formatBytes(size: number): string {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Have the browser save the bytes as a download under `name`. */
+export function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // The click has started the download; the browser keeps its own copy.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 /** Thrown for a quoted field that never closes. */
 export class CsvError extends Error {}
 

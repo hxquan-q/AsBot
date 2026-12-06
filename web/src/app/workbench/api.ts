@@ -58,6 +58,10 @@ export interface WorkbenchTask {
   updated_at: string;
   status?: TaskRunStatus | null;
   last_run_at?: string | null;
+  /** Listed first, in its own group; only the task list carries it. */
+  pinned?: boolean;
+  /** A reply ended after the employee last opened the task; only the task list carries it. */
+  unread?: boolean;
 }
 
 export interface HistoryPage {
@@ -254,6 +258,15 @@ export function getTask(taskUuid: string) {
 
 export function renameTask(taskUuid: string, title: string) {
   return call<WorkbenchTask>('PATCH', `/tasks/${taskUuid}`, { title });
+}
+
+export async function pinTask(taskUuid: string, pinned: boolean) {
+  await call(pinned ? 'PUT' : 'DELETE', `/tasks/${taskUuid}/pin`);
+}
+
+/** Mark the task's replies so far as seen. */
+export async function markTaskRead(taskUuid: string) {
+  await call('POST', `/tasks/${taskUuid}/read`);
 }
 
 export async function deleteTask(taskUuid: string): Promise<void> {

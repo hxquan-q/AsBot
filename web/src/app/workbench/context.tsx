@@ -31,6 +31,8 @@ interface WorkbenchData {
   refreshTasks: () => Promise<void>;
   /** Put a created or renamed task in the list before the next reload. */
   upsertTask: (task: WorkbenchTask) => void;
+  /** Change fields of a listed task in place before the next reload. */
+  patchTask: (taskUuid: string, fields: Partial<WorkbenchTask>) => void;
   removeTask: (taskUuid: string) => void;
   /** Toast the text for a failed call. */
   showError: (error: unknown) => void;
@@ -84,6 +86,18 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     ]);
   }, []);
 
+  const patchTask = useCallback(
+    (taskUuid: string, fields: Partial<WorkbenchTask>) => {
+      setTasks(
+        (current) =>
+          current?.map((item) =>
+            item.uuid === taskUuid ? { ...item, ...fields } : item,
+          ) ?? null,
+      );
+    },
+    [],
+  );
+
   const removeTask = useCallback((taskUuid: string) => {
     setTasks(
       (current) => current?.filter((item) => item.uuid !== taskUuid) ?? null,
@@ -125,10 +139,20 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
       tasks,
       refreshTasks,
       upsertTask,
+      patchTask,
       removeTask,
       showError,
     }),
-    [me, bots, tasks, refreshTasks, upsertTask, removeTask, showError],
+    [
+      me,
+      bots,
+      tasks,
+      refreshTasks,
+      upsertTask,
+      patchTask,
+      removeTask,
+      showError,
+    ],
   );
   return (
     <WorkbenchContext.Provider value={value}>

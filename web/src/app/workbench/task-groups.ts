@@ -1,6 +1,7 @@
 import type { TaskRunStatus, WorkbenchTask } from './api';
 
-export type TaskGroupKey = 'today' | 'yesterday' | 'last7Days' | 'earlier';
+export type TaskGroupKey =
+  'pinned' | 'today' | 'yesterday' | 'last7Days' | 'earlier';
 
 export interface TaskGroup<T> {
   key: TaskGroupKey;
@@ -10,19 +11,20 @@ export interface TaskGroup<T> {
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
- * Group tasks by the local day they were last updated, newest first: today,
- * yesterday, the five days before, and earlier. Empty groups are left out.
+ * Group tasks by the local day they were last updated, newest first: pinned
+ * tasks, then today, yesterday, the five days before, and earlier. Empty groups
+ * are left out.
  */
-export function groupTasks<T extends Pick<WorkbenchTask, 'updated_at'>>(
-  tasks: readonly T[],
-  now: Date = new Date(),
-): TaskGroup<T>[] {
+export function groupTasks<
+  T extends Pick<WorkbenchTask, 'updated_at' | 'pinned'>,
+>(tasks: readonly T[], now: Date = new Date()): TaskGroup<T>[] {
   const today = new Date(
     now.getFullYear(),
     now.getMonth(),
     now.getDate(),
   ).getTime();
   const groups: Record<TaskGroupKey, T[]> = {
+    pinned: [],
     today: [],
     yesterday: [],
     last7Days: [],
@@ -33,8 +35,9 @@ export function groupTasks<T extends Pick<WorkbenchTask, 'updated_at'>>(
   );
   for (const task of sorted) {
     const time = Date.parse(task.updated_at);
-    const key: TaskGroupKey =
-      time >= today
+    const key: TaskGroupKey = task.pinned
+      ? 'pinned'
+      : time >= today
         ? 'today'
         : time >= today - DAY
           ? 'yesterday'

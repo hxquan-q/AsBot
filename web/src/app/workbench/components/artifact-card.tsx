@@ -32,6 +32,7 @@ import {
   artifactKind,
   fileTypeLabel,
   formatBytes,
+  saveBlob,
   type ArtifactKind,
 } from '../artifacts';
 import type { WorkbenchArtifact, WorkbenchAttachment } from '../turns';
@@ -67,15 +68,7 @@ export async function downloadArtifact(
   artifact: WorkbenchArtifact,
 ) {
   const blob = await getArtifactContent(taskUuid, artifact.artifact_id, false);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = artifact.name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  // The click has started the download; the browser keeps its own copy.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  saveBlob(blob, artifact.name);
 }
 
 /** The download button state of one file: "Downloading…" until the bytes arrive. */

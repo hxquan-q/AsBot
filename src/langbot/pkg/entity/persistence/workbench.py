@@ -19,6 +19,11 @@ class WorkbenchTask(Base):
     title = sqlalchemy.Column(sqlalchemy.String(100), nullable=False, server_default='')
     created_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=False, server_default=sqlalchemy.func.now())
     updated_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=False, server_default=sqlalchemy.func.now())
+    # When the employee pinned the task; null when it is not pinned.
+    pinned_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=True)
+    # When the employee last opened the task; a run finished after it is unread. Null for tasks
+    # created before the column, which count as read until opened.
+    read_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=True)
 
     __table_args__ = (
         sqlalchemy.ForeignKeyConstraint(

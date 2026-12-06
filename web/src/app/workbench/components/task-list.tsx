@@ -1,19 +1,24 @@
 // Adapted from paperclip (https://github.com/paperclipai/paperclip)
-// ui/src/components/SidebarRecentTasks.tsx and ui/src/components/ToolbarSearch.tsx
+// ui/src/components/SidebarRecentTasks.tsx, ui/src/components/ToolbarSearch.tsx
+// and ui/src/components/RecentTaskNavItem.tsx
 // @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
 // (see ../third_party/paperclip/LICENSE).
 // Modified for AsBot: tasks come from the workbench context and are grouped by
-// day; rows carry the latest run's status; the row menu renames and deletes
-// (archive and pause/restart are dropped), delete asks first, and react-query
-// mutations are replaced by the workbench fetch client. A search field on top,
-// from ToolbarSearch with its clear button, filters the tasks by title in the
-// browser; its design-token CSS is replaced by theme classes.
+// day, pinned ones first; rows carry the latest run's status and, from
+// RecentTaskNavItem, a bold title with a dot for an unread reply; the row menu
+// pins, renames and deletes (archive and pause/restart are dropped), delete
+// asks first, and react-query mutations are replaced by the workbench fetch
+// client. A search field on top, from ToolbarSearch with its clear button,
+// filters the tasks by title in the browser; its design-token CSS is replaced
+// by theme classes.
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   MoreHorizontalIcon,
   PencilIcon,
+  PinIcon,
+  PinOffIcon,
   SearchIcon,
   Trash2Icon,
   XIcon,
@@ -44,7 +49,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { deleteTask, renameTask, type WorkbenchTask } from '../api';
+import { cn } from '@/lib/utils';
+import { deleteTask, pinTask, renameTask, type WorkbenchTask } from '../api';
 import { useWorkbench } from '../context';
 import { getSnapshot, subscribe } from '../store';
 import { groupTasks, taskBadge } from '../task-groups';
@@ -65,7 +71,7 @@ export function TaskList() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { taskUuid } = useParams();
-  const { tasks, upsertTask, removeTask, refreshTasks, showError } =
+  const { tasks, patchTask, removeTask, refreshTasks, showError } =
     useWorkbench();
   const followed = useSyncExternalStore(subscribe, followedTasks);
   const [renaming, setRenaming] = useState<WorkbenchTask | null>(null);
@@ -88,13 +94,22 @@ export function TaskList() {
     if (!renaming || !value) return;
     setSaving(true);
     try {
-      upsertTask(await renameTask(renaming.uuid, value));
+      patchTask(renaming.uuid, await renameTask(renaming.uuid, value));
       setRenaming(null);
     } catch (error) {
       showError(error);
     } finally {
       setSaving(false);
     }
+  }
+
+  function togglePin(task: WorkbenchTask) {
+    const pinned = !task.pinned;
+    patchTask(task.uuid, { pinned });
+    pinTask(task.uuid, pinned).catch((error) => {
+      showError(error);
+      void refreshTasks();
+    });
   }
 
   function confirmDelete() {
@@ -178,6 +193,8 @@ export function TaskList() {
         >
           {group.tasks.map((task) => {
             const badge = taskBadge(task.status, following.has(task.uuid));
+            // The open task is being read, so it never shows as unread.
+            const unread = task.unread === true && task.uuid !== taskUuid;
             return (
               <div
                 key={task.uuid}
@@ -187,7 +204,23 @@ export function TaskList() {
                 <SidebarNavItem
                   to={`/workbench/tasks/${task.uuid}`}
                   label={title(task)}
-                  className="group-focus-within/recent-task:pr-8 group-hover/recent-task:pr-8"
+                  className={cn(
+                    'group-focus-within/recent-task:pr-8 group-hover/recent-task:pr-8',
+                    unread && 'font-semibold',
+                  )}
+                  trailing={
+                    unread ? (
+                      <span className="flex shrink-0 items-center">
+                        <span
+                          className="bg-primary size-1.5 rounded-full"
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only">
+                          {t('workbench.tasks.unread')}
+                        </span>
+                      </span>
+                    ) : undefined
+                  }
                   liveLabel={
                     badge === 'running'
                       ? t('workbench.tasks.status.running')
@@ -219,6 +252,21 @@ export function TaskList() {
                     align="start"
                     className="w-44 rounded-xl p-1.5"
                   >
+                    <DropdownMenuItem
+                      className={MENU_ITEM_CLASS}
+                      onSelect={() => togglePin(task)}
+                    >
+                      {task.pinned ? (
+                        <PinOffIcon aria-hidden="true" />
+                      ) : (
+                        <PinIcon aria-hidden="true" />
+                      )}
+                      {t(
+                        task.pinned
+                          ? 'workbench.tasks.unpin'
+                          : 'workbench.tasks.pin',
+                      )}
+                    </DropdownMenuItem>
                     <DropdownMenuItem
                       className={MENU_ITEM_CLASS}
                       onSelect={() => beginRename(task)}

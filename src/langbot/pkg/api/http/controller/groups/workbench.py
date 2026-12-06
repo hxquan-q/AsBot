@@ -41,6 +41,19 @@ class WorkbenchRouterGroup(group.RouterGroup):
             payload = await quart.request.get_json(silent=True)
             return await self._serve(account, lambda employee: service.rename(employee, task_uuid, payload))
 
+        @self.route('/tasks/<task_uuid>/pin', methods=['PUT', 'DELETE'], auth_type=ACCOUNT)
+        async def pin(account, task_uuid: str):
+            pinned = quart.request.method == 'PUT'
+            return await self._serve(
+                account, lambda employee: self.ap.workbench_task_service.pin(employee, task_uuid, pinned)
+            )
+
+        @self.route('/tasks/<task_uuid>/read', methods=['POST'], auth_type=ACCOUNT)
+        async def read(account, task_uuid: str):
+            return await self._serve(
+                account, lambda employee: self.ap.workbench_task_service.mark_read(employee, task_uuid)
+            )
+
         @self.route('/tasks/<task_uuid>/messages', methods=['POST'], auth_type=ACCOUNT)
         async def send_message(account, task_uuid: str):
             files = []

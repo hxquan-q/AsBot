@@ -291,6 +291,9 @@ Each task is one conversation with one digital employee.
 
 - On the home page, pick a digital employee, describe the work and send; this creates a task. The task is named after the first 30 characters of the first message, or of its first file name when the message has only files. Rename or delete it from the task's more options in the sidebar.
 - The sidebar lists tasks by time; **Search tasks** at the top filters them by name.
+- **Pin** in a task's more options moves it to the **Pinned** group at the top of the sidebar; **Unpin** puts it back in its time group. Pins are kept on the server, so they follow the employee to another browser.
+- A task with a reply the employee has not opened yet shows its name in bold with a dot on the right; results of scheduled tasks that finished while the employee was away count too. Opening the task clears the mark.
+- **Export as Markdown** at the top of a task downloads the whole task as one `.md` file: the time of each turn, the employee's message, the names of the files sent with it, the reply and the names of the files it created. Tool steps are not exported; download the files themselves from the task files.
 - Under the message box, the home page shows the starter prompts of the selected digital employee, which administrators set in the bot configuration (see [Create the bot](#create-the-bot)). Clicking one fills the box without sending.
 - The **Digital employees** page lists the digital employees and personal assistant the employee can use, grouped by category. Each one's page shows its starter prompts, the employee's tasks with it and their scheduled tasks.
 
