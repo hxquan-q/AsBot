@@ -159,6 +159,7 @@ export default {
     csvInvalid: 'Không đọc được dưới dạng bảng, đang hiển thị văn bản gốc.',
     previewUnavailable:
       'Không xem trước được loại tệp này. Hãy tải xuống để mở.',
+    previewTooLarge: 'Tệp quá lớn để xem trước. Hãy tải xuống để mở.',
     downloadShort: 'Tải xuống',
     downloadingShort: 'Đang tải xuống…',
     close: 'Đóng bản xem trước',
@@ -245,6 +246,7 @@ export default {
       interrupted: 'Bị gián đoạn',
       cancelled: 'Đã hủy',
       retry_scheduled: 'Chờ thử lại',
+      misfired: 'Đã lỡ',
     },
   },
   errors: {
@@ -291,5 +293,18 @@ export default {
     invalid_action_spec:
       'Thiết lập của nhiệm vụ định kỳ này bị hỏng. Hãy xóa và tạo lại.',
     timeout: 'Lần chạy kéo dài quá lâu nên đã bị dừng.',
+    misfire_grace_exceeded: 'Đã quá giờ dự kiến nên lần này không chạy.',
+    circuit_open: 'Tạm dừng vài phút sau nhiều lần thất bại liên tiếp.',
+    task_concurrency_limit: 'Lần chạy trước chưa xong nên lần này bị bỏ qua.',
+    employee_concurrency_limit:
+      'Có quá nhiều tác vụ định kỳ chạy cùng lúc nên lần này bị bỏ qua.',
+    host_shutdown: 'Máy chủ khởi động lại nên lần chạy này bị dừng.',
+    host_lease_expired:
+      'Máy chủ dừng đột ngột nên lần chạy này không hoàn tất.',
+    executor_error: 'Không chạy được tác vụ định kỳ.',
+    executor_unavailable:
+      'Hiện không thể chạy tác vụ định kỳ. Hãy liên hệ quản trị viên.',
+    task_not_active:
+      'Tác vụ định kỳ đã bị tạm dừng hoặc xóa nên sẽ không thử lại.',
   },
 };

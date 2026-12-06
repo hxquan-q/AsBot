@@ -21,6 +21,7 @@ logos were copied from any of them.
 | `components/ChatComposer.tsx`                                                                                                               | `components/chat-composer.tsx`        |
 | `components/AgentChatPicker.tsx`                                                                                                            | `components/employee-picker.tsx`      |
 | `components/task-chat/TaskChatTurn.tsx`, `components/task-chat/TaskChatStatusPill.tsx`                                                      | `components/task-turn.tsx`            |
+| `components/task-chat/TaskChatStatusPill.tsx` (`elapsedLabel`)                                                                              | `turn-summary.ts`                     |
 | `components/task-chat/TaskChatToolCard.tsx`                                                                                                 | `components/tool-row.tsx`             |
 | `components/task-chat/TaskChatQueuedMessages.tsx`, `components/task-chat/TaskChatComposerBar.tsx`                                           | `components/queued-messages.tsx`      |
 | `components/task-chat/tool-taxonomy.ts`                                                                                                     | `tool-taxonomy.ts`                    |

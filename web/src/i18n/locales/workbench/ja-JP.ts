@@ -160,6 +160,8 @@ export default {
     csvInvalid: '表として読み取れないため、元のテキストを表示しています。',
     previewUnavailable:
       'この種類のファイルはプレビューできません。ダウンロードして開いてください。',
+    previewTooLarge:
+      'ファイルが大きすぎるためプレビューできません。ダウンロードして開いてください。',
     downloadShort: 'ダウンロード',
     downloadingShort: 'ダウンロード中…',
     close: 'プレビューを閉じる',
@@ -245,6 +247,7 @@ export default {
       interrupted: '中断',
       cancelled: 'キャンセル済み',
       retry_scheduled: '再試行待ち',
+      misfired: '見送り',
     },
   },
   errors: {
@@ -295,5 +298,19 @@ export default {
     invalid_action_spec:
       'この定期タスクの設定が壊れています。削除して作り直してください。',
     timeout: '実行に時間がかかりすぎたため停止しました。',
+    misfire_grace_exceeded: '予定時刻を過ぎたため、今回は実行しませんでした。',
+    circuit_open: '失敗が続いたため、数分間実行を停止しています。',
+    task_concurrency_limit:
+      '前回の実行が終わっていないため、今回はスキップしました。',
+    employee_concurrency_limit:
+      '同時に実行中の定期タスクが多すぎるため、今回はスキップしました。',
+    host_shutdown: 'サーバーの再起動により、今回の実行は中断されました。',
+    host_lease_expired:
+      'サーバーが予期せず停止し、今回の実行は完了しませんでした。',
+    executor_error: '定期タスクの実行中にエラーが発生しました。',
+    executor_unavailable:
+      '定期タスクを現在実行できません。管理者に連絡してください。',
+    task_not_active:
+      '定期タスクが一時停止または削除されたため、再試行しません。',
   },
 };

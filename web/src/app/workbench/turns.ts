@@ -79,11 +79,22 @@ export function lastSequence(turn: WorkbenchTurn | undefined): number {
   return last;
 }
 
+/** The run a frame belongs to, when the frame names it. */
+export function frameRunId(frame: WorkbenchFrame): string | undefined {
+  if (
+    frame.kind === 'completed' ||
+    frame.kind === 'artifact' ||
+    frame.kind === 'result'
+  )
+    return frame.data.run_id || undefined;
+  return undefined;
+}
+
 /** The run a turn's frames name; undefined until one has arrived. */
 export function turnRunId(turn: WorkbenchTurn | undefined): string | undefined {
   for (const frame of turn?.frames ?? []) {
-    if (frame.kind === 'completed') return frame.data.run_id;
-    if (frame.kind === 'result' && frame.data.run_id) return frame.data.run_id;
+    const runId = frameRunId(frame);
+    if (runId) return runId;
   }
   return undefined;
 }

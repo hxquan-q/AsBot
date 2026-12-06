@@ -153,6 +153,7 @@ export function runTone(status: string): BadgeTone {
       return 'blue';
     case 'retry_scheduled':
     case 'skipped':
+    case 'misfired':
       return 'orange';
     default:
       return 'gray';

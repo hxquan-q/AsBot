@@ -160,6 +160,8 @@ export default {
     csvInvalid: 'The table could not be read, so the text is shown as is.',
     previewUnavailable:
       'This file type cannot be previewed. Download it to open it.',
+    previewTooLarge:
+      'This file is too large to preview. Download it to open it.',
     downloadShort: 'Download',
     downloadingShort: 'Downloading…',
     close: 'Close preview',
@@ -246,6 +248,7 @@ export default {
       interrupted: 'Interrupted',
       cancelled: 'Cancelled',
       retry_scheduled: 'Retry pending',
+      misfired: 'Missed',
     },
   },
   errors: {
@@ -293,5 +296,20 @@ export default {
     invalid_action_spec:
       'This scheduled task is damaged. Delete it and create it again.',
     timeout: 'The run took too long and was stopped.',
+    misfire_grace_exceeded:
+      'The planned time was missed, so this run did not start.',
+    circuit_open: 'Paused for a few minutes after repeated failures.',
+    task_concurrency_limit:
+      'The previous run had not finished, so this one was skipped.',
+    employee_concurrency_limit:
+      'Too many scheduled tasks were running at once, so this one was skipped.',
+    host_shutdown: 'The server restarted and stopped this run.',
+    host_lease_expired:
+      'The server stopped unexpectedly before this run finished.',
+    executor_error: 'The scheduled task failed to run.',
+    executor_unavailable:
+      'Scheduled tasks cannot run right now. Contact your administrator.',
+    task_not_active:
+      'The schedule was paused or deleted, so it will not retry.',
   },
 };

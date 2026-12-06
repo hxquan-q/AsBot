@@ -49,6 +49,19 @@ export function previewInline(kind: ArtifactKind): boolean {
   return kind !== 'html' && kind !== 'other';
 }
 
+/** CSV, text and HTML are read whole into the page; larger files only download. */
+export const MAX_TEXT_PREVIEW_BYTES = 2 * 1024 * 1024;
+
+export function previewTooLarge(
+  artifact: Pick<WorkbenchArtifact, 'size'>,
+  kind: ArtifactKind,
+): boolean {
+  return (
+    (kind === 'csv' || kind === 'text' || kind === 'html') &&
+    artifact.size > MAX_TEXT_PREVIEW_BYTES
+  );
+}
+
 /** "CSV", "XLSX": the file extension, or the subtype of its MIME type. */
 export function fileTypeLabel(
   artifact: Pick<WorkbenchArtifact, 'name' | 'mime_type'>,

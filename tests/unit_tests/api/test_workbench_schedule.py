@@ -487,6 +487,36 @@ async def test_the_engine_giving_up_stops_the_run(ap, schedules):
     assert runs.cancelled == [(WORKSPACE, 'demo-0001', created['task_uuid'])]
 
 
+async def test_occurrences_over_the_cap_are_skipped(ap, schedules, monkeypatch):
+    monkeypatch.setattr(workbench_schedule, 'MAX_RUNNING', 1)
+    first = await new_schedule(schedules)
+    second = await new_schedule(schedules, instruction='汇总本周演示设备的点检记录')
+    runs = ap.workbench_task_service.runs
+    runs.frames = []
+    executor = WorkbenchScheduledExecutor(ap)
+
+    async def first_sent():
+        while not runs.sent:
+            await asyncio.sleep(0.01)
+
+    blocked = asyncio.create_task(executor.execute(context(await stored(ap, first['uuid']))))
+    await asyncio.wait_for(first_sent(), 5)
+    skipped = await executor.execute(context(await stored(ap, second['uuid'])))
+    blocked.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await blocked
+    runs.frames = [{'kind': 'completed', 'data': {'run_id': 'run-9'}}]
+    freed = await executor.execute(context(await stored(ap, second['uuid'])))
+
+    assert (skipped.status, skipped.error_bucket, skipped.status_reason) == (
+        'skipped',
+        ErrorBucket.SKIPPED,
+        'employee_concurrency_limit',
+    )
+    assert freed.status == 'completed'
+    assert [sent[1] for sent in runs.sent] == [first['task_uuid'], second['task_uuid']]
+
+
 async def test_rows_of_other_owners_run_nothing(ap):
     row = await ap.schedule_service.repository.create_task(
         WORKSPACE,

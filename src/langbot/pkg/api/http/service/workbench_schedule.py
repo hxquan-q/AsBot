@@ -36,6 +36,10 @@ RUNS_LIMIT = 20
 # which an admin may change after the schedule is made, so the engine waits as long as it allows
 # and only stops a run that outlives that.
 TIMEOUT_SECONDS = 3600
+# Employee runs take no Workspace slot (``execution_lease.UNCOUNTED_OWNER_TYPES``). This cap on the
+# scheduled ones a process runs at once keeps them from filling the engine's execution pool, which
+# every Workspace's schedules share; an occurrence over it is skipped, not queued.
+MAX_RUNNING = 16
 FREQUENCIES = ('daily', 'weekdays', 'weekly')
 TIME_PATTERN = re.compile(r'([01]\d|2[0-3]):([0-5]\d)')
 WEEKDAYS = '1-5'
@@ -264,10 +268,13 @@ class WorkbenchScheduledExecutor:
 
     The task service refuses the run, starting nothing, when the employee no longer has the bot
     (``not_assigned``), the task is gone (``task_not_found``) or still answering (``task_busy``).
+    With ``MAX_RUNNING`` occurrences already running in this process, the occurrence is skipped
+    (``employee_concurrency_limit``).
     """
 
     def __init__(self, ap: typing.Any):
         self.ap = ap
+        self.running = 0
 
     async def execute(self, context: ScheduledExecutionContext) -> ScheduledExecutionResult:
         try:
@@ -284,6 +291,17 @@ class WorkbenchScheduledExecutor:
         if employee is None:
             return ScheduledExecutionResult.failure(ErrorBucket.PERMISSION_DENIED, reason='not_assigned')
 
+        # No await between the check and the count, so concurrent occurrences cannot both pass.
+        if self.running >= MAX_RUNNING:
+            return ScheduledExecutionResult.failure(ErrorBucket.SKIPPED, reason='employee_concurrency_limit')
+        self.running += 1
+        try:
+            return await self._send(employee, spec)
+        finally:
+            self.running -= 1
+
+    async def _send(self, employee: WorkbenchEmployee, spec: WorkbenchActionSpec) -> ScheduledExecutionResult:
+        """Send the instruction and wait for its run to end."""
         tasks = self.ap.workbench_task_service
         try:
             stream = await tasks.send(employee, spec.task_uuid, {'text': spec.instruction})

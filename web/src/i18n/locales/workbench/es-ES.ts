@@ -160,6 +160,8 @@ export default {
     csvInvalid: 'No se pudo leer como tabla; se muestra el texto original.',
     previewUnavailable:
       'Este tipo de archivo no tiene vista previa. Descárgalo para abrirlo.',
+    previewTooLarge:
+      'Este archivo es demasiado grande para la vista previa. Descárgalo para abrirlo.',
     downloadShort: 'Descargar',
     downloadingShort: 'Descargando…',
     close: 'Cerrar vista previa',
@@ -247,6 +249,7 @@ export default {
       interrupted: 'Interrumpida',
       cancelled: 'Cancelada',
       retry_scheduled: 'Reintento pendiente',
+      misfired: 'Perdida',
     },
   },
   errors: {
@@ -295,5 +298,20 @@ export default {
     invalid_action_spec:
       'Esta tarea programada está dañada. Elimínala y créala de nuevo.',
     timeout: 'La ejecución tardó demasiado y se detuvo.',
+    misfire_grace_exceeded:
+      'Se pasó la hora prevista, así que esta ejecución no se inició.',
+    circuit_open: 'En pausa unos minutos tras varios fallos seguidos.',
+    task_concurrency_limit:
+      'La ejecución anterior no había terminado, así que esta se omitió.',
+    employee_concurrency_limit:
+      'Había demasiadas tareas programadas en curso, así que esta se omitió.',
+    host_shutdown: 'El servidor se reinició y detuvo esta ejecución.',
+    host_lease_expired:
+      'El servidor se detuvo inesperadamente antes de terminar esta ejecución.',
+    executor_error: 'La tarea programada no se pudo ejecutar.',
+    executor_unavailable:
+      'Las tareas programadas no pueden ejecutarse ahora. Contacta con tu administrador.',
+    task_not_active:
+      'La tarea programada se pausó o eliminó, así que no se reintentará.',
   },
 };

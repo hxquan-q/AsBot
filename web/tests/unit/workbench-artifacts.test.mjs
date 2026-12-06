@@ -9,9 +9,11 @@ const {
   fileTypeLabel,
   formatBytes,
   htmlPreviewDocument,
+  MAX_TEXT_PREVIEW_BYTES,
   mergeArtifacts,
   parseCsv,
   previewInline,
+  previewTooLarge,
   runArtifacts,
 } = loadTs(new URL('../../src/app/workbench/artifacts.ts', import.meta.url));
 
@@ -46,6 +48,17 @@ test('files preview by type and only some are read inline', () => {
   assert.equal(previewInline('csv'), true);
   assert.equal(previewInline('html'), false);
   assert.equal(previewInline('other'), false);
+});
+
+test('text files over the preview limit only download', () => {
+  const limit = MAX_TEXT_PREVIEW_BYTES;
+  assert.equal(previewTooLarge({ size: limit }, 'csv'), false);
+  assert.equal(previewTooLarge({ size: limit + 1 }, 'csv'), true);
+  assert.equal(previewTooLarge({ size: limit + 1 }, 'text'), true);
+  assert.equal(previewTooLarge({ size: limit + 1 }, 'html'), true);
+  // Images and PDF are shown from an object URL, not read into the page.
+  assert.equal(previewTooLarge({ size: limit + 1 }, 'image'), false);
+  assert.equal(previewTooLarge({ size: limit + 1 }, 'pdf'), false);
 });
 
 test('type labels and sizes read the way the cards show them', () => {

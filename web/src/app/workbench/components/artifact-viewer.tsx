@@ -10,7 +10,8 @@
 // in a URL); CSV shows as a capped table, images and PDF from the inline
 // route, plain text as is; HTML is read through the download route and shown
 // in a frame with an empty `sandbox` (no scripts, no same origin) under a
-// policy that blocks scripts and network; line numbers, workspace paths,
+// policy that blocks scripts and network; text files over 2 MB only
+// download; line numbers, workspace paths,
 // markdown, video and syntax highlighting are dropped; texts are translated.
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,6 +37,7 @@ import {
   csvTable,
   htmlPreviewDocument,
   previewInline,
+  previewTooLarge,
   type ArtifactKind,
   type CsvTable,
 } from '../artifacts';
@@ -339,6 +341,7 @@ export function ArtifactViewer({
     setMode('rendered');
   }
   const kind = shown ? artifactKind(shown) : 'other';
+  const tooLarge = shown ? previewTooLarge(shown, kind) : false;
   const Icon = shown ? artifactIcon(shown) : null;
 
   return (
@@ -365,7 +368,7 @@ export function ArtifactViewer({
                   {artifactMeta(shown)}
                 </DialogDescription>
               </div>
-              {kind === 'csv' || kind === 'html' ? (
+              {(kind === 'csv' || kind === 'html') && !tooLarge ? (
                 <PreviewModeToggle mode={mode} onChange={setMode} />
               ) : null}
               <Button
@@ -400,7 +403,11 @@ export function ArtifactViewer({
               </DialogClose>
             </div>
             <div className="flex min-h-0 flex-1 flex-col">
-              {kind !== 'other' ? (
+              {kind === 'other' ? (
+                <StateView text={t('workbench.artifact.previewUnavailable')} />
+              ) : tooLarge ? (
+                <StateView text={t('workbench.artifact.previewTooLarge')} />
+              ) : (
                 <PreviewBody
                   key={shown.artifact_id}
                   taskUuid={taskUuid}
@@ -408,8 +415,6 @@ export function ArtifactViewer({
                   kind={kind}
                   mode={mode}
                 />
-              ) : (
-                <StateView text={t('workbench.artifact.previewUnavailable')} />
               )}
             </div>
           </>

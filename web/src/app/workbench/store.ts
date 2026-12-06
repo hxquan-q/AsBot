@@ -10,6 +10,7 @@ import {
 } from './api';
 import { streamMessage, streamTask } from './stream';
 import {
+  frameRunId,
   lastSequence,
   turnEnded,
   turnRunId,
@@ -127,11 +128,14 @@ function failureFrame(error: unknown): WorkbenchFrame {
     : CONNECTION_LOST;
 }
 
-/** Replace the newest turns with the server's, keeping older pages already loaded. */
-async function reloadNewest(taskUuid: string) {
+/**
+ * Replace the newest turns with the server's, keeping older pages already
+ * loaded. Resolves with whether the store took the page.
+ */
+async function reloadNewest(taskUuid: string): Promise<boolean> {
   const started = generation;
   const page = await getHistory(taskUuid);
-  if (generation !== started) return;
+  if (generation !== started) return false;
   update(taskUuid, (task) => {
     const first = page.turns[0]?.event_id;
     const index = first
@@ -141,6 +145,7 @@ async function reloadNewest(taskUuid: string) {
       ? { turns: [...task.turns.slice(0, index), ...page.turns] }
       : { turns: page.turns, nextBefore: page.next_before };
   });
+  return true;
 }
 
 /** Fetch the task's file list again; files are matched to turns by `run_id`. */
@@ -173,6 +178,27 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+/**
+ * Reload the newest turns after `live` lost its stream, and follow the newest
+ * when it is another turn whose run has not ended. When the history cannot be
+ * read, `live` ends with a network error rather than showing a run forever.
+ */
+async function reloadAndFollow(taskUuid: string, live: WorkbenchTurn) {
+  try {
+    if (!(await reloadNewest(taskUuid))) return;
+  } catch {
+    const current = getTaskState(taskUuid).turns.at(-1);
+    if (current === live && !turnEnded(live))
+      update(taskUuid, (task) => appendFrame(task, CONNECTION_LOST));
+    return;
+  }
+  const newest = getTaskState(taskUuid).turns.at(-1);
+  // A different event id keeps a run history still shows unended from being
+  // followed again and again.
+  if (newest && !turnEnded(newest) && newest.event_id !== live.event_id)
+    void attachRun(taskUuid);
+}
+
 function sendNextQueued(taskUuid: string) {
   const next = getTaskState(taskUuid).queue[0];
   if (!next || runs.has(taskUuid)) return;
@@ -187,7 +213,10 @@ function sendNextQueued(taskUuid: string) {
  * arrive together and are left unstamped. An error from the server ends the
  * turn with its code. A broken connection does not end the run: the stream is
  * opened again from the last frame this tab has, after a growing wait, until a
- * terminal or `idle` frame. Queued messages wait for that end.
+ * terminal or `idle` frame, or a frame of another run: the turn's run ended
+ * while the connection was down and another started. Without the turn's end,
+ * the newest turns are reloaded from history and a newer unended one is
+ * followed. Queued messages wait for that end.
  */
 async function follow(
   taskUuid: string,
@@ -197,6 +226,7 @@ async function follow(
 ) {
   let failure: WorkbenchFrame | undefined;
   let idle = false;
+  let switched = false;
   let seen = lastSequence(getTaskState(taskUuid).turns.at(-1));
   let stamp = timed;
   let delay = RECONNECT_FIRST_MS;
@@ -208,6 +238,12 @@ async function follow(
         delay = RECONNECT_FIRST_MS;
         if (frame.kind === 'idle') {
           idle = ended = true;
+          break;
+        }
+        const runId = frameRunId(frame);
+        const ownRun = turnRunId(getTaskState(taskUuid).turns.at(-1));
+        if (runId && ownRun && runId !== ownRun) {
+          switched = ended = true;
           break;
         }
         let stamped = frame;
@@ -243,6 +279,8 @@ async function follow(
     open = () => streamTask(taskUuid, seen, runId, controller.signal);
     stamp = false;
   }
+  // The server goes on streaming the other run to this connection: close it.
+  if (switched) controller.abort();
   runs.delete(taskUuid);
   try {
     const live = getTaskState(taskUuid).turns.at(-1)!;
@@ -253,10 +291,11 @@ async function follow(
         ...appendFrame(task, CONNECTION_LOST),
         streaming: false,
       }));
-    } else if (idle) {
-      // The run ended while no stream was open: the server's history has its end.
+    } else if (idle || switched) {
+      // The run ended while no stream was open: the server's history has its
+      // end, and the turn of a run that started since.
       update(taskUuid, () => ({ streaming: false }));
-      await reloadNewest(taskUuid);
+      await reloadAndFollow(taskUuid, live);
     } else {
       update(taskUuid, (task) => ({
         ...(failure && !turnEnded(live) ? appendFrame(task, failure) : {}),
