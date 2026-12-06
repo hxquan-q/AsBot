@@ -260,7 +260,7 @@ Workbench tasks and embedded chat page conversations are separate; they do not s
 
 ### Accounts
 
-An employee must be registered before an administrator can create their workbench account. Registration happens automatically the first time they call any `Business System` bot with a token (see [Employees and assignment](#employees-and-assignment)).
+An employee is registered automatically the first time they call any `Business System` bot with a token (see [Employees and assignment](#employees-and-assignment)); they then appear in the employee list, where an administrator can create their workbench account. Employees who are not registered yet can be registered and given an account at once through bulk creation.
 
 In the LangBot WebUI, open **Employees** in the sidebar. The **Employees** tab lists every registered employee of the Workspace with name, employee ID, account status (`No account`, `Active`, `Disabled`), assigned digital employees and last activity. Bots set to `All signed-in users` serve everyone and are not listed under each employee. Assignments are still made in the **Employees** tab on the bot's page.
 
@@ -270,6 +270,8 @@ In the LangBot WebUI, open **Employees** in the sidebar. The **Employees** tab l
 | Reset password | Same rules as creating an account. Sessions already signed in stay valid; disable the account to end them. |
 | Disable | From the employee's next action on, the workbench rejects the account and returns to the sign-in page; a disabled account cannot sign in. Replies already in progress are not interrupted. |
 | Enable | The employee can sign in again with their current password. |
+
+To create accounts for several employees at once, click **Create accounts in bulk** to the right of the search box and enter one employee per line: the employee ID and the name, separated by a comma or a tab, so rows can be pasted from a spreadsheet. A registered employee needs only the ID, and their name is not changed; an employee who is not registered yet needs a name and is registered with the account. Up to 200 employees fit in one batch, and a repeated ID counts once. All passwords are generated. The dialog then lists the outcome of every row: created accounts show their password, existing accounts are left unchanged and failures show the reason. The passwords are shown only this once; **Copy IDs and passwords** copies every created row, and they cannot be viewed again after the dialog is closed.
 
 - A workbench account serves only the employee workbench. It is not a Workspace member and has no access to the LangBot WebUI.
 - The **Employees** page requires the permission to invite members (by default only the Owner and Admin roles have it) and is available in local deployments only.
@@ -281,8 +283,9 @@ Employees open `https://your-langbot/workbench/login` and sign in with their emp
 
 - After 5 failed sign-ins for the same employee ID within 15 minutes, the employee has to wait until that period has passed.
 - A sign-in lasts as long as the instance's login validity, 7 days by default. **Sign out** in the account menu ends it.
-- **Settings** in the account menu has two items:
+- **Settings** in the account menu has three items:
   - **Language**: takes effect immediately and is saved in the current browser. The LangBot admin console opened in the same browser uses it too.
+  - **Theme**: light, dark or match the system; takes effect immediately, is saved in the current browser and applies to the admin console as well.
   - **Change password**: enter the current and the new password; the new one needs 8 to 128 characters. When the instance setting `system.allow_modify_login_info` is `false`, the change is refused and the workbench says the administrator has turned password changes off. See [System Environment Settings](/en/deploy/settings).
 
 ### Tasks
@@ -291,6 +294,7 @@ Each task is one conversation with one digital employee.
 
 - On the home page, pick a digital employee, describe the work and send; this creates a task. The task is named after the first 30 characters of the first message, or of its first file name when the message has only files. Rename or delete it from the task's more options in the sidebar.
 - The sidebar lists tasks by time; **Search tasks** at the top filters them by name.
+- Press Ctrl+K (⌘K on macOS), or click the search button at the top of the sidebar, to open the search panel. With nothing typed it lists the recent tasks and the workbench pages; type to find tasks, digital employees and pages by name, then choose with the arrow keys and press Enter to open.
 - **Pin** in a task's more options moves it to the **Pinned** group at the top of the sidebar; **Unpin** puts it back in its time group. Pins are kept on the server, so they follow the employee to another browser.
 - A task with a reply the employee has not opened yet shows its name in bold with a dot on the right; results of scheduled tasks that finished while the employee was away count too. Opening the task clears the mark.
 - **Export as Markdown** at the top of a task downloads the whole task as one `.md` file: the time of each turn, the employee's message, the names of the files sent with it, the reply and the names of the files it created. Tool steps are not exported; download the files themselves from the task files.

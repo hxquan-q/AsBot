@@ -7,10 +7,12 @@ metadata:
     en_US: Business System
     zh_Hans: 业务系统内嵌
     zh_Hant: 業務系統內嵌
+    ja_JP: 業務システム組み込み
   description:
     en_US: Embed the bot in your own business system (MES, ERP, CRM). Signed-in users of that system chat with it on its pages, identified by a token the system signs.
     zh_Hans: 把机器人嵌入自有业务系统（MES、ERP、CRM）。该系统的登录用户在其页面内对话，身份由该系统签发的令牌确认。
     zh_Hant: 將機器人嵌入自有業務系統（MES、ERP、CRM）。該系統的登入使用者在其頁面內對話，身分由該系統簽發的權杖確認。
+    ja_JP: LangBot のボットを自社の業務システム（MES、ERP、CRM）に組み込みます。ログイン済みのユーザーがそのページ上で会話し、本人確認には業務システムが署名したトークンを使います。
   icon: bizsystem.svg
 
 spec:
@@ -26,10 +28,12 @@ spec:
         en_US: Chat API Address
         zh_Hans: 对话接口地址
         zh_Hant: 對話介面位址
+        ja_JP: 会話 API アドレス
       description:
         en_US: The embedded chat page and your own pages call the routes under this address. It must be reachable from the user's browser.
         zh_Hans: 内嵌对话页和你自己的页面调用此地址下的接口。用户的浏览器必须能访问它。
         zh_Hant: 內嵌對話頁和你自己的頁面呼叫此位址下的介面。使用者的瀏覽器必須能存取它。
+        ja_JP: 組み込みの会話ページと自社のページは、このアドレス配下の API を呼び出します。ユーザーのブラウザーからアクセスできる必要があります。
       type: webhook-url
       required: false
       default: ""
@@ -38,10 +42,12 @@ spec:
         en_US: Token Public Key
         zh_Hans: 令牌公钥
         zh_Hant: 權杖公鑰
+        ja_JP: トークン公開鍵
       description:
         en_US: RSA public key in PEM format. The business system signs each user's token (RS256) with the matching private key, which never leaves that system.
         zh_Hans: PEM 格式的 RSA 公钥。业务系统用对应的私钥为每个用户签发令牌（RS256），私钥只保存在业务系统内。
         zh_Hant: PEM 格式的 RSA 公鑰。業務系統用對應的私鑰為每位使用者簽發權杖（RS256），私鑰只保存在業務系統內。
+        ja_JP: PEM 形式の RSA 公開鍵。業務システムは対応する秘密鍵で各ユーザーのトークンに署名します（RS256）。秘密鍵は業務システムの外に出ません。
       type: text
       required: true
       default: ""
@@ -50,10 +56,12 @@ spec:
         en_US: Token Issuer
         zh_Hans: 令牌签发方
         zh_Hant: 權杖簽發方
+        ja_JP: トークン発行者
       description:
         en_US: When set, a token is accepted only if its iss claim equals this value.
         zh_Hans: 填写后，只接受 iss 声明等于此值的令牌。
         zh_Hant: 填寫後，只接受 iss 宣告等於此值的權杖。
+        ja_JP: 設定すると、iss クレームがこの値と一致するトークンだけを受け付けます。
       type: string
       required: false
       default: ""
@@ -62,10 +70,12 @@ spec:
         en_US: Token Audience
         zh_Hans: 令牌受众
         zh_Hant: 權杖受眾
+        ja_JP: トークン対象者
       description:
         en_US: When set, a token is accepted only if its aud claim contains this value.
         zh_Hans: 填写后，只接受 aud 声明包含此值的令牌。
         zh_Hant: 填寫後，只接受 aud 宣告包含此值的權杖。
+        ja_JP: 設定すると、aud クレームにこの値を含むトークンだけを受け付けます。
       type: string
       required: false
       default: ""
@@ -74,10 +84,12 @@ spec:
         en_US: User ID Claim
         zh_Hans: 用户 ID 声明
         zh_Hant: 使用者 ID 宣告
+        ja_JP: ユーザー ID クレーム
       description:
         en_US: Token claim that holds the user's ID in the business system. Access control entries use this ID, for example person_1001.
         zh_Hans: 令牌中存放业务系统用户 ID 的声明。访问控制名单使用这个 ID，例如 person_1001。
         zh_Hant: 權杖中存放業務系統使用者 ID 的宣告。存取控制名單使用這個 ID，例如 person_1001。
+        ja_JP: 業務システムでのユーザー ID を格納するトークンのクレーム。アクセス制御の一覧はこの ID を使います。例：person_1001。
       type: string
       required: false
       default: "sub"
@@ -86,10 +98,12 @@ spec:
         en_US: User Name Claim
         zh_Hans: 用户姓名声明
         zh_Hant: 使用者姓名宣告
+        ja_JP: ユーザー名クレーム
       description:
         en_US: Token claim that holds the user's display name.
         zh_Hans: 令牌中存放用户显示名的声明。
         zh_Hant: 權杖中存放使用者顯示名稱的宣告。
+        ja_JP: ユーザーの表示名を格納するトークンのクレーム。
       type: string
       required: false
       default: "name"
@@ -98,10 +112,12 @@ spec:
         en_US: Who Can Use This Bot
         zh_Hans: 哪些员工可以使用
         zh_Hant: 哪些員工可以使用
+        ja_JP: 利用できる従業員
       description:
         en_US: Every signed-in user is registered as an employee on their first visit. With "Assigned employees only", the bot answers only the employees you assign it to on its Employees tab; others see that the bot is not assigned to them.
         zh_Hans: 登录用户第一次进入时会自动登记为员工。选择“仅已分配的员工”后，机器人只回复在其“员工”标签页里分配了它的员工；其他人会看到自己未被分配这个机器人。
         zh_Hant: 登入使用者第一次進入時會自動登記為員工。選擇「僅已分配的員工」後，機器人只回覆在其「員工」分頁裡分配了它的員工；其他人會看到自己未被分配這個機器人。
+        ja_JP: ログインユーザーは初回アクセス時に従業員として自動登録されます。「割り当てた従業員のみ」を選ぶと、ボットは「従業員」タブで割り当てた従業員にだけ返信し、それ以外のユーザーにはこのボットが割り当てられていないことが表示されます。
       type: select
       required: false
       default: all
@@ -111,20 +127,24 @@ spec:
             en_US: All signed-in users
             zh_Hans: 所有登录用户
             zh_Hant: 所有登入使用者
+            ja_JP: すべてのログインユーザー
         - name: assigned
           label:
             en_US: Assigned employees only
             zh_Hans: 仅已分配的员工
             zh_Hant: 僅已分配的員工
+            ja_JP: 割り当てた従業員のみ
     - name: workbench_category
       label:
         en_US: Workbench Category
         zh_Hans: 工作台分类
         zh_Hant: 工作台分類
+        ja_JP: ワークベンチの分類
       description:
         en_US: Groups this bot with others of the same category on the Digital Employees page of the employee workbench, such as "Quality" or "Purchasing". Leave empty to list it under Other.
         zh_Hans: 员工工作台“数字员工”页按分类分组显示，例如“质量”“采购”。留空则显示在“其他”分组。
         zh_Hant: 員工工作台「數位員工」頁依分類分組顯示，例如「品質」「採購」。留空則顯示在「其他」分組。
+        ja_JP: 従業員ワークベンチの「デジタル社員」ページで、同じ分類のボットをまとめて表示します。例：「品質」「購買」。空欄の場合は「その他」に表示されます。
       type: string
       required: false
       default: ""
@@ -133,10 +153,12 @@ spec:
         en_US: Starter Prompts
         zh_Hans: 开场建议
         zh_Hant: 開場建議
+        ja_JP: 依頼の例
       description:
         en_US: Suggestions shown under the message box of the employee workbench when this bot is selected. Clicking one fills it into the box without sending. Up to 4, each at most 200 characters; extra ones are ignored and longer ones are cut.
         zh_Hans: 在员工工作台选中这个机器人时，显示在输入框下方的建议。点击后把文字填进输入框，不直接发送。最多 4 条，每条不超过 200 字；多出的条目不显示，过长的部分截掉。
         zh_Hant: 在員工工作台選中這個機器人時，顯示在輸入框下方的建議。點擊後把文字填進輸入框，不直接送出。最多 4 條，每條不超過 200 字；多出的條目不顯示，過長的部分截掉。
+        ja_JP: 従業員ワークベンチでこのボットを選んだとき、入力欄の下に表示される提案。クリックすると文面が入力欄に入るだけで、送信はされません。最大 4 件、各 200 文字以内。超えた分は表示されず、長すぎる部分は切り捨てられます。
       type: array[string]
       required: false
       default: []
@@ -145,10 +167,12 @@ spec:
         en_US: Monthly Tokens per Employee
         zh_Hans: 每位员工每月令牌额度
         zh_Hant: 每位員工每月權杖額度
+        ja_JP: 従業員ごとの月間トークン上限
       description:
         en_US: Tokens each employee may use with this bot on the employee workbench per calendar month. Once used up, the workbench refuses new messages to this bot until next month; replies already started, including ones running at the same time, still complete. 0 means no limit.
         zh_Hans: 每位员工每个自然月在员工工作台使用这个机器人可用的令牌数。用完后工作台拒绝发给这个机器人的新消息，直到下个月；已经开始的回复（包括同时进行的）仍会完成。0 表示不限制。
         zh_Hant: 每位員工每個自然月在員工工作台使用這個機器人可用的權杖數。用完後工作台拒絕發給這個機器人的新訊息，直到下個月；已經開始的回覆（包括同時進行的）仍會完成。0 表示不限制。
+        ja_JP: 各従業員が従業員ワークベンチでこのボットを 1 暦月に使えるトークン数。使い切ると翌月まで、ワークベンチはこのボットへの新しいメッセージを受け付けません。すでに始まっている返信は、同時に実行中のものも含めて最後まで完了します。0 は無制限です。
       type: integer
       required: false
       default: 0
@@ -157,10 +181,12 @@ spec:
         en_US: Personal Assistants
         zh_Hans: 个人助手
         zh_Hant: 個人助手
+        ja_JP: パーソナルアシスタント
       description:
         en_US: Lets employees who may use this bot set up a personal assistant on the assistant page. They connect their own WeChat, pick a company model and company skills, and add remote MCP servers. Assistants use the company's models and count toward the monthly token limit below.
         zh_Hans: 允许能使用这个机器人的员工在助手页面配置个人助手：接入自己的微信、选择公司模型和公司技能、添加远程 MCP 服务器。个人助手使用公司的模型，并计入下方的每月令牌额度。
         zh_Hant: 允許能使用這個機器人的員工在助手頁面設定個人助手：接入自己的微信、選擇公司模型和公司技能、新增遠端 MCP 伺服器。個人助手使用公司的模型，並計入下方的每月權杖額度。
+        ja_JP: このボットを利用できる従業員が、アシスタントページで自分専用のアシスタントを設定できるようにします。従業員は自分の WeChat を接続し、会社のモデルとスキルを選び、リモート MCP サーバーを追加できます。アシスタントは会社のモデルを使い、下の月間トークン上限の対象になります。
       type: boolean
       required: false
       default: false
@@ -169,10 +195,12 @@ spec:
         en_US: Monthly Tokens per Assistant
         zh_Hans: 每个助手每月令牌额度
         zh_Hant: 每個助手每月權杖額度
+        ja_JP: アシスタントごとの月間トークン上限
       description:
         en_US: Tokens each personal assistant may use per calendar month. Once used up, the assistant replies that the monthly limit is reached until next month. 0 means no limit.
         zh_Hans: 每个个人助手每个自然月可用的令牌数。用完后助手会回复本月额度已用完，直到下个月。0 表示不限制。
         zh_Hant: 每個個人助手每個自然月可用的權杖數。用完後助手會回覆本月額度已用完，直到下個月。0 表示不限制。
+        ja_JP: 各パーソナルアシスタントが 1 暦月に使えるトークン数。使い切ると翌月まで、アシスタントは今月の上限に達したと返信します。0 は無制限です。
       type: integer
       required: false
       default: 1000000

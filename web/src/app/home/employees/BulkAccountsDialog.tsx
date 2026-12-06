@@ -1,0 +1,264 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Copy, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { httpClient } from '@/app/infra/http/HttpClient';
+import { copyToClipboard } from '@/app/utils/clipboard';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Textarea } from '@/components/ui/textarea';
+import { errorMessage } from './helpers';
+
+// Accounts are created one request at a time, so a batch is kept small enough to wait for; larger lists go in several batches.
+const MAX_ROWS = 200;
+
+interface Row {
+  userId: string;
+  name: string;
+}
+
+interface Outcome extends Row {
+  status: 'created' | 'exists' | 'failed';
+  password?: string;
+  error?: string;
+}
+
+/**
+ * One employee per line, "ID,name" or "ID<tab>name" as pasted from a spreadsheet; the name may be left
+ * out, further columns are ignored and a repeated ID counts once.
+ */
+function parseRows(text: string): Row[] {
+  const rows = new Map<string, Row>();
+  for (const line of text.split(/\r?\n/)) {
+    const [id, name = ''] = line.split(/[\t,，]/);
+    const userId = id.trim();
+    if (userId && !rows.has(userId)) {
+      rows.set(userId, { userId, name: name.trim() });
+    }
+  }
+  return [...rows.values()];
+}
+
+/**
+ * Creates workbench accounts for a pasted list of employees through the single-account route, with
+ * generated passwords, then lists every outcome; the passwords are shown once and dropped on close.
+ */
+export function BulkAccountsDialog({
+  open,
+  onClose,
+  onDone,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation();
+  const [text, setText] = useState('');
+  const [progress, setProgress] = useState<number | null>(null);
+  const [outcomes, setOutcomes] = useState<Outcome[] | null>(null);
+
+  const rows = parseRows(text);
+  const tooMany = rows.length > MAX_ROWS;
+  const running = progress !== null;
+
+  function close() {
+    if (running) return;
+    setText('');
+    setOutcomes(null);
+    onClose();
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (rows.length === 0 || tooMany) return;
+    const results: Outcome[] = [];
+    setProgress(0);
+    for (const row of rows) {
+      try {
+        const created = await httpClient.createWorkbenchAccount(row.userId, {
+          user_name: row.name || undefined,
+        });
+        results.push({
+          userId: row.userId,
+          name: created.user_name,
+          status: 'created',
+          password: created.password,
+        });
+      } catch (error) {
+        const exists = (error as { code?: unknown })?.code === 'account_exists';
+        results.push({
+          ...row,
+          status: exists ? 'exists' : 'failed',
+          error: exists ? undefined : errorMessage(error),
+        });
+      }
+      setProgress(results.length);
+    }
+    setProgress(null);
+    setText('');
+    setOutcomes(results);
+    onDone();
+  }
+
+  async function copyPasswords() {
+    const lines = (outcomes ?? [])
+      .filter((outcome) => outcome.password)
+      .map((outcome) =>
+        [outcome.userId, outcome.name, outcome.password].join('\t'),
+      );
+    if (await copyToClipboard(lines.join('\n'))) {
+      toast.success(t('common.copySuccess'));
+    } else {
+      toast.error(t('employeesAdmin.copyFailed'));
+    }
+  }
+
+  const count = (status: Outcome['status']) =>
+    (outcomes ?? []).filter((outcome) => outcome.status === status).length;
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && close()}>
+      <DialogContent
+        className="max-h-[calc(100dvh-4rem)] overflow-y-auto sm:max-w-[640px]"
+        onInteractOutside={(event) => event.preventDefault()}
+      >
+        {outcomes === null ? (
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>{t('employeesAdmin.bulk.title')}</DialogTitle>
+              <DialogDescription>
+                {t('employeesAdmin.bulk.description')}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="workbench-bulk-accounts">
+                {t('employeesAdmin.bulk.label')}
+              </Label>
+              <Textarea
+                id="workbench-bulk-accounts"
+                rows={10}
+                value={text}
+                disabled={running}
+                spellCheck={false}
+                aria-invalid={tooMany || undefined}
+                className="font-mono text-sm"
+                onChange={(event) => setText(event.target.value)}
+              />
+              {tooMany ? (
+                <p className="text-sm text-destructive">
+                  {t('employeesAdmin.bulk.tooMany', { max: MAX_ROWS })}
+                </p>
+              ) : null}
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={running}
+                onClick={close}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button
+                type="submit"
+                disabled={running || !rows.length || tooMany}
+              >
+                {running ? <Loader2 className="animate-spin" /> : null}
+                {running
+                  ? t('employeesAdmin.bulk.progress', {
+                      done: progress,
+                      total: rows.length,
+                    })
+                  : t('employeesAdmin.bulk.submit', { count: rows.length })}
+              </Button>
+            </DialogFooter>
+          </form>
+        ) : (
+          <div className="flex min-w-0 flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>{t('employeesAdmin.bulk.title')}</DialogTitle>
+              <DialogDescription>
+                {t('employeesAdmin.bulk.summary', {
+                  created: count('created'),
+                  existing: count('exists'),
+                  failed: count('failed'),
+                })}{' '}
+                {count('created') > 0
+                  ? t('employeesAdmin.bulk.passwordHint')
+                  : null}
+              </DialogDescription>
+            </DialogHeader>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('employeesAdmin.userId')}</TableHead>
+                  <TableHead>{t('employeesAdmin.name')}</TableHead>
+                  <TableHead>{t('employeesAdmin.bulk.result')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {outcomes.map((outcome) => (
+                  <TableRow key={outcome.userId}>
+                    <TableCell className="font-mono text-xs">
+                      {outcome.userId}
+                    </TableCell>
+                    <TableCell>{outcome.name}</TableCell>
+                    <TableCell className="whitespace-normal">
+                      {outcome.status === 'created' ? (
+                        outcome.password ? (
+                          <code className="font-mono text-sm break-all select-all">
+                            {outcome.password}
+                          </code>
+                        ) : (
+                          <Badge>{t('employeesAdmin.bulk.created')}</Badge>
+                        )
+                      ) : outcome.status === 'exists' ? (
+                        <Badge variant="secondary">
+                          {t('employeesAdmin.bulk.exists')}
+                        </Badge>
+                      ) : (
+                        <span className="text-sm text-destructive">
+                          {t('employeesAdmin.bulk.failed')}
+                          {outcome.error ? `: ${outcome.error}` : ''}
+                        </span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <DialogFooter>
+              {count('created') > 0 ? (
+                <Button type="button" variant="outline" onClick={copyPasswords}>
+                  <Copy />
+                  {t('employeesAdmin.bulk.copyAll')}
+                </Button>
+              ) : null}
+              <Button type="button" onClick={close}>
+                {t('employeesAdmin.done')}
+              </Button>
+            </DialogFooter>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

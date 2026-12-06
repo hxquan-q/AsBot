@@ -11,6 +11,14 @@ export default {
     expand: 'Expand sidebar',
     resize: 'Resize sidebar',
   },
+  palette: {
+    title: 'Search',
+    button: 'Search ({{shortcut}})',
+    placeholder: 'Search tasks, digital employees and pages',
+    empty: 'No matches',
+    pages: 'Go to',
+    tasks: 'Tasks',
+  },
   login: {
     title: 'Sign in to the workbench',
     description: 'Use your employee ID and password',
@@ -308,10 +316,16 @@ export default {
   },
   settings: {
     title: 'Settings',
-    description: 'Interface language and sign-in password',
-    languageSection: 'Interface language',
+    description: 'Interface language, theme and sign-in password',
+    languageSection: 'Interface',
     language: 'Language',
     languageHint: 'Applies at once and is kept in this browser only.',
+    theme: 'Theme',
+    themes: {
+      light: 'Light',
+      dark: 'Dark',
+      system: 'Match system',
+    },
     passwordSection: 'Change password',
     currentPassword: 'Current password',
     newPassword: 'New password',
@@ -342,6 +356,8 @@ export default {
     task_not_found: 'The task does not exist or was deleted.',
     run_not_found: 'The reply does not exist or was deleted.',
     too_many_files: 'Up to 5 files can be sent with one message.',
+    file_name_invalid:
+      'A file name is empty, longer than 255 characters, or contains a slash or a control character. Rename the file and try again.',
     file_too_large: 'The files of one message can total at most 9.9 MB.',
     no_route:
       'This digital employee is not set up yet. Contact your administrator.',

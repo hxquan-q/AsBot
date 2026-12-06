@@ -6,7 +6,7 @@
 // held by the caller and go with the message when it is sent (no upload on
 // attach), so the chips have no upload status but a remove button, pasted
 // files are attached too, and a message may be files without text; the file
-// count and total size are checked before files are added; tones, translucent
+// count, total size and names are checked before files are added; tones, translucent
 // surface, single-line mode and list editing are dropped; labels are
 // translated.
 import {
@@ -32,6 +32,18 @@ const MAX_TEXTAREA_HEIGHT_PX = 200;
 // The server's limits for the files of one message (workbench_task.py).
 const MAX_FILES = 5;
 const MAX_FILES_BYTES = 10 * 1024 * 1024 - 64 * 1024;
+
+/** The server's file name rule (`_valid_file_name`): 1 to 255 characters, no path or control character. */
+function validFileName(name: string): boolean {
+  const chars = [...name];
+  return (
+    chars.length > 0 &&
+    chars.length <= 255 &&
+    name !== '.' &&
+    name !== '..' &&
+    !chars.some((c) => c === '/' || c === '\\' || c < ' ' || c === '\u007f')
+  );
+}
 
 export interface ChatComposerHandle {
   focus: () => void;
@@ -118,13 +130,15 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
       }
     }
 
-    /** Add files unless the message would go over the server's limits. */
+    /** Add files unless the message would go over the server's limits or a name breaks its rule. */
     function addFiles(added: File[]) {
       if (!onFilesChange || !added.length) return;
       const next = [...files, ...added];
       if (next.length > MAX_FILES) toast.error(errorText(t, 'too_many_files'));
       else if (next.reduce((sum, file) => sum + file.size, 0) > MAX_FILES_BYTES)
         toast.error(errorText(t, 'file_too_large'));
+      else if (!added.every((file) => validFileName(file.name)))
+        toast.error(errorText(t, 'file_name_invalid'));
       else onFilesChange(next);
     }
 

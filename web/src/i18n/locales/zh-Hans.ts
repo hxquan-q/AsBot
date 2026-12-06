@@ -7001,6 +7001,23 @@ const zhHans = {
     accountDisabled: '账号已停用。',
     accountEnabled: '账号已启用。',
     statusError: '修改账号状态失败',
+    bulk: {
+      title: '批量开号',
+      description:
+        '每行一位员工：工号和姓名，用逗号或制表符分隔，可以直接从表格复制。已登记的员工可以只写工号。密码自动生成，只显示一次。',
+      label: '员工',
+      tooMany: '一次最多 {{max}} 位员工。',
+      submit: '为 {{count}} 位员工开号',
+      progress: '正在开号 {{done}}/{{total}}',
+      summary:
+        '开通 {{created}} 个，已有账号 {{existing}} 个，失败 {{failed}} 个。',
+      passwordHint: '这些密码只显示这一次。请复制后交给员工，员工用工号登录。',
+      result: '结果',
+      created: '已开通',
+      exists: '已有账号',
+      failed: '失败',
+      copyAll: '复制工号和密码',
+    },
     usage: {
       days7: '近 7 天',
       days30: '近 30 天',

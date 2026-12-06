@@ -11,6 +11,14 @@ export default {
     expand: '展開側欄',
     resize: '調整側欄寬度',
   },
+  palette: {
+    title: '搜尋',
+    button: '搜尋（{{shortcut}}）',
+    placeholder: '搜尋任務、數位員工和頁面',
+    empty: '沒有相符的結果',
+    pages: '前往',
+    tasks: '任務',
+  },
   login: {
     title: '登入員工工作台',
     description: '使用工號和密碼登入',
@@ -300,10 +308,16 @@ export default {
   },
   settings: {
     title: '設定',
-    description: '介面語言和登入密碼',
-    languageSection: '介面語言',
+    description: '介面語言、主題和登入密碼',
+    languageSection: '介面',
     language: '語言',
     languageHint: '立即生效，只儲存在目前的瀏覽器。',
+    theme: '主題',
+    themes: {
+      light: '淺色',
+      dark: '深色',
+      system: '跟隨系統',
+    },
     passwordSection: '修改密碼',
     currentPassword: '目前密碼',
     newPassword: '新密碼',
@@ -332,6 +346,8 @@ export default {
     task_not_found: '任務不存在或已刪除。',
     run_not_found: '回覆不存在或已刪除。',
     too_many_files: '一則訊息最多附帶 5 個檔案。',
+    file_name_invalid:
+      '檔案名稱為空、超過 255 個字元，或含有斜線或控制字元。請重新命名檔案後再試。',
     file_too_large: '一則訊息的檔案總大小不能超過 9.9 MB。',
     no_route: '這個數位員工還沒有設定好，請聯絡管理員。',
     processor_not_found: '這個數位員工的處理流程無法使用，請聯絡管理員。',

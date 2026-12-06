@@ -6996,6 +6996,23 @@ const zhHant = {
     accountDisabled: '帳號已停用。',
     accountEnabled: '帳號已啟用。',
     statusError: '變更帳號狀態失敗',
+    bulk: {
+      title: '批次開號',
+      description:
+        '每行一位員工：工號和姓名，以逗號或定位字元分隔，可以直接從表格複製。已登記的員工可以只寫工號。密碼自動產生，只顯示一次。',
+      label: '員工',
+      tooMany: '一次最多 {{max}} 位員工。',
+      submit: '為 {{count}} 位員工開號',
+      progress: '正在開號 {{done}}/{{total}}',
+      summary:
+        '開通 {{created}} 個，已有帳號 {{existing}} 個，失敗 {{failed}} 個。',
+      passwordHint: '這些密碼只顯示這一次。請複製後交給員工，員工用工號登入。',
+      result: '結果',
+      created: '已開通',
+      exists: '已有帳號',
+      failed: '失敗',
+      copyAll: '複製工號和密碼',
+    },
     usage: {
       days7: '近 7 天',
       days30: '近 30 天',

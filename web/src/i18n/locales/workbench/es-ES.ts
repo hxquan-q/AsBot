@@ -11,6 +11,14 @@ export default {
     expand: 'Expandir la barra lateral',
     resize: 'Cambiar el ancho de la barra lateral',
   },
+  palette: {
+    title: 'Buscar',
+    button: 'Buscar ({{shortcut}})',
+    placeholder: 'Buscar tareas, empleados digitales y páginas',
+    empty: 'Sin resultados',
+    pages: 'Ir a',
+    tasks: 'Tareas',
+  },
   login: {
     title: 'Iniciar sesión en el panel',
     description: 'Usa tu número de empleado y tu contraseña',
@@ -309,10 +317,16 @@ export default {
   },
   settings: {
     title: 'Ajustes',
-    description: 'Idioma de la interfaz y contraseña de acceso',
-    languageSection: 'Idioma de la interfaz',
+    description: 'Idioma de la interfaz, tema y contraseña de acceso',
+    languageSection: 'Interfaz',
     language: 'Idioma',
     languageHint: 'Se aplica al instante y solo se guarda en este navegador.',
+    theme: 'Tema',
+    themes: {
+      light: 'Claro',
+      dark: 'Oscuro',
+      system: 'Según el sistema',
+    },
     passwordSection: 'Cambiar contraseña',
     currentPassword: 'Contraseña actual',
     newPassword: 'Contraseña nueva',
@@ -345,6 +359,8 @@ export default {
     task_not_found: 'La tarea no existe o se eliminó.',
     run_not_found: 'La respuesta no existe o se eliminó.',
     too_many_files: 'Se pueden enviar hasta 5 archivos con un mensaje.',
+    file_name_invalid:
+      'Un nombre de archivo está vacío, supera los 255 caracteres o contiene una barra o un carácter de control. Cambie el nombre del archivo e inténtelo de nuevo.',
     file_too_large:
       'Los archivos de un mensaje no pueden superar 9,9 MB en total.',
     no_route:

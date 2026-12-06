@@ -4,9 +4,10 @@
 // (see ../third_party/paperclip/LICENSE).
 // Modified for AsBot: a dialog instead of a page, with two sections in the
 // profile form's layout (label, control, helper text, error box): the UI
-// language, applied at once and kept in this browser, and a password change
-// through the upstream account route; the avatar card, display name and email
-// fields are dropped; texts are translated.
+// language and the app's light, dark or system theme, applied at once and kept
+// in this browser, and a password change through the upstream account route;
+// the avatar card, display name and email fields are dropped; texts are
+// translated.
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckIcon, Loader2Icon } from 'lucide-react';
@@ -27,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useTheme } from '@/components/providers/theme-provider';
 import { changePassword, WorkbenchError } from '../api';
 import { failureText } from '../errors';
 
@@ -47,6 +49,10 @@ const LANGUAGES = [
   { value: 'es-ES', label: 'Español' },
   { value: 'ru-RU', label: 'Русский' },
 ];
+
+// The themes the app's theme provider applies; it keeps the choice in this browser.
+const THEMES = ['light', 'dark', 'system'] as const;
+type Theme = (typeof THEMES)[number];
 
 type Problem = 'tooShort' | 'mismatch' | 'wrong' | 'disabled';
 
@@ -107,6 +113,34 @@ function LanguageField() {
               lang={language.value}
             >
               {language.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
+function ThemeField() {
+  const { t } = useTranslation();
+  const { theme, setTheme } = useTheme();
+  return (
+    <Field
+      label={t('workbench.settings.theme')}
+      htmlFor="workbench-settings-theme"
+    >
+      <Select value={theme} onValueChange={(value) => setTheme(value as Theme)}>
+        <SelectTrigger
+          id="workbench-settings-theme"
+          data-testid="workbench-settings-theme"
+          className="w-full"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {THEMES.map((value) => (
+            <SelectItem key={value} value={value}>
+              {t(`workbench.settings.themes.${value}`)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -244,7 +278,7 @@ function PasswordForm() {
   );
 }
 
-/** The employee's own settings: UI language and password. */
+/** The employee's own settings: UI language, theme and password. */
 export function SettingsDialog({
   open,
   onOpenChange,
@@ -268,6 +302,7 @@ export function SettingsDialog({
         <div className="grid gap-8">
           <Section title={t('workbench.settings.languageSection')}>
             <LanguageField />
+            <ThemeField />
           </Section>
           <Section title={t('workbench.settings.passwordSection')}>
             <PasswordForm />

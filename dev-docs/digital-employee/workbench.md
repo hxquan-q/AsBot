@@ -76,7 +76,7 @@
 
 - 每次运行新建一个 `WorkbenchCaller`（SDK `AbstractMessagePlatformAdapter` 的子类），只挂在 Query 上，不注册成机器人。
   - 支持的平台接口为空；`send_message`、`reply_message` 抛 `NotSupportedError`。
-  - `get_caller_identity` 返回 `{user_id, user_name, token}`，MCP 服务配置了 `forward_caller_identity: true` 时，工具调用带上员工身份。
+  - `get_caller_identity` 返回 `None`，原因和影响见 S3。第 0 步这里返回过 `{user_id, user_name, token}`。
 - 令牌只在这次运行的内存里，不写库、不进日志、不进运行事件，也不出现在适配器的 `repr` 和序列化结果里。
 - 第 0 步员工只能用业务系统令牌经宿主机器人进入。第 1 步删除这个入口，改用员工账号，见 S3；第 2 步“从 MES 进入工作台”再把令牌换成员工会话。
 
@@ -326,7 +326,7 @@
 带文件时（三期 W1）改用 `multipart/form-data`：字段 `text`（可以为空）和可重复的 `files`，`text` 和文件至少有一个。
 
 - 最多 5 个文件，合计不超过 10,420,224 字节（10 MiB 减 64 KiB）。上游 HTTP 请求体的全局上限是 10 MiB（`MAX_FILE_SIZE`，只有 `POST /api/v1/artifacts` 另加 64 KiB），差出的 64 KiB 留给文字和表单本身，所以文件合计不超限时不会先被上游拒掉。
-- 文件名不能为空、不超过 255 字、不含 `/`、`\` 和控制字符，规则同上游产物文件名。
+- 文件名不能为空、不超过 255 字、不含 `/`、`\` 和控制字符，规则同上游产物文件名。输入框在添加文件时按同样的规则先查一遍（和数量、总大小一样），不合规的不加入，提示改名。
 - 类型取浏览器给的 `Content-Type`；缺失或为 `application/octet-stream` 时按扩展名猜，猜不到用 `application/octet-stream`。
 - 运行输入按平台消息的做法建：图片变成 `platform_message.Image`，其余变成 `platform_message.File`，排在文字后面，交给上游 `RuntimeBot._build_agent_input`。所以 `contents` 带 `[attachment att-n: ...]` 标记，`attachments` 带内联内容，之后由上游 `prepare_input_files` 登记，Runner 用 `read_input_attachment` 读或导入 Box。图片组件没有名称和大小，从上传的文件补上。
 - 文件只随这次运行存在，不作为任务文件保留，历史里只显示名称。
@@ -467,7 +467,7 @@ class WorkbenchAccountService:
   - 切到别的任务再切回来同样按上面接上，运行不中断。
   - 关页面前不再弹提示。
   - 只有“停止”按钮调停止接口。
-- 页面：`/workbench/login` 登录，`/workbench` 首页（`?bot=` 选数字员工，`?prompt=` 预填输入框），`/workbench/bots` 数字员工列表，`/workbench/bots/:botUuid` 数字员工详情，`/workbench/tasks/:taskUuid` 任务对话，`/workbench/schedules` 定时任务，`/workbench/files` 全部文件（三期 W3）。左栏任务列表顶部有搜索框，只在浏览器里按标题过滤已加载的任务。账号菜单的“设置”打开对话框，切换界面语言和修改密码（三期 W4，见 A8）。
+- 页面：`/workbench/login` 登录，`/workbench` 首页（`?bot=` 选数字员工，`?prompt=` 预填输入框），`/workbench/bots` 数字员工列表，`/workbench/bots/:botUuid` 数字员工详情，`/workbench/tasks/:taskUuid` 任务对话，`/workbench/schedules` 定时任务，`/workbench/files` 全部文件（三期 W3）。左栏任务列表顶部有搜索框，只在浏览器里按标题过滤已加载的任务。Ctrl/Cmd+K 或左栏顶部的搜索按钮打开命令面板（六期 W8，改编自 paperclip 的 `CommandPalette`）：没有输入时列最近 10 个任务和四个页面，有输入时在浏览器里给已加载的任务、数字员工和页面排序，不调后端。账号菜单的“设置”打开对话框，切换界面语言、主题（浅色、深色、跟随系统，用全站的 `ThemeProvider`，存在本浏览器，六期 W9）和修改密码（三期 W4，见 A8）。
 - 组件照搬成熟的开源实现，不自己画：登录页取 shadcn/ui 的 login-03 区块，外壳取 sidebar-07，另加 shadcn 的 field 组件；对话用 assistant-ui 的 `useExternalStoreRuntime` 接上面的数据层，轮次和工具步骤的组件改编自 paperclip 和 StaffDeck（来源和许可见 `web/src/app/workbench/third_party/README.md`）。保留的 assistant-ui 文件（markdown-text 及其依赖）放在 `web/src/components/assistant-ui/`，带它的 MIT 许可；它的样式放在同目录的 `assistant-ui.css`，`global.css` 里只加一行引入。不改上游 `components/ui/` 里已有的文件。
 - 员工看到的文字都在 `web/src/i18n/locales/workbench/`，8 种语言。
 - 运行失败时按错误码显示提示，不展示供应商或插件的原始报错；`cancelled` 显示“已停止”。历史回放同样显示。
@@ -568,6 +568,7 @@ class WorkbenchAccountService:
 - 员工不存在返回 404 `employee_not_found`；员工没有账号返回 404 `account_not_found`；密码少于 8 位或多于 128 位、状态不是两者之一返回 400 `bad_request`。
 - 通用的 `POST /api/v1/operations/<operation_id>` 也能执行这两条开号和重置操作，响应不带 `no-store`。那里的响应也没有显式的缓存时间，按 HTTP 缓存规则 POST 响应不会被浏览器或代理缓存，所以没有为此改上游路由；界面只走上面的专用路由。
 - 管理端页面 `/home/employees` 的“员工”标签用这三个接口和 S1 的开账号。没有 `member.invite` 权限或云模式下左栏不显示入口。分配仍在机器人的“员工”标签里做。
+- 批量开号（六期 M4）：同一页的“批量开号”对话框，每行“工号,姓名”或从表格复制的制表符分隔行，一次最多 200 行，重复工号只算一次。前端逐行串行调 S1 的开账号，不加后端接口，所以没登记的员工要写姓名、开号时一并登记，已登记的不改姓名：`account_exists` 记为“已有账号”，其他错误记为失败并显示原因；自动生成的密码只在结果表里出现一次，可一次复制全部工号和密码，关闭对话框即丢弃。
 
 ### S11 工作台用量（三期 M2）
 
@@ -603,9 +604,9 @@ class WorkbenchAccountService:
 
 ### 不在第 1 步
 
-未读标记、部门、批量导入、改品牌。重置密码的界面已在三期 S10 完成。
+部门、改品牌。重置密码的界面已在三期 S10 完成，未读标记在五期 S2 完成，批量开号在六期 S10 完成。
 
 后续顺序：
 
 1. 第 2 步：从 MES 进入工作台，用业务系统令牌换员工会话，让运行重新带上员工的业务系统身份。方案先评审再动代码。
-2. 第 3 步：管理员界面、每个任务一个沙箱。产物和员工定时任务已在二期完成（S8、S9）。公开文档 `docs/` 等这一步有了管理员界面再写。
+2. 原第 3 步已完成：每个任务一个沙箱（A7）、产物和员工定时任务（二期 S8、S9）、管理员界面（三期 S10、S11，四期 S12），公开文档在 `docs/*/usage/platforms/bizsystem.mdx`。

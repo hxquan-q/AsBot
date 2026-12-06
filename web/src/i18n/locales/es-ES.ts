@@ -7501,6 +7501,24 @@ const esES = {
     accountDisabled: 'Cuenta desactivada.',
     accountEnabled: 'Cuenta activada.',
     statusError: 'No se pudo cambiar el estado de la cuenta',
+    bulk: {
+      title: 'Crear cuentas en bloque',
+      description:
+        'Un empleado por línea: el número de empleado y el nombre, separados por una coma o un tabulador, para poder pegar filas de una hoja de cálculo. A un empleado ya registrado le basta el número. Las contraseñas se generan y se muestran una sola vez.',
+      label: 'Empleados',
+      tooMany: 'Como máximo {{max}} empleados a la vez.',
+      submit: 'Crear {{count}} cuentas',
+      progress: 'Creando cuentas {{done}}/{{total}}',
+      summary:
+        '{{created}} creadas, {{existing}} ya tenían cuenta, {{failed}} fallaron.',
+      passwordHint:
+        'Estas contraseñas solo se muestran esta vez. Cópialas y entrégalas a los empleados, que inician sesión con su número de empleado.',
+      result: 'Resultado',
+      created: 'Creada',
+      exists: 'Ya tiene cuenta',
+      failed: 'Falló',
+      copyAll: 'Copiar números y contraseñas',
+    },
     usage: {
       days7: 'Últimos 7 días',
       days30: 'Últimos 30 días',

@@ -11,6 +11,14 @@ export default {
     expand: 'サイドバーを展開',
     resize: 'サイドバーの幅を変更',
   },
+  palette: {
+    title: '検索',
+    button: '検索（{{shortcut}}）',
+    placeholder: 'タスク、デジタル社員、ページを検索',
+    empty: '一致する結果はありません',
+    pages: '移動',
+    tasks: 'タスク',
+  },
   login: {
     title: 'ワークベンチにログイン',
     description: '社員番号とパスワードでログインします',
@@ -306,10 +314,16 @@ export default {
   },
   settings: {
     title: '設定',
-    description: '表示言語とログインパスワード',
-    languageSection: '表示言語',
+    description: '表示言語、テーマとログインパスワード',
+    languageSection: '表示',
     language: '言語',
     languageHint: 'すぐに反映され、このブラウザーにのみ保存されます。',
+    theme: 'テーマ',
+    themes: {
+      light: 'ライト',
+      dark: 'ダーク',
+      system: 'システムに合わせる',
+    },
     passwordSection: 'パスワードの変更',
     currentPassword: '現在のパスワード',
     newPassword: '新しいパスワード',
@@ -342,6 +356,8 @@ export default {
     task_not_found: 'タスクが存在しないか、削除されました。',
     run_not_found: 'この返信は存在しないか、削除されました。',
     too_many_files: '1 つのメッセージで送信できるファイルは 5 個までです。',
+    file_name_invalid:
+      'ファイル名が空、255 文字超、またはスラッシュや制御文字を含んでいます。ファイル名を変更してからもう一度お試しください。',
     file_too_large: '1 つのメッセージのファイルは合計 9.9 MB までです。',
     no_route:
       'このデジタル社員はまだ設定されていません。管理者に連絡してください。',

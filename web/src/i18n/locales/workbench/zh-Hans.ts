@@ -11,6 +11,14 @@ export default {
     expand: '展开侧栏',
     resize: '调整侧栏宽度',
   },
+  palette: {
+    title: '搜索',
+    button: '搜索（{{shortcut}}）',
+    placeholder: '搜索任务、数字员工和页面',
+    empty: '没有匹配的结果',
+    pages: '前往',
+    tasks: '任务',
+  },
   login: {
     title: '登录员工工作台',
     description: '使用工号和密码登录',
@@ -300,10 +308,16 @@ export default {
   },
   settings: {
     title: '设置',
-    description: '界面语言和登录密码',
-    languageSection: '界面语言',
+    description: '界面语言、主题和登录密码',
+    languageSection: '界面',
     language: '语言',
     languageHint: '立即生效，只保存在当前浏览器。',
+    theme: '主题',
+    themes: {
+      light: '浅色',
+      dark: '深色',
+      system: '跟随系统',
+    },
     passwordSection: '修改密码',
     currentPassword: '当前密码',
     newPassword: '新密码',
@@ -332,6 +346,8 @@ export default {
     task_not_found: '任务不存在或已删除。',
     run_not_found: '回复不存在或已删除。',
     too_many_files: '一条消息最多附带 5 个文件。',
+    file_name_invalid:
+      '文件名为空、超过 255 个字符，或含有斜杠或控制字符。请重命名文件后再试。',
     file_too_large: '一条消息的文件总大小不能超过 9.9 MB。',
     no_route: '这个数字员工还没有配置好，请联系管理员。',
     processor_not_found: '这个数字员工的处理流程不可用，请联系管理员。',

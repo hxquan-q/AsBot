@@ -3,7 +3,8 @@
 // @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
 // (see ./third_party/paperclip/LICENSE).
 // Modified for AsBot: a resizable, collapsible rail with the workbench title,
-// four nav rows (new task, digital employees, scheduled tasks, files), the
+// a search button for the command palette, four nav rows (new task, digital
+// employees, scheduled tasks, files), the
 // grouped task list and an account menu that shows the employee, opens the
 // settings dialog and signs out; companies, plugins, projects, mobile drawers,
 // banners and the breadcrumb bar are dropped; texts are translated.
@@ -19,6 +20,7 @@ import {
   LogOutIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
+  SearchIcon,
   SettingsIcon,
   SquarePenIcon,
 } from 'lucide-react';
@@ -33,6 +35,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { getToken, logout, subscribeToken } from './api';
+import { CommandPalette, PALETTE_SHORTCUT } from './components/command-palette';
 import { SettingsDialog } from './components/settings-dialog';
 import { SidebarNavItem } from './components/sidebar-nav-item';
 import { SidebarShell } from './components/sidebar-shell';
@@ -57,10 +60,12 @@ function WorkbenchShell() {
   const [railOpen, setRailOpen] = useState(
     () => localStorage.getItem(RAIL_OPEN_KEY) !== '0',
   );
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const setRail = (open: boolean) => {
     localStorage.setItem(RAIL_OPEN_KEY, open ? '1' : '0');
     setRailOpen(open);
   };
+  const openPalette = () => setPaletteOpen(true);
 
   return (
     <div className="bg-background text-foreground flex h-dvh overflow-clip">
@@ -71,7 +76,7 @@ function WorkbenchShell() {
         resizeLabel={t('workbench.rail.resize')}
         className={railOpen ? 'border-border border-r' : undefined}
       >
-        <Rail onCollapse={() => setRail(false)} />
+        <Rail onCollapse={() => setRail(false)} onSearch={openPalette} />
       </SidebarShell>
       {railOpen ? null : (
         <div
@@ -89,6 +94,7 @@ function WorkbenchShell() {
           >
             <PanelLeftOpenIcon />
           </Button>
+          <SearchButton onClick={openPalette} />
           <Button
             asChild
             variant="ghost"
@@ -108,11 +114,38 @@ function WorkbenchShell() {
       <main className="flex min-w-0 flex-1 flex-col">
         <Outlet />
       </main>
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>
   );
 }
 
-function Rail({ onCollapse }: { onCollapse: () => void }) {
+function SearchButton({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
+  const label = t('workbench.palette.button', { shortcut: PALETTE_SHORTCUT });
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      onClick={onClick}
+      data-testid="workbench-search"
+      aria-label={label}
+      aria-keyshortcuts="Control+K Meta+K"
+      title={label}
+      className="text-muted-foreground size-8 shrink-0"
+    >
+      <SearchIcon />
+    </Button>
+  );
+}
+
+function Rail({
+  onCollapse,
+  onSearch,
+}: {
+  onCollapse: () => void;
+  onSearch: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <aside
@@ -126,6 +159,7 @@ function Rail({ onCollapse }: { onCollapse: () => void }) {
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">
           {t('workbench.title')}
         </span>
+        <SearchButton onClick={onSearch} />
         <Button
           type="button"
           variant="ghost"

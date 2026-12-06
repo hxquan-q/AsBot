@@ -11,6 +11,14 @@ export default {
     expand: 'Mở rộng thanh bên',
     resize: 'Đổi độ rộng thanh bên',
   },
+  palette: {
+    title: 'Tìm kiếm',
+    button: 'Tìm kiếm ({{shortcut}})',
+    placeholder: 'Tìm nhiệm vụ, nhân viên số và trang',
+    empty: 'Không có kết quả phù hợp',
+    pages: 'Đi tới',
+    tasks: 'Nhiệm vụ',
+  },
   login: {
     title: 'Đăng nhập bàn làm việc',
     description: 'Dùng mã nhân viên và mật khẩu của bạn',
@@ -306,10 +314,16 @@ export default {
   },
   settings: {
     title: 'Cài đặt',
-    description: 'Ngôn ngữ giao diện và mật khẩu đăng nhập',
-    languageSection: 'Ngôn ngữ giao diện',
+    description: 'Ngôn ngữ giao diện, chủ đề và mật khẩu đăng nhập',
+    languageSection: 'Giao diện',
     language: 'Ngôn ngữ',
     languageHint: 'Áp dụng ngay và chỉ lưu trong trình duyệt này.',
+    theme: 'Chủ đề',
+    themes: {
+      light: 'Sáng',
+      dark: 'Tối',
+      system: 'Theo hệ thống',
+    },
     passwordSection: 'Đổi mật khẩu',
     currentPassword: 'Mật khẩu hiện tại',
     newPassword: 'Mật khẩu mới',
@@ -341,6 +355,8 @@ export default {
     task_not_found: 'Nhiệm vụ không tồn tại hoặc đã bị xóa.',
     run_not_found: 'Câu trả lời không tồn tại hoặc đã bị xóa.',
     too_many_files: 'Mỗi tin nhắn chỉ gửi kèm được tối đa 5 tệp.',
+    file_name_invalid:
+      'Tên tệp trống, dài quá 255 ký tự hoặc chứa dấu gạch chéo hay ký tự điều khiển. Hãy đổi tên tệp rồi thử lại.',
     file_too_large: 'Tổng dung lượng tệp của một tin nhắn tối đa 9,9 MB.',
     no_route:
       'Nhân viên số này chưa được thiết lập. Hãy liên hệ quản trị viên.',

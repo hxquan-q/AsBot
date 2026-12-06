@@ -39,6 +39,7 @@ import {
   type AccountAction,
   type RevealedPassword,
 } from './AccountDialogs';
+import { BulkAccountsDialog } from './BulkAccountsDialog';
 import type { EmployeeRef } from './EmployeeTasksSheet';
 import { errorMessage, formatTime } from './helpers';
 
@@ -73,6 +74,7 @@ export default function EmployeesTab({
   const [revealed, setRevealed] = useState<RevealedPassword | null>(null);
   const [toggling, setToggling] = useState<WorkbenchAdminEmployee | null>(null);
   const [busy, setBusy] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const load = useCallback(() => {
     httpClient
@@ -155,13 +157,23 @@ export default function EmployeesTab({
         <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <span>{t('employeesAdmin.openToAllNote')}</span>
       </div>
-      <ClearableInput
-        className="max-w-sm"
-        value={query}
-        placeholder={t('employeesAdmin.search')}
-        aria-label={t('employeesAdmin.search')}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      <div className="flex items-center gap-2">
+        <ClearableInput
+          className="max-w-sm"
+          value={query}
+          placeholder={t('employeesAdmin.search')}
+          aria-label={t('employeesAdmin.search')}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <Button
+          variant="outline"
+          className="ml-auto"
+          onClick={() => setBulkOpen(true)}
+        >
+          <UserPlus />
+          {t('employeesAdmin.bulk.title')}
+        </Button>
+      </div>
       {employees === null ? (
         <div className="flex justify-center py-10 text-muted-foreground">
           <Loader2 className="size-5 animate-spin" />
@@ -286,6 +298,11 @@ export default function EmployeesTab({
       <PasswordRevealDialog
         revealed={revealed}
         onClose={() => setRevealed(null)}
+      />
+      <BulkAccountsDialog
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        onDone={load}
       />
       <AlertDialog
         open={toggling !== null}

@@ -7354,6 +7354,24 @@ const viVN = {
     accountDisabled: 'Đã vô hiệu hóa tài khoản.',
     accountEnabled: 'Đã kích hoạt tài khoản.',
     statusError: 'Không thay đổi được trạng thái tài khoản',
+    bulk: {
+      title: 'Tạo tài khoản hàng loạt',
+      description:
+        'Mỗi dòng một nhân viên: mã nhân viên và họ tên, cách nhau bằng dấu phẩy hoặc tab, nên có thể dán thẳng từ bảng tính. Nhân viên đã đăng ký chỉ cần mã. Mật khẩu được tạo tự động và chỉ hiển thị một lần.',
+      label: 'Nhân viên',
+      tooMany: 'Tối đa {{max}} nhân viên mỗi lần.',
+      submit: 'Tạo {{count}} tài khoản',
+      progress: 'Đang tạo tài khoản {{done}}/{{total}}',
+      summary:
+        'Đã tạo {{created}}, đã có tài khoản {{existing}}, thất bại {{failed}}.',
+      passwordHint:
+        'Các mật khẩu này chỉ hiển thị lần này. Hãy sao chép và giao cho nhân viên; nhân viên đăng nhập bằng mã nhân viên.',
+      result: 'Kết quả',
+      created: 'Đã tạo',
+      exists: 'Đã có tài khoản',
+      failed: 'Thất bại',
+      copyAll: 'Sao chép mã và mật khẩu',
+    },
     usage: {
       days7: '7 ngày qua',
       days30: '30 ngày qua',

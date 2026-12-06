@@ -7395,6 +7395,24 @@ const enUS = {
     accountDisabled: 'Account disabled.',
     accountEnabled: 'Account enabled.',
     statusError: 'Failed to change the account status',
+    bulk: {
+      title: 'Create accounts in bulk',
+      description:
+        'One employee per line: the employee ID and the name, separated by a comma or a tab, so rows can be pasted from a spreadsheet. A registered employee needs only the ID. Passwords are generated and shown once.',
+      label: 'Employees',
+      tooMany: 'At most {{max}} employees at a time.',
+      submit: 'Create {{count}} accounts',
+      progress: 'Creating accounts {{done}}/{{total}}',
+      summary:
+        '{{created}} created, {{existing}} already had an account, {{failed}} failed.',
+      passwordHint:
+        'These passwords are shown only this once. Copy them and hand them to the employees, who sign in with their employee ID.',
+      result: 'Result',
+      created: 'Created',
+      exists: 'Already has an account',
+      failed: 'Failed',
+      copyAll: 'Copy IDs and passwords',
+    },
     usage: {
       days7: 'Last 7 days',
       days30: 'Last 30 days',
