@@ -33,6 +33,53 @@ class WorkbenchAccountRouterGroup(group.RouterGroup):
             response.headers['Cache-Control'] = 'no-store'
             return response
 
+        @self.route('/admin/employees', methods=['GET'], permission=Permission.MEMBER_INVITE)
+        async def list_employees(request_context: RequestContext):
+            return self.success(await self.ap.application_api.execute('workbench.employees.list', request_context, {}))
+
+        @self.route(
+            '/admin/employees/<path:user_id>/account/password', methods=['POST'], permission=Permission.MEMBER_INVITE
+        )
+        async def reset_password(user_id: str, request_context: RequestContext):
+            payload = await quart.request.get_json(silent=True)
+            if payload is None:
+                payload = {}
+            if not isinstance(payload, dict):
+                return self.http_status(400, 'bad_request', 'body must be a JSON object')
+            password = payload.get('password')
+            if password is not None and not isinstance(password, str):
+                return self.http_status(400, 'bad_request', 'password must be a string')
+            data = await self.ap.application_api.execute(
+                'workbench.accounts.reset_password', request_context, {'user_id': user_id, 'password': password}
+            )
+            response = self.success(data)
+            # The response may carry the generated password.
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+
+        @self.route(
+            '/admin/employees/<path:user_id>/account/status', methods=['PUT'], permission=Permission.MEMBER_INVITE
+        )
+        async def set_account_status(user_id: str, request_context: RequestContext):
+            payload = await quart.request.get_json(silent=True)
+            status = payload.get('status') if isinstance(payload, dict) else None
+            if not isinstance(status, str):
+                return self.http_status(400, 'bad_request', 'status must be a string')
+            return self.success(
+                await self.ap.application_api.execute(
+                    'workbench.accounts.set_status', request_context, {'user_id': user_id, 'status': status}
+                )
+            )
+
+        @self.route('/admin/usage', methods=['GET'], permission=Permission.MEMBER_INVITE)
+        async def usage(request_context: RequestContext):
+            days = quart.request.args.get('days', '7')
+            if not days.isdigit():
+                return self.http_status(400, 'bad_request', 'days must be 7 or 30')
+            return self.success(
+                await self.ap.application_api.execute('workbench.usage.read', request_context, {'days': int(days)})
+            )
+
         @self.route('/auth/login', methods=['POST'], auth_type=group.AuthType.NONE)
         async def login():
             try:

@@ -416,6 +416,10 @@ function NavItems({
     currentWorkspace?.permissions.includes('resource.manage') ?? false;
   const canOperateRuntime =
     currentWorkspace?.permissions.includes('runtime.operate') ?? false;
+  // Employee workbench accounts exist in local mode only.
+  const canManageEmployees =
+    (currentWorkspace?.permissions.includes('member.invite') ?? false) &&
+    systemInfo.deployment_mode !== 'cloud';
   // Track which entity categories have their full list expanded
   const [expandedLists, setExpandedLists] = useState<SidebarListExpansionState>(
     loadListExpansionState,
@@ -583,6 +587,9 @@ function NavItems({
       {sectionItems.map((config) => {
         if (!isEntityCategory(config.id)) {
           if (config.id === 'add-extension' && !canManageResources) {
+            return null;
+          }
+          if (config.id === 'employees' && !canManageEmployees) {
             return null;
           }
           // Non-entity entries (e.g. monitoring and the extension market) render as plain links.

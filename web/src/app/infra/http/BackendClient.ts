@@ -1153,6 +1153,46 @@ export class BackendClient extends BaseHttpClient {
     );
   }
 
+  public getWorkbenchEmployees(): Promise<{
+    employees: WorkbenchAdminEmployee[];
+  }> {
+    return this.get('/api/v1/workbench/admin/employees');
+  }
+
+  public createWorkbenchAccount(
+    userId: string,
+    body: { user_name?: string; password?: string },
+  ): Promise<{ user_id: string; user_name: string; password?: string }> {
+    return this.post(
+      `/api/v1/workbench/admin/employees/${encodeURIComponent(userId)}/account`,
+      body,
+    );
+  }
+
+  public resetWorkbenchPassword(
+    userId: string,
+    password?: string,
+  ): Promise<{ password?: string }> {
+    return this.post(
+      `/api/v1/workbench/admin/employees/${encodeURIComponent(userId)}/account/password`,
+      password === undefined ? {} : { password },
+    );
+  }
+
+  public setWorkbenchAccountStatus(
+    userId: string,
+    status: WorkbenchAccountStatus,
+  ): Promise<{ status: WorkbenchAccountStatus }> {
+    return this.put(
+      `/api/v1/workbench/admin/employees/${encodeURIComponent(userId)}/account/status`,
+      { status },
+    );
+  }
+
+  public getWorkbenchUsage(days: 7 | 30): Promise<WorkbenchUsage> {
+    return this.get('/api/v1/workbench/admin/usage', { days });
+  }
+
   public getBotLogs(
     botId: string,
     request: GetBotLogsRequest,
@@ -3366,4 +3406,52 @@ export interface SurveyOption {
   id: string;
   label: Record<string, string>;
   has_input?: boolean;
+}
+
+export type WorkbenchAccountStatus = 'active' | 'disabled';
+
+export interface WorkbenchAdminEmployee {
+  user_id: string;
+  user_name: string;
+  last_seen_at: string;
+  account: { status: WorkbenchAccountStatus } | null;
+  bots: { uuid: string; name: string }[];
+}
+
+export interface WorkbenchUsageTotals {
+  employees: number;
+  tasks: number;
+  runs: number;
+  failed_runs: number;
+  tokens: number;
+  likes: number;
+  dislikes: number;
+}
+
+export interface WorkbenchEmployeeUsage {
+  user_id: string;
+  user_name: string;
+  tasks: number;
+  runs: number;
+  failed_runs: number;
+  tokens: number;
+  last_active_at: string | null;
+}
+
+export interface WorkbenchBotUsage {
+  bot_uuid: string;
+  name: string;
+  employees: number;
+  runs: number;
+  failed_runs: number;
+  tokens: number;
+  likes: number;
+  dislikes: number;
+}
+
+export interface WorkbenchUsage {
+  since: string;
+  totals: WorkbenchUsageTotals;
+  employees: WorkbenchEmployeeUsage[];
+  bots: WorkbenchBotUsage[];
 }

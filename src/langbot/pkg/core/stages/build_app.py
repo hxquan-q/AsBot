@@ -32,6 +32,7 @@ from ...api.http.service import bizsystem_assistant as bizsystem_assistant_servi
 from ...api.http.service import workbench_account as workbench_account_service
 from ...api.http.service import workbench_task as workbench_task_service
 from ...api.http.service import workbench_schedule as workbench_schedule_service
+from ...api.http.service import workbench_usage as workbench_usage_service
 from ...api.http.service import knowledge as knowledge_service
 from ...api.http.service import mcp as mcp_service
 from ...api.http.service import apikey as apikey_service
@@ -148,6 +149,7 @@ class BuildAppStage(stage.BootingStage):
         ap.workbench_account_service = workbench_account_service.WorkbenchAccountService(ap)
         ap.workbench_task_service = workbench_task_service.WorkbenchTaskService(ap)
         ap.workbench_schedule_service = workbench_schedule_service.WorkbenchScheduleService(ap)
+        ap.workbench_usage_service = workbench_usage_service.WorkbenchUsageService(ap)
 
         knowledge_service_inst = knowledge_service.KnowledgeService(ap)
         ap.knowledge_service = knowledge_service_inst

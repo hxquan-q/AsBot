@@ -1,0 +1,318 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { Info, KeyRound, Loader2, Power, UserPlus } from 'lucide-react';
+import { toast } from 'sonner';
+import { httpClient } from '@/app/infra/http/HttpClient';
+import type { WorkbenchAdminEmployee } from '@/app/infra/http/BackendClient';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ClearableInput } from '@/components/ui/clearable-input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  AccountDialog,
+  PasswordRevealDialog,
+  type AccountAction,
+  type RevealedPassword,
+} from './AccountDialogs';
+import { errorMessage, formatTime } from './helpers';
+
+function displayName(employee: WorkbenchAdminEmployee): string {
+  return employee.user_name || employee.user_id;
+}
+
+function AccountBadge({ employee }: { employee: WorkbenchAdminEmployee }) {
+  const { t } = useTranslation();
+  if (employee.account === null) {
+    return <Badge variant="outline">{t('employeesAdmin.noAccount')}</Badge>;
+  }
+  return employee.account.status === 'active' ? (
+    <Badge>{t('employeesAdmin.active')}</Badge>
+  ) : (
+    <Badge variant="secondary">{t('employeesAdmin.disabledStatus')}</Badge>
+  );
+}
+
+/** Every employee of the Workspace with their workbench account and assigned digital employees. */
+export default function EmployeesTab() {
+  const { t } = useTranslation();
+  const [employees, setEmployees] = useState<WorkbenchAdminEmployee[] | null>(
+    null,
+  );
+  const [query, setQuery] = useState('');
+  const [action, setAction] = useState<AccountAction | null>(null);
+  const [revealed, setRevealed] = useState<RevealedPassword | null>(null);
+  const [toggling, setToggling] = useState<WorkbenchAdminEmployee | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    httpClient
+      .getWorkbenchEmployees()
+      .then((res) => setEmployees(res.employees))
+      .catch((error) => {
+        setEmployees([]);
+        toast.error(t('employeesAdmin.loadError'), {
+          description: errorMessage(error),
+        });
+      });
+  }, [t]);
+
+  useEffect(load, [load]);
+
+  const shown = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!employees || !needle) return employees ?? [];
+    return employees.filter(
+      (employee) =>
+        employee.user_name.toLowerCase().includes(needle) ||
+        employee.user_id.toLowerCase().includes(needle),
+    );
+  }, [employees, query]);
+
+  function accountSaved(password?: string) {
+    if (!action) return;
+    const employee = action.employee;
+    setAction(null);
+    if (password) {
+      setRevealed({
+        name: displayName(employee),
+        userId: employee.user_id,
+        password,
+      });
+    } else {
+      toast.success(
+        t(
+          action.kind === 'create'
+            ? 'employeesAdmin.created'
+            : 'employeesAdmin.passwordReset',
+        ),
+      );
+    }
+    load();
+  }
+
+  async function toggleStatus() {
+    if (!toggling?.account) return;
+    const status = toggling.account.status === 'active' ? 'disabled' : 'active';
+    setBusy(true);
+    try {
+      await httpClient.setWorkbenchAccountStatus(toggling.user_id, status);
+      toast.success(
+        t(
+          status === 'active'
+            ? 'employeesAdmin.accountEnabled'
+            : 'employeesAdmin.accountDisabled',
+        ),
+      );
+      setToggling(null);
+      load();
+    } catch (error) {
+      toast.error(t('employeesAdmin.statusError'), {
+        description: errorMessage(error),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const disabling = toggling?.account?.status === 'active';
+
+  return (
+    <div className="flex flex-col gap-3 pb-4">
+      <p className="text-sm text-muted-foreground">
+        {t('employeesAdmin.intro')}
+      </p>
+      <div className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+        <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <span>{t('employeesAdmin.openToAllNote')}</span>
+      </div>
+      <ClearableInput
+        className="max-w-sm"
+        value={query}
+        placeholder={t('employeesAdmin.search')}
+        aria-label={t('employeesAdmin.search')}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      {employees === null ? (
+        <div className="flex justify-center py-10 text-muted-foreground">
+          <Loader2 className="size-5 animate-spin" />
+        </div>
+      ) : shown.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">
+          {t(
+            employees.length === 0
+              ? 'employeesAdmin.empty'
+              : 'employeesAdmin.noMatch',
+          )}
+        </p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('employeesAdmin.name')}</TableHead>
+              <TableHead>{t('employeesAdmin.userId')}</TableHead>
+              <TableHead>{t('employeesAdmin.account')}</TableHead>
+              <TableHead>{t('employeesAdmin.bots')}</TableHead>
+              <TableHead>{t('employeesAdmin.lastActive')}</TableHead>
+              <TableHead className="text-right">
+                {t('employeesAdmin.actions')}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {shown.map((employee) => (
+              <TableRow key={employee.user_id}>
+                <TableCell className="font-medium">
+                  {displayName(employee)}
+                </TableCell>
+                <TableCell className="font-mono text-xs text-muted-foreground">
+                  {employee.user_id}
+                </TableCell>
+                <TableCell>
+                  <AccountBadge employee={employee} />
+                </TableCell>
+                <TableCell className="max-w-72 whitespace-normal">
+                  {employee.bots.length === 0 ? (
+                    <span className="text-muted-foreground">
+                      {t('employeesAdmin.noBots')}
+                    </span>
+                  ) : (
+                    <div className="flex flex-wrap gap-x-3 gap-y-1">
+                      {employee.bots.map((bot) => (
+                        <Link
+                          key={bot.uuid}
+                          to={`/home/bots?id=${encodeURIComponent(bot.uuid)}&tab=employees`}
+                          className="text-primary hover:underline"
+                        >
+                          {bot.name}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {formatTime(employee.last_seen_at)}
+                </TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-1">
+                    {employee.account === null ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setAction({ kind: 'create', employee })}
+                      >
+                        <UserPlus />
+                        {t('employeesAdmin.createAccount')}
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setAction({ kind: 'reset', employee })}
+                        >
+                          <KeyRound />
+                          {t('employeesAdmin.resetPassword')}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className={
+                            employee.account.status === 'active'
+                              ? 'text-destructive hover:text-destructive'
+                              : undefined
+                          }
+                          onClick={() => setToggling(employee)}
+                        >
+                          <Power />
+                          {t(
+                            employee.account.status === 'active'
+                              ? 'employeesAdmin.disable'
+                              : 'employeesAdmin.enable',
+                          )}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+
+      <AccountDialog
+        action={action}
+        onClose={() => setAction(null)}
+        onDone={accountSaved}
+      />
+      <PasswordRevealDialog
+        revealed={revealed}
+        onClose={() => setRevealed(null)}
+      />
+      <AlertDialog
+        open={toggling !== null}
+        onOpenChange={(open) => !open && !busy && setToggling(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {toggling &&
+                t(
+                  disabling
+                    ? 'employeesAdmin.disableTitle'
+                    : 'employeesAdmin.enableTitle',
+                  { name: displayName(toggling) },
+                )}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t(
+                disabling
+                  ? 'employeesAdmin.disableDescription'
+                  : 'employeesAdmin.enableDescription',
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>
+              {t('common.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              className={
+                disabling
+                  ? 'bg-destructive text-white hover:bg-destructive/90'
+                  : undefined
+              }
+              onClick={(event) => {
+                event.preventDefault();
+                void toggleStatus();
+              }}
+            >
+              {t(
+                disabling ? 'employeesAdmin.disable' : 'employeesAdmin.enable',
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

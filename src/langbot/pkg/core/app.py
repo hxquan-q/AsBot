@@ -38,6 +38,7 @@ from ..api.http.service import bizsystem_assistant as bizsystem_assistant_servic
 from ..api.http.service import workbench_account as workbench_account_service
 from ..api.http.service import workbench_task as workbench_task_service
 from ..api.http.service import workbench_schedule as workbench_schedule_service
+from ..api.http.service import workbench_usage as workbench_usage_service
 from ..api.http.service import knowledge as knowledge_service
 from ..api.http.service import mcp as mcp_service
 from ..api.http.service import apikey as apikey_service
@@ -226,6 +227,8 @@ class Application:
     workbench_task_service: workbench_task_service.WorkbenchTaskService = None
 
     workbench_schedule_service: workbench_schedule_service.WorkbenchScheduleService = None
+
+    workbench_usage_service: workbench_usage_service.WorkbenchUsageService = None
 
     knowledge_service: knowledge_service.KnowledgeService = None
 

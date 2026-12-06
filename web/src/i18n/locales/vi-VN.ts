@@ -7162,5 +7162,91 @@ const viVN = {
       removeConfirm: 'Xóa',
     },
   },
+  employeesAdmin: {
+    title: 'Nhân viên',
+    description:
+      'Tài khoản bàn làm việc và mức sử dụng của nhân viên hệ thống nghiệp vụ',
+    noPermission: 'Bạn không có quyền quản lý nhân viên.',
+    localOnly:
+      'Tài khoản bàn làm việc nhân viên chỉ khả dụng trong triển khai cục bộ.',
+    openWorkbench: 'Mở bàn làm việc nhân viên',
+    tabs: {
+      employees: 'Nhân viên',
+      usage: 'Mức sử dụng',
+    },
+    intro:
+      'Người dùng hệ thống nghiệp vụ được tự động đăng ký tại đây khi lần đầu mở một nhân viên số. Việc phân công nhân viên số thực hiện trong thẻ Nhân viên của từng bot.',
+    openToAllNote:
+      'Nhân viên số mở cho mọi người dùng đã đăng nhập phục vụ tất cả mọi người, nên không được liệt kê dưới từng nhân viên.',
+    search: 'Tìm theo tên hoặc mã nhân viên',
+    name: 'Tên',
+    userId: 'Mã nhân viên',
+    account: 'Tài khoản',
+    bots: 'Nhân viên số được phân công',
+    lastActive: 'Hoạt động gần nhất',
+    actions: 'Thao tác',
+    noAccount: 'Chưa có tài khoản',
+    active: 'Đang hoạt động',
+    disabledStatus: 'Đã vô hiệu hóa',
+    noBots: 'Không có',
+    empty:
+      'Chưa có nhân viên nào. Nhân viên sẽ xuất hiện tại đây sau khi lần đầu mở một nhân viên số từ hệ thống nghiệp vụ.',
+    noMatch: 'Không có nhân viên phù hợp.',
+    loadError: 'Không tải được danh sách nhân viên',
+    createAccount: 'Tạo tài khoản',
+    resetPassword: 'Đặt lại mật khẩu',
+    disable: 'Vô hiệu hóa',
+    enable: 'Kích hoạt',
+    createTitle: 'Tạo tài khoản cho {{name}}',
+    createNote:
+      'Nhân viên đăng nhập bàn làm việc bằng mã nhân viên {{userId}} và mật khẩu này.',
+    resetTitle: 'Đặt lại mật khẩu của {{name}}',
+    resetNote:
+      'Các phiên đã đăng nhập vẫn còn hiệu lực. Hãy vô hiệu hóa tài khoản để dừng chúng.',
+    passwordLabel: 'Mật khẩu',
+    passwordPlaceholder: 'Để trống để tự tạo',
+    passwordHint:
+      'Tối thiểu {{min}} ký tự. Mật khẩu tự tạo chỉ hiển thị một lần.',
+    create: 'Tạo',
+    reset: 'Đặt lại',
+    created: 'Đã tạo tài khoản.',
+    passwordReset: 'Đã đặt lại mật khẩu.',
+    createError: 'Không tạo được tài khoản',
+    resetError: 'Không đặt lại được mật khẩu',
+    generatedTitle: 'Mật khẩu của {{name}}',
+    generatedHint:
+      'Mật khẩu này chỉ hiển thị một lần. Hãy sao chép và gửi cho nhân viên; nhân viên đăng nhập bằng mã nhân viên {{userId}}.',
+    copyFailed: 'Sao chép thất bại. Hãy chọn mật khẩu và sao chép thủ công.',
+    done: 'Xong',
+    disableTitle: 'Vô hiệu hóa tài khoản của {{name}}?',
+    disableDescription:
+      'Từ yêu cầu tiếp theo, nhân viên sẽ không dùng được bàn làm việc. Các phản hồi đang chạy không bị gián đoạn.',
+    enableTitle: 'Kích hoạt tài khoản của {{name}}?',
+    enableDescription:
+      'Nhân viên có thể đăng nhập lại bàn làm việc bằng mật khẩu hiện tại.',
+    accountDisabled: 'Đã vô hiệu hóa tài khoản.',
+    accountEnabled: 'Đã kích hoạt tài khoản.',
+    statusError: 'Không thay đổi được trạng thái tài khoản',
+    usage: {
+      days7: '7 ngày qua',
+      days30: '30 ngày qua',
+      since:
+        'Mức sử dụng bàn làm việc nhân viên từ {{since}}. Không tính các tác vụ đã xóa.',
+      employees: 'Nhân viên',
+      tasks: 'Tác vụ',
+      runs: 'Lượt chạy',
+      failedRuns: 'Thất bại',
+      tokens: 'Token',
+      ratings: 'Đánh giá',
+      likes: 'Thích',
+      dislikes: 'Không thích',
+      byEmployee: 'Theo nhân viên',
+      byBot: 'Theo nhân viên số',
+      employee: 'Nhân viên',
+      bot: 'Nhân viên số',
+      empty: 'Không có hoạt động bàn làm việc trong khoảng thời gian này.',
+      loadError: 'Không tải được mức sử dụng',
+    },
+  },
 };
 export default viVN;

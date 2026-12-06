@@ -7305,5 +7305,92 @@ const esES = {
       removeConfirm: 'Quitar',
     },
   },
+  employeesAdmin: {
+    title: 'Empleados',
+    description:
+      'Cuentas del panel y uso de los empleados del sistema de negocio',
+    noPermission: 'No tienes permiso para gestionar empleados.',
+    localOnly:
+      'Las cuentas del panel del empleado solo están disponibles en despliegues locales.',
+    openWorkbench: 'Abrir el panel del empleado',
+    tabs: {
+      employees: 'Empleados',
+      usage: 'Uso',
+    },
+    intro:
+      'Los usuarios del sistema de negocio se registran aquí la primera vez que abren un empleado digital. Los empleados digitales se asignan en la pestaña Empleados de cada bot.',
+    openToAllNote:
+      'Los empleados digitales abiertos a todos los usuarios con sesión iniciada atienden a todos, por lo que no aparecen en cada empleado.',
+    search: 'Buscar por nombre o número de empleado',
+    name: 'Nombre',
+    userId: 'Número de empleado',
+    account: 'Cuenta',
+    bots: 'Empleados digitales asignados',
+    lastActive: 'Última actividad',
+    actions: 'Acciones',
+    noAccount: 'Sin cuenta',
+    active: 'Activa',
+    disabledStatus: 'Desactivada',
+    noBots: 'Ninguno',
+    empty:
+      'Aún no hay empleados. Aparecen aquí cuando abren por primera vez un empleado digital desde el sistema de negocio.',
+    noMatch: 'No hay empleados que coincidan.',
+    loadError: 'No se pudieron cargar los empleados',
+    createAccount: 'Crear cuenta',
+    resetPassword: 'Restablecer contraseña',
+    disable: 'Desactivar',
+    enable: 'Activar',
+    createTitle: 'Crear una cuenta para {{name}}',
+    createNote:
+      'El empleado inicia sesión en el panel con el número de empleado {{userId}} y esta contraseña.',
+    resetTitle: 'Restablecer la contraseña de {{name}}',
+    resetNote:
+      'Las sesiones ya iniciadas siguen siendo válidas. Desactiva la cuenta para cerrarlas.',
+    passwordLabel: 'Contraseña',
+    passwordPlaceholder: 'Déjala vacía para generar una',
+    passwordHint:
+      'Al menos {{min}} caracteres. Una contraseña generada solo se muestra una vez.',
+    create: 'Crear',
+    reset: 'Restablecer',
+    created: 'Cuenta creada.',
+    passwordReset: 'Contraseña restablecida.',
+    createError: 'No se pudo crear la cuenta',
+    resetError: 'No se pudo restablecer la contraseña',
+    generatedTitle: 'Contraseña de {{name}}',
+    generatedHint:
+      'Esta contraseña solo se muestra una vez. Cópiala y entrégala al empleado, que inicia sesión con el número de empleado {{userId}}.',
+    copyFailed:
+      'No se pudo copiar. Selecciona la contraseña y cópiala manualmente.',
+    done: 'Listo',
+    disableTitle: '¿Desactivar la cuenta de {{name}}?',
+    disableDescription:
+      'A partir de la siguiente solicitud, el empleado ya no podrá usar el panel. Las respuestas en curso no se interrumpen.',
+    enableTitle: '¿Activar la cuenta de {{name}}?',
+    enableDescription:
+      'El empleado podrá volver a iniciar sesión en el panel con su contraseña actual.',
+    accountDisabled: 'Cuenta desactivada.',
+    accountEnabled: 'Cuenta activada.',
+    statusError: 'No se pudo cambiar el estado de la cuenta',
+    usage: {
+      days7: 'Últimos 7 días',
+      days30: 'Últimos 30 días',
+      since:
+        'Uso del panel del empleado desde {{since}}. No se cuentan las tareas eliminadas.',
+      employees: 'Empleados',
+      tasks: 'Tareas',
+      runs: 'Ejecuciones',
+      failedRuns: 'Fallidas',
+      tokens: 'Tokens',
+      ratings: 'Valoraciones',
+      likes: 'Me gusta',
+      dislikes: 'No me gusta',
+      byEmployee: 'Por empleado',
+      byBot: 'Por empleado digital',
+      employee: 'Empleado',
+      bot: 'Empleado digital',
+      empty: 'No hubo uso del panel en este periodo.',
+      loadError: 'No se pudo cargar el uso',
+    },
+  },
 };
 export default esES;

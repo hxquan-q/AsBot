@@ -8,6 +8,7 @@ link again, so removing the link or disabling the account takes effect on the ne
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import secrets
 import time
 import typing
@@ -18,6 +19,7 @@ import sqlalchemy
 
 from ....core import app
 from ....entity.persistence import bot as persistence_bot
+from ....entity.persistence import user as persistence_user
 from ....entity.persistence.bizsystem import BizSystemAssistant, BizSystemEmployee, BizSystemEmployeeBot
 from ....persistence.dialect import upsert_insert
 from ....platform.adapters.bizsystem.types import ADAPTER_NAME
@@ -34,6 +36,8 @@ FAILURE_WINDOW_SECONDS = 15 * 60
 MIN_PASSWORD_LENGTH = 8
 MAX_TEXT_LENGTH = 255
 ACCOUNT_EMAIL_DOMAIN = 'employee.invalid'
+# The account statuses an admin may set.
+ACCOUNT_STATUSES = (persistence_user.AccountStatus.ACTIVE.value, persistence_user.AccountStatus.DISABLED.value)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -59,7 +63,7 @@ class WorkbenchAccountService:
         self._failures: dict[str, tuple[float, int]] = {}
         self._pruned_at = time.monotonic()
 
-    def _require_local(self) -> None:
+    def require_local(self) -> None:
         deployment_mode = getattr(getattr(self.ap, 'deployment', None), 'mode', 'oss')
         if deployment_mode == 'cloud' or self.ap.workspace_service.policy.multi_workspace_enabled:
             raise WorkbenchError(400, 'not_supported', 'employee accounts are available in local mode only')
@@ -80,7 +84,7 @@ class WorkbenchAccountService:
 
         The generated password is returned once and never stored in clear text.
         """
-        self._require_local()
+        self.require_local()
         workspace_uuid = require_workspace_uuid(context)
         _text(user_id, 'user_id')
         if user_name is not None:
@@ -134,6 +138,116 @@ class WorkbenchAccountService:
             result['password'] = password
         return result
 
+    async def list_employees(self, context: TenantContext) -> dict:
+        """Every employee of the Workspace, most recently active first, with their account and bots.
+
+        A bot that admits every signed-in employee is assigned to no one, so it is not listed.
+        """
+        self.require_local()
+        execute = self.ap.persistence_mgr.execute_async
+        Bot = persistence_bot.Bot
+        User = persistence_user.User
+        employees = (
+            await execute(
+                scope_statement(
+                    sqlalchemy.select(
+                        BizSystemEmployee.user_id,
+                        BizSystemEmployee.user_name,
+                        BizSystemEmployee.last_seen_at,
+                        BizSystemEmployee.account_uuid,
+                        User.status,
+                    )
+                    .outerjoin(User, User.uuid == BizSystemEmployee.account_uuid)
+                    .order_by(BizSystemEmployee.last_seen_at.desc()),
+                    BizSystemEmployee,
+                    context,
+                )
+            )
+        ).all()
+        assignments = (
+            await execute(
+                scope_statement(
+                    sqlalchemy.select(BizSystemEmployeeBot.user_id, Bot.uuid, Bot.name, Bot.adapter_config)
+                    .join(
+                        Bot,
+                        sqlalchemy.and_(
+                            Bot.workspace_uuid == BizSystemEmployeeBot.workspace_uuid,
+                            Bot.uuid == BizSystemEmployeeBot.bot_uuid,
+                        ),
+                    )
+                    .order_by(Bot.name),
+                    BizSystemEmployeeBot,
+                    context,
+                )
+            )
+        ).all()
+        bots: dict[str, list[dict]] = {}
+        for row in assignments:
+            if not admits_everyone(row.adapter_config):
+                bots.setdefault(row.user_id, []).append({'uuid': row.uuid, 'name': row.name})
+        return {
+            'employees': [
+                {
+                    'user_id': row.user_id,
+                    'user_name': row.user_name,
+                    'last_seen_at': row.last_seen_at.replace(tzinfo=datetime.UTC).isoformat(),
+                    'account': None if row.account_uuid is None else {'status': row.status},
+                    'bots': bots.get(row.user_id, []),
+                }
+                for row in employees
+            ]
+        }
+
+    async def reset_password(self, context: TenantContext, user_id: str, password: str | None = None) -> dict:
+        """Set a new password on an employee's account; a generated one is returned once.
+
+        Sessions already signed in stay valid, as with the upstream password reset.
+        """
+        self.require_local()
+        generated = password is None
+        if generated:
+            password = secrets.token_urlsafe(12)
+        elif len(password) < MIN_PASSWORD_LENGTH:
+            raise WorkbenchError(400, 'bad_request', f'password must be at least {MIN_PASSWORD_LENGTH} characters')
+        account_uuid = await self._account_uuid(context, user_id)
+        hashed_password = await self.ap.user_service._hash_password(password)
+        await self.ap.persistence_mgr.execute_async(
+            sqlalchemy.update(persistence_user.User)
+            .where(persistence_user.User.uuid == account_uuid)
+            .values(password=hashed_password)
+        )
+        return {'password': password} if generated else {}
+
+    async def set_account_status(self, context: TenantContext, user_id: str, status: str) -> dict:
+        """Disable or enable an employee's account; sign-in checks the status on every request."""
+        self.require_local()
+        if status not in ACCOUNT_STATUSES:
+            raise WorkbenchError(400, 'bad_request', 'status must be active or disabled')
+        account_uuid = await self._account_uuid(context, user_id)
+        await self.ap.persistence_mgr.execute_async(
+            sqlalchemy.update(persistence_user.User)
+            .where(persistence_user.User.uuid == account_uuid)
+            .values(status=status)
+        )
+        return {'status': status}
+
+    async def _account_uuid(self, context: TenantContext, user_id: str) -> str:
+        """The account of an employee, or the 404 that says which of the two is missing."""
+        row = (
+            await self.ap.persistence_mgr.execute_async(
+                scope_statement(
+                    sqlalchemy.select(BizSystemEmployee.account_uuid).where(BizSystemEmployee.user_id == user_id),
+                    BizSystemEmployee,
+                    context,
+                )
+            )
+        ).first()
+        if row is None:
+            raise WorkbenchError(404, 'employee_not_found', 'no employee with this ID')
+        if row.account_uuid is None:
+            raise WorkbenchError(404, 'account_not_found', 'the employee has no account')
+        return row.account_uuid
+
     # -- login -----------------------------------------------------------------
 
     def _check_attempts(self, user_id: str, now: float) -> None:
@@ -157,7 +271,7 @@ class WorkbenchAccountService:
 
     async def login(self, payload: typing.Any) -> dict:
         """Sign an employee in with their employee ID and password; returns the account JWT."""
-        self._require_local()
+        self.require_local()
         if not isinstance(payload, dict):
             raise WorkbenchError(400, 'bad_request', 'body must be a JSON object')
         user_id = payload.get('user_id')
@@ -203,7 +317,7 @@ class WorkbenchAccountService:
 
     async def current_employee(self, account) -> WorkbenchEmployee:
         """The employee of the local Workspace whose account is ``account``."""
-        self._require_local()
+        self.require_local()
         workspace_uuid = await self._local_workspace_uuid()
         async with self.ap.persistence_mgr.tenant_scope(workspace_uuid):
             row = (

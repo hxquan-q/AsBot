@@ -7211,5 +7211,91 @@ const jaJP = {
       removeConfirm: '削除',
     },
   },
+  employeesAdmin: {
+    title: '従業員',
+    description: '業務システム従業員のワークベンチアカウントと利用状況',
+    noPermission: '従業員を管理する権限がありません。',
+    localOnly:
+      '従業員ワークベンチのアカウントはローカルデプロイでのみ利用できます。',
+    openWorkbench: '従業員ワークベンチを開く',
+    tabs: {
+      employees: '従業員',
+      usage: '利用状況',
+    },
+    intro:
+      '業務システムのユーザーは、デジタル従業員を初めて開いたときにここへ自動登録されます。デジタル従業員の割り当ては、各ボットの「従業員」タブで行います。',
+    openToAllNote:
+      '「ログイン済みの全ユーザー」に公開されているデジタル従業員は全員が利用できるため、各従業員の欄には表示されません。',
+    search: '氏名または社員番号で検索',
+    name: '氏名',
+    userId: '社員番号',
+    account: 'アカウント',
+    bots: '割り当て済みのデジタル従業員',
+    lastActive: '最終アクティブ',
+    actions: '操作',
+    noAccount: '未作成',
+    active: '有効',
+    disabledStatus: '無効',
+    noBots: 'なし',
+    empty:
+      'まだ従業員がいません。業務システムから初めてデジタル従業員を開くと、ここに表示されます。',
+    noMatch: '一致する従業員はいません。',
+    loadError: '従業員の読み込みに失敗しました',
+    createAccount: 'アカウント作成',
+    resetPassword: 'パスワード再設定',
+    disable: '無効化',
+    enable: '有効化',
+    createTitle: '{{name}} のアカウントを作成',
+    createNote:
+      '従業員は社員番号 {{userId}} とこのパスワードでワークベンチにログインします。',
+    resetTitle: '{{name}} のパスワードを再設定',
+    resetNote:
+      'ログイン済みのセッションは引き続き有効です。すぐに停止するにはアカウントを無効化してください。',
+    passwordLabel: 'パスワード',
+    passwordPlaceholder: '空欄の場合は自動生成',
+    passwordHint:
+      '{{min}} 文字以上。自動生成されたパスワードは一度だけ表示されます。',
+    create: '作成',
+    reset: '再設定',
+    created: 'アカウントを作成しました。',
+    passwordReset: 'パスワードを再設定しました。',
+    createError: 'アカウントの作成に失敗しました',
+    resetError: 'パスワードの再設定に失敗しました',
+    generatedTitle: '{{name}} のパスワード',
+    generatedHint:
+      'このパスワードは一度だけ表示されます。コピーして従業員に渡してください。従業員は社員番号 {{userId}} でログインします。',
+    copyFailed:
+      'コピーに失敗しました。パスワードを選択して手動でコピーしてください。',
+    done: '完了',
+    disableTitle: '{{name}} のアカウントを無効化しますか？',
+    disableDescription:
+      '次のリクエストから、この従業員はワークベンチを利用できなくなります。進行中の応答は中断されません。',
+    enableTitle: '{{name}} のアカウントを有効化しますか？',
+    enableDescription:
+      '従業員は現在のパスワードで再びワークベンチにログインできます。',
+    accountDisabled: 'アカウントを無効化しました。',
+    accountEnabled: 'アカウントを有効化しました。',
+    statusError: 'アカウント状態の変更に失敗しました',
+    usage: {
+      days7: '過去 7 日間',
+      days30: '過去 30 日間',
+      since:
+        '{{since}} 以降の従業員ワークベンチの利用状況です。削除されたタスクは含みません。',
+      employees: '従業員',
+      tasks: 'タスク',
+      runs: '実行回数',
+      failedRuns: '失敗',
+      tokens: 'トークン',
+      ratings: '評価',
+      likes: '高評価',
+      dislikes: '低評価',
+      byEmployee: '従業員別',
+      byBot: 'デジタル従業員別',
+      employee: '従業員',
+      bot: 'デジタル従業員',
+      empty: 'この期間のワークベンチ利用はありません。',
+      loadError: '利用状況の読み込みに失敗しました',
+    },
+  },
 };
 export default jaJP;

@@ -1,0 +1,267 @@
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { Loader2, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { toast } from 'sonner';
+import { httpClient } from '@/app/infra/http/HttpClient';
+import type { WorkbenchUsage } from '@/app/infra/http/BackendClient';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { cn } from '@/lib/utils';
+import { errorMessage, formatTime } from './helpers';
+
+type Days = 7 | 30;
+
+function count(value: number): string {
+  return value.toLocaleString();
+}
+
+function Stat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-28 flex-1 flex-col gap-1 rounded-lg border px-4 py-3">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-xl font-semibold tabular-nums">{children}</span>
+    </div>
+  );
+}
+
+function Failed({ value }: { value: number }) {
+  return (
+    <span className={cn(value > 0 && 'text-destructive')}>{count(value)}</span>
+  );
+}
+
+/** Workbench usage over the last 7 or 30 days, by employee and by digital employee. */
+export default function UsageTab() {
+  const { t } = useTranslation();
+  const [days, setDays] = useState<Days>(7);
+  const [usage, setUsage] = useState<WorkbenchUsage | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // A slower response for the previous window must not replace the current one.
+    let stale = false;
+    setLoading(true);
+    httpClient
+      .getWorkbenchUsage(days)
+      .then((res) => !stale && setUsage(res))
+      .catch(
+        (error) =>
+          !stale &&
+          toast.error(t('employeesAdmin.usage.loadError'), {
+            description: errorMessage(error),
+          }),
+      )
+      .finally(() => !stale && setLoading(false));
+    return () => {
+      stale = true;
+    };
+  }, [days, t]);
+
+  const totals = usage?.totals;
+
+  return (
+    <div className="flex flex-col gap-4 pb-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          value={String(days)}
+          onValueChange={(value) => value && setDays(Number(value) as Days)}
+        >
+          <ToggleGroupItem value="7" className="px-3">
+            {t('employeesAdmin.usage.days7')}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="30" className="px-3">
+            {t('employeesAdmin.usage.days30')}
+          </ToggleGroupItem>
+        </ToggleGroup>
+        {loading && (
+          <Loader2 className="size-4 animate-spin text-muted-foreground" />
+        )}
+        {usage && (
+          <span className="text-sm text-muted-foreground">
+            {t('employeesAdmin.usage.since', {
+              since: formatTime(usage.since),
+            })}
+          </span>
+        )}
+      </div>
+
+      {totals && (
+        <div className="flex flex-wrap gap-3">
+          <Stat label={t('employeesAdmin.usage.employees')}>
+            {count(totals.employees)}
+          </Stat>
+          <Stat label={t('employeesAdmin.usage.tasks')}>
+            {count(totals.tasks)}
+          </Stat>
+          <Stat label={t('employeesAdmin.usage.runs')}>
+            {count(totals.runs)}
+          </Stat>
+          <Stat label={t('employeesAdmin.usage.failedRuns')}>
+            <Failed value={totals.failed_runs} />
+          </Stat>
+          <Stat label={t('employeesAdmin.usage.tokens')}>
+            {count(totals.tokens)}
+          </Stat>
+          <Stat label={t('employeesAdmin.usage.ratings')}>
+            <span className="flex items-center gap-3">
+              <span className="flex items-center gap-1">
+                <ThumbsUp className="size-4 text-muted-foreground" />
+                {count(totals.likes)}
+              </span>
+              <span className="flex items-center gap-1">
+                <ThumbsDown className="size-4 text-muted-foreground" />
+                {count(totals.dislikes)}
+              </span>
+            </span>
+          </Stat>
+        </div>
+      )}
+
+      {usage && (
+        <>
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">
+              {t('employeesAdmin.usage.byEmployee')}
+            </h3>
+            {usage.employees.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                {t('employeesAdmin.usage.empty')}
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('employeesAdmin.usage.employee')}</TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.tasks')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.runs')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.failedRuns')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.tokens')}
+                    </TableHead>
+                    <TableHead>{t('employeesAdmin.lastActive')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {usage.employees.map((employee) => (
+                    <TableRow key={employee.user_id}>
+                      <TableCell>
+                        <span className="font-medium">
+                          {employee.user_name || employee.user_id}
+                        </span>
+                        <span className="ml-2 font-mono text-xs text-muted-foreground">
+                          {employee.user_id}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(employee.tasks)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(employee.runs)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        <Failed value={employee.failed_runs} />
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(employee.tokens)}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {formatTime(employee.last_active_at)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">
+              {t('employeesAdmin.usage.byBot')}
+            </h3>
+            {usage.bots.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                {t('employeesAdmin.usage.empty')}
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('employeesAdmin.usage.bot')}</TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.employees')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.runs')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.failedRuns')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.tokens')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.likes')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.dislikes')}
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {usage.bots.map((bot) => (
+                    <TableRow key={bot.bot_uuid}>
+                      <TableCell>
+                        <Link
+                          to={`/home/bots?id=${encodeURIComponent(bot.bot_uuid)}`}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {bot.name}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(bot.employees)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(bot.runs)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        <Failed value={bot.failed_runs} />
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(bot.tokens)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(bot.likes)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(bot.dislikes)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

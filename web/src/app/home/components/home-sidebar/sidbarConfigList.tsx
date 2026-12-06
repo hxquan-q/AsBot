@@ -9,6 +9,7 @@ import {
   Puzzle,
   PlusCircle,
   CalendarClock,
+  Users,
 } from 'lucide-react';
 
 const t = (key: string) => {
@@ -91,6 +92,18 @@ export const sidebarConfigList = [
       en_US: 'https://langbot.app/docs/en/usage/knowledge/readme',
       zh_Hans: 'https://langbot.app/docs/zh/usage/knowledge/readme',
       ja_JP: 'https://langbot.app/docs/ja/usage/knowledge/readme',
+    },
+    section: 'home',
+  }),
+  new SidebarChildVO({
+    id: 'employees',
+    name: t('employeesAdmin.title'),
+    icon: <Users className="text-blue-500" />,
+    route: '/home/employees',
+    description: t('employeesAdmin.description'),
+    helpLink: {
+      en_US: '',
+      zh_Hans: '',
     },
     section: 'home',
   }),

@@ -23,6 +23,7 @@ const WizardPage = React.lazy(() => import('@/app/wizard/page'));
 const HomePage = React.lazy(() => import('@/app/home/page'));
 const MonitoringPage = React.lazy(() => import('@/app/home/monitoring/page'));
 const SchedulesPage = React.lazy(() => import('@/app/home/schedules/page'));
+const EmployeesPage = React.lazy(() => import('@/app/home/employees/page'));
 const BotsPage = React.lazy(() => import('@/app/home/bots/page'));
 const AgentsPage = React.lazy(() => import('@/app/home/agents/page'));
 const PipelinesPage = React.lazy(() => import('@/app/home/pipelines/page'));
@@ -187,6 +188,16 @@ export const router = createBrowserRouter([
           <Suspense fallback={<PageLoading />}>
             <HomeLayout>
               <SchedulesPage />
+            </HomeLayout>
+          </Suspense>
+        ),
+      },
+      {
+        path: '/home/employees',
+        element: (
+          <Suspense fallback={<PageLoading />}>
+            <HomeLayout>
+              <EmployeesPage />
             </HomeLayout>
           </Suspense>
         ),
