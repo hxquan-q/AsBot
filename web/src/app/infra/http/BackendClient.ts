@@ -3462,6 +3462,7 @@ export interface WorkbenchEmployeeUsage {
 export interface WorkbenchBotUsage {
   bot_uuid: string;
   name: string;
+  kind: 'digital_employee' | 'assistant';
   employees: number;
   runs: number;
   failed_runs: number;

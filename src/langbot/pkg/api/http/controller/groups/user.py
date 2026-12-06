@@ -15,6 +15,7 @@ from ...context import RequestContext
 from .....cloud.launch import SpaceLaunchError
 from ...service.user import ControlPlaneDirectoryRequiredError, PublicRegistrationClosedError
 from ...service import totp as totp_module
+from ...service.workbench_account import is_employee_account, password_problem
 from .....utils import constants
 from .....workspace.space_dedicated import space_dedicated_members_enabled
 
@@ -315,6 +316,9 @@ class UserRouterGroup(group.RouterGroup):
             new_password = json_data.get('new_password')
             if not isinstance(current_password, str) or not isinstance(new_password, str) or not new_password:
                 return self.http_status(400, -1, 'Invalid request parameters')
+            # Employee workbench accounts keep the workbench password rules.
+            if is_employee_account(account.normalized_email) and (problem := password_problem(new_password)):
+                return self.http_status(400, -1, problem)
 
             try:
                 await self.ap.user_service.change_password(account.normalized_email, current_password, new_password)

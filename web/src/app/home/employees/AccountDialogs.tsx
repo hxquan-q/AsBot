@@ -19,8 +19,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { errorMessage } from './helpers';
 
-// Mirrors the server's minimum for a password the admin chooses.
+// Mirror the server's limits for a password the admin chooses.
 const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 128;
 
 export interface AccountAction {
   kind: 'create' | 'reset';
@@ -114,6 +115,7 @@ export function AccountDialog({
               id="workbench-account-password"
               type="password"
               autoComplete="new-password"
+              maxLength={MAX_PASSWORD_LENGTH}
               value={password}
               placeholder={t('employeesAdmin.passwordPlaceholder')}
               onChange={(event) => setPassword(event.target.value)}

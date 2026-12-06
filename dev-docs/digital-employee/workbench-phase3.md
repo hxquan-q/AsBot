@@ -37,7 +37,7 @@
 **接口**：`POST /tasks/<task_uuid>/messages` 在 JSON 之外接受 `multipart/form-data`：
 
 - 字段 `text`（可以为空，但 `text` 和文件至少有一个）和 `files`（可重复）。
-- 最多 5 个文件，合计不超过 10 MiB 减 64 KiB。上游 HTTP 请求体的全局上限是 10 MiB 加 64 KiB（`MAX_FILE_SIZE` 加表单余量），不为工作台单独放宽；差出的部分留给文字和表单本身。文件名按上游产物文件名规则校验。
+- 最多 5 个文件，合计不超过 10 MiB 减 64 KiB。上游 HTTP 请求体的全局上限是 10 MiB（`MAX_FILE_SIZE`，只有 `POST /api/v1/artifacts` 另加 64 KiB 表单余量），不为工作台单独放宽；差出的部分留给文字和表单本身。文件名按上游产物文件名规则校验。
 - 类型不设白名单，`Content-Type` 取上传时浏览器给的值，缺失时按扩展名猜，猜不到用 `application/octet-stream`。
 - 新增错误码：413 `file_too_large`（合计超限；超过请求体上限时由上游直接返回 413）、400 `too_many_files`。其余同 S3。
 

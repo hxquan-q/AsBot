@@ -1,4 +1,6 @@
-"""How the employee workbench was used over a recent window, by employee and by digital employee.
+"""How the employee workbench was used over a recent window, by employee and by bot.
+
+A bot is a digital employee or an employee's personal assistant, told apart by ``kind``.
 
 Runs come from the run ledger, tokens from the monitored LLM calls and ratings from the monitored
 feedback. Each counts by conversation, and the Workspace's task table maps a conversation back to
@@ -15,7 +17,7 @@ import sqlalchemy
 
 from ....entity.persistence import bot as persistence_bot
 from ....entity.persistence.agent_run import AgentRun
-from ....entity.persistence.bizsystem import BizSystemEmployee
+from ....entity.persistence.bizsystem import BizSystemAssistant, BizSystemEmployee
 from ....entity.persistence.monitoring import MonitoringFeedback, MonitoringLLMCall
 from ....entity.persistence.workbench import WorkbenchTask
 from .tenant import TenantContext, require_workspace_uuid, scope_statement
@@ -75,6 +77,12 @@ class WorkbenchUsageService:
                         WorkbenchTask.bot_uuid,
                         BizSystemEmployee.user_name,
                         Bot.name.label('bot_name'),
+                        sqlalchemy.exists()
+                        .where(
+                            BizSystemAssistant.workspace_uuid == WorkbenchTask.workspace_uuid,
+                            BizSystemAssistant.bot_uuid == WorkbenchTask.bot_uuid,
+                        )
+                        .label('is_assistant'),
                     )
                     .join(
                         BizSystemEmployee,
@@ -179,6 +187,7 @@ class WorkbenchUsageService:
                 {
                     'bot_uuid': task.bot_uuid,
                     'name': task.bot_name,
+                    'kind': 'assistant' if task.is_assistant else 'digital_employee',
                     'employees': 0,
                     'runs': 0,
                     'failed_runs': 0,

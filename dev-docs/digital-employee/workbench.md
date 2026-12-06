@@ -162,7 +162,7 @@
 
 - 实例关闭 `allow_modify_login_info` 时上游返回 403，界面显示“管理员已关闭修改密码”。
 - 当前密码不对返回 400，界面显示“当前密码不正确”。上游所有失败的 `code` 都是 -1，前端按 HTTP 状态区分；员工账号总有本地密码，400 都按当前密码不对处理。
-- 新密码至少 8 位、两次输入一致，由前端先校验，不发请求。
+- 新密码 8 到 128 位、两次输入一致，由前端先校验，不发请求。上游路由对员工账号（邮箱域名为 `employee.invalid`）也按 8 到 128 位校验，不合规则返回 400；其他账号仍按上游规则，不受影响。
 - 改成功后当前令牌仍然有效，下次登录用新密码。管理员在管理端重置密码（S10）不受 `allow_modify_login_info` 影响。
 - 同一对话框还能切换界面语言：8 种语言，立即生效，存在浏览器 localStorage 的 `langbot_language`，与管理端共用同一个键和 i18next 检测逻辑。
 
@@ -213,14 +213,14 @@
 
 - 鉴权 `USER_TOKEN`，权限 `MEMBER_INVITE`（owner 和 admin 有）。登记为 Workspace 操作 `workbench.accounts.create`，exposure 为 `none`，同 `bot.employees.*`。
 - 请求 `{"user_name": "演示员工甲", "password": "<可选>"}`：
-  - 给了 `password` 就用它，至少 8 位；没给就随机生成。
+  - 给了 `password` 就用它，8 到 128 位；没给就随机生成。
   - 员工记录不存在时新建，这时 `user_name` 必填；已有记录就用它，不改姓名。
 - 响应 `{"user_id": "demo-0001", "user_name": "演示员工甲", "password": "<只有自动生成时出现>"}`，响应头带 `Cache-Control: no-store`。
 - 账号行和员工行在同一个事务里写。
 
 | HTTP | code | 原因 |
 | --- | --- | --- |
-| 400 | `bad_request` | 请求体不是对象；新建员工时缺 `user_name`；密码少于 8 位；工号或姓名为空或超过 255 字 |
+| 400 | `bad_request` | 请求体不是对象；新建员工时缺 `user_name`；密码少于 8 位或多于 128 位；工号或姓名为空或超过 255 字 |
 | 409 | `account_exists` | 这位员工已经有账号 |
 | 400 | `not_supported` | 云模式 |
 
@@ -297,7 +297,7 @@
 | `PATCH /tasks/<task_uuid>` | `{"title": "..."}` | 任务对象 | 去掉首尾空白后 1–100 字，否则 400 `bad_request` |
 | `DELETE /tasks/<task_uuid>` | — | `{"deleted": true}` | 先删往这个任务发指令的定时任务（S9），再停掉在跑的运行。删任务行并释放任务保留的文件（A7），之后下载返回 404；对话记录和运行记录留着，管理员在监控里仍看得到 |
 
-- 新建任务的标题为空。第一条消息开始运行后，标题设为这条消息去掉首尾空白后的前 30 个字；员工可以改。
+- 新建任务的标题为空。第一条消息开始运行后，标题设为这条消息去掉首尾空白后的前 30 个字，只有文件没有文字时取第一个文件名的前 30 个字；员工可以改。
 - 每开始一次运行，`updated_at` 更新为当时。
 - 任务的机器人不在 `/bots` 里了，任务照样能看、能改名、能删，发消息返回 403 `not_assigned`。
 - 列表里每个任务的 `status` 和 `last_run_at` 取自最近一次运行，其他接口返回的任务对象不带这两个字段：
@@ -315,7 +315,7 @@
 
 带文件时（三期 W1）改用 `multipart/form-data`：字段 `text`（可以为空）和可重复的 `files`，`text` 和文件至少有一个。
 
-- 最多 5 个文件，合计不超过 10,420,224 字节（10 MiB 减 64 KiB）。上游 HTTP 请求体的全局上限是 10 MiB 加 64 KiB，差出的 128 KiB 留给文字和表单本身，所以不会先被上游拒掉。
+- 最多 5 个文件，合计不超过 10,420,224 字节（10 MiB 减 64 KiB）。上游 HTTP 请求体的全局上限是 10 MiB（`MAX_FILE_SIZE`，只有 `POST /api/v1/artifacts` 另加 64 KiB），差出的 64 KiB 留给文字和表单本身，所以文件合计不超限时不会先被上游拒掉。
 - 文件名不能为空、不超过 255 字、不含 `/`、`\` 和控制字符，规则同上游产物文件名。
 - 类型取浏览器给的 `Content-Type`；缺失或为 `application/octet-stream` 时按扩展名猜，猜不到用 `application/octet-stream`。
 - 运行输入按平台消息的做法建：图片变成 `platform_message.Image`，其余变成 `platform_message.File`，排在文字后面，交给上游 `RuntimeBot._build_agent_input`。所以 `contents` 带 `[attachment att-n: ...]` 标记，`attachments` 带内联内容，之后由上游 `prepare_input_files` 登记，Runner 用 `read_input_attachment` 读或导入 Box。图片组件没有名称和大小，从上传的文件补上。
@@ -551,9 +551,10 @@ class WorkbenchAccountService:
 | `PUT /admin/employees/<user_id>/account/status` | `{"status": "active" \| "disabled"}` | `{"status": ...}` | `workbench.accounts.set_status` |
 
 - 员工对象：`{"user_id", "user_name", "last_seen_at", "account": null | {"status": "active" | "disabled"}, "bots": [{"uuid", "name"}]}`。`bots` 是分配给这位员工的数字员工；设为“所有登录用户”的机器人不分配给具体的人，不列出。整个列表两条查询。
-- 重置密码：给了就用（至少 8 位），没给就随机生成，用上游 argon2 哈希写回账号。已经登录的会话仍然有效，同上游的重置密码。明文密码只在响应里出现一次：操作记录只记以 `_id`、`_uuid` 结尾的字段。
+- 重置密码：给了就用（8 到 128 位），没给就随机生成，用上游 argon2 哈希写回账号。已经登录的会话仍然有效，同上游的重置密码。明文密码只在响应里出现一次：操作记录只记以 `_id`、`_uuid` 结尾的字段。
 - 停用写 `users.status = disabled`，从下一次请求起上游鉴权返回 401，已经打开的流不中断；启用写回 `active`。
-- 员工不存在返回 404 `employee_not_found`；员工没有账号返回 404 `account_not_found`；密码少于 8 位、状态不是两者之一返回 400 `bad_request`。
+- 员工不存在返回 404 `employee_not_found`；员工没有账号返回 404 `account_not_found`；密码少于 8 位或多于 128 位、状态不是两者之一返回 400 `bad_request`。
+- 通用的 `POST /api/v1/operations/<operation_id>` 也能执行这两条开号和重置操作，响应不带 `no-store`。那里的响应也没有显式的缓存时间，按 HTTP 缓存规则 POST 响应不会被浏览器或代理缓存，所以没有为此改上游路由；界面只走上面的专用路由。
 - 管理端页面 `/home/employees` 的“员工”标签用这三个接口和 S1 的开账号。没有 `member.invite` 权限或云模式下左栏不显示入口。分配仍在机器人的“员工”标签里做。
 
 ### S11 工作台用量（三期 M2）
@@ -564,13 +565,15 @@ class WorkbenchAccountService:
 {"since": "...",
  "totals": {"employees": 0, "tasks": 0, "runs": 0, "failed_runs": 0, "tokens": 0, "likes": 0, "dislikes": 0},
  "employees": [{"user_id": "demo-0001", "user_name": "演示员工甲", "tasks": 0, "runs": 0, "failed_runs": 0, "tokens": 0, "last_active_at": "..."}],
- "bots": [{"bot_uuid": "...", "name": "...", "employees": 0, "runs": 0, "failed_runs": 0, "tokens": 0, "likes": 0, "dislikes": 0}]}
+ "bots": [{"bot_uuid": "...", "name": "...", "kind": "digital_employee", "employees": 0, "runs": 0, "failed_runs": 0, "tokens": 0, "likes": 0, "dislikes": 0}]}
 ```
+
+- `bots` 列出窗口内有运行的所有机器人：`kind` 的取值同员工端 `GET /bots`，`digital_employee` 是数字员工，`assistant` 是员工的个人助手（`bizsystem_assistants` 里有这个机器人），在任务表那条查询里一起判断。
 
 - 固定四条查询：工作区的任务表（连员工姓名和机器人名），`agent_run` 按对话分组，`monitoring_llm_calls` 按 `session_id` 分组，`monitoring_feedback`（`platform = workbench`）按对话和类型分组。后三条都只取 `person_wb_` 开头、窗口内的记录，再用任务表把对话 id 对回员工和机器人，不拆对话 id（工号可能含下划线）。已删除任务的记录对不回，不计入。
 - `failed_runs` 的口径同 S2：失败、超时，以及账本里没结束、而 Core 里也没在跑的运行。
 - `tasks` 是窗口内有运行的任务数；`employees`（机器人一行里）是窗口内用过它的员工数；`last_active_at` 是该员工最后一次运行的时间。评价按记录时间计入窗口，改评价会更新时间。
-- 管理端页面 `/home/employees` 的“用量”标签：一行汇总数字，按员工和按数字员工两张表，时间窗可选 7 天或 30 天。
+- 管理端页面 `/home/employees` 的“用量”标签：一行汇总数字，按员工和按机器人两张表（个人助手的行带“个人助手”标记），时间窗可选 7 天或 30 天。
 
 ### S12 管理员查看员工的任务（四期 P3）
 

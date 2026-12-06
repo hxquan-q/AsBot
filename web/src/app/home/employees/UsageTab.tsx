@@ -6,6 +6,7 @@ import { ListChecks, Loader2, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import type { WorkbenchUsage } from '@/app/infra/http/BackendClient';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -254,6 +255,11 @@ export default function UsageTab({
                         >
                           {bot.name}
                         </Link>
+                        {bot.kind === 'assistant' ? (
+                          <Badge variant="secondary" className="ml-2">
+                            {t('bots.employees.assistant')}
+                          </Badge>
+                        ) : null}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {count(bot.employees)}

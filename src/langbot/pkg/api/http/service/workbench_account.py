@@ -34,6 +34,7 @@ from .workbench_run import WorkbenchError
 MAX_FAILURES = 5
 FAILURE_WINDOW_SECONDS = 15 * 60
 MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_LENGTH = 128
 MAX_TEXT_LENGTH = 255
 ACCOUNT_EMAIL_DOMAIN = 'employee.invalid'
 # Starter prompts a digital employee shows, and the length of each.
@@ -54,6 +55,18 @@ def _text(value: typing.Any, field: str) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > MAX_TEXT_LENGTH:
         raise WorkbenchError(400, 'bad_request', f'{field} must be 1 to {MAX_TEXT_LENGTH} characters')
     return value
+
+
+def is_employee_account(normalized_email: str) -> bool:
+    """Whether an account is one the workbench created for an employee."""
+    return normalized_email.endswith(f'@{ACCOUNT_EMAIL_DOMAIN}')
+
+
+def password_problem(password: str) -> str | None:
+    """Why a password chosen for an employee account is refused, or None when it is accepted."""
+    if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
+        return f'password must be {MIN_PASSWORD_LENGTH} to {MAX_PASSWORD_LENGTH} characters'
+    return None
 
 
 class WorkbenchAccountService:
@@ -95,8 +108,8 @@ class WorkbenchAccountService:
         generated = password is None
         if generated:
             password = secrets.token_urlsafe(12)
-        elif len(password) < MIN_PASSWORD_LENGTH:
-            raise WorkbenchError(400, 'bad_request', f'password must be at least {MIN_PASSWORD_LENGTH} characters')
+        elif problem := password_problem(password):
+            raise WorkbenchError(400, 'bad_request', problem)
 
         user_service = self.ap.user_service
         hashed_password = await user_service._hash_password(password)
@@ -210,8 +223,8 @@ class WorkbenchAccountService:
         generated = password is None
         if generated:
             password = secrets.token_urlsafe(12)
-        elif len(password) < MIN_PASSWORD_LENGTH:
-            raise WorkbenchError(400, 'bad_request', f'password must be at least {MIN_PASSWORD_LENGTH} characters')
+        elif problem := password_problem(password):
+            raise WorkbenchError(400, 'bad_request', problem)
         account_uuid = await self._account_uuid(context, user_id)
         hashed_password = await self.ap.user_service._hash_password(password)
         await self.ap.persistence_mgr.execute_async(

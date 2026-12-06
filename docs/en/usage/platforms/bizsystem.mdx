@@ -266,7 +266,7 @@ In the LangBot WebUI, open **Employees** in the sidebar. The **Employees** tab l
 
 | Action | Description |
 |--------|-------------|
-| Create account | Enter a password of at least 8 characters, or leave it blank to generate one. A generated password is shown only once in the dialog; copy it and give it to the employee, who signs in with their employee ID and this password. |
+| Create account | Enter a password of 8 to 128 characters, or leave it blank to generate one. A generated password is shown only once in the dialog; copy it and give it to the employee, who signs in with their employee ID and this password. |
 | Reset password | Same rules as creating an account. Sessions already signed in stay valid; disable the account to end them. |
 | Disable | From the employee's next action on, the workbench rejects the account and returns to the sign-in page; a disabled account cannot sign in. Replies already in progress are not interrupted. |
 | Enable | The employee can sign in again with their current password. |
@@ -282,14 +282,14 @@ Employees open `https://your-langbot/workbench/login` and sign in with their emp
 - After 5 failed sign-ins for the same employee ID within 15 minutes, the employee has to wait until that period has passed.
 - A sign-in lasts as long as the instance's login validity, 7 days by default. **Sign out** in the account menu ends it.
 - **Settings** in the account menu has two items:
-  - **Language**: takes effect immediately and is saved in the current browser.
-  - **Change password**: enter the current and the new password; the new one needs at least 8 characters. When the instance setting `system.allow_modify_login_info` is `false`, the change is refused and the workbench says the administrator has turned password changes off. See [System Environment Settings](/en/deploy/settings).
+  - **Language**: takes effect immediately and is saved in the current browser. The LangBot admin console opened in the same browser uses it too.
+  - **Change password**: enter the current and the new password; the new one needs 8 to 128 characters. When the instance setting `system.allow_modify_login_info` is `false`, the change is refused and the workbench says the administrator has turned password changes off. See [System Environment Settings](/en/deploy/settings).
 
 ### Tasks
 
 Each task is one conversation with one digital employee.
 
-- On the home page, pick a digital employee, describe the work and send; this creates a task. The task is named after the first 30 characters of the first message. Rename or delete it from the task's more options in the sidebar.
+- On the home page, pick a digital employee, describe the work and send; this creates a task. The task is named after the first 30 characters of the first message, or of its first file name when the message has only files. Rename or delete it from the task's more options in the sidebar.
 - The sidebar lists tasks by time; **Search tasks** at the top filters them by name.
 - Under the message box, the home page shows the starter prompts of the selected digital employee, which administrators set in the bot configuration (see [Create the bot](#create-the-bot)). Clicking one fills the box without sending.
 - The **Digital employees** page lists the digital employees and personal assistant the employee can use, grouped by category. Each one's page shows its starter prompts, the employee's tasks with it and their scheduled tasks.
@@ -355,7 +355,7 @@ The **Usage** tab of the **Employees** page reports employee workbench usage ove
 
 - Totals at the top: employees, tasks, runs, failed runs, tokens and ratings (likes, dislikes).
 - **By employee**: tasks, runs, failed runs, tokens and last activity of each employee.
-- **By digital employee**: employees who used it, runs, failed runs, tokens, likes and dislikes of each digital employee.
+- **By bot**: employees who used it, runs, failed runs, tokens, likes and dislikes of each digital employee and personal assistant. A personal assistant carries a "Personal assistant" tag after its name.
 
 How it counts:
 

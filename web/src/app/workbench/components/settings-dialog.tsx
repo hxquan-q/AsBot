@@ -32,7 +32,9 @@ import { failureText } from '../errors';
 
 // The key the app's i18n language detector reads and caches the language under.
 const LANGUAGE_KEY = 'langbot_language';
+// The server's limits for an employee account's password.
 const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 128;
 
 // Each language by its own name, as the admin language selector lists them.
 const LANGUAGES = [
@@ -185,6 +187,7 @@ function PasswordForm() {
           type="password"
           autoComplete="new-password"
           required
+          maxLength={MAX_PASSWORD_LENGTH}
           value={next}
           disabled={saving}
           aria-invalid={problem === 'tooShort' || undefined}
