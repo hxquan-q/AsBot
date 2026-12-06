@@ -930,7 +930,7 @@ async def test_history_pages_turns_from_the_newest_page_back(ap, service):
     assert isinstance(page['next_before'], str)
     assert [turn['text'] for turn in older['turns']] == ['问题0'] and older['next_before'] is None
     turn = older['turns'][0]
-    assert set(turn) == {'event_id', 'text', 'created_at', 'frames'}
+    assert set(turn) == {'event_id', 'text', 'attachments', 'created_at', 'frames', 'feedback'}
     assert datetime.datetime.fromisoformat(turn['created_at']).utcoffset() == datetime.timedelta(0)
     assert merged(turn['frames']) == [{'kind': 'message', 'text': '回答0', 'reasoning': ''}]
     assert turn['frames'][-1] == {'kind': 'completed', 'data': {'run_id': runs[0]['run_id']}}

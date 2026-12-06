@@ -10,7 +10,7 @@ from urllib.parse import quote
 import quart
 
 from .. import group
-from ...service.workbench_run import FINAL_KINDS, WorkbenchError, WorkbenchStream
+from ...service.workbench_run import FINAL_KINDS, WorkbenchError, WorkbenchFile, WorkbenchStream
 
 # A blank line keeps proxies from closing a stream while the model thinks.
 KEEPALIVE_SECONDS = 15
@@ -43,11 +43,26 @@ class WorkbenchRouterGroup(group.RouterGroup):
 
         @self.route('/tasks/<task_uuid>/messages', methods=['POST'], auth_type=ACCOUNT)
         async def send_message(account, task_uuid: str):
-            payload = await quart.request.get_json(silent=True)
+            files = []
+            if quart.request.mimetype == 'multipart/form-data':
+                # A message with files: its text is a form field next to them.
+                payload = {'text': (await quart.request.form).get('text', '')}
+                for upload in (await quart.request.files).getlist('files'):
+                    content = await asyncio.to_thread(upload.stream.read)
+                    files.append(WorkbenchFile(upload.filename or '', upload.content_type, content))
+            else:
+                payload = await quart.request.get_json(silent=True)
             return await self._serve(
                 account,
-                lambda employee: self.ap.workbench_task_service.send(employee, task_uuid, payload),
+                lambda employee: self.ap.workbench_task_service.send(employee, task_uuid, payload, files),
                 _stream_response,
+            )
+
+        @self.route('/tasks/<task_uuid>/feedback', methods=['POST'], auth_type=ACCOUNT)
+        async def feedback(account, task_uuid: str):
+            payload = await quart.request.get_json(silent=True)
+            return await self._serve(
+                account, lambda employee: self.ap.workbench_task_service.feedback(employee, task_uuid, payload)
             )
 
         @self.route('/tasks/<task_uuid>/stream', methods=['GET'], auth_type=ACCOUNT)

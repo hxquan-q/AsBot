@@ -93,6 +93,17 @@ export default {
     loadEarlier: '以前のメッセージを読み込む',
     loadingEarlier: '以前のメッセージを読み込み中',
     loadingConversation: '会話を読み込み中',
+    attach: 'ファイルを添付',
+    removeFile: '{{name}} を削除',
+    dropFiles: 'ドロップしてファイルを添付',
+  },
+  reply: {
+    copy: '返信をコピー',
+    copied: 'コピーしました',
+    copyFailed: 'コピーできませんでした',
+    like: '役に立った',
+    dislike: '役に立たなかった',
+    retry: '再試行',
   },
   picker: {
     search: 'デジタル社員を検索',
@@ -142,6 +153,7 @@ export default {
     title: '送信待ちのメッセージ',
     queued: '送信待ち',
     withdraw: '取り消す',
+    files: '{{count}} 個のファイル',
   },
   artifact: {
     preview: '{{name}} をプレビュー',
@@ -265,6 +277,9 @@ export default {
     not_employee: 'このアカウントは従業員アカウントではありません。',
     not_assigned: 'このデジタル社員はあなたに割り当てられていません。',
     task_not_found: 'タスクが存在しないか、削除されました。',
+    run_not_found: 'この返信は存在しないか、削除されました。',
+    too_many_files: '1 つのメッセージで送信できるファイルは 5 個までです。',
+    file_too_large: '1 つのメッセージのファイルは合計 9.9 MB までです。',
     no_route:
       'このデジタル社員はまだ設定されていません。管理者に連絡してください。',
     processor_not_found:

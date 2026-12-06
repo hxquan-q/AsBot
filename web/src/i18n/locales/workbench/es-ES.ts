@@ -93,6 +93,17 @@ export default {
     loadEarlier: 'Cargar mensajes anteriores',
     loadingEarlier: 'Cargando mensajes anteriores',
     loadingConversation: 'Cargando conversación',
+    attach: 'Adjuntar archivos',
+    removeFile: 'Quitar {{name}}',
+    dropFiles: 'Suelta los archivos para adjuntarlos',
+  },
+  reply: {
+    copy: 'Copiar respuesta',
+    copied: 'Copiado',
+    copyFailed: 'No se pudo copiar',
+    like: 'Útil',
+    dislike: 'No útil',
+    retry: 'Reintentar',
   },
   picker: {
     search: 'Buscar empleados digitales',
@@ -142,6 +153,7 @@ export default {
     title: 'Mensajes en cola',
     queued: 'En cola',
     withdraw: 'Retirar',
+    files: 'Archivos: {{count}}',
   },
   artifact: {
     preview: 'Vista previa de {{name}}',
@@ -267,6 +279,10 @@ export default {
     not_employee: 'Esta cuenta no es una cuenta de empleado.',
     not_assigned: 'Este empleado digital no está asignado a ti.',
     task_not_found: 'La tarea no existe o se eliminó.',
+    run_not_found: 'La respuesta no existe o se eliminó.',
+    too_many_files: 'Se pueden enviar hasta 5 archivos con un mensaje.',
+    file_too_large:
+      'Los archivos de un mensaje no pueden superar 9,9 MB en total.',
     no_route:
       'Este empleado digital aún no está configurado. Contacta con tu administrador.',
     processor_not_found:

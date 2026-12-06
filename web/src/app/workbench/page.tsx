@@ -27,6 +27,7 @@ export default function WorkbenchHomePage() {
   const { me, bots, upsertTask } = useWorkbench();
   const [picked, setPicked] = useState<string | null>(null);
   const [text, setText] = useState('');
+  const [attached, setAttached] = useState<File[]>([]);
   const botUuid = defaultBot(bots ?? [], picked ?? params.get('bot'));
 
   // Sending opens the task page; load its code now so the message shows at once.
@@ -36,10 +37,12 @@ export default function WorkbenchHomePage() {
 
   const send = () => {
     const message = text.trim();
-    if (!message || !botUuid) return;
+    if ((!message && !attached.length) || !botUuid) return;
     localStorage.setItem(LAST_BOT_KEY, botUuid);
     // The message shows at once under a draft; the draft moves to the task once it exists.
-    navigate(`/workbench/tasks/${startTask(botUuid, message, upsertTask)}`);
+    navigate(
+      `/workbench/tasks/${startTask(botUuid, message, upsertTask, attached)}`,
+    );
   };
 
   return (
@@ -54,6 +57,8 @@ export default function WorkbenchHomePage() {
           sendLabel={t('workbench.thread.send')}
           disabled={bots?.length === 0}
           autoFocus
+          files={attached}
+          onFilesChange={setAttached}
           className="min-h-28"
           leadingTools={
             bots === null ? (

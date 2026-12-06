@@ -93,6 +93,17 @@ export default {
     loadEarlier: 'Load earlier messages',
     loadingEarlier: 'Loading earlier messages',
     loadingConversation: 'Loading conversation',
+    attach: 'Attach files',
+    removeFile: 'Remove {{name}}',
+    dropFiles: 'Drop files to attach',
+  },
+  reply: {
+    copy: 'Copy reply',
+    copied: 'Copied',
+    copyFailed: 'Could not copy',
+    like: 'Helpful',
+    dislike: 'Not helpful',
+    retry: 'Retry',
   },
   picker: {
     search: 'Search digital employees',
@@ -142,6 +153,7 @@ export default {
     title: 'Queued messages',
     queued: 'Queued',
     withdraw: 'Withdraw',
+    files: 'Files: {{count}}',
   },
   artifact: {
     preview: 'Preview {{name}}',
@@ -265,6 +277,9 @@ export default {
     not_employee: 'This account is not an employee account.',
     not_assigned: 'This digital employee is not assigned to you.',
     task_not_found: 'The task does not exist or was deleted.',
+    run_not_found: 'The reply does not exist or was deleted.',
+    too_many_files: 'Up to 5 files can be sent with one message.',
+    file_too_large: 'The files of one message can total at most 9.9 MB.',
     no_route:
       'This digital employee is not set up yet. Contact your administrator.',
     processor_not_found:

@@ -7,6 +7,7 @@ import {
   mergeTurn,
   type TurnState,
   type TurnView,
+  type WorkbenchAttachment,
   type WorkbenchTurn,
 } from './turns';
 
@@ -16,6 +17,16 @@ export interface TurnMessageData {
   view: TurnView;
   /** This tab follows the turn's run. */
   live: boolean;
+  /** The turn the message shows: its text, files and feedback. */
+  turn: WorkbenchTurn;
+  /** The task's newest turn; only it may be retried. */
+  last: boolean;
+}
+
+/** What an employee's message carries in `metadata.custom`. */
+export interface SentMessageData {
+  [key: string]: unknown;
+  attachments: WorkbenchAttachment[];
 }
 
 /** `convertMessage` for runtimes whose messages are already ThreadMessageLike. */
@@ -41,6 +52,7 @@ function replyStatus(state: TurnState, live: boolean): MessageStatus {
 interface CachedTurn {
   key: string;
   live: boolean;
+  last: boolean;
   messages: [ThreadMessageLike, ThreadMessageLike];
 }
 
@@ -62,9 +74,15 @@ export function turnsToMessages(
   let unsaved = 0;
   return turns.flatMap((turn, index) => {
     const key = turn.event_id ?? `live-${unsaved++}`;
-    const live = streaming && index === turns.length - 1;
+    const last = index === turns.length - 1;
+    const live = streaming && last;
     const cached = cache.get(turn);
-    if (cached && cached.key === key && cached.live === live)
+    if (
+      cached &&
+      cached.key === key &&
+      cached.live === live &&
+      cached.last === last
+    )
       return cached.messages;
     const view = mergeTurn(turn);
     const createdAt = turn.created_at
@@ -72,9 +90,16 @@ export function turnsToMessages(
       : turn.sent_at
         ? new Date(turn.sent_at)
         : undefined;
-    const custom: TurnMessageData = { view, live };
+    const custom: TurnMessageData = { view, live, turn, last };
+    const sent: SentMessageData = { attachments: turn.attachments ?? [] };
     const messages: CachedTurn['messages'] = [
-      { role: 'user', id: `${key}:u`, content: turn.text, createdAt },
+      {
+        role: 'user',
+        id: `${key}:u`,
+        content: turn.text,
+        createdAt,
+        metadata: { custom: sent },
+      },
       {
         role: 'assistant',
         id: `${key}:a`,
@@ -84,7 +109,7 @@ export function turnsToMessages(
         metadata: { custom },
       },
     ];
-    cache.set(turn, { key, live, messages });
+    cache.set(turn, { key, live, last, messages });
     return messages;
   });
 }

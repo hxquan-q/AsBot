@@ -92,6 +92,17 @@ export default {
     loadEarlier: 'Tải tin nhắn cũ hơn',
     loadingEarlier: 'Đang tải tin nhắn cũ hơn',
     loadingConversation: 'Đang tải cuộc trò chuyện',
+    attach: 'Đính kèm tệp',
+    removeFile: 'Xóa {{name}}',
+    dropFiles: 'Thả tệp để đính kèm',
+  },
+  reply: {
+    copy: 'Sao chép câu trả lời',
+    copied: 'Đã sao chép',
+    copyFailed: 'Không sao chép được',
+    like: 'Hữu ích',
+    dislike: 'Không hữu ích',
+    retry: 'Thử lại',
   },
   picker: {
     search: 'Tìm nhân viên số',
@@ -141,6 +152,7 @@ export default {
     title: 'Tin nhắn đang chờ',
     queued: 'Đang chờ',
     withdraw: 'Thu hồi',
+    files: '{{count}} tệp',
   },
   artifact: {
     preview: 'Xem trước {{name}}',
@@ -263,6 +275,9 @@ export default {
     not_employee: 'Tài khoản này không phải tài khoản nhân viên.',
     not_assigned: 'Nhân viên số này không được giao cho bạn.',
     task_not_found: 'Nhiệm vụ không tồn tại hoặc đã bị xóa.',
+    run_not_found: 'Câu trả lời không tồn tại hoặc đã bị xóa.',
+    too_many_files: 'Mỗi tin nhắn chỉ gửi kèm được tối đa 5 tệp.',
+    file_too_large: 'Tổng dung lượng tệp của một tin nhắn tối đa 9,9 MB.',
     no_route:
       'Nhân viên số này chưa được thiết lập. Hãy liên hệ quản trị viên.',
     processor_not_found:

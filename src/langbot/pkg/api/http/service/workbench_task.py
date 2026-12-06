@@ -16,6 +16,8 @@ import sqlalchemy
 from ....agent.runner.run_ledger_store import RunLedgerStore
 from ....entity.persistence.agent_run import AgentRun
 from ....entity.persistence.artifact import Artifact, ArtifactReference
+from ....entity.persistence.bot import Bot
+from ....entity.persistence.monitoring import MonitoringFeedback
 from ....entity.persistence.transcript import Transcript
 from ....entity.persistence.workbench import WorkbenchTask
 from ....i18n import t
@@ -27,6 +29,7 @@ from .workbench_run import (
     ARTIFACT_HOLDER,
     CANCELLED_FRAME,
     WorkbenchError,
+    WorkbenchFile,
     WorkbenchRunService,
     WorkbenchStream,
     artifact_item,
@@ -45,9 +48,20 @@ HISTORY_MAX_LIMIT = 50
 # The ledger pages a run's events at most this many at a time.
 EVENT_PAGE = 100
 
+MAX_FILES = 5
+# Upstream caps a request body at 10 MiB (``MAX_FILE_SIZE`` of the HTTP controller); 64 KiB of it
+# is left for the text and the form around the files.
+MAX_FILES_BYTES = 10 * 1024 * 1024 - 64 * 1024
+# What an employee may say of a reply, as the monitoring feedback types; ``none`` takes it back.
+FEEDBACK_TYPES = {'like': 1, 'dislike': 2, 'none': 3}
+FEEDBACK_VALUES = {1: 'like', 2: 'dislike'}
+
 TASK_NOT_FOUND = (404, 'task_not_found', 'no task with this uuid')
 ARTIFACT_NOT_FOUND = (404, 'artifact_not_found', 'the task holds no file with this id')
+RUN_NOT_FOUND = (404, 'run_not_found', 'the task has no run with this id')
 NOT_ASSIGNED = (403, 'not_assigned', 'this bot is not assigned to the employee')
+TOO_MANY_FILES = (400, 'too_many_files', f'at most {MAX_FILES} files go with one message')
+FILE_TOO_LARGE = (413, 'file_too_large', f'the files of one message take at most {MAX_FILES_BYTES} bytes')
 
 
 def _now() -> datetime.datetime:
@@ -66,6 +80,38 @@ def _task(row: typing.Mapping[str, typing.Any]) -> dict:
         'title': row['title'],
         'created_at': _iso(row['created_at']),
         'updated_at': _iso(row['updated_at']),
+    }
+
+
+def _valid_file_name(name: str) -> bool:
+    """The rule the artifact store holds file names to, as a run's input file becomes one."""
+    return (
+        0 < len(name) <= 255
+        and name not in {'.', '..'}
+        and not any(c in name for c in '/\\')
+        and not any(ord(c) < 32 or ord(c) == 127 for c in name)
+    )
+
+
+def _check_files(files: typing.Sequence[WorkbenchFile]) -> None:
+    if len(files) > MAX_FILES:
+        raise WorkbenchError(*TOO_MANY_FILES)
+    if sum(len(file.content) for file in files) > MAX_FILES_BYTES:
+        raise WorkbenchError(*FILE_TOO_LARGE)
+    if not all(_valid_file_name(file.name) for file in files):
+        raise WorkbenchError(400, 'bad_request', 'a file name is empty, too long or has a path or control character')
+
+
+def _said(row: typing.Any) -> dict:
+    """What the employee sent to start a run: the text and the files, from its transcript row."""
+    refs = json.loads(row.attachment_refs_json) if row.attachment_refs_json else []
+    content_json = json.loads(row.content_json) if row.content_json else None
+    if refs and content_json and isinstance(content_json.get('content'), list):
+        # The input has one attachment marker per file after the text; the text is what was typed.
+        content_json = {**content_json, 'content': content_json['content'][: -len(refs)]}
+    return {
+        'text': transcript_text({'content': row.content, 'content_json': content_json}),
+        'attachments': [{key: ref.get(key) for key in ('name', 'mime_type', 'size')} for ref in refs],
     }
 
 
@@ -252,7 +298,7 @@ class WorkbenchTaskService:
             )
         # The task is gone, so are its files: those nothing else holds are collected next.
         await self.ap.artifact_service.release_holder(
-            await self._artifact_context(employee), holder_type=ARTIFACT_HOLDER, holder_id=task['uuid']
+            await self._execution_context(employee), holder_type=ARTIFACT_HOLDER, holder_id=task['uuid']
         )
         return {'deleted': True}
 
@@ -292,13 +338,16 @@ class WorkbenchTaskService:
         task = await self._owned(employee, task_uuid)
         try:
             return await self.ap.artifact_service.read_business(
-                await self._artifact_context(employee), artifact_id, holder_type=ARTIFACT_HOLDER, holder_id=task['uuid']
+                await self._execution_context(employee),
+                artifact_id,
+                holder_type=ARTIFACT_HOLDER,
+                holder_id=task['uuid'],
             )
         except FileNotFoundError:
             raise WorkbenchError(*ARTIFACT_NOT_FOUND) from None
 
-    async def _artifact_context(self, employee: WorkbenchEmployee) -> ExecutionContext:
-        """The trusted context the workbench reads and releases a task's files in, as its runs do."""
+    async def _execution_context(self, employee: WorkbenchEmployee) -> ExecutionContext:
+        """The trusted context the workbench reads and releases a task's files and records feedback in."""
         binding = await self.ap.workspace_service.get_execution_binding(employee.workspace_uuid)
         return ExecutionContext(
             instance_uuid=binding.instance_uuid,
@@ -311,16 +360,23 @@ class WorkbenchTaskService:
         task = await self._owned(employee, task_uuid)
         return {'cancelled': self.runs.cancel(employee.workspace_uuid, employee.user_id, task['uuid'])}
 
-    async def send(self, employee: WorkbenchEmployee, task_uuid: str, payload: typing.Any) -> WorkbenchStream:
-        """Start the run that answers one message of a task."""
+    async def send(
+        self,
+        employee: WorkbenchEmployee,
+        task_uuid: str,
+        payload: typing.Any,
+        files: typing.Sequence[WorkbenchFile] = (),
+    ) -> WorkbenchStream:
+        """Start the run that answers one message of a task: its text and the files sent with it."""
         if not isinstance(payload, dict):
             raise WorkbenchError(400, 'bad_request', 'body must be a JSON object')
-        text = payload.get('text')
-        if not isinstance(text, str) or not text.strip():
-            raise WorkbenchError(400, 'bad_request', 'text is required')
+        text = payload.get('text', '')
+        if not isinstance(text, str) or not (text.strip() or files):
+            raise WorkbenchError(400, 'bad_request', 'text or a file is required')
         if len(text) > MAX_TEXT_LENGTH:
             raise WorkbenchError(400, 'bad_request', f'text is longer than {MAX_TEXT_LENGTH} characters')
         text = text.strip()
+        _check_files(files)
         task = await self._owned(employee, task_uuid)
         if not await self.ap.workbench_account_service.may_use(employee, task['bot_uuid']):
             raise WorkbenchError(*NOT_ASSIGNED)
@@ -329,10 +385,54 @@ class WorkbenchTaskService:
             if not await self._update(employee, task['uuid'], updated_at=_now()):
                 # Deleted while the run was being prepared: answer nothing into a task that is gone.
                 raise WorkbenchError(*TASK_NOT_FOUND)
-            # Only the first message names the task; the employee may rename it later.
-            await self._update(employee, task['uuid'], WorkbenchTask.title == '', title=text[:AUTO_TITLE_LENGTH])
+            # Only the first message names the task, by its file when it has no text; the employee
+            # may rename it later.
+            title = (text or files[0].name)[:AUTO_TITLE_LENGTH]
+            await self._update(employee, task['uuid'], WorkbenchTask.title == '', title=title)
 
-        return await self.runs.send(employee, task['uuid'], task['bot_uuid'], text, on_start)
+        return await self.runs.send(employee, task['uuid'], task['bot_uuid'], text, on_start, *files)
+
+    async def feedback(self, employee: WorkbenchEmployee, task_uuid: str, payload: typing.Any) -> dict:
+        """Like or dislike the reply of one of the task's runs, or take that back.
+
+        It is the Workspace's monitoring feedback on the run, so the admin sees it there too.
+        """
+        run_id = payload.get('run_id') if isinstance(payload, dict) else None
+        value = payload.get('value') if isinstance(payload, dict) else None
+        if not isinstance(run_id, str) or not run_id or value not in FEEDBACK_TYPES:
+            raise WorkbenchError(400, 'bad_request', 'run_id and a value of like, dislike or none are required')
+        task = await self._owned(employee, task_uuid)
+        conversation = conversation_id(employee.user_id, task['uuid'])
+        # Outside the tenant scope, as the run ledger reads: the Workspace condition keeps runs apart.
+        found = await self.ap.persistence_mgr.execute_async(
+            sqlalchemy.select(AgentRun.run_id).where(
+                AgentRun.run_id == run_id,
+                AgentRun.workspace_id == employee.workspace_uuid,
+                AgentRun.conversation_id == conversation,
+            )
+        )
+        if found.first() is None:
+            raise WorkbenchError(*RUN_NOT_FOUND)
+        async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
+            bot_name = (
+                await self.ap.persistence_mgr.execute_async(
+                    scope_statement(
+                        sqlalchemy.select(Bot.name).where(Bot.uuid == task['bot_uuid']), Bot, employee.workspace_uuid
+                    )
+                )
+            ).scalar()
+        await self.ap.monitoring_service.record_feedback(
+            await self._execution_context(employee),
+            feedback_id=f'wb_{run_id}',
+            feedback_type=FEEDBACK_TYPES[value],
+            bot_id=task['bot_uuid'],
+            bot_name=bot_name,
+            session_id=conversation,
+            message_id=run_id,
+            user_id=employee.user_id,
+            platform='workbench',
+        )
+        return {'value': value}
 
     async def stream(
         self, employee: WorkbenchEmployee, task_uuid: str, after: str | None, run_id: str | None = None
@@ -396,7 +496,8 @@ class WorkbenchTaskService:
             before_id=before_id,
             limit=limit_value,
         )
-        texts = await self._texts(employee, conversation, [run['event_id'] for run in runs if run['event_id']])
+        messages = await self._messages(employee, conversation, [run['event_id'] for run in runs if run['event_id']])
+        feedback = await self._feedback(employee, [run['run_id'] for run in runs])
         current = self.runs.current(employee.workspace_uuid, employee.user_id, task['uuid'])
         turns = []
         for run in reversed(runs):
@@ -407,25 +508,30 @@ class WorkbenchTaskService:
             ):
                 run = {**run, 'status': 'failed'}
             events = await self._run_events(ledger, run['run_id'], None)
+            said = messages.get(run['event_id'], {'text': '', 'attachments': []})
             turns.append(
                 {
                     'event_id': run['event_id'],
-                    'text': texts.get(run['event_id'], ''),
+                    'text': said['text'],
+                    'attachments': said['attachments'],
                     'created_at': datetime.datetime.fromtimestamp(
                         run['created_at_ms'] / 1000, datetime.UTC
                     ).isoformat(),
                     'frames': history_frames(run, events),
+                    'feedback': feedback.get(run['run_id']),
                 }
             )
         return {'turns': turns, 'next_before': str(next_cursor) if next_cursor is not None else None}
 
-    async def _texts(self, employee: WorkbenchEmployee, conversation: str, event_ids: list[str]) -> dict[str, str]:
-        """What the employee said to start each run, by the run's event id."""
+    async def _messages(self, employee: WorkbenchEmployee, conversation: str, event_ids: list[str]) -> dict[str, dict]:
+        """What the employee sent to start each run, by the run's event id."""
         if not event_ids:
             return {}
         async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
             result = await self.ap.persistence_mgr.execute_async(
-                sqlalchemy.select(Transcript.event_id, Transcript.content, Transcript.content_json).where(
+                sqlalchemy.select(
+                    Transcript.event_id, Transcript.content, Transcript.content_json, Transcript.attachment_refs_json
+                ).where(
                     Transcript.conversation_id == conversation,
                     Transcript.workspace_id == employee.workspace_uuid,
                     Transcript.role == 'user',
@@ -433,12 +539,24 @@ class WorkbenchTaskService:
                 )
             )
             rows = result.all()
-        return {
-            row.event_id: transcript_text(
-                {'content': row.content, 'content_json': json.loads(row.content_json) if row.content_json else None}
+        return {row.event_id: _said(row) for row in rows}
+
+    async def _feedback(self, employee: WorkbenchEmployee, run_ids: list[str]) -> dict[str, str]:
+        """The employee's like or dislike of each run's reply, by run id, in one query."""
+        if not run_ids:
+            return {}
+        async with self.ap.persistence_mgr.tenant_scope(employee.workspace_uuid):
+            result = await self.ap.persistence_mgr.execute_async(
+                scope_statement(
+                    sqlalchemy.select(MonitoringFeedback.feedback_id, MonitoringFeedback.feedback_type).where(
+                        MonitoringFeedback.feedback_id.in_([f'wb_{run_id}' for run_id in run_ids])
+                    ),
+                    MonitoringFeedback,
+                    employee.workspace_uuid,
+                )
             )
-            for row in rows
-        }
+            rows = result.all()
+        return {row.feedback_id.removeprefix('wb_'): FEEDBACK_VALUES[row.feedback_type] for row in rows}
 
     async def _owned(self, employee: WorkbenchEmployee, task_uuid: str) -> typing.Any:
         """The employee's own task, or ``task_not_found`` for anything else."""

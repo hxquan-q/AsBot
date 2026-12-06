@@ -11,7 +11,9 @@
 // it, with its type and size and separate preview and download buttons; the
 // download fetches the bytes with the workbench token header (never a token in
 // a URL) and saves them under the file's name; image thumbnails, the folder
-// heading and toast-on-success are dropped; colours come from the theme.
+// heading and toast-on-success are dropped; colours come from the theme. A
+// file the employee sent with a message gets the same card without buttons,
+// since sent files are not kept for download.
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -32,7 +34,7 @@ import {
   formatBytes,
   type ArtifactKind,
 } from '../artifacts';
-import type { WorkbenchArtifact } from '../turns';
+import type { WorkbenchArtifact, WorkbenchAttachment } from '../turns';
 
 const KIND_ICON: Record<ArtifactKind, typeof FileIcon> = {
   csv: FileSpreadsheetIcon,
@@ -43,7 +45,9 @@ const KIND_ICON: Record<ArtifactKind, typeof FileIcon> = {
   other: FileIcon,
 };
 
-export function artifactIcon(artifact: WorkbenchArtifact) {
+export function artifactIcon(
+  artifact: Pick<WorkbenchArtifact, 'name' | 'mime_type'>,
+) {
   const kind = artifactKind(artifact);
   if (kind === 'other' && /\.(xlsx?|ods)$/i.test(artifact.name))
     return FileSpreadsheetIcon;
@@ -51,7 +55,9 @@ export function artifactIcon(artifact: WorkbenchArtifact) {
 }
 
 /** "CSV · 216 B" */
-export function artifactMeta(artifact: WorkbenchArtifact) {
+export function artifactMeta(
+  artifact: Pick<WorkbenchArtifact, 'name' | 'mime_type' | 'size'>,
+) {
   return `${fileTypeLabel(artifact)} · ${formatBytes(artifact.size)}`;
 }
 
@@ -168,6 +174,36 @@ export function ArtifactCard({
             <DownloadIcon className="size-4" aria-hidden="true" />
           )}
         </button>
+      </span>
+    </div>
+  );
+}
+
+/** One file the employee sent with a message: [icon] name, type · size. */
+export function AttachmentCard({
+  attachment,
+}: {
+  attachment: WorkbenchAttachment;
+}) {
+  const Icon = artifactIcon(attachment);
+  return (
+    <div
+      data-testid="workbench-attachment-card"
+      className="border-border bg-muted/40 grid min-h-[46px] w-full max-w-[320px] grid-cols-[32px_minmax(0,1fr)] items-center gap-[9px] rounded-[10px] border px-2 py-1.5"
+    >
+      <span className="bg-muted text-muted-foreground inline-grid size-8 place-items-center rounded-lg">
+        <Icon className="size-4" aria-hidden="true" />
+      </span>
+      <span className="grid min-w-0 gap-px">
+        <span
+          className="text-foreground truncate text-xs font-medium"
+          title={attachment.name}
+        >
+          {attachment.name}
+        </span>
+        <span className="text-muted-foreground truncate text-[11px]">
+          {artifactMeta(attachment)}
+        </span>
       </span>
     </div>
   );

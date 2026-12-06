@@ -11,10 +11,12 @@ since a workbench account carries no business system identity.
 from __future__ import annotations
 
 import asyncio
+import base64
 import collections
 import contextlib
 import copy
 import dataclasses
+import mimetypes
 import time
 import typing
 import uuid
@@ -219,6 +221,27 @@ class WorkbenchStream:
             self._run.unsubscribe(self._frames)
 
 
+@dataclasses.dataclass(frozen=True)
+class WorkbenchFile:
+    """A file the employee sent with a message; it goes with that message's run only."""
+
+    name: str
+    # The type the browser gave, if any.
+    content_type: str | None
+    content: bytes
+
+    @property
+    def mime_type(self) -> str:
+        """The type the browser gave, else the one the name suggests, else ``application/octet-stream``.
+
+        Browsers send ``application/octet-stream`` for a file whose type they do not know.
+        """
+        given = (self.content_type or '').split(';')[0].strip()
+        if given and given != 'application/octet-stream':
+            return given
+        return mimetypes.guess_type(self.name)[0] or 'application/octet-stream'
+
+
 @dataclasses.dataclass
 class _Prepared:
     event: AgentEventEnvelope
@@ -236,7 +259,51 @@ def conversation_id(user_id: str, task_uuid: str) -> str:
     return f'person_{launcher_id(user_id, task_uuid)}'
 
 
-def build_event(employee: WorkbenchEmployee, bot_uuid: str, task_uuid: str, text: str) -> AgentEventEnvelope:
+def _message_event(
+    user_id: str, chat_id: str, bot_uuid: str, chain: list[platform_message.MessageComponent]
+) -> platform_events.MessageReceivedEvent:
+    """The platform event a message in the task's private chat would be."""
+    return platform_events.MessageReceivedEvent(
+        message_chain=platform_message.MessageChain(chain),
+        sender=platform_entities.User(id=user_id),
+        chat_type=platform_entities.ChatType.PRIVATE,
+        chat_id=chat_id,
+        timestamp=time.time(),
+        bot_uuid=bot_uuid,
+    )
+
+
+def _agent_input(
+    employee: WorkbenchEmployee, bot_uuid: str, task_uuid: str, text: str, files: typing.Sequence[WorkbenchFile]
+) -> AgentInput:
+    """The run input of a message, built as for a platform message with the same text and files.
+
+    Images become ``Image`` components and other files ``File`` components after the text, so the
+    input has the attachment markers and the attachments a platform message has. An image
+    component has no name or size, so the attachments take both from the file.
+    """
+    chain: list[platform_message.MessageComponent] = [platform_message.Plain(text=text)] if text else []
+    for file in files:
+        data_url = f'data:{file.mime_type};base64,{base64.b64encode(file.content).decode("ascii")}'
+        if file.mime_type.startswith('image/'):
+            chain.append(platform_message.Image(base64=data_url))
+        else:
+            chain.append(platform_message.File(name=file.name, size=len(file.content), base64=data_url))
+    event = _message_event(employee.user_id, launcher_id(employee.user_id, task_uuid), bot_uuid, chain)
+    result = RuntimeBot._build_agent_input(event)
+    for attachment, file in zip(result.attachments, files):
+        attachment.name = file.name
+        attachment.size = len(file.content)
+    return result
+
+
+def build_event(
+    employee: WorkbenchEmployee,
+    bot_uuid: str,
+    task_uuid: str,
+    text: str,
+    files: typing.Sequence[WorkbenchFile] = (),
+) -> AgentEventEnvelope:
     """The ``message.received`` event of one workbench message."""
     event_id = f'wb:{task_uuid}:{uuid.uuid4()}'
     chat_id = launcher_id(employee.user_id, task_uuid)
@@ -252,7 +319,7 @@ def build_event(employee: WorkbenchEmployee, bot_uuid: str, task_uuid: str, text
         conversation_id=conversation_id(employee.user_id, task_uuid),
         actor=ActorContext(actor_type='user', actor_id=employee.user_id, actor_name=employee.user_name),
         subject=SubjectContext(subject_type='message', subject_id=event_id),
-        input=AgentInput(text=text, contents=[{'type': 'text', 'text': text}]),
+        input=_agent_input(employee, bot_uuid, task_uuid, text, files),
         delivery=DeliveryContext(
             surface='workbench',
             reply_target={'target_type': 'person', 'target_id': chat_id},
@@ -331,14 +398,15 @@ class WorkbenchRunService:
         bot_uuid: str,
         text: str,
         on_start: typing.Callable[[], typing.Awaitable[None]],
+        *files: WorkbenchFile,
     ) -> WorkbenchStream:
         """Start the run that answers one message of a task, with the caller as its first stream.
 
-        ``on_start`` is awaited as the run begins.
+        ``on_start`` is awaited as the run begins. ``files`` go with the message.
         """
         workspace_uuid = employee.workspace_uuid
         async with self.ap.persistence_mgr.tenant_scope(workspace_uuid):
-            prepared = await self._prepare(employee, bot_uuid, task_uuid, text)
+            prepared = await self._prepare(employee, bot_uuid, task_uuid, text, files)
 
         key = (workspace_uuid, employee.user_id, task_uuid)
         # Checked and claimed with no await in between, so two sends cannot both pass.
@@ -373,7 +441,14 @@ class WorkbenchRunService:
         # A run cancelled before its first step never reaches its own handler.
         run.publish(dict(CANCELLED_FRAME) if task.cancelled() else task.result())
 
-    async def _prepare(self, employee: WorkbenchEmployee, bot_uuid: str, task_uuid: str, text: str) -> _Prepared:
+    async def _prepare(
+        self,
+        employee: WorkbenchEmployee,
+        bot_uuid: str,
+        task_uuid: str,
+        text: str,
+        files: typing.Sequence[WorkbenchFile],
+    ) -> _Prepared:
         # The same context the bot's own runs get, as the bot manager builds it.
         binding = await self.ap.workspace_service.get_execution_binding(employee.workspace_uuid)
         context = ExecutionContext(
@@ -388,7 +463,7 @@ class WorkbenchRunService:
         if bot is None:
             # Deleting a bot deletes its tasks.
             raise WorkbenchError(404, 'task_not_found', 'no task with this uuid')
-        event = build_event(employee, bot_uuid, task_uuid, text)
+        event = build_event(employee, bot_uuid, task_uuid, text, files)
         route = self._route(bot, employee.user_id, task_uuid)
         adapter = WorkbenchCaller(
             config={}, logger=_QuietLogger(), user_id=employee.user_id, user_name=employee.user_name
@@ -437,15 +512,7 @@ class WorkbenchRunService:
     @staticmethod
     def _route(bot: dict, user_id: str, task_uuid: str) -> dict:
         """The bot's ``message.received`` route for the task's private chat."""
-        chat_id = launcher_id(user_id, task_uuid)
-        probe = platform_events.MessageReceivedEvent(
-            message_chain=platform_message.MessageChain([]),
-            sender=platform_entities.User(id=user_id),
-            chat_type=platform_entities.ChatType.PRIVATE,
-            chat_id=chat_id,
-            timestamp=time.time(),
-            bot_uuid=bot['uuid'],
-        )
+        probe = _message_event(user_id, launcher_id(user_id, task_uuid), bot['uuid'], [])
         bindings = RuntimeBot._get_event_bindings_from_value(bot.get('event_bindings'))
         selected, _ = RuntimeBot._evaluate_eba_event_bindings(bindings, probe, EVENT_TYPE)
         if not selected or selected.get('target_type') not in {'agent', 'pipeline'}:
@@ -508,6 +575,7 @@ __all__ = [
     'IDLE_FRAME',
     'WorkbenchCaller',
     'WorkbenchError',
+    'WorkbenchFile',
     'WorkbenchRun',
     'WorkbenchRunService',
     'WorkbenchStream',

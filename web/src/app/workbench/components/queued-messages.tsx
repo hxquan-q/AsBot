@@ -4,12 +4,16 @@
 // @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
 // (see ../third_party/paperclip/LICENSE).
 // Modified for AsBot: messages typed during a run wait in the store and go out
-// one by one when it ends, so a row only shows its text and a withdraw button;
-// drag-and-drop ordering, steering, interrupting, editing, images and the
-// server-side queue mutations are dropped; texts are translated.
+// one by one when it ends, so a row only shows its text (or, without text, its
+// file names), the number of its files and a withdraw button; drag-and-drop
+// ordering, steering, interrupting, editing, images and the server-side queue
+// mutations are dropped; texts are translated.
 import { useTranslation } from 'react-i18next';
-import { CornerDownRightIcon, Undo2Icon } from 'lucide-react';
+import { CornerDownRightIcon, PaperclipIcon, Undo2Icon } from 'lucide-react';
 import type { QueuedMessage } from '../store';
+
+const names = (item: QueuedMessage) =>
+  item.files.map((file) => file.name).join(', ');
 
 /** The messages waiting for the run to end, in a strip on top of the composer. */
 export function QueuedMessages({
@@ -41,9 +45,24 @@ export function QueuedMessages({
             <span className="text-muted-foreground shrink-0 text-xs">
               {t('workbench.queue.queued')}
             </span>
-            <span className="min-w-0 flex-1 truncate" title={item.text}>
-              {item.text}
+            <span
+              className="min-w-0 flex-1 truncate"
+              title={item.text || names(item)}
+            >
+              {item.text || names(item)}
             </span>
+            {item.files.length ? (
+              <span
+                className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs"
+                title={names(item)}
+                aria-label={t('workbench.queue.files', {
+                  count: item.files.length,
+                })}
+              >
+                <PaperclipIcon className="size-3.5" aria-hidden="true" />
+                {item.files.length}
+              </span>
+            ) : null}
             <button
               type="button"
               onClick={() => onWithdraw(item.id)}

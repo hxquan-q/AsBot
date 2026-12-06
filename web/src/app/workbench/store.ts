@@ -5,6 +5,7 @@ import {
   getHistory,
   getToken,
   listArtifacts,
+  sendFeedback,
   subscribeToken,
   type WorkbenchTask,
 } from './api';
@@ -15,14 +16,19 @@ import {
   turnEnded,
   turnRunId,
   type WorkbenchArtifact,
+  type WorkbenchFeedback,
   type WorkbenchFrame,
   type WorkbenchTurn,
 } from './turns';
 
-/** A message typed while a run was going; sent when the run ends. */
+/**
+ * A message typed while a run was going; sent when the run ends. Its files
+ * stay in this tab's memory until then.
+ */
 export interface QueuedMessage {
   id: number;
   text: string;
+  files: File[];
 }
 
 export interface TaskState {
@@ -203,7 +209,23 @@ function sendNextQueued(taskUuid: string) {
   const next = getTaskState(taskUuid).queue[0];
   if (!next || runs.has(taskUuid)) return;
   update(taskUuid, (task) => ({ queue: task.queue.slice(1) }));
-  void sendMessage(taskUuid, next.text);
+  void sendMessage(taskUuid, next.text, next.files);
+}
+
+/** The turn a message starts, as this tab shows it until the history has it. */
+function sentTurn(text: string, files: File[]): WorkbenchTurn {
+  return {
+    text,
+    ...(files.length > 0 && {
+      attachments: files.map((file) => ({
+        name: file.name,
+        mime_type: file.type,
+        size: file.size,
+      })),
+    }),
+    sent_at: Date.now(),
+    frames: [],
+  };
 }
 
 /**
@@ -308,31 +330,35 @@ async function follow(
   }
 }
 
-function startRun(taskUuid: string, text: string, newTurn: boolean) {
+function startRun(
+  taskUuid: string,
+  text: string,
+  files: File[],
+  newTurn: boolean,
+) {
   const controller = new AbortController();
   runs.set(taskUuid, controller);
   update(taskUuid, (task) => ({
-    turns: newTurn
-      ? [...task.turns, { text, sent_at: Date.now(), frames: [] }]
-      : task.turns,
+    turns: newTurn ? [...task.turns, sentTurn(text, files)] : task.turns,
     streaming: true,
   }));
   return follow(
     taskUuid,
     controller,
-    () => streamMessage(taskUuid, text, controller.signal),
+    () => streamMessage(taskUuid, text, controller.signal, files),
     true,
   );
 }
 
 /**
- * Send a message and append the frames of its run to a new turn until the run
- * ends. Rejects only with `task_busy` while this tab still follows the task's
- * previous run; `submitMessage` queues instead.
+ * Send a message and its files and append the frames of its run to a new turn
+ * until the run ends. Rejects only with `task_busy` while this tab still
+ * follows the task's previous run; `submitMessage` queues instead.
  */
 export async function sendMessage(
   taskUuid: string,
   text: string,
+  files: File[] = [],
 ): Promise<void> {
   if (runs.has(taskUuid))
     throw new WorkbenchError(
@@ -340,19 +366,52 @@ export async function sendMessage(
       'task_busy',
       'this task is still answering the previous message',
     );
-  await startRun(taskUuid, text, true);
+  await startRun(taskUuid, text, files, true);
 }
 
 /** Send now, or queue behind the run in progress and earlier queued messages. */
-export function submitMessage(taskUuid: string, text: string) {
+export function submitMessage(
+  taskUuid: string,
+  text: string,
+  files: File[] = [],
+) {
   const task = getTaskState(taskUuid);
   if (task.streaming || task.queue.length || runs.has(taskUuid)) {
     update(taskUuid, (current) => ({
-      queue: [...current.queue, { id: ++counter, text }],
+      queue: [...current.queue, { id: ++counter, text, files }],
     }));
     return;
   }
-  void sendMessage(taskUuid, text);
+  void sendMessage(taskUuid, text, files);
+}
+
+/**
+ * Like or dislike the reply of the turn whose run is `runId`, or take that
+ * back with null. The turn shows the new word at once and the old one again
+ * when the server refuses; rejects with that refusal.
+ */
+export async function setFeedback(
+  taskUuid: string,
+  runId: string,
+  value: WorkbenchFeedback | null,
+): Promise<void> {
+  const started = generation;
+  const previous = getTaskState(taskUuid).turns.find(
+    (turn) => turnRunId(turn) === runId,
+  )?.feedback;
+  const mark = (feedback: WorkbenchFeedback | null | undefined) =>
+    update(taskUuid, (task) => ({
+      turns: task.turns.map((turn) =>
+        turnRunId(turn) === runId ? { ...turn, feedback } : turn,
+      ),
+    }));
+  mark(value);
+  try {
+    await sendFeedback(taskUuid, runId, value ?? 'none');
+  } catch (error) {
+    if (generation === started) mark(previous);
+    throw error;
+  }
 }
 
 /** Take a queued message back before it is sent. */
@@ -422,18 +481,19 @@ export function stopRun(taskUuid: string): Promise<boolean> {
 
 /**
  * Show the message at once under a draft key, create the task, then send the
- * message to it. The draft's `movedTo` names the task once it exists;
- * `onCreated` gets the task before the reply starts.
+ * message and its files to it. The draft's `movedTo` names the task once it
+ * exists; `onCreated` gets the task before the reply starts.
  */
 export function startTask(
   botUuid: string,
   text: string,
   onCreated: (task: WorkbenchTask) => void,
+  files: File[] = [],
 ): string {
   const key = `draft-${++counter}`;
   const started = generation;
   update(key, () => ({
-    turns: [{ text, sent_at: Date.now(), frames: [] }],
+    turns: [sentTurn(text, files)],
     nextBefore: null,
     streaming: true,
   }));
@@ -449,7 +509,7 @@ export function startTask(
         },
       };
       emit();
-      void startRun(task.uuid, text, false);
+      void startRun(task.uuid, text, files, false);
       onCreated(task);
     },
     (error) => {

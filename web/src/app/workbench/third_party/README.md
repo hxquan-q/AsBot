@@ -27,6 +27,7 @@ logos were copied from any of them.
 | `components/task-chat/tool-taxonomy.ts`                                                                                                     | `tool-taxonomy.ts`                    |
 | `lib/csv-preview.ts`, `lib/html-preview.ts`, `components/FileViewerSheet.tsx`                                                               | `artifacts.ts`                        |
 | `components/ArtifactFileChip.tsx`                                                                                                           | `components/artifact-card.tsx`        |
+| `components/AgentBubbleActionRow.tsx`, `components/OutputFeedbackButtons.tsx`, `components/CopyText.tsx`, `lib/use-copy-action.ts`          | `components/reply-actions.tsx`        |
 | `components/ArtifactsPanel.tsx`                                                                                                             | `components/artifact-list.tsx`        |
 | `components/FileViewerSheet.tsx`, `components/CsvPreview.tsx`, `components/HtmlArtifactPreview.tsx`, `components/FilePreviewModeToggle.tsx` | `components/artifact-viewer.tsx`      |
 | `components/ScheduleEditor.tsx`                                                                                                             | `components/schedule-editor.tsx`      |

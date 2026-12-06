@@ -25,14 +25,27 @@ export type WorkbenchFrame =
   | { kind: 'idle' }
   | { kind: 'artifact'; data: WorkbenchArtifact };
 
+/** A file the employee sent with a message; only its name and size stay to show. */
+export interface WorkbenchAttachment {
+  name: string;
+  mime_type: string;
+  size: number;
+}
+
+export type WorkbenchFeedback = 'like' | 'dislike';
+
 /** One run: what the employee sent and the frames of the reply. */
 export interface WorkbenchTurn {
   event_id?: string;
   text: string;
+  /** The files sent with the message; a turn sent without any may leave it out. */
+  attachments?: WorkbenchAttachment[];
   created_at?: string;
   /** When this tab sent the message (ms); history turns only have `created_at`. */
   sent_at?: number;
   frames: WorkbenchFrame[];
+  /** The employee's word on the reply, as history gives it and this tab last set it. */
+  feedback?: WorkbenchFeedback | null;
 }
 
 export type TurnState =

@@ -21,7 +21,8 @@ export async function* readFrames(
 }
 
 /**
- * Send a message to a task and yield the frames of its run.
+ * Send a message to a task and yield the frames of its run. A message with
+ * files goes as a form; the browser sets its multipart type.
  * Aborting the signal only closes this connection; the run goes on until it
  * ends or is cancelled.
  */
@@ -29,14 +30,22 @@ export async function* streamMessage(
   taskUuid: string,
   text: string,
   signal?: AbortSignal,
+  files: File[] = [],
 ): AsyncGenerator<WorkbenchFrame> {
+  let body: BodyInit = JSON.stringify({ text });
+  const headers: Record<string, string> = { Accept: 'application/x-ndjson' };
+  if (files.length) {
+    const form = new FormData();
+    form.append('text', text);
+    files.forEach((file) => form.append('files', file));
+    body = form;
+  } else {
+    headers['Content-Type'] = 'application/json';
+  }
   const response = await workbenchFetch(`/tasks/${taskUuid}/messages`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/x-ndjson',
-    },
-    body: JSON.stringify({ text }),
+    headers,
+    body,
     signal,
   });
   yield* readFrames(response.body!);

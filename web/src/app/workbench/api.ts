@@ -217,6 +217,21 @@ export function getHistory(taskUuid: string, before?: string, limit?: number) {
   );
 }
 
+/** Like or dislike the reply of one of the task's runs; `none` takes it back. */
+export async function sendFeedback(
+  taskUuid: string,
+  runId: string,
+  value: 'like' | 'dislike' | 'none',
+) {
+  return (
+    await call<{ value: 'like' | 'dislike' | 'none' }>(
+      'POST',
+      `/tasks/${taskUuid}/feedback`,
+      { run_id: runId, value },
+    )
+  ).value;
+}
+
 /** Every file the task keeps, newest first. */
 export async function listArtifacts(taskUuid: string) {
   return (

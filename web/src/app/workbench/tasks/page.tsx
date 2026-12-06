@@ -28,10 +28,15 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WorkbenchError } from '../api';
 import { artifactKind, mergeArtifacts, runArtifacts } from '../artifacts';
-import { ArtifactCard, useArtifactDownload } from '../components/artifact-card';
+import {
+  ArtifactCard,
+  AttachmentCard,
+  useArtifactDownload,
+} from '../components/artifact-card';
 import { ArtifactViewer } from '../components/artifact-viewer';
 import { ChatComposer } from '../components/chat-composer';
 import { QueuedMessages } from '../components/queued-messages';
+import { ReplyActions } from '../components/reply-actions';
 import { SidePanel } from '../components/side-panel';
 import { TaskTurn } from '../components/task-turn';
 import { useWorkbench } from '../context';
@@ -39,6 +44,7 @@ import {
   asMessage,
   messageText,
   turnsToMessages,
+  type SentMessageData,
   type TurnMessageData,
 } from '../runtime';
 import {
@@ -47,6 +53,7 @@ import {
   isDraft,
   loadOlderTurns,
   openTask,
+  setFeedback,
   stopRun,
   submitMessage,
   subscribe,
@@ -115,6 +122,7 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
   }, [taskUuid, running, showError, navigate]);
 
   const [input, setInput] = useState('');
+  const [attached, setAttached] = useState<File[]>([]);
   const [panelOpen, setPanelOpen] = useState(
     () => localStorage.getItem(PANEL_OPEN_KEY) !== '0',
   );
@@ -172,9 +180,10 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
 
   const send = () => {
     const text = input.trim();
-    if (!text) return;
-    submitMessage(taskUuid, text);
+    if (!text && !attached.length) return;
+    submitMessage(taskUuid, text, attached);
     setInput('');
+    setAttached([]);
   };
 
   return (
@@ -247,6 +256,8 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
                       sendLabel={t('workbench.thread.send')}
                       disabled={loading}
                       autoFocus
+                      files={attached}
+                      onFilesChange={setAttached}
                       trailingTools={
                         task.streaming ? (
                           <Button
@@ -303,14 +314,34 @@ function TaskMessage() {
 }
 
 function UserMessage() {
+  const sent = useAuiState((s) => s.message.metadata.custom) as
+    SentMessageData | undefined;
+  const hasText = useAuiState((s) =>
+    s.message.content.some((part) => part.type === 'text' && part.text),
+  );
   return (
     <MessagePrimitive.Root
       data-testid="workbench-user-message"
-      className="flex justify-end"
+      className="flex flex-col items-end gap-1.5"
     >
-      <div className="bg-muted text-foreground max-w-[85%] rounded-xl px-4 py-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-        <MessagePrimitive.Parts />
-      </div>
+      {sent?.attachments.length ? (
+        <div
+          data-testid="workbench-user-attachments"
+          className="flex max-w-[85%] flex-wrap justify-end gap-1.5"
+        >
+          {sent.attachments.map((attachment, index) => (
+            <AttachmentCard
+              key={`${index}:${attachment.name}`}
+              attachment={attachment}
+            />
+          ))}
+        </div>
+      ) : null}
+      {hasText ? (
+        <div className="bg-muted text-foreground max-w-[85%] rounded-xl px-4 py-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+          <MessagePrimitive.Parts />
+        </div>
+      ) : null}
     </MessagePrimitive.Root>
   );
 }
@@ -328,7 +359,38 @@ function ReplyMessage() {
         <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
       </div>
       {data?.view ? <ReplyArtifacts view={data.view} /> : null}
+      {data?.view && data.view.state.status !== 'running' ? (
+        <ReplyFooter data={data} />
+      ) : null}
     </MessagePrimitive.Root>
+  );
+}
+
+/**
+ * The actions under an ended reply. Only the newest turn of a task, failed or
+ * stopped and sent without files, offers a retry: it sends the same text again.
+ */
+function ReplyFooter({ data }: { data: TurnMessageData }) {
+  const { taskUuid = '' } = useParams();
+  const { showError } = useWorkbench();
+  const { view, turn } = data;
+  const runId = view.runId;
+  const retry =
+    data.last &&
+    !isDraft(taskUuid) &&
+    view.state.status === 'error' &&
+    !turn.attachments?.length;
+  return (
+    <ReplyActions
+      text={view.reply}
+      feedback={turn.feedback ?? null}
+      onFeedback={
+        runId
+          ? (value) => setFeedback(taskUuid, runId, value).catch(showError)
+          : undefined
+      }
+      onRetry={retry ? () => submitMessage(taskUuid, turn.text) : undefined}
+    />
   );
 }
 
