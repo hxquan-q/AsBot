@@ -476,7 +476,8 @@ test('a reconnect that finds another run reloads history and follows the newer t
     '/api/v1/workbench/tasks/demo-task-a/stream?after=1&run_id=run-demo-0001',
   );
   // The first run ended while the connection was down and a scheduled one
-  // started: the server streams that one from its own first sequence.
+  // started. The server answers idle then; should frames of the other run
+  // still arrive, the client's own check catches them.
   requests[1].push(otherLine(1, '定时'));
   await sent;
   await settle();

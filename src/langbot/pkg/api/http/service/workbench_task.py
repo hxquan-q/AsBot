@@ -339,8 +339,9 @@ class WorkbenchTaskService:
     ) -> WorkbenchStream:
         """Attach to the run a task is answering with: its recorded frames after ``after``, then live.
 
-        ``after`` counts within the run ``run_id`` names; once another run is in progress, the stream
-        gives that run from its start. A task with no run in progress gets a single ``idle`` frame.
+        ``after`` counts within the run ``run_id`` names. A task with no run in progress, or with
+        another run in progress than the one ``run_id`` names, gets a single ``idle`` frame: the
+        client reads the history again and attaches to the newer turn it finds there.
         """
         try:
             after_sequence = int(after) if after else None
@@ -348,10 +349,9 @@ class WorkbenchTaskService:
             raise WorkbenchError(400, 'bad_request', 'after must be an integer') from None
         task = await self._owned(employee, task_uuid)
         run = self.runs.current(employee.workspace_uuid, employee.user_id, task['uuid'])
-        if run is None:
+        # A run that has not named itself yet is not the one the client saw a run id from.
+        if run is None or (run_id and run.run_id != run_id):
             return WorkbenchStream.idle()
-        if run_id and run.run_id != run_id:
-            after_sequence = None
         # Subscribe before reading the ledger, with no await in between. The orchestrator records
         # each event before passing it on, so every event is in what is read or in what comes live.
         frames = run.subscribe()

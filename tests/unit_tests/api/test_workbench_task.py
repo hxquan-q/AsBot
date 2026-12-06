@@ -838,14 +838,24 @@ async def test_a_sequence_from_an_earlier_run_does_not_cut_the_next_run(ap, serv
     await add_run(ap, task, status='running', run_id='run-1', events=recorded_events)
     start(service, task, run_id='run-1')
 
-    # The client last saw sequence 5 of a run that ended while it was away.
+    # The client last saw sequence 5 of a run that ended while it was away: it is told the run
+    # it follows is over, and reads the history for the newer turn.
     earlier = await service.stream(EMPLOYEE, task, '5', 'run-0')
     same = await service.stream(EMPLOYEE, task, '1', 'run-1')
 
-    assert [(await asyncio.wait_for(earlier.next(), timeout=5))['data']['sequence'] for _ in range(2)] == [1, 2]
+    assert [await earlier.next()] == [IDLE_FRAME]
     assert (await asyncio.wait_for(same.next(), timeout=5))['data']['sequence'] == 2
-    earlier.close()
     same.close()
+
+
+async def test_a_run_that_has_not_named_itself_is_not_the_one_the_client_follows(service):
+    task = await new_task(service)
+    # The next run has started but produced no event yet, so it has no run id.
+    start(service, task)
+
+    stream = await service.stream(EMPLOYEE, task, '3', 'run-0')
+
+    assert [await stream.next()] == [IDLE_FRAME]
 
 
 async def test_a_stream_resumes_after_an_integer_sequence(service):
