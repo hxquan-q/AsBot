@@ -5,6 +5,7 @@ import logging
 import aiohttp
 
 from langbot.pkg.utils import httpclient
+from langbot.pkg.utils.outbound_url import UnsafeOutboundUrlError, assert_safe_outbound_url
 from langbot.pkg.api.http.context import ExecutionContext
 import uuid
 from typing import TYPE_CHECKING
@@ -55,6 +56,44 @@ class WebhookPusher:
         async with self._delivery_lock:
             self._inflight_requests = max(self._inflight_requests - released, 0)
 
+    def _allow_private_destinations(self) -> bool:
+        """Whether webhook destinations on private networks are permitted.
+
+        Defaults to False so a workspace member cannot point webhooks at
+        internal infrastructure; deployments that need LAN receivers opt in via
+        ``webhooks.allow_private_destinations`` (env
+        ``WEBHOOKS__ALLOW_PRIVATE_DESTINATIONS``).
+        """
+        config = getattr(getattr(self.ap, 'instance_config', None), 'data', {})
+        try:
+            value = config.get('webhooks', {}).get('allow_private_destinations', False)
+        except AttributeError:
+            return False
+        if isinstance(value, str):
+            return value.strip().lower() in ('1', 'true', 'yes', 'on')
+        return bool(value)
+
+    async def _check_destination(self, url: str) -> bool:
+        """Reject webhook destinations that are not safe outbound targets.
+
+        Runs at delivery time so URLs stored before the guard existed, and
+        destinations that bypass WebhookService validation, are still checked.
+        DNS resolution is blocking, so it runs in a worker thread.
+        """
+        try:
+            await asyncio.to_thread(
+                assert_safe_outbound_url,
+                url,
+                allow_private=self._allow_private_destinations(),
+            )
+        except UnsafeOutboundUrlError as exc:
+            self.logger.warning('Webhook destination refused by outbound URL policy %s: %s', url, exc)
+            return False
+        except Exception as exc:  # noqa: BLE001 - fail closed on unexpected check errors
+            self.logger.warning('Webhook destination check failed for %s: %s', url, exc)
+            return False
+        return True
+
     async def _push_to_webhooks(self, webhooks: list[dict], payload: dict) -> list[object]:
         """Dispatch only requests admitted by the instance-wide hard bound."""
 
@@ -91,6 +130,8 @@ class WebhookPusher:
             return [False] * len(webhooks)
 
         async def deliver(url: str) -> bool:
+            if not await self._check_destination(url):
+                return False
             try:
                 session = httpclient.get_session()
                 async with session.post(
@@ -98,6 +139,9 @@ class WebhookPusher:
                     json=payload,
                     headers={'Content-Type': 'application/json'},
                     timeout=aiohttp.ClientTimeout(total=15),
+                    # Never follow redirects: a public URL could 302 to an
+                    # internal address and bypass the destination check.
+                    allow_redirects=False,
                 ) as response:
                     return response.status < 400
             except Exception:
@@ -213,6 +257,8 @@ class WebhookPusher:
         Returns:
             dict | None: The response JSON if successful, None otherwise
         """
+        if not await self._check_destination(url):
+            return None
         try:
             session = httpclient.get_session()
             async with session.post(
@@ -220,6 +266,9 @@ class WebhookPusher:
                 json=payload,
                 headers={'Content-Type': 'application/json'},
                 timeout=aiohttp.ClientTimeout(total=15),
+                # Never follow redirects: a public URL could 302 to an
+                # internal address and bypass the destination check.
+                allow_redirects=False,
             ) as response:
                 if response.status >= 400:
                     self.logger.warning(f'Webhook {url} returned status {response.status}')

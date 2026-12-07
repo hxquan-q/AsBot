@@ -138,6 +138,8 @@ class HttpBotAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
     # session_id -> sync collector (set while a /sync request is awaiting a turn)
     sync_waiters: dict[str, '_SyncCollector'] = pydantic.Field(default_factory=dict, exclude=True)
     inbound_tasks: set[asyncio.Task] = pydantic.Field(default_factory=set, exclude=True)
+    # Set once the unsigned-callback warning has been logged for this adapter.
+    unsigned_callback_warned: bool = pydantic.Field(default=False, exclude=True)
 
     model_config = pydantic.ConfigDict(arbitrary_types_allowed=True)
 
@@ -292,8 +294,14 @@ class HttpBotAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
             return None, self._err('too_large', 'message too large')
 
         if self.config.get('signature_required', True):
+            secret = self.config.get('inbound_secret', '')
+            # Fail closed: an empty secret would otherwise sign/verify with a
+            # key anyone can derive, letting unauthenticated callers through.
+            if not isinstance(secret, str) or not secret:
+                await self.logger.warning('http_bot inbound signature required but inbound_secret is empty')
+                return None, self._err('bad_signature', 'inbound signing is not configured')
             ok, reason = signing.verify(
-                secret=self.config.get('inbound_secret', ''),
+                secret=secret,
                 body=body,
                 timestamp=request.headers.get(signing.HEADER_TIMESTAMP),
                 signature=request.headers.get(signing.HEADER_SIGNATURE),
@@ -522,7 +530,14 @@ class HttpBotAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
             return
 
         body = json.dumps(payload, ensure_ascii=False).encode()
-        secret = self.config.get('outbound_secret') or self.config.get('inbound_secret', '')
+        raw_secret = self.config.get('outbound_secret') or self.config.get('inbound_secret', '')
+        secret = raw_secret if isinstance(raw_secret, str) else ''
+        if not secret and not self.unsigned_callback_warned:
+            # Outbound callbacks are then unsigned: receivers cannot verify them.
+            object.__setattr__(self, 'unsigned_callback_warned', True)
+            await self.logger.warning(
+                'http_bot has no outbound signing secret configured; callbacks are sent unsigned'
+            )
         ts, sig = signing.sign(secret, body)
         headers = {
             'Content-Type': 'application/json',

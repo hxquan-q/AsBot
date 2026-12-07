@@ -88,6 +88,11 @@ webhooks:
     # occupied instead of retaining an unbounded queue of webhook tasks.
     # Supports WEBHOOKS__MAX_INFLIGHT_REQUESTS (hard cap: 128).
     max_inflight_requests: 16
+    # Reject webhook destinations that resolve to private/loopback/link-local
+    # addresses (SSRF guard). Enable only when receivers legitimately live on
+    # private networks such as LANs or Docker service names.
+    # Supports WEBHOOKS__ALLOW_PRIVATE_DESTINATIONS.
+    allow_private_destinations: false
 cloud:
     # Operational safety ceilings for the one logical Cloud instance. These
     # are not subscription entitlements. An authoritative directory update
@@ -447,7 +452,7 @@ Treat the global API key, JWT secret, database credentials, S3 credentials, emai
 ### Admission and capacity limits
 
 - `concurrency` bounds running and queued Chat work globally and per Workspace.
-- `webhooks` bounds enabled destinations per Workspace and instance-wide outbound requests. Full request admission fails open rather than retaining an unbounded task queue.
+- `webhooks` bounds enabled destinations per Workspace and instance-wide outbound requests. Full request admission fails open rather than retaining an unbounded task queue. Destinations resolving to private, loopback or link-local addresses are refused at delivery time unless `webhooks.allow_private_destinations` is enabled.
 - `cloud.directory` contains operational safety ceilings for one logical Cloud instance, not subscription entitlements. Oversized authoritative directory updates are rejected atomically instead of being truncated. Most self-hosted deployments should keep these defaults.
 - `system.blocking_executor`, `task_retention`, `session_retention`, `websocket_retention`, and `response_limits` bound process-local workers, cached records, sockets, and upstream output.
 - Values under `system.limitation` are instance limits; `-1` means unlimited. `force_box_session_id_template` is intended for SaaS sandbox confinement and should remain empty for normal self-hosting.

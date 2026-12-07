@@ -66,6 +66,11 @@ webhooks:
     # occupied instead of retaining an unbounded queue of webhook tasks.
     # Supports WEBHOOKS__MAX_INFLIGHT_REQUESTS (hard cap: 128).
     max_inflight_requests: 16
+    # Reject webhook destinations that resolve to private/loopback/link-local
+    # addresses (SSRF guard). Enable only when receivers legitimately live on
+    # private networks such as LANs or Docker service names.
+    # Supports WEBHOOKS__ALLOW_PRIVATE_DESTINATIONS.
+    allow_private_destinations: false
 cloud:
     # Operational safety ceilings for the one logical Cloud instance. These
     # are not subscription entitlements. An authoritative directory update

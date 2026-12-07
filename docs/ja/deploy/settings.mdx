@@ -72,6 +72,7 @@ concurrency:
 webhooks:
     max_per_workspace: 16
     max_inflight_requests: 16
+    allow_private_destinations: false
 # Cloud の単一論理インスタンスに対する運用上の安全上限であり、プラン権限ではありません。
 cloud:
     # 上限を超える正式なディレクトリ更新は、切り捨てず全体を拒否します。
@@ -355,7 +356,7 @@ space:
 ### 受付・容量制限
 
 - `concurrency` は実行中・待機中のチャット処理をインスタンス全体および Workspace 単位で制限します。
-- `webhooks` は Workspace ごとの有効な宛先数とインスタンス全体の送信中リクエスト数を制限します。
+- `webhooks` は Workspace ごとの有効な宛先数とインスタンス全体の送信中リクエスト数を制限します。プライベート/ループバック/リンクローカルアドレスに解決される宛先は、`webhooks.allow_private_destinations` を有効にしない限り送信時に拒否されます（SSRF 対策）。
 - `cloud.directory` は 1 つの Cloud 論理インスタンスに対する運用上の安全上限であり、サブスクリプション権限ではありません。上限超過の権威ディレクトリ更新は切り捨てず、全体を拒否します。通常のセルフホストでは既定値を維持してください。
 - `system.blocking_executor`、各 `*_retention`、`response_limits` はスレッド、キャッシュ、ソケット、上流レスポンスのメモリ使用を有界にします。
 - `system.limitation` の `-1` は無制限です。`force_box_session_id_template` は SaaS のサンドボックス制約用で、通常のセルフホストでは空のままにします。
