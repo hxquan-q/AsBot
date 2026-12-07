@@ -106,7 +106,19 @@ export default function EmployeesTab({
       });
     httpClient
       .listWorkbenchDepartments()
-      .then((res) => setDepartments(res.departments))
+      .then((res) => {
+        setDepartments(res.departments);
+        // A department deleted meanwhile no longer filters the list.
+        setDepartmentFilter((current) =>
+          current === ALL_DEPARTMENTS ||
+          current === NO_DEPARTMENT ||
+          res.departments.some(
+            (department) => String(department.id) === current,
+          )
+            ? current
+            : ALL_DEPARTMENTS,
+        );
+      })
       .catch((error) =>
         toast.error(t('employeesAdmin.departments.loadError'), {
           description: errorMessage(error),
@@ -302,7 +314,11 @@ export default function EmployeesTab({
                         name: displayName(employee),
                       })}
                     >
-                      <SelectValue />
+                      {/* The employee row carries the name, so it shows before the departments load. */}
+                      <SelectValue>
+                        {employee.department?.name ??
+                          t('employeesAdmin.noDepartment')}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={NO_DEPARTMENT}>

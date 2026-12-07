@@ -15,6 +15,8 @@
 | `bizsystem_employees.department_id` | 新列，可空 | 删部门时置空 |
 
 - Alembic `0073_bizsystem_departments`：建两张表并开 RLS（同 0070 的策略）；SQLite 上加列用 `ALTER TABLE ... ADD COLUMN`，不用 batch 重建，原因同 0069（重建会把删表级联到分配和个人助手）。
+- SQLite 降级要删 `department_id`，只能 batch 重建员工表。SQLAlchemy 反射这类行内外键时会丢掉约束名和 `ON DELETE`，所以降级用 `reflect_args` 把 0069 的 `account_uuid` 外键（`fk_bizsystem_employees_account`，`SET NULL`）原样给回去。`tests/unit_tests/persistence/test_bizsystem_departments_migration.py` 在升级、降级、再升级后检查员工表每条外键的指向和 `ON DELETE`。以后再有迁移 batch 重建这张表，同样要给回 `account_uuid` 和 `department_id` 两条外键。
+- 已知限制：SQLite 的部门 id 是普通整数主键，删掉 id 最大的部门后新建的部门会复用这个 id，别的管理员页面上留着的旧 id 会指向新部门。PostgreSQL 不复用。改成 `AUTOINCREMENT` 要重建表，暂不做。
 - 两张新表登记进 `persistence/mgr.py` 的业务表清单和 `tenant_uow.py` 的 RLS 表清单。
 
 ## D2 访问规则
@@ -32,7 +34,7 @@
 
 ## D3 接口
 
-管理端接口沿用 S10 的鉴权（`USER_TOKEN`，权限 `MEMBER_INVITE`，云模式 400 `not_supported`），都登记为 Workspace 操作，exposure 为 `none`：
+管理端接口沿用 S10 的鉴权（`USER_TOKEN`，权限 `MEMBER_INVITE`，云模式 400 `not_supported`），都登记为 Workspace 操作，exposure 为 `none`。和 S10 的 `workbench.accounts.*` 一样，这些操作没有限定主体，带 `MEMBER_INVITE` 的 API key 也能经通用的 `POST /api/v1/operations/<operation_id>` 调用；API key 本来就能调用 `bot.departments.*`，不因此多出权限。
 
 | 方法和路径 | 请求 | 响应 | 操作 |
 | --- | --- | --- | --- |
@@ -43,7 +45,9 @@
 | `PUT /api/v1/workbench/admin/employees/<user_id>/department` | `{"department_id": 3}` 或 `{"department_id": null}` | `{"department": {"id", "name"} \| null}` | `workbench.employees.set_department` |
 
 - 部门对象：`{"id": 3, "name": "质量部", "employee_count": 12, "bots": [{"uuid", "name"}]}`。`bots` 是分配给这个部门的数字员工。
-- 名称去掉首尾空白后为 1 到 100 字，否则 400 `bad_request`；同名 409 `department_exists`；部门不存在 404 `department_not_found`；员工不存在 404 `employee_not_found`。
+- 名称去掉首尾空白后为 1 到 100 字，且不含控制字符、零宽等格式字符和换行（Unicode 类别 C、Zl、Zp；各种宽度的空格允许），否则 400 `bad_request`；同名 409 `department_exists`；部门不存在 404 `department_not_found`；员工不存在 404 `employee_not_found`。
+- 部门在查到之后、写入之前被别人删除（改员工部门、按部门分配机器人、改名后重读）也返回 404 `department_not_found`，不是 500。
+- 员工列表、机器人的员工列表和用量关联部门时都限定同一工作区，跨工作区引用的部门显示为未分配。
 - 删部门：员工的部门置空，部门的数字员工分配一并删除，员工本人的单独分配不受影响。
 
 数字员工这一侧沿用 `bot.employees.*` 的鉴权（查看 `RESOURCE_VIEW`，分配 `RESOURCE_MANAGE`），只对业务系统机器人有效：

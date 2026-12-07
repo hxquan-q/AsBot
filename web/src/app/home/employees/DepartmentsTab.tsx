@@ -84,6 +84,15 @@ function NameDialog({
       );
       onDone();
     } catch (error) {
+      if (
+        renaming &&
+        (error as { code?: unknown } | null)?.code === 'department_not_found'
+      ) {
+        // Deleted by someone else meanwhile: close and show the list as it is now.
+        toast.error(t('employeesAdmin.departments.notFound'));
+        onDone();
+        return;
+      }
       toast.error(
         t(
           renaming
@@ -156,13 +165,16 @@ export default function DepartmentsTab() {
   const [draft, setDraft] = useState('');
   const [deleting, setDeleting] = useState<WorkbenchDepartment | null>(null);
   const [busy, setBusy] = useState(false);
+  // Kept apart from an empty list, which would invite creating departments that exist.
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(() => {
+    setLoadFailed(false);
     httpClient
       .listWorkbenchDepartments()
       .then((res) => setDepartments(res.departments))
       .catch((error) => {
-        setDepartments([]);
+        setLoadFailed(true);
         toast.error(t('employeesAdmin.departments.loadError'), {
           description: errorMessage(error),
         });
@@ -185,6 +197,15 @@ export default function DepartmentsTab() {
       setDeleting(null);
       load();
     } catch (error) {
+      if (
+        (error as { code?: unknown } | null)?.code === 'department_not_found'
+      ) {
+        // Someone else deleted it first: the list only needs to catch up.
+        toast.info(t('employeesAdmin.departments.notFound'));
+        setDeleting(null);
+        load();
+        return;
+      }
       toast.error(t('employeesAdmin.departments.deleteError'), {
         description: departmentError(error, t),
       });
@@ -208,7 +229,14 @@ export default function DepartmentsTab() {
           {t('employeesAdmin.departments.create')}
         </Button>
       </div>
-      {departments === null ? (
+      {departments === null && loadFailed ? (
+        <div className="flex flex-col items-center gap-3 py-10 text-sm text-muted-foreground">
+          {t('employeesAdmin.departments.loadError')}
+          <Button variant="outline" size="sm" onClick={load}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : departments === null ? (
         <div className="flex justify-center py-10 text-muted-foreground">
           <Loader2 className="size-5 animate-spin" />
         </div>

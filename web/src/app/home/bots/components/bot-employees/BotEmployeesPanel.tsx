@@ -7,6 +7,7 @@ import type {
   BizSystemEmployee,
 } from '@/app/infra/entities/api';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { ClearableInput } from '@/components/ui/clearable-input';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -50,6 +51,20 @@ export default function BotEmployeesPanel({
     new Set(),
   );
 
+  // Kept apart from an empty list, which would read as "no departments yet".
+  const [departmentsFailed, setDepartmentsFailed] = useState(false);
+
+  const loadDepartments = useCallback(() => {
+    setDepartmentsFailed(false);
+    httpClient
+      .getBotDepartments(botId)
+      .then((res) => setDepartments(res.departments))
+      .catch((error) => {
+        setDepartmentsFailed(true);
+        showBotError(error, t('bots.employees.departmentsLoadError'), t);
+      });
+  }, [botId, t]);
+
   const load = useCallback(() => {
     httpClient
       .getBotEmployees(botId)
@@ -58,14 +73,8 @@ export default function BotEmployeesPanel({
         setEmployees([]);
         showBotError(error, t('bots.employees.loadError'), t);
       });
-    httpClient
-      .getBotDepartments(botId)
-      .then((res) => setDepartments(res.departments))
-      .catch((error) => {
-        setDepartments([]);
-        showBotError(error, t('bots.employees.departmentsLoadError'), t);
-      });
-  }, [botId, t]);
+    loadDepartments();
+  }, [botId, t, loadDepartments]);
 
   useEffect(load, [load]);
 
@@ -143,12 +152,19 @@ export default function BotEmployeesPanel({
           <span>{t('bots.employees.openToAll')}</span>
         </div>
       )}
-      {departments !== null && (
+      {(departments !== null || departmentsFailed) && (
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">
             {t('bots.employees.byDepartment')}
           </h3>
-          {departments.length === 0 ? (
+          {departments === null ? (
+            <div className="flex items-center gap-3 text-sm text-muted-foreground">
+              {t('bots.employees.departmentsLoadError')}
+              <Button variant="outline" size="sm" onClick={loadDepartments}>
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : departments.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t('bots.employees.noDepartments')}
             </p>

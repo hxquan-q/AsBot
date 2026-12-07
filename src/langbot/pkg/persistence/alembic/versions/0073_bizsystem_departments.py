@@ -98,7 +98,18 @@ def downgrade() -> None:
     if EMPLOYEES in existing and COLUMN in {column['name'] for column in sa.inspect(conn).get_columns(EMPLOYEES)}:
         if conn.dialect.name == 'sqlite':
             # SQLite cannot drop a column its foreign key uses, so the table is recreated without it.
-            with _sqlite_foreign_keys_off(conn), op.batch_alter_table(EMPLOYEES) as batch:
+            # Reflection drops the name and ON DELETE of the account key, which 0069 added inline,
+            # so the recreated table gets them from here.
+            account = sa.Column(
+                'account_uuid',
+                sa.String(36),
+                sa.ForeignKey('users.uuid', ondelete='SET NULL', name='fk_bizsystem_employees_account'),
+                nullable=True,
+            )
+            with (
+                _sqlite_foreign_keys_off(conn),
+                op.batch_alter_table(EMPLOYEES, reflect_args=[account]) as batch,
+            ):
                 batch.drop_column(COLUMN)
         else:
             op.drop_constraint(FOREIGN_KEY, EMPLOYEES, type_='foreignkey')

@@ -12,6 +12,7 @@ import datetime
 import secrets
 import time
 import typing
+import unicodedata
 import uuid
 
 import argon2
@@ -66,7 +67,12 @@ def _text(value: typing.Any, field: str) -> str:
 def _department_name(value: typing.Any) -> str:
     if not isinstance(value, str) or not 1 <= len(value.strip()) <= MAX_DEPARTMENT_NAME_LENGTH:
         raise WorkbenchError(400, 'bad_request', f'name must be 1 to {MAX_DEPARTMENT_NAME_LENGTH} characters')
-    return value.strip()
+    name = value.strip()
+    # Line breaks, control and zero-width characters would make two names look the same. Spaces
+    # of any width stay: names pasted from a spreadsheet may hold them.
+    if any(unicodedata.category(char)[0] == 'C' or unicodedata.category(char) in ('Zl', 'Zp') for char in name):
+        raise WorkbenchError(400, 'bad_request', 'name must not contain control or invisible characters')
+    return name
 
 
 def _department_conflict(exc: sqlalchemy.exc.IntegrityError) -> Exception:
@@ -206,7 +212,13 @@ class WorkbenchAccountService:
                         BizSystemDepartment.name.label('department_name'),
                     )
                     .outerjoin(User, User.uuid == BizSystemEmployee.account_uuid)
-                    .outerjoin(BizSystemDepartment, BizSystemDepartment.id == BizSystemEmployee.department_id)
+                    .outerjoin(
+                        BizSystemDepartment,
+                        sqlalchemy.and_(
+                            BizSystemDepartment.id == BizSystemEmployee.department_id,
+                            BizSystemDepartment.workspace_uuid == BizSystemEmployee.workspace_uuid,
+                        ),
+                    )
                     .order_by(BizSystemEmployee.last_seen_at.desc()),
                     BizSystemEmployee,
                     context,
@@ -366,7 +378,11 @@ class WorkbenchAccountService:
         if renamed.rowcount == 0:
             raise WorkbenchError(404, 'department_not_found', 'no department with this ID')
         listed = (await self.list_departments(context))['departments']
-        return next(department for department in listed if department['id'] == department_id)
+        department = next((department for department in listed if department['id'] == department_id), None)
+        if department is None:
+            # Deleted since it was renamed.
+            raise WorkbenchError(404, 'department_not_found', 'no department with this ID')
+        return department
 
     async def delete_department(self, context: TenantContext, department_id: int) -> dict:
         """Delete a department: its employees are left without one and its bot assignments go with it.
@@ -405,15 +421,19 @@ class WorkbenchAccountService:
             if row is None:
                 raise WorkbenchError(404, 'department_not_found', 'no department with this ID')
             department = {'id': row.id, 'name': row.name}
-        updated = await execute(
-            scope_statement(
-                sqlalchemy.update(BizSystemEmployee)
-                .where(BizSystemEmployee.user_id == user_id)
-                .values(department_id=department_id),
-                BizSystemEmployee,
-                context,
+        try:
+            updated = await execute(
+                scope_statement(
+                    sqlalchemy.update(BizSystemEmployee)
+                    .where(BizSystemEmployee.user_id == user_id)
+                    .values(department_id=department_id),
+                    BizSystemEmployee,
+                    context,
+                )
             )
-        )
+        except sqlalchemy.exc.IntegrityError as exc:
+            # The department's only key here: it was deleted after the check above.
+            raise WorkbenchError(404, 'department_not_found', 'no department with this ID') from exc
         if updated.rowcount == 0:
             raise WorkbenchError(404, 'employee_not_found', 'no employee with this ID')
         return {'department': department}

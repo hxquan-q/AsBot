@@ -2093,7 +2093,13 @@ class BotService:
                     BizSystemDepartment.name.label('department_name'),
                 )
                 .outerjoin(BizSystemEmployeeBot, assignment)
-                .outerjoin(BizSystemDepartment, BizSystemDepartment.id == BizSystemEmployee.department_id)
+                .outerjoin(
+                    BizSystemDepartment,
+                    sqlalchemy.and_(
+                        BizSystemDepartment.id == BizSystemEmployee.department_id,
+                        BizSystemDepartment.workspace_uuid == BizSystemEmployee.workspace_uuid,
+                    ),
+                )
                 .order_by(BizSystemEmployee.last_seen_at.desc()),
                 BizSystemEmployee,
                 context,
@@ -2204,11 +2210,15 @@ class BotService:
         statement = upsert_insert(self.ap.persistence_mgr, BizSystemDepartmentBot).values(
             workspace_uuid=require_workspace_uuid(context), department_id=department_id, bot_uuid=bot_uuid
         )
-        await self.ap.persistence_mgr.execute_async(
-            statement.on_conflict_do_nothing(
-                index_elements=[BizSystemDepartmentBot.department_id, BizSystemDepartmentBot.bot_uuid]
+        try:
+            await self.ap.persistence_mgr.execute_async(
+                statement.on_conflict_do_nothing(
+                    index_elements=[BizSystemDepartmentBot.department_id, BizSystemDepartmentBot.bot_uuid]
+                )
             )
-        )
+        except sqlalchemy.exc.IntegrityError as exc:
+            # A key failed: the department or the bot was deleted after the checks above.
+            raise WorkspaceNotFoundError('Department not found') from exc
 
     async def unassign_bot_department(self, context: TenantContext, bot_uuid: str, department_id: int) -> None:
         await self._require_bizsystem_bot(context, bot_uuid)

@@ -7459,6 +7459,7 @@ const enUS = {
       copyAll: 'Copy IDs and passwords',
       placeholder: 'E1001,Demo Employee,Quality',
       departmentFailed: 'Department not set',
+      departmentsFailedSummary: 'Rows whose department was not set: {{count}}.',
       leaveTitle: 'Leave bulk account creation?',
       leaveDescription:
         "The new passwords are shown only once and cannot be viewed after you leave; a batch in progress stops after the current row. You can reset these employees' passwords one by one in the employee list.",

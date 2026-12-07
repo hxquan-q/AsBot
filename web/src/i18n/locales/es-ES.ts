@@ -7566,6 +7566,7 @@ const esES = {
       copyAll: 'Copiar números y contraseñas',
       placeholder: 'E1001,Empleado de prueba,Calidad',
       departmentFailed: 'Departamento sin asignar',
+      departmentsFailedSummary: 'Filas sin departamento asignado: {{count}}.',
       leaveTitle: '¿Salir de la creación masiva de cuentas?',
       leaveDescription:
         'Las contraseñas nuevas solo se muestran una vez y no podrá verlas después de salir; un lote en curso se detiene tras la fila actual. Puede restablecer las contraseñas de estos empleados una por una en la lista de empleados.',

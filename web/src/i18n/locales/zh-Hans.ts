@@ -7063,6 +7063,7 @@ const zhHans = {
       copyAll: '复制工号和密码',
       placeholder: 'E1001,演示员工,质量部',
       departmentFailed: '部门未设置',
+      departmentsFailedSummary: '{{count}} 行未设置部门。',
       leaveTitle: '离开批量开号？',
       leaveDescription:
         '新密码只显示这一次，离开后不能再查看；正在开号时，会在当前这一行之后停止。之后可以在员工列表里逐个重置这些员工的密码。',

@@ -7468,6 +7468,7 @@ const jaJP = {
       copyAll: '社員番号とパスワードをコピー',
       placeholder: 'E1001,デモ社員,品質管理部',
       departmentFailed: '部署を設定できませんでした',
+      departmentsFailedSummary: '部署を設定できなかった行: {{count}}。',
       leaveTitle: 'アカウントの一括作成を離れますか？',
       leaveDescription:
         '新しいパスワードは一度しか表示されず、離れると再表示できません。作成中の場合は現在の行のあとで停止します。必要に応じて従業員一覧で 1 人ずつパスワードをリセットしてください。',

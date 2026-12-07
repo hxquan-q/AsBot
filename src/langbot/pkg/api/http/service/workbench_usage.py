@@ -108,7 +108,13 @@ class WorkbenchUsageService:
                             Bot.workspace_uuid == WorkbenchTask.workspace_uuid, Bot.uuid == WorkbenchTask.bot_uuid
                         ),
                     )
-                    .outerjoin(BizSystemDepartment, BizSystemDepartment.id == BizSystemEmployee.department_id),
+                    .outerjoin(
+                        BizSystemDepartment,
+                        sqlalchemy.and_(
+                            BizSystemDepartment.id == BizSystemEmployee.department_id,
+                            BizSystemDepartment.workspace_uuid == BizSystemEmployee.workspace_uuid,
+                        ),
+                    ),
                     WorkbenchTask,
                     context,
                 )

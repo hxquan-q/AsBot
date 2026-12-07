@@ -160,7 +160,20 @@ export function BulkAccountsDialog({
           const created = await httpClient.createWorkbenchDepartment(name);
           departments.set(name, created.id);
         } catch (error) {
-          departments.set(name, { error: departmentError(error, t) });
+          // Created by someone else since the list above: use theirs.
+          const found =
+            (error as { code?: unknown } | null)?.code === 'department_exists'
+              ? await httpClient
+                  .listWorkbenchDepartments()
+                  .then(
+                    (res) =>
+                      res.departments.find(
+                        (department) => department.name === name,
+                      )?.id,
+                  )
+                  .catch(() => undefined)
+              : undefined;
+          departments.set(name, found ?? { error: departmentError(error, t) });
         }
       }
     }
@@ -224,6 +237,9 @@ export function BulkAccountsDialog({
 
   const count = (status: Outcome['status']) =>
     (outcomes ?? []).filter((outcome) => outcome.status === status).length;
+  const departmentsFailed = (outcomes ?? []).filter(
+    (outcome) => outcome.departmentFailed,
+  ).length;
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
@@ -325,6 +341,11 @@ export function BulkAccountsDialog({
                   existing: count('exists'),
                   failed: count('failed'),
                 })}{' '}
+                {departmentsFailed > 0
+                  ? `${t('employeesAdmin.bulk.departmentsFailedSummary', {
+                      count: departmentsFailed,
+                    })} `
+                  : null}
                 {count('created') > 0
                   ? t('employeesAdmin.bulk.passwordHint')
                   : null}
