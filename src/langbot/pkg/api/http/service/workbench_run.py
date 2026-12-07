@@ -531,6 +531,10 @@ class WorkbenchRunService:
         """The run a task is answering with, or None if it is not running one."""
         return self._runs.get((workspace_uuid, user_id, task_uuid))
 
+    def running_run_ids(self, workspace_uuid: str) -> list[str]:
+        """The run ids of the Workspace's runs in progress in this process."""
+        return [run.run_id for key, run in self._runs.items() if key[0] == workspace_uuid and run.run_id is not None]
+
     def _settle(self, run: WorkbenchRun, task: asyncio.Task) -> None:
         """End the run: its last frame goes out in the same step that frees the task.
 

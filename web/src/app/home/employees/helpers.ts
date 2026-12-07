@@ -33,3 +33,17 @@ export function departmentError(
 export function formatTime(value: string | null): string {
   return value ? formatDateTime(parseUTCTimestamp(value)) : '—';
 }
+
+// A cell starting with one of these may be run as a formula by a spreadsheet.
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+/** One CSV field (RFC 4180); a cell that could start a formula gets a leading `'`. */
+function csvField(value: string): string {
+  const text = FORMULA_START.test(value) ? `'${value}` : value;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** The rows as CSV text, one CRLF-ended line each. */
+export function toCsv(rows: string[][]): string {
+  return rows.map((row) => row.map(csvField).join(',') + '\r\n').join('');
+}

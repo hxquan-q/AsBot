@@ -132,6 +132,22 @@ class WorkbenchAccountRouterGroup(group.RouterGroup):
                 await self.ap.application_api.execute('workbench.usage.read', request_context, {'days': int(days)})
             )
 
+        @self.route('/admin/activity', methods=['GET'], permission=Permission.MEMBER_INVITE)
+        async def activity(request_context: RequestContext):
+            args = quart.request.args
+            try:
+                numbers = {
+                    name: int(value)
+                    for name in ('days', 'department_id', 'before', 'limit')
+                    if (value := args.get(name))
+                }
+            except ValueError:
+                return self.http_status(400, 'bad_request', 'days, department_id, before and limit must be integers')
+            texts = {name: value for name in ('user_id', 'bot_uuid', 'status') if (value := args.get(name))}
+            return self.success(
+                await self.ap.application_api.execute('workbench.activity.list', request_context, {**numbers, **texts})
+            )
+
         @self.route('/admin/employees/<path:user_id>/tasks', methods=['GET'], permission=Permission.MEMBER_INVITE)
         async def employee_tasks(user_id: str, request_context: RequestContext):
             return self.success(

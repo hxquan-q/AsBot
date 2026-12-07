@@ -45,17 +45,18 @@ logos were copied from any of them.
 - Commit: `8d8293284082dba7eb76181391dc2f9ee6de55f6`
 - License: Apache License 2.0, see [staffdeck/LICENSE](staffdeck/LICENSE)
 
-| Source (`frontend-enterprise/src/`)                                                  | AsBot file (`web/src/app/workbench/`) |
-| ------------------------------------------------------------------------------------ | ------------------------------------- |
-| `pages/EmployeeGalleryPage.tsx`                                                      | `bots/page.tsx`                       |
-| `components/EmployeeCard.tsx`                                                        | `components/employee-card.tsx`        |
-| `pages/chat/components/ChatEmptyState.tsx`, `pages/chat/chatPageStyles.ts`           | `components/employee-greeting.tsx`    |
-| `pages/chat/components/ExecutionRecord.tsx`                                          | `components/execution-record.tsx`     |
-| `pages/chat/components/HarnessArtifactDownloads.tsx`, `pages/chat/chatPageStyles.ts` | `components/artifact-card.tsx`        |
-| `pages/scheduled-tasks/StatusBadge.tsx`, `pages/scheduled-tasks/shared.ts`           | `components/status-badge.tsx`         |
-| `pages/scheduled-tasks/ScheduledTaskEditorPage.tsx`                                  | `components/schedule-editor.tsx`      |
-| `pages/scheduled-tasks/TaskActionsMenu.tsx`                                          | `components/schedule-list.tsx`        |
-| `pages/dashboard/ScheduledTasksTab.tsx`                                              | `components/schedule-runs.tsx`        |
+| Source (`frontend-enterprise/src/`)                                                  | AsBot file (`web/src/app/workbench/`)                   |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| `pages/EmployeeGalleryPage.tsx`                                                      | `bots/page.tsx`                                         |
+| `components/EmployeeCard.tsx`                                                        | `components/employee-card.tsx`                          |
+| `pages/chat/components/ChatEmptyState.tsx`, `pages/chat/chatPageStyles.ts`           | `components/employee-greeting.tsx`                      |
+| `pages/chat/components/ExecutionRecord.tsx`                                          | `components/execution-record.tsx`                       |
+| `pages/chat/components/HarnessArtifactDownloads.tsx`, `pages/chat/chatPageStyles.ts` | `components/artifact-card.tsx`                          |
+| `pages/scheduled-tasks/StatusBadge.tsx`, `pages/scheduled-tasks/shared.ts`           | `components/status-badge.tsx`                           |
+| `pages/scheduled-tasks/ScheduledTaskEditorPage.tsx`                                  | `components/schedule-editor.tsx`                        |
+| `pages/scheduled-tasks/TaskActionsMenu.tsx`                                          | `components/schedule-list.tsx`                          |
+| `pages/dashboard/ScheduledTasksTab.tsx`                                              | `components/schedule-runs.tsx`                          |
+| `pages/dashboard/ConversationLogsTab.tsx`                                            | `../home/employees/ActivityTab.tsx` (the admin console) |
 
 The adapted files are modified versions; their headers state the changes, as
 section 4(b) of the Apache License 2.0 requires.

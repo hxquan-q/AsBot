@@ -102,7 +102,7 @@ def _check_files(files: typing.Sequence[WorkbenchFile]) -> None:
         raise WorkbenchError(400, 'bad_request', 'a file name is empty, too long or has a path or control character')
 
 
-def _said(row: typing.Any) -> dict:
+def said(row: typing.Any) -> dict:
     """What the employee sent to start a run: the text and the files, from its transcript row."""
     refs = json.loads(row.attachment_refs_json) if row.attachment_refs_json else []
     content_json = json.loads(row.content_json) if row.content_json else None
@@ -656,7 +656,7 @@ class WorkbenchTaskService:
                 )
             )
             rows = result.all()
-        return {row.event_id: _said(row) for row in rows}
+        return {row.event_id: said(row) for row in rows}
 
     async def _feedback(self, employee: WorkbenchEmployee, run_ids: list[str]) -> dict[str, str]:
         """The employee's like or dislike of each run's reply, by run id, in one query."""

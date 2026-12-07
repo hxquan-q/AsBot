@@ -4,14 +4,15 @@ import { ExternalLink } from 'lucide-react';
 import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import ActivityTab from './ActivityTab';
 import DepartmentsTab from './DepartmentsTab';
 import EmployeeTasksSheet, { type EmployeeRef } from './EmployeeTasksSheet';
 import EmployeesTab from './EmployeesTab';
 import UsageTab from './UsageTab';
 
-type View = 'employees' | 'departments' | 'usage';
+type View = 'employees' | 'departments' | 'usage' | 'activity';
 
-/** Employee workbench administration: accounts, departments and usage, one tab each. */
+/** Employee workbench administration: accounts, departments, usage and runs, one tab each. */
 export default function EmployeesPage() {
   const { t } = useTranslation();
   const workspace = useCurrentWorkspace();
@@ -45,6 +46,9 @@ export default function EmployeesPage() {
             <TabsTrigger value="usage">
               {t('employeesAdmin.tabs.usage')}
             </TabsTrigger>
+            <TabsTrigger value="activity">
+              {t('employeesAdmin.tabs.activity')}
+            </TabsTrigger>
           </TabsList>
         </Tabs>
         <Button asChild variant="outline" size="sm" className="ml-auto">
@@ -59,8 +63,10 @@ export default function EmployeesPage() {
           <EmployeesTab onViewTasks={setViewing} />
         ) : view === 'departments' ? (
           <DepartmentsTab />
-        ) : (
+        ) : view === 'usage' ? (
           <UsageTab onViewTasks={setViewing} />
+        ) : (
+          <ActivityTab onViewTask={setViewing} />
         )}
       </div>
       <EmployeeTasksSheet employee={viewing} onClose={() => setViewing(null)} />

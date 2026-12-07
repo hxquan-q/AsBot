@@ -567,6 +567,15 @@ _BINDINGS = (
         False,
     ),
     (
+        'workbench.activity.list',
+        'workbench_usage_service',
+        'workbench_usage',
+        'WorkbenchUsageService',
+        'list_activity',
+        'MEMBER_INVITE',
+        False,
+    ),
+    (
         'workbench.employee_tasks.list',
         'workbench_task_service',
         'workbench_task',

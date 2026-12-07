@@ -1,4 +1,4 @@
-"""How the employee workbench was used over a recent window, by employee and by bot.
+"""How the employee workbench was used over a recent window, by employee and by bot, and run by run.
 
 A bot is a digital employee or an employee's personal assistant, told apart by ``kind``.
 
@@ -6,6 +6,8 @@ Runs come from the run ledger, tokens from the monitored LLM calls and ratings f
 feedback. Each counts by conversation, and the Workspace's task table maps a conversation back to
 its employee and bot, so the runs of a deleted task are not counted. The number of queries does
 not grow with the number of employees or tasks.
+
+The run-by-run list keeps the runs of deleted tasks: deleting a task leaves its runs and messages.
 """
 
 from __future__ import annotations
@@ -19,10 +21,11 @@ from ....entity.persistence import bot as persistence_bot
 from ....entity.persistence.agent_run import AgentRun
 from ....entity.persistence.bizsystem import BizSystemAssistant, BizSystemDepartment, BizSystemEmployee
 from ....entity.persistence.monitoring import MonitoringFeedback, MonitoringLLMCall
+from ....entity.persistence.transcript import Transcript
 from ....entity.persistence.workbench import WorkbenchTask
 from .tenant import TenantContext, require_workspace_uuid, scope_statement
 from .workbench_run import WorkbenchError, conversation_id, workbench_token_limit
-from .workbench_task import TERMINAL_RUN_STATUSES
+from .workbench_task import FEEDBACK_VALUES, TERMINAL_RUN_STATUSES, run_status, said
 
 if typing.TYPE_CHECKING:
     from .workbench_account import WorkbenchEmployee
@@ -36,6 +39,13 @@ TASK_UUID_LENGTH = 36
 FEEDBACK_PLATFORM = 'workbench'
 LIKE = 1
 DISLIKE = 2
+
+ACTIVITY_DAYS = (1, 7, 30, 90)
+ACTIVITY_STATUSES = ('running', 'completed', 'failed', 'cancelled')
+ACTIVITY_DEFAULT_LIMIT = 50
+ACTIVITY_MAX_LIMIT = 100
+# How much of the text an employee sent the list shows; the task has all of it.
+ACTIVITY_TEXT_LENGTH = 300
 
 
 def _iso(value: datetime.datetime) -> str:
@@ -252,6 +262,194 @@ class WorkbenchUsageService:
             'employees': employee_list,
             'bots': bot_list,
         }
+
+    async def list_activity(
+        self,
+        context: TenantContext,
+        days: int = 7,
+        user_id: str | None = None,
+        department_id: int | None = None,
+        bot_uuid: str | None = None,
+        status: str | None = None,
+        before: int | None = None,
+        limit: int = ACTIVITY_DEFAULT_LIMIT,
+    ) -> dict:
+        """The workbench runs of the last ``days`` days, newest first, one page at a time.
+
+        Each item says who sent what to which bot in which task, and how the run went. The status is
+        the task list's. ``department_id`` takes the employees in the department now; ``before`` is
+        the previous page's ``next_before``. A page takes six queries whatever its filters.
+        """
+        self.ap.workbench_account_service.require_local()
+        if days not in ACTIVITY_DAYS:
+            raise WorkbenchError(400, 'bad_request', 'days must be 1, 7, 30 or 90')
+        if status is not None and status not in ACTIVITY_STATUSES:
+            raise WorkbenchError(400, 'bad_request', 'status must be running, completed, failed or cancelled')
+        if not 1 <= limit <= ACTIVITY_MAX_LIMIT:
+            raise WorkbenchError(400, 'bad_request', f'limit must be between 1 and {ACTIVITY_MAX_LIMIT}')
+        workspace_uuid = require_workspace_uuid(context)
+        since = datetime.datetime.now(datetime.UTC).replace(tzinfo=None) - datetime.timedelta(days=days)
+        execute = self.ap.persistence_mgr.execute_async
+        running = self.ap.workbench_task_service.runs.running_run_ids(workspace_uuid)
+
+        # The employee's ID sits between the prefix and the task uuid; it may hold underscores, so
+        # it is cut out by length.
+        run_user = sqlalchemy.func.substr(
+            AgentRun.conversation_id,
+            len(CONVERSATION_PREFIX) + 1,
+            sqlalchemy.func.length(AgentRun.conversation_id) - len(CONVERSATION_PREFIX) - TASK_UUID_LENGTH - 1,
+        )
+        # agent_run has no row-level security: the Workspace condition keeps runs apart.
+        query = sqlalchemy.select(
+            AgentRun.id,
+            AgentRun.run_id,
+            AgentRun.event_id,
+            AgentRun.conversation_id,
+            AgentRun.bot_id,
+            AgentRun.status,
+            AgentRun.created_at,
+            AgentRun.finished_at,
+            run_user.label('user_id'),
+        ).where(
+            AgentRun.workspace_id == workspace_uuid,
+            AgentRun.created_at >= since,
+            AgentRun.conversation_id.startswith(CONVERSATION_PREFIX, autoescape=True),
+        )
+        if user_id is not None:
+            query = query.where(run_user == user_id)
+        if department_id is not None:
+            members = scope_statement(
+                sqlalchemy.select(BizSystemEmployee.user_id).where(BizSystemEmployee.department_id == department_id),
+                BizSystemEmployee,
+                context,
+            )
+            query = query.where(run_user.in_(members))
+        if bot_uuid is not None:
+            query = query.where(AgentRun.bot_id == bot_uuid)
+        if status == 'running':
+            query = query.where(AgentRun.run_id.in_(running))
+        elif status is not None:
+            query = query.where(AgentRun.run_id.not_in(running))
+            if status == 'failed':
+                query = query.where(AgentRun.status.not_in(('completed', 'cancelled')))
+            else:
+                query = query.where(AgentRun.status == status)
+        if before is not None:
+            query = query.where(AgentRun.id < before)
+        runs = (await execute(query.order_by(AgentRun.id.desc()).limit(limit + 1))).all()
+        more = len(runs) > limit
+        runs = runs[:limit]
+
+        user_ids = list({run.user_id for run in runs})
+        task_uuids = list({run.conversation_id[-TASK_UUID_LENGTH:] for run in runs})
+        bot_uuids = list({run.bot_id for run in runs if run.bot_id})
+        event_ids = [run.event_id for run in runs if run.event_id]
+        Bot = persistence_bot.Bot
+        employees = {
+            row.user_id: row
+            for row in (
+                await execute(
+                    scope_statement(
+                        sqlalchemy.select(
+                            BizSystemEmployee.user_id,
+                            BizSystemEmployee.user_name,
+                            BizSystemDepartment.name.label('department'),
+                        )
+                        .outerjoin(
+                            BizSystemDepartment,
+                            sqlalchemy.and_(
+                                BizSystemDepartment.id == BizSystemEmployee.department_id,
+                                BizSystemDepartment.workspace_uuid == BizSystemEmployee.workspace_uuid,
+                            ),
+                        )
+                        .where(BizSystemEmployee.user_id.in_(user_ids)),
+                        BizSystemEmployee,
+                        context,
+                    )
+                )
+            ).all()
+        }
+        tasks = {
+            (row.user_id, row.uuid): row.title
+            for row in (
+                await execute(
+                    scope_statement(
+                        sqlalchemy.select(WorkbenchTask.uuid, WorkbenchTask.user_id, WorkbenchTask.title).where(
+                            WorkbenchTask.uuid.in_(task_uuids)
+                        ),
+                        WorkbenchTask,
+                        context,
+                    )
+                )
+            ).all()
+        }
+        bot_names = {
+            row.uuid: row.name
+            for row in (
+                await execute(
+                    scope_statement(sqlalchemy.select(Bot.uuid, Bot.name).where(Bot.uuid.in_(bot_uuids)), Bot, context)
+                )
+            ).all()
+        }
+        sent = {
+            row.event_id: said(row)
+            for row in (
+                await execute(
+                    sqlalchemy.select(
+                        Transcript.event_id,
+                        Transcript.content,
+                        Transcript.content_json,
+                        Transcript.attachment_refs_json,
+                    ).where(
+                        Transcript.workspace_id == workspace_uuid,
+                        Transcript.role == 'user',
+                        Transcript.event_id.in_(event_ids),
+                    )
+                )
+            ).all()
+        }
+        feedback = {
+            row.feedback_id.removeprefix('wb_'): FEEDBACK_VALUES.get(row.feedback_type)
+            for row in (
+                await execute(
+                    scope_statement(
+                        sqlalchemy.select(MonitoringFeedback.feedback_id, MonitoringFeedback.feedback_type).where(
+                            MonitoringFeedback.feedback_id.in_([f'wb_{run.run_id}' for run in runs])
+                        ),
+                        MonitoringFeedback,
+                        context,
+                    )
+                )
+            ).all()
+        }
+
+        items = []
+        for run in runs:
+            task_uuid = run.conversation_id[-TASK_UUID_LENGTH:]
+            employee = employees.get(run.user_id)
+            title = tasks.get((run.user_id, task_uuid))
+            message = sent.get(run.event_id) or {'text': '', 'attachments': []}
+            text = message['text']
+            if len(text) > ACTIVITY_TEXT_LENGTH:
+                text = text[:ACTIVITY_TEXT_LENGTH] + '…'
+            items.append(
+                {
+                    'run_id': run.run_id,
+                    'created_at': _iso(run.created_at),
+                    'finished_at': _iso(run.finished_at) if run.finished_at else None,
+                    'status': run_status(run.status, run.run_id in running),
+                    'user_id': run.user_id,
+                    'user_name': employee.user_name if employee else None,
+                    'department': employee.department if employee else None,
+                    'bot_uuid': run.bot_id,
+                    'bot_name': bot_names.get(run.bot_id),
+                    'task': None if title is None else {'uuid': task_uuid, 'title': title},
+                    'text': text,
+                    'attachments': [attachment['name'] for attachment in message['attachments']],
+                    'feedback': feedback.get(run.run_id),
+                }
+            )
+        return {'items': items, 'next_before': runs[-1].id if more else None}
 
     async def used_tokens(self, employee: WorkbenchEmployee, bot_uuid: str) -> int:
         """Tokens the employee's workbench tasks used on the bot this month, deleted tasks included.

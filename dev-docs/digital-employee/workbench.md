@@ -607,11 +607,21 @@ class WorkbenchAccountService:
 - 已删除的任务不在列表里，它的运行仍在监控的“执行记录”里。工作台运行不写 `monitoring_messages` 和 `monitoring_sessions`，所以不出现在监控的会话和消息列表里。
 - 前端：`/home/employees` 的员工表和用量的“按员工”表每行有“查看任务”，打开右侧抽屉 `EmployeeTasksSheet.tsx`：先列任务（标题、数字员工、最近更新、状态），点开后只读显示对话：员工的消息和附件名、运行过程（复用工作台的 `TaskTurn` 和 `mergeTurn`）、Markdown 回复（不渲染图片）、评价，“加载更早的消息”按 `next_before` 翻页。不显示产物文件，管理员也不能下载员工的文件。
 
+### S13 使用记录（九期）
+
+`GET /admin/activity`，鉴权和模式限制同 S10，操作 `workbench.activity.list`（exposure `none`），实现在 `WorkbenchUsageService.list_activity`。设计和取舍见 `workbench-phase9.md`。
+
+- 一行是 `agent_run` 里的一次工作台运行（`workspace_id` 为当前工作区，对话 id 以 `person_wb_` 开头），按 `agent_run.id` 倒序。参数 `days`（1、7、30、90，缺省 7）、`user_id`、`department_id`（员工现在所在的部门）、`bot_uuid`、`status`（`running`、`completed`、`failed`、`cancelled`）、`before`（上一页的 `next_before`）、`limit`（1 到 100，缺省 50）。
+- 响应 `{"items": [...], "next_before": int|null}`，每项有 `run_id`、`created_at`、`finished_at`、`status`（同 S2 任务列表的口径）、`user_id`、`user_name`、`department`、`bot_uuid`、`bot_name`、`task`（`{uuid, title}`，任务已删除时为 `null`）、`text`（员工发送的文字，最多 300 字）、`attachments`（文件名）、`feedback`（`like`、`dislike` 或 `null`）。
+- 已删除任务的运行仍然列出。取值越界或不是整数返回 400 `bad_request`；部门不存在时结果为空。
+- 每页固定六条查询，不随员工或任务的数量增长。
+- 前端：`/home/employees` 的“使用记录”标签 `ActivityTab.tsx`，五个筛选、加载更多、CSV 导出（浏览器里逐页读取，最多 5000 条，带 BOM，可能被当作公式的单元格前加 `'`）；任务名打开 S12 的抽屉并直接显示这个任务的对话。
+
 ### 不在第 1 步
 
-改品牌。重置密码的界面已在三期 S10 完成，未读标记在五期 S2 完成，批量开号在六期 S10 完成，部门在八期完成。
+改品牌。重置密码的界面已在三期 S10 完成，未读标记在五期 S2 完成，批量开号在六期 S10 完成，部门在八期完成，使用记录和导出在九期 S13 完成。
 
 后续顺序：
 
 1. 第 2 步：从 MES 进入工作台，用业务系统令牌换员工会话，让运行重新带上员工的业务系统身份。方案先评审再动代码。
-2. 原第 3 步已完成：每个任务一个沙箱（A7）、产物和员工定时任务（二期 S8、S9）、管理员界面（三期 S10、S11，四期 S12），公开文档在 `docs/*/usage/platforms/bizsystem.mdx`。
+2. 原第 3 步已完成：每个任务一个沙箱（A7）、产物和员工定时任务（二期 S8、S9）、管理员界面（三期 S10、S11，四期 S12，九期 S13），公开文档在 `docs/*/usage/platforms/bizsystem.mdx`。

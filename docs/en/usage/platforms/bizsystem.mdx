@@ -394,7 +394,19 @@ On the **Employees** page, click **View tasks** on an employee's row in the **Em
 - The run progress (tool steps), the reply text and the employee's rating.
 - Click **Load earlier messages** for older messages.
 
-Administrators cannot send messages, change ratings or download files here. Deleted tasks are not listed; their runs remain in the **Executions** list of monitoring. The permission required is the same as for the **Employees** page.
+Administrators cannot send messages, change ratings or download files here. Deleted tasks are not listed; their runs remain in the **Activity** tab and in the **Executions** list of monitoring. The permission required is the same as for the **Employees** page.
+
+### Activity
+
+The **Activity** tab of the **Employees** page lists every workbench run of the employees, newest first: time, employee (name and ID), department, bot, task, what the employee sent (files by name only), status and rating.
+
+- Filters: period (last 24 hours, 7, 30 or 90 days), employee, department, bot and status. The department filter uses each employee's current department, not the one at the time of the run.
+- What was sent shows up to 300 characters. Click the task name for the whole text: the side panel opens that task's read-only conversation, and going back shows the employee's task list.
+- When an employee deletes a task, its runs stay listed here with "Deleted task" in the task column, which cannot be opened.
+- 50 runs are shown at a time; click **Load more** for earlier ones. **Refresh** reads the first page again.
+- **Export CSV** exports the runs matching the current filters, up to the newest 5000; beyond that you are asked to narrow the filters and export in parts. The file is UTF-8 and opens directly in Excel. A cell starting with `=`, `+`, `-` or `@` gets a leading `'`, so spreadsheet programs do not run what an employee typed as a formula.
+
+Activity does not show tokens per run; see the **Usage** tab for tokens. The permission required is the same as for the **Employees** page.
 
 ## Letting tools reach the business system as the current user
 

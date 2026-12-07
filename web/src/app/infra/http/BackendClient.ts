@@ -1256,6 +1256,12 @@ export class BackendClient extends BaseHttpClient {
     return this.get('/api/v1/workbench/admin/usage', { days });
   }
 
+  public getWorkbenchActivity(
+    query: WorkbenchActivityQuery,
+  ): Promise<WorkbenchActivityPage> {
+    return this.get('/api/v1/workbench/admin/activity', query);
+  }
+
   public getWorkbenchEmployeeTasks(
     userId: string,
   ): Promise<{ tasks: WorkbenchTask[] }> {
@@ -3625,4 +3631,45 @@ export interface WorkbenchUsage {
   totals: WorkbenchUsageTotals;
   employees: WorkbenchEmployeeUsage[];
   bots: WorkbenchBotUsage[];
+}
+
+export type WorkbenchActivityStatus =
+  'running' | 'completed' | 'failed' | 'cancelled';
+
+export interface WorkbenchActivityQuery {
+  days: 1 | 7 | 30 | 90;
+  user_id?: string;
+  department_id?: number;
+  bot_uuid?: string;
+  status?: WorkbenchActivityStatus;
+  /** The previous page's `next_before`. */
+  before?: number;
+  limit?: number;
+}
+
+/** One workbench run: who sent what to which digital employee, and how it went. */
+export interface WorkbenchActivity {
+  run_id: string;
+  created_at: string;
+  finished_at: string | null;
+  status: WorkbenchActivityStatus;
+  user_id: string;
+  /** Null when the employee is gone; so are the department and bot names. */
+  user_name: string | null;
+  department: string | null;
+  bot_uuid: string | null;
+  bot_name: string | null;
+  /** Null when the task was deleted; its runs stay listed. */
+  task: { uuid: string; title: string } | null;
+  /** At most 300 characters; the task holds all of it. */
+  text: string;
+  /** The names of the files sent with the text. */
+  attachments: string[];
+  feedback: 'like' | 'dislike' | null;
+}
+
+export interface WorkbenchActivityPage {
+  items: WorkbenchActivity[];
+  /** Pass as `before` for the next page; null when there is none. */
+  next_before: number | null;
 }

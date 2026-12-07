@@ -149,7 +149,7 @@ DOMAINS: dict[str, dict] = {
         'label': {'zh_Hans': '员工工作台', 'en_US': 'Employee Workbench'},
         'summary': (
             'Manage the accounts business system employees sign in to the employee workbench with, '
-            'read its usage, and read the tasks of an employee.'
+            'read its usage and its runs one by one, and read the tasks of an employee.'
         ),
     },
     'workspace': {

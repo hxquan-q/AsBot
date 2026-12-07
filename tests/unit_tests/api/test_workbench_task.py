@@ -32,12 +32,14 @@ from langbot.pkg.api.http.service.workbench_run import (
 )
 from langbot.pkg.api.http.service.workbench_run import conversation_id as task_conversation
 from langbot.pkg.api.http.service.workbench_task import MAX_TASKS, WorkbenchTaskService, history_frames
+from langbot.pkg.api.http.service.workbench_usage import WorkbenchUsageService
 from langbot.pkg.entity.persistence.agent_run import AgentRun, AgentRunEvent
 from langbot.pkg.entity.persistence.artifact import Artifact, ArtifactReference
 from langbot.pkg.entity.persistence.base import Base
-from langbot.pkg.entity.persistence.bizsystem import BizSystemEmployee
+from langbot.pkg.entity.persistence.bizsystem import BizSystemDepartment, BizSystemEmployee
 from langbot.pkg.entity.persistence.bot import Bot
 from langbot.pkg.entity.persistence.content import ContentObject
+from langbot.pkg.entity.persistence.monitoring import MonitoringFeedback
 from langbot.pkg.entity.persistence.transcript import Transcript
 from langbot.pkg.entity.persistence.workbench import WorkbenchTask
 from langbot.pkg.entity.persistence.workspace import Workspace
@@ -266,6 +268,9 @@ class FakeRuns:
 
     def current(self, workspace_uuid, user_id, task_uuid):
         return self.running.get((workspace_uuid, user_id, task_uuid))
+
+    def running_run_ids(self, workspace_uuid):
+        return [run.run_id for key, run in self.running.items() if key[0] == workspace_uuid and run.run_id]
 
 
 def bot_row(bot_uuid: str, name: str) -> dict:
@@ -1228,3 +1233,116 @@ async def test_routes_refuse_who_is_not_a_signed_in_employee(ap, client):
 
     assert anonymous.status_code == 401
     assert outsider.status_code == 403 and (await outsider.get_json())['code'] == 'not_employee'
+
+
+# -- the admin's list of runs (dev-docs/digital-employee/workbench-phase9.md) --------------------
+
+# An employee ID with underscores: the list cuts it out of the conversation id by length.
+UNDERSCORED = SimpleNamespace(workspace_uuid=WORKSPACE, user_id='demo_0003_x', user_name='演示员工丙')
+
+
+@pytest.fixture
+async def activity(ap, service):
+    """The usage service beside the task service, and a third employee in a department."""
+    ap.workbench_account_service.require_local = Mock()
+    ap.workbench_task_service = service
+    async with ap.persistence_mgr.get_db_engine().begin() as conn:
+        department = (
+            await conn.execute(
+                sa.insert(BizSystemDepartment)
+                .values(workspace_uuid=WORKSPACE, name='演示部门')
+                .returning(BizSystemDepartment.id)
+            )
+        ).scalar_one()
+        await conn.execute(
+            sa.insert(BizSystemEmployee).values(
+                workspace_uuid=WORKSPACE,
+                user_id=UNDERSCORED.user_id,
+                user_name=UNDERSCORED.user_name,
+                department_id=department,
+            )
+        )
+    return SimpleNamespace(usage=WorkbenchUsageService(ap), department=department)
+
+
+def ago(**delta) -> datetime.datetime:
+    return datetime.datetime.now(datetime.UTC).replace(tzinfo=None) - datetime.timedelta(**delta)
+
+
+async def listed(activity, **filters) -> list[str]:
+    return [item['run_id'] for item in (await activity.usage.list_activity(WORKSPACE, **filters))['items']]
+
+
+async def test_the_activity_lists_each_run_newest_first_with_who_sent_what(ap, service, activity):
+    mine = await new_task(service)
+    theirs = await new_task(service, who=UNDERSCORED)
+    first = await add_run(ap, mine, status='completed', text='查一下库存', created_at=ago(hours=3))
+    second = await add_run(ap, theirs, status='timeout', text='=SUM(A1)', who=UNDERSCORED, created_at=ago(hours=2))
+    # Outside the window, and in another Workspace: neither is listed.
+    await add_run(ap, mine, status='completed', created_at=ago(days=8))
+    await add_run(ap, mine, status='completed', workspace=str(uuid.uuid4()), created_at=ago(hours=1))
+    async with ap.persistence_mgr.get_db_engine().begin() as conn:
+        await conn.execute(
+            sa.insert(MonitoringFeedback).values(
+                id=str(uuid.uuid4()),
+                workspace_uuid=WORKSPACE,
+                timestamp=ago(hours=1),
+                feedback_id=f'wb_{first["run_id"]}',
+                feedback_type=2,
+            )
+        )
+
+    page = await activity.usage.list_activity(WORKSPACE)
+
+    assert page['next_before'] is None
+    assert [
+        (item['run_id'], item['user_id'], item['user_name'], item['department'], item['status'], item['text'])
+        for item in page['items']
+    ] == [
+        (second['run_id'], UNDERSCORED.user_id, '演示员工丙', '演示部门', 'failed', '=SUM(A1)'),
+        (first['run_id'], EMPLOYEE.user_id, '演示员工甲', None, 'completed', '查一下库存'),
+    ]
+    newest, oldest = page['items']
+    assert (newest['feedback'], oldest['feedback']) == (None, 'dislike')
+    assert oldest['task'] == {'uuid': mine, 'title': ''}
+    assert (oldest['bot_uuid'], oldest['bot_name']) == (BOT, '演示助手')
+
+
+async def test_the_activity_filters_by_employee_department_bot_and_status(ap, service, activity):
+    mine = await new_task(service)
+    theirs = await new_task(service, who=UNDERSCORED)
+    done = await add_run(ap, mine, status='completed', created_at=ago(hours=4))
+    timed_out = await add_run(ap, mine, status='timeout', created_at=ago(hours=3))
+    unfinished = await add_run(ap, theirs, status='running', who=UNDERSCORED, created_at=ago(hours=2))
+    live = await add_run(ap, theirs, status='running', who=UNDERSCORED, created_at=ago(hours=1))
+    start(service, theirs, run_id=live['run_id'], who=UNDERSCORED)
+
+    assert await listed(activity, user_id=UNDERSCORED.user_id) == [live['run_id'], unfinished['run_id']]
+    assert await listed(activity, department_id=activity.department) == [live['run_id'], unfinished['run_id']]
+    assert await listed(activity, department_id=activity.department + 1) == []
+    assert len(await listed(activity, bot_uuid=BOT)) == 4
+    assert await listed(activity, bot_uuid=OTHER_BOT) == []
+    assert await listed(activity, status='running') == [live['run_id']]
+    # A run the ledger has not ended and this process is not running has failed, as in the task list.
+    assert await listed(activity, status='failed') == [unfinished['run_id'], timed_out['run_id']]
+    assert await listed(activity, status='completed') == [done['run_id']]
+
+
+async def test_the_activity_keeps_the_runs_of_a_deleted_task_and_pages_by_before(ap, service, activity):
+    task = await new_task(service)
+    runs = [await add_run(ap, task, status='completed', created_at=ago(hours=5 - n)) for n in range(3)]
+    assert await service.delete(EMPLOYEE, task) == {'deleted': True}
+
+    first = await activity.usage.list_activity(WORKSPACE, limit=2)
+    rest = await activity.usage.list_activity(WORKSPACE, limit=2, before=first['next_before'])
+
+    assert [item['run_id'] for item in first['items'] + rest['items']] == [run['run_id'] for run in reversed(runs)]
+    assert rest['next_before'] is None
+    assert [item['task'] for item in first['items'] + rest['items']] == [None] * 3
+
+
+@pytest.mark.parametrize('filters', [{'days': 3}, {'status': 'queued'}, {'limit': 0}, {'limit': 101}])
+async def test_the_activity_refuses_a_window_status_or_page_size_out_of_range(activity, filters):
+    with pytest.raises(WorkbenchError) as error:
+        await activity.usage.list_activity(WORKSPACE, **filters)
+    assert denied(error) == (400, 'bad_request')

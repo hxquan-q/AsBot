@@ -37,6 +37,8 @@ import { errorMessage, formatTime } from './helpers';
 export interface EmployeeRef {
   user_id: string;
   user_name: string;
+  /** The task whose conversation the sheet opens on, if any. */
+  task_uuid?: string;
 }
 
 // The codes the admin task routes answer with when the employee or the task is gone.
@@ -109,13 +111,25 @@ export default function EmployeeTasksSheet({
             {t('employeesAdmin.tasks.description')}
           </SheetDescription>
         </SheetHeader>
-        {shown && <EmployeeTasks key={shown.user_id} userId={shown.user_id} />}
+        {shown && (
+          <EmployeeTasks
+            key={`${shown.user_id}/${shown.task_uuid ?? ''}`}
+            userId={shown.user_id}
+            taskUuid={shown.task_uuid}
+          />
+        )}
       </SheetContent>
     </Sheet>
   );
 }
 
-function EmployeeTasks({ userId }: { userId: string }) {
+function EmployeeTasks({
+  userId,
+  taskUuid,
+}: {
+  userId: string;
+  taskUuid?: string;
+}) {
   const { t } = useTranslation();
   const { bots } = useSidebarData();
   const [tasks, setTasks] = useState<WorkbenchTask[] | null>(null);
@@ -125,9 +139,15 @@ function EmployeeTasks({ userId }: { userId: string }) {
   useEffect(() => {
     httpClient
       .getWorkbenchEmployeeTasks(userId)
-      .then((res) => setTasks(res.tasks))
+      .then((res) => {
+        setTasks(res.tasks);
+        // Opened on a task: show its conversation; back leads to the list.
+        if (taskUuid) {
+          setSelected(res.tasks.find((task) => task.uuid === taskUuid) ?? null);
+        }
+      })
       .catch(setError);
-  }, [userId]);
+  }, [userId, taskUuid]);
 
   const botName = (uuid: string) =>
     bots.find((bot) => bot.id === uuid)?.name ?? '—';
