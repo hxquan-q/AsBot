@@ -7127,11 +7127,12 @@ const zhHans = {
       view: '查看任务',
       title: '{{name}} 的任务',
       description:
-        '只读查看。已删除的任务不在列表中，它的运行仍可在“监控 > 执行记录”中查看。',
+        '只读查看，任务保存的文件可以预览和下载。已删除的任务不在列表中，它的运行仍可在“监控 > 执行记录”中查看。',
       updated: '更新于 {{time}}',
       empty: '这位员工还没有任务。',
       loadError: '加载任务失败',
       historyError: '加载对话失败',
+      filesLoadError: '加载任务文件失败',
       employeeNotFound: '这位员工已不存在。',
       taskNotFound: '这个任务已不存在，可能已被员工删除。',
       back: '返回',

@@ -124,7 +124,7 @@ class WorkbenchRouterGroup(group.RouterGroup):
             return await self._serve(
                 account,
                 lambda employee: self.ap.workbench_task_service.artifact_content(employee, task_uuid, artifact_id),
-                lambda result: _content_response(result, inline),
+                lambda result: content_response(result, inline),
             )
 
     async def _serve(
@@ -165,7 +165,7 @@ def _stream_response(stream: WorkbenchStream) -> quart.Response:
     return response
 
 
-def _content_response(result: dict, inline: bool) -> quart.Response:
+def content_response(result: dict, inline: bool) -> quart.Response:
     """A task's file as a download, or shown in place when asked for and of a type safe to show.
 
     HTML and every other type always download; the workbench previews HTML in a sandboxed frame.

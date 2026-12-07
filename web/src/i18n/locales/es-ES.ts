@@ -7631,11 +7631,12 @@ const esES = {
       view: 'Ver tareas',
       title: 'Tareas de {{name}}',
       description:
-        'Solo lectura. Las tareas eliminadas no aparecen; sus ejecuciones siguen en Monitorización > Ejecuciones.',
+        'Solo lectura; los archivos que guardó una tarea se pueden previsualizar y descargar. Las tareas eliminadas no aparecen; sus ejecuciones siguen en Monitorización > Ejecuciones.',
       updated: 'Actualizada {{time}}',
       empty: 'Este empleado no tiene tareas.',
       loadError: 'No se pudieron cargar las tareas',
       historyError: 'No se pudo cargar la conversación',
+      filesLoadError: 'No se pudieron cargar los archivos de la tarea',
       employeeNotFound: 'Este empleado ya no existe.',
       taskNotFound:
         'Esta tarea ya no existe. Es posible que el empleado la haya eliminado.',

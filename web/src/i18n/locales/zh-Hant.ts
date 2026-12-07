@@ -7122,11 +7122,12 @@ const zhHant = {
       view: '查看任務',
       title: '{{name}} 的任務',
       description:
-        '唯讀檢視。已刪除的任務不在清單中，它的執行仍可在「監控 > 執行記錄」中查看。',
+        '唯讀檢視，任務儲存的檔案可以預覽和下載。已刪除的任務不在清單中，它的執行仍可在「監控 > 執行記錄」中查看。',
       updated: '更新於 {{time}}',
       empty: '這位員工還沒有任務。',
       loadError: '載入任務失敗',
       historyError: '載入對話失敗',
+      filesLoadError: '載入任務檔案失敗',
       employeeNotFound: '這位員工已不存在。',
       taskNotFound: '這個任務已不存在，可能已被員工刪除。',
       back: '返回',

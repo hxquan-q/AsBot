@@ -7524,11 +7524,12 @@ const enUS = {
       view: 'View tasks',
       title: 'Tasks of {{name}}',
       description:
-        'Read-only. Deleted tasks are not listed; their runs stay in Monitoring > Executions.',
+        'Read-only; the files a task kept can be previewed and downloaded. Deleted tasks are not listed; their runs stay in Monitoring > Executions.',
       updated: 'Updated {{time}}',
       empty: 'This employee has no tasks.',
       loadError: 'Failed to load tasks',
       historyError: 'Failed to load the conversation',
+      filesLoadError: "Failed to load the task's files",
       employeeNotFound: 'This employee no longer exists.',
       taskNotFound:
         'This task no longer exists. The employee may have deleted it.',

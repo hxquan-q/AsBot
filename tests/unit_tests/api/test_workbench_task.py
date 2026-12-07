@@ -19,7 +19,10 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from langbot.pkg.core import app as _app  # noqa: F401 - Load Core before the workbench modules, as the app does.
+from langbot.pkg.api.application.operation_docs import get_operation_doc
+from langbot.pkg.api.application.service_operations import operations
 from langbot.pkg.api.context import PrincipalType
+from langbot.pkg.api.http.authz import Permission
 from langbot.pkg.api.http.controller.groups import workbench as workbench_routes
 from langbot.pkg.api.http.controller.groups.workbench import WorkbenchRouterGroup
 from langbot.pkg.api.http.service.workbench_run import (
@@ -671,6 +674,39 @@ async def test_deleting_a_task_lets_go_of_its_files(ap, service):
     expiry = {row.id: row.expires_at for row in await rows(ap, Artifact)}
     assert expiry[gone] is not None and expiry[still] is None
     assert (await service.artifact_content(EMPLOYEE, kept, still))['content'] == b'DEMO-2\n'
+
+
+async def test_an_admin_reads_an_employees_task_files_as_the_employee_does(ap, service):
+    ap.workbench_account_service.require_local = Mock()
+    task = await new_task(service)
+    held = await held_file(ap, task, 'demo-inspection.csv', 'text/csv', b'DEMO-1,ok\n', 1)
+
+    listed = await service.employee_artifacts(WORKSPACE, EMPLOYEE.user_id, task)
+    read = await service.employee_artifact_content(WORKSPACE, EMPLOYEE.user_id, task, held)
+
+    assert listed == await service.list_artifacts(EMPLOYEE, task)
+    assert read['content'] == b'DEMO-1,ok\n' and read['metadata']['name'] == 'demo-inspection.csv'
+    for user_id, workspace, code in [
+        (COLLEAGUE.user_id, WORKSPACE, 'task_not_found'),
+        ('demo-missing', WORKSPACE, 'employee_not_found'),
+        (EMPLOYEE.user_id, str(uuid.uuid4()), 'employee_not_found'),
+    ]:
+        for call in (
+            service.employee_artifacts(workspace, user_id, task),
+            service.employee_artifact_content(workspace, user_id, task, held),
+        ):
+            with pytest.raises(WorkbenchError) as error:
+                await call
+            assert denied(error) == (404, code)
+
+
+def test_the_admin_file_operations_need_member_invite_and_stay_off_plugins_and_assistants():
+    catalog = {operation.operation_id: operation for operation in operations()}
+
+    for operation_id in ('workbench.employee_tasks.artifacts', 'workbench.employee_tasks.artifact_content'):
+        assert catalog[operation_id].permission == Permission.MEMBER_INVITE
+        assert not catalog[operation_id].side_effect
+        assert get_operation_doc(operation_id).exposure == 'none'
 
 
 # -- task status --------------------------------------------------------------------------------

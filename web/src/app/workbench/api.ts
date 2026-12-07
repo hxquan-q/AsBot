@@ -317,6 +317,12 @@ export async function listArtifacts(taskUuid: string) {
   ).artifacts;
 }
 
+/** Reads one file's bytes; `inline` asks for the preview route of the types it allows. */
+export type ArtifactFetcher = (
+  artifactId: string,
+  inline: boolean,
+) => Promise<Blob>;
+
 /**
  * The bytes of a task's file, fetched with the token header so the token never
  * goes into a URL. `inline` uses the preview route of the types it allows.

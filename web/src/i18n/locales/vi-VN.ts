@@ -7483,11 +7483,12 @@ const viVN = {
       view: 'Xem nhiệm vụ',
       title: 'Nhiệm vụ của {{name}}',
       description:
-        'Chỉ xem. Nhiệm vụ đã xóa không có trong danh sách; các lượt chạy của nó vẫn ở Giám sát > Lượt thực thi.',
+        'Chỉ xem; có thể xem trước và tải về các tệp mà nhiệm vụ đã lưu. Nhiệm vụ đã xóa không có trong danh sách; các lượt chạy của nó vẫn ở Giám sát > Lượt thực thi.',
       updated: 'Cập nhật {{time}}',
       empty: 'Nhân viên này chưa có nhiệm vụ nào.',
       loadError: 'Không tải được nhiệm vụ',
       historyError: 'Không tải được cuộc trò chuyện',
+      filesLoadError: 'Không tải được tệp của nhiệm vụ',
       employeeNotFound: 'Nhân viên này không còn tồn tại.',
       taskNotFound:
         'Nhiệm vụ này không còn tồn tại. Có thể nhân viên đã xóa nó.',

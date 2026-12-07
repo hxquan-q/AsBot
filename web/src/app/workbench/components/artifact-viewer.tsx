@@ -13,6 +13,8 @@
 // policy that blocks scripts and network; text files over 2 MB only
 // download; line numbers, workspace paths,
 // markdown, video and syntax highlighting are dropped; texts are translated.
+// An admin page passes its own fetcher to read an employee's file through the
+// admin route.
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -31,7 +33,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { getArtifactContent } from '../api';
+import { getArtifactContent, type ArtifactFetcher } from '../api';
 import {
   artifactKind,
   csvTable,
@@ -55,12 +57,17 @@ function useArtifactContent(
   taskUuid: string,
   artifact: WorkbenchArtifact,
   kind: ArtifactKind,
+  fetchContent: ArtifactFetcher | undefined,
 ): Content {
   const [content, setContent] = useState<Content>({ status: 'loading' });
   useEffect(() => {
     let closed = false;
     let url: string | undefined;
-    getArtifactContent(taskUuid, artifact.artifact_id, previewInline(kind))
+    const inline = previewInline(kind);
+    (fetchContent
+      ? fetchContent(artifact.artifact_id, inline)
+      : getArtifactContent(taskUuid, artifact.artifact_id, inline)
+    )
       .then(async (blob) => {
         if (closed) return;
         if (kind === 'image' || kind === 'pdf') {
@@ -83,7 +90,7 @@ function useArtifactContent(
       closed = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [taskUuid, artifact.artifact_id, artifact.mime_type, kind]);
+  }, [taskUuid, artifact.artifact_id, artifact.mime_type, kind, fetchContent]);
   return content;
 }
 
@@ -255,14 +262,16 @@ function PreviewBody({
   artifact,
   kind,
   mode,
+  fetchContent,
 }: {
   taskUuid: string;
   artifact: WorkbenchArtifact;
   kind: ArtifactKind;
   mode: PreviewMode;
+  fetchContent: ArtifactFetcher | undefined;
 }) {
   const { t } = useTranslation();
-  const content = useArtifactContent(taskUuid, artifact, kind);
+  const content = useArtifactContent(taskUuid, artifact, kind, fetchContent);
   const table = useMemo(() => {
     if (kind !== 'csv' || content.status !== 'ready') return null;
     try {
@@ -325,12 +334,15 @@ export function ArtifactViewer({
   onClose,
   downloading,
   onDownload,
+  fetchContent,
 }: {
   taskUuid: string;
   artifact: WorkbenchArtifact | null;
   onClose: () => void;
   downloading: boolean;
   onDownload: (artifact: WorkbenchArtifact) => void;
+  /** Reads the bytes; the employee's own content route when absent. Keep it stable. */
+  fetchContent?: ArtifactFetcher;
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<PreviewMode>('rendered');
@@ -414,6 +426,7 @@ export function ArtifactViewer({
                   artifact={shown}
                   kind={kind}
                   mode={mode}
+                  fetchContent={fetchContent}
                 />
               )}
             </div>

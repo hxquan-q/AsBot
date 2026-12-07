@@ -46,6 +46,7 @@ import type {
   CodexDevicePoll,
 } from '@/app/infra/entities/codex';
 import type { HistoryPage, WorkbenchTask } from '@/app/workbench/api';
+import type { WorkbenchArtifact } from '@/app/workbench/turns';
 import {
   ApiRespProviderRequesters,
   ApiRespProviderRequester,
@@ -1280,6 +1281,34 @@ export class BackendClient extends BaseHttpClient {
       `/api/v1/workbench/admin/employees/${encodeURIComponent(userId)}/tasks/${encodeURIComponent(taskUuid)}/history`,
       { before },
     );
+  }
+
+  /** The files an employee's task kept, as the employee lists them. */
+  public getWorkbenchEmployeeTaskArtifacts(
+    userId: string,
+    taskUuid: string,
+  ): Promise<{ artifacts: WorkbenchArtifact[] }> {
+    return this.get(
+      `/api/v1/workbench/admin/employees/${encodeURIComponent(userId)}/tasks/${encodeURIComponent(taskUuid)}/artifacts`,
+    );
+  }
+
+  /** The bytes of one of those files; `inline` asks for the preview route of the types it allows. */
+  public async getWorkbenchEmployeeTaskArtifactContent(
+    userId: string,
+    taskUuid: string,
+    artifactId: string,
+    inline: boolean,
+  ): Promise<Blob> {
+    const response = await this.instance.get<Blob>(
+      `/api/v1/workbench/admin/employees/${encodeURIComponent(userId)}/tasks/${encodeURIComponent(taskUuid)}/artifacts/${encodeURIComponent(artifactId)}/content`,
+      {
+        params: inline ? { inline: 1 } : undefined,
+        responseType: 'blob',
+        timeout: 300_000,
+      },
+    );
+    return response.data;
   }
 
   public getBotLogs(

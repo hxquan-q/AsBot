@@ -13,7 +13,8 @@
 // a URL) and saves them under the file's name; image thumbnails, the folder
 // heading and toast-on-success are dropped; colours come from the theme. A
 // file the employee sent with a message gets the same card without buttons,
-// since sent files are not kept for download.
+// since sent files are not kept for download. An admin page passes its own
+// fetcher to download an employee's file through the admin route.
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -27,7 +28,7 @@ import {
   Loader2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { getArtifactContent } from '../api';
+import { getArtifactContent, type ArtifactFetcher } from '../api';
 import {
   artifactKind,
   fileTypeLabel,
@@ -62,12 +63,15 @@ export function artifactMeta(
   return `${fileTypeLabel(artifact)} · ${formatBytes(artifact.size)}`;
 }
 
-/** Save a task's file under its own name. */
+/** Save a task's file under its own name, read by `fetchContent` when given. */
 export async function downloadArtifact(
   taskUuid: string,
   artifact: WorkbenchArtifact,
+  fetchContent?: ArtifactFetcher,
 ) {
-  const blob = await getArtifactContent(taskUuid, artifact.artifact_id, false);
+  const blob = fetchContent
+    ? await fetchContent(artifact.artifact_id, false)
+    : await getArtifactContent(taskUuid, artifact.artifact_id, false);
   saveBlob(blob, artifact.name);
 }
 
@@ -75,16 +79,17 @@ export async function downloadArtifact(
 export function useArtifactDownload(
   taskUuid: string,
   onError: (error: unknown) => void,
+  fetchContent?: ArtifactFetcher,
 ) {
   const [downloading, setDownloading] = useState<string | null>(null);
   const download = useCallback(
     (artifact: WorkbenchArtifact) => {
       setDownloading(artifact.artifact_id);
-      downloadArtifact(taskUuid, artifact)
+      downloadArtifact(taskUuid, artifact, fetchContent)
         .catch(onError)
         .finally(() => setDownloading(null));
     },
-    [taskUuid, onError],
+    [taskUuid, onError, fetchContent],
   );
   return { downloading, download };
 }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import quart
 
 from .. import group
+from .workbench import content_response
 from ...authz import Permission
 from ...context import RequestContext
 from ...service.workbench_run import WorkbenchError
@@ -173,6 +174,33 @@ class WorkbenchAccountRouterGroup(group.RouterGroup):
                     {'user_id': user_id, 'task_uuid': task_uuid, **page},
                 )
             )
+
+        @self.route(
+            '/admin/employees/<path:user_id>/tasks/<task_uuid>/artifacts',
+            methods=['GET'],
+            permission=Permission.MEMBER_INVITE,
+        )
+        async def employee_task_artifacts(user_id: str, task_uuid: str, request_context: RequestContext):
+            return self.success(
+                await self.ap.application_api.execute(
+                    'workbench.employee_tasks.artifacts', request_context, {'user_id': user_id, 'task_uuid': task_uuid}
+                )
+            )
+
+        @self.route(
+            '/admin/employees/<path:user_id>/tasks/<task_uuid>/artifacts/<artifact_id>/content',
+            methods=['GET'],
+            permission=Permission.MEMBER_INVITE,
+        )
+        async def employee_task_artifact_content(
+            user_id: str, task_uuid: str, artifact_id: str, request_context: RequestContext
+        ):
+            result = await self.ap.application_api.execute(
+                'workbench.employee_tasks.artifact_content',
+                request_context,
+                {'user_id': user_id, 'task_uuid': task_uuid, 'artifact_id': artifact_id},
+            )
+            return content_response(result, quart.request.args.get('inline') == '1')
 
         @self.route('/auth/login', methods=['POST'], auth_type=group.AuthType.NONE)
         async def login():

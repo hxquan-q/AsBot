@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -13,11 +13,23 @@ import {
 import { toast } from 'sonner';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 import { httpClient } from '@/app/infra/http/HttpClient';
-import type { WorkbenchTask } from '@/app/workbench/api';
+import {
+  WorkbenchError,
+  type ArtifactFetcher,
+  type WorkbenchTask,
+} from '@/app/workbench/api';
+import { artifactKind, runArtifacts } from '@/app/workbench/artifacts';
+import {
+  ArtifactCard,
+  useArtifactDownload,
+} from '@/app/workbench/components/artifact-card';
+import { ArtifactViewer } from '@/app/workbench/components/artifact-viewer';
 import { TaskTurn } from '@/app/workbench/components/task-turn';
+import { failureText } from '@/app/workbench/errors';
 import {
   mergeTurn,
   turnEnded,
+  type WorkbenchArtifact,
   type WorkbenchFeedback,
   type WorkbenchTurn,
 } from '@/app/workbench/turns';
@@ -51,6 +63,22 @@ const KNOWN_ERRORS: Record<string, string> = {
 function failureKey(error: unknown, fallback: string): string {
   const code = (error as { code?: unknown } | null)?.code;
   return (typeof code === 'string' && KNOWN_ERRORS[code]) || fallback;
+}
+
+/**
+ * A failed file read as the workbench viewer reads it: the server's code when
+ * it sent one (a blob body leaves only the HTTP status), else not found or a
+ * lost connection.
+ */
+function artifactFailure(error: unknown): WorkbenchError {
+  const { code, msg } = (error ?? {}) as { code?: unknown; msg?: unknown };
+  const status = typeof code === 'number' ? code : 0;
+  const text = typeof msg === 'string' ? msg : '';
+  if (typeof code === 'string') return new WorkbenchError(status, code, text);
+  if (status === 404)
+    return new WorkbenchError(status, 'artifact_not_found', text);
+  if (status <= 0) return new WorkbenchError(status, 'network', text);
+  return new WorkbenchError(status, 'unknown', text);
 }
 
 function Failure({ error, fallback }: { error: unknown; fallback: string }) {
@@ -223,6 +251,8 @@ function TaskConversation({
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const [files, setFiles] = useState<WorkbenchArtifact[]>([]);
+  const [previewing, setPreviewing] = useState<WorkbenchArtifact | null>(null);
 
   useEffect(() => {
     httpClient
@@ -233,6 +263,36 @@ function TaskConversation({
       })
       .catch(setError);
   }, [userId, task.uuid]);
+
+  useEffect(() => {
+    httpClient
+      .getWorkbenchEmployeeTaskArtifacts(userId, task.uuid)
+      .then((res) => setFiles(res.artifacts))
+      // The conversation still reads without its files.
+      .catch(() => toast.error(t('employeesAdmin.tasks.filesLoadError')));
+  }, [userId, task.uuid, t]);
+
+  const fetchContent = useCallback<ArtifactFetcher>(
+    (artifactId, inline) =>
+      httpClient
+        .getWorkbenchEmployeeTaskArtifactContent(
+          userId,
+          task.uuid,
+          artifactId,
+          inline,
+        )
+        .catch((failure: unknown) => Promise.reject(artifactFailure(failure))),
+    [userId, task.uuid],
+  );
+  const showDownloadError = useCallback(
+    (failure: unknown) => toast.error(failureText(t, failure)),
+    [t],
+  );
+  const { downloading, download } = useArtifactDownload(
+    task.uuid,
+    showDownloadError,
+    fetchContent,
+  );
 
   function loadEarlier() {
     if (!nextBefore) return;
@@ -307,18 +367,46 @@ function TaskConversation({
                   task.status === 'running' &&
                   !turnEnded(turn)
                 }
+                files={files}
+                downloading={downloading}
+                onPreview={setPreviewing}
+                onDownload={download}
               />
             ))}
           </div>
         )}
       </div>
+      <ArtifactViewer
+        taskUuid={task.uuid}
+        artifact={previewing}
+        onClose={() => setPreviewing(null)}
+        downloading={downloading === previewing?.artifact_id}
+        onDownload={download}
+        fetchContent={fetchContent}
+      />
     </>
   );
 }
 
-function ReadOnlyTurn({ turn, live }: { turn: WorkbenchTurn; live: boolean }) {
+function ReadOnlyTurn({
+  turn,
+  live,
+  files,
+  downloading,
+  onPreview,
+  onDownload,
+}: {
+  turn: WorkbenchTurn;
+  live: boolean;
+  /** The task's kept files; each turn shows those its run made. */
+  files: WorkbenchArtifact[];
+  downloading: string | null;
+  onPreview: (artifact: WorkbenchArtifact) => void;
+  onDownload: (artifact: WorkbenchArtifact) => void;
+}) {
   const view = useMemo(() => mergeTurn(turn), [turn]);
   const attachments = turn.attachments ?? [];
+  const own = runArtifacts(files, view.artifacts, view.runId);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col items-end gap-1.5">
@@ -349,6 +437,23 @@ function ReadOnlyTurn({ turn, live }: { turn: WorkbenchTurn; live: boolean }) {
       </div>
       <TaskTurn view={view} live={live} />
       {view.reply && <ReplyMarkdown text={view.reply} />}
+      {own.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {own.map((artifact) => (
+            <ArtifactCard
+              key={artifact.artifact_id}
+              artifact={artifact}
+              downloading={downloading === artifact.artifact_id}
+              onPreview={
+                artifactKind(artifact) === 'other'
+                  ? undefined
+                  : () => onPreview(artifact)
+              }
+              onDownload={() => onDownload(artifact)}
+            />
+          ))}
+        </div>
+      )}
       {turn.feedback && <Rating feedback={turn.feedback} />}
     </div>
   );

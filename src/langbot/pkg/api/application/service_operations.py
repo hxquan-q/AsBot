@@ -594,6 +594,24 @@ _BINDINGS = (
         False,
     ),
     (
+        'workbench.employee_tasks.artifacts',
+        'workbench_task_service',
+        'workbench_task',
+        'WorkbenchTaskService',
+        'employee_artifacts',
+        'MEMBER_INVITE',
+        False,
+    ),
+    (
+        'workbench.employee_tasks.artifact_content',
+        'workbench_task_service',
+        'workbench_task',
+        'WorkbenchTaskService',
+        'employee_artifact_content',
+        'MEMBER_INVITE',
+        False,
+    ),
+    (
         'knowledge.base.list',
         'knowledge_service',
         'knowledge',
@@ -1055,8 +1073,14 @@ _LIST_OPS_BY_ENTITY = {
 def _field_description(name: str, operation_id: str) -> str | None:
     if name == 'run_uuid' and operation_id == 'schedule.run_cancel':
         return 'UUID of the scheduled run; get it from schedule.runs'
-    if name == 'task_uuid' and operation_id == 'workbench.employee_tasks.history':
+    if name == 'task_uuid' and operation_id in {
+        'workbench.employee_tasks.history',
+        'workbench.employee_tasks.artifacts',
+        'workbench.employee_tasks.artifact_content',
+    }:
         return "UUID of the employee's task; get it from workbench.employee_tasks.list"
+    if name == 'artifact_id' and operation_id == 'workbench.employee_tasks.artifact_content':
+        return 'ID of the file; get it from workbench.employee_tasks.artifacts'
     if name == 'include_secret':
         return 'Whether to include secret values (e.g. API keys or tokens) in the response'
     if name in {'limit', 'max_count', 'max_entries'}:

@@ -624,6 +624,16 @@ class WorkbenchTaskService:
             employee, task_uuid, None if before is None else str(before), None if limit is None else str(limit)
         )
 
+    async def employee_artifacts(self, context: TenantContext, user_id: str, task_uuid: str) -> dict:
+        """The files an employee's task holds, as the employee lists them."""
+        return await self.list_artifacts(await self._employee(context, user_id), task_uuid)
+
+    async def employee_artifact_content(
+        self, context: TenantContext, user_id: str, task_uuid: str, artifact_id: str
+    ) -> dict:
+        """One file of an employee's task, as the employee reads it."""
+        return await self.artifact_content(await self._employee(context, user_id), task_uuid, artifact_id)
+
     async def _employee(self, context: TenantContext, user_id: str) -> WorkbenchEmployee:
         """The employee of the admin's Workspace with this ID, or ``employee_not_found``."""
         self.ap.workbench_account_service.require_local()

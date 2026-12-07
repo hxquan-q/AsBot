@@ -593,7 +593,7 @@ class WorkbenchAccountService:
 - 员工一行的 `department` 是员工当前所在部门的名称，没有部门时为 `null`（八期）；`likes`、`dislikes` 是这位员工的任务在窗口内收到的评价；前端用它们按部门汇总，没有部门的员工汇总为“未分配部门”。
 - 管理端页面 `/home/employees` 的“用量”标签：一行汇总数字，按员工、按部门和按机器人三张表（个人助手的行带“个人助手”标记），时间窗可选 7 天或 30 天。
 
-### S12 管理员查看员工的任务（四期 P3）
+### S12 管理员查看员工的任务（四期 P3，十期加文件）
 
 鉴权和模式限制同 S10，都登记为 Workspace 操作，exposure 为 `none`：
 
@@ -601,11 +601,14 @@ class WorkbenchAccountService:
 | --- | --- | --- | --- |
 | `GET /admin/employees/<user_id>/tasks` | — | 同 S2 的任务列表 `{"tasks": [...]}` | `workbench.employee_tasks.list` |
 | `GET /admin/employees/<user_id>/tasks/<task_uuid>/history` | `before`、`limit`，同 S4 | 同 S4 的历史页 | `workbench.employee_tasks.history` |
+| `GET /admin/employees/<user_id>/tasks/<task_uuid>/artifacts` | — | 同 S8 的任务文件列表 `{"artifacts": [...]}` | `workbench.employee_tasks.artifacts`（十期） |
+| `GET /admin/employees/<user_id>/tasks/<task_uuid>/artifacts/<artifact_id>/content` | `?inline=1`，同 S8 | 同 S8 的文件字节和响应头 | `workbench.employee_tasks.artifact_content`（十期） |
 
-- `WorkbenchTaskService.employee_tasks` / `employee_history` 按工号查出员工记录，以这位员工的身份调 `list_tasks` 和 `history`，不另写查询。只读，不改任务、评价和运行。
-- 员工不存在返回 404 `employee_not_found`；任务不属于这位员工或已删除返回 404 `task_not_found`；`before`、`limit` 不是整数返回 400 `bad_request`。
+- `WorkbenchTaskService.employee_tasks` / `employee_history` / `employee_artifacts` / `employee_artifact_content` 按工号查出员工记录，以这位员工的身份调 `list_tasks`、`history`、`list_artifacts` 和 `artifact_content`，不另写查询。只读，不改任务、评价、运行和文件。
+- 员工不存在返回 404 `employee_not_found`；任务不属于这位员工或已删除返回 404 `task_not_found`；文件不被这个任务引用返回 404 `artifact_not_found`（同 S8）；`before`、`limit` 不是整数返回 400 `bad_request`。
+- 内容接口与员工侧共用 `content_response`（`groups/workbench.py`），`inline` 的类型白名单、`attachment` 默认值、`nosniff` 和 `no-store` 都与 S8 相同。
 - 已删除的任务不在列表里，它的运行仍在监控的“执行记录”里。工作台运行不写 `monitoring_messages` 和 `monitoring_sessions`，所以不出现在监控的会话和消息列表里。
-- 前端：`/home/employees` 的员工表和用量的“按员工”表每行有“查看任务”，打开右侧抽屉 `EmployeeTasksSheet.tsx`：先列任务（标题、数字员工、最近更新、状态），点开后只读显示对话：员工的消息和附件名、运行过程（复用工作台的 `TaskTurn` 和 `mergeTurn`）、Markdown 回复（不渲染图片）、评价，“加载更早的消息”按 `next_before` 翻页。不显示产物文件，管理员也不能下载员工的文件。
+- 前端：`/home/employees` 的员工表和用量的“按员工”表每行有“查看任务”，打开右侧抽屉 `EmployeeTasksSheet.tsx`：先列任务（标题、数字员工、最近更新、状态），点开后只读显示对话：员工的消息和附件名、运行过程（复用工作台的 `TaskTurn` 和 `mergeTurn`）、Markdown 回复（不渲染图片）、评价，“加载更早的消息”按 `next_before` 翻页。十期起每轮回复下列出这次运行保存的文件（`runArtifacts`，与工作台相同），卡片可预览和下载：复用工作台的 `ArtifactCard`、`ArtifactViewer` 和 `useArtifactDownload`，抽屉传入自己的 `fetchContent`，经管理端内容接口读字节。管理端客户端对 blob 响应只拿到 HTTP 状态码，抽屉把失败转成工作台的 `WorkbenchError`：服务端给了字符串错误码就沿用，404 记为 `artifact_not_found`，连接失败记为 `network`，其余记为 `unknown`，提示文字与工作台相同。文件列表读取失败只提示一次，对话照常显示。
 
 ### S13 使用记录（九期）
 
