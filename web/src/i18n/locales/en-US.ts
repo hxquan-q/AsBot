@@ -2656,6 +2656,16 @@ const enUS = {
       assistantEnabled: 'Enabled',
       assistantDisabled: 'Disabled',
       monthTokens: '{{tokens}} tokens this month',
+      department: 'Department',
+      noDepartment: 'No department',
+      viaDepartment: 'Via department',
+      byDepartment: 'Assign by department',
+      byDepartmentHint:
+        'Turn a switch on to assign this bot to everyone in the department, including employees who join it later.',
+      noDepartments:
+        'No departments yet. Create them in the Departments tab of the Employees page.',
+      departmentMembers: 'Employees: {{count}}',
+      departmentsLoadError: 'Failed to load departments',
     },
   },
   agents: {
@@ -7341,6 +7351,7 @@ const enUS = {
     tabs: {
       employees: 'Employees',
       usage: 'Usage',
+      departments: 'Departments',
     },
     intro:
       'Business system users are registered here the first time they open a digital employee. Assign digital employees to them in the Employees tab of each bot.',
@@ -7395,13 +7406,44 @@ const enUS = {
     accountDisabled: 'Account disabled.',
     accountEnabled: 'Account enabled.',
     statusError: 'Failed to change the account status',
+    department: 'Department',
+    noDepartment: 'No department',
+    allDepartments: 'All departments',
+    departmentFilter: 'Filter by department',
+    departmentOf: 'Department of {{name}}',
+    departmentError: 'Failed to change the department',
+    departments: {
+      intro:
+        'An employee belongs to at most one department. Assign a digital employee to a department in the Employees tab of its bot, and everyone in the department can use it.',
+      name: 'Department name',
+      employees: 'Employees',
+      namePlaceholder: 'e.g. Quality',
+      create: 'New department',
+      createTitle: 'New department',
+      renameTitle: 'Rename department',
+      rename: 'Rename',
+      created: 'Department created.',
+      renamed: 'Department renamed.',
+      deleted: 'Department deleted.',
+      deleteTitle: 'Delete the department "{{name}}"?',
+      deleteDescription:
+        'Its employees become "No department", and the digital employees assigned to the department are unassigned from it. Digital employees assigned to an employee individually stay assigned.',
+      empty: 'No departments yet.',
+      loadError: 'Failed to load departments',
+      createError: 'Failed to create the department',
+      renameError: 'Failed to rename the department',
+      deleteError: 'Failed to delete the department',
+      exists: 'A department with this name already exists.',
+      badName: 'A department name must be 1 to 100 characters.',
+      notFound: 'This department no longer exists.',
+    },
     bulk: {
       title: 'Create accounts in bulk',
       description:
-        'One employee per line: the employee ID and the name, separated by a comma or a tab, so rows can be pasted from a spreadsheet. A registered employee needs only the ID. Passwords are generated and shown once.',
+        'One employee per line: the employee ID, the name and the department, separated by commas or tabs, so rows can be pasted from a spreadsheet. A registered employee needs only the ID, the department may be left out, and departments that do not exist yet are created. Passwords are generated and shown once.',
       label: 'Employees',
       previewHint:
-        'Check that the employee ID and name columns are not swapped, and delete any header row: each row below becomes an employee.',
+        'Check that the employee ID, name and department columns are in the right order, and delete any header row: each row below becomes an employee.',
       tooMany: 'At most {{max}} employees at a time.',
       submit: 'Create {{count}} accounts',
       progress: 'Creating accounts {{done}}/{{total}}',
@@ -7414,6 +7456,8 @@ const enUS = {
       exists: 'Already has an account',
       failed: 'Failed',
       copyAll: 'Copy IDs and passwords',
+      placeholder: 'E1001,Demo Employee,Quality',
+      departmentFailed: 'Department not set',
     },
     usage: {
       days7: 'Last 7 days',
@@ -7429,6 +7473,7 @@ const enUS = {
       likes: 'Likes',
       dislikes: 'Dislikes',
       byEmployee: 'By employee',
+      byDepartment: 'By department',
       byBot: 'By bot',
       employee: 'Employee',
       bot: 'Bot',

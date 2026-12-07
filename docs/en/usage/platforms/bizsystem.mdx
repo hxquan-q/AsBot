@@ -47,7 +47,9 @@ The first time a user of your system calls any `Business System` bot with a vali
 The **Employees** tab on the bot's page lists every registered employee. Switch on an employee's row to assign the bot to them. Assignments take effect only when the bot's **Who Can Use This Bot** is `Assigned employees only`:
 
 - `All signed-in users` (default): every user with a valid token can chat; assignments change nothing.
-- `Assigned employees only`: only employees the bot is assigned to can chat. Anyone else gets 403 `not_assigned` from `/session`, `/messages` and `/reset`, and the embedded chat page tells them the assistant is not assigned to them.
+- `Assigned employees only`: only employees the bot is assigned to can chat, either individually or through their department. Anyone else gets 403 `not_assigned` from `/session`, `/messages` and `/reset`, and the embedded chat page tells them the assistant is not assigned to them.
+
+**Assign by department**, above the employee table, lists every department with a switch and its head count. Turning a department on lets all its employees, including those who join later, use the bot. The **Department** column shows each employee's department, and when that department is assigned the bot, the switch is marked "Via department". Turning a department off leaves the employees' own assignments in place. Departments are managed in the **Departments** tab of the **Employees** page; see [Departments](#departments).
 
 Employees appear in the list only after their first visit. When you roll out, you can keep `All signed-in users` until your employees are registered and switch afterwards.
 
@@ -262,7 +264,7 @@ Workbench tasks and embedded chat page conversations are separate; they do not s
 
 An employee is registered automatically the first time they call any `Business System` bot with a token (see [Employees and assignment](#employees-and-assignment)); they then appear in the employee list, where an administrator can create their workbench account. Employees who are not registered yet can be registered and given an account at once through bulk creation.
 
-In the LangBot WebUI, open **Employees** in the sidebar. The **Employees** tab lists every registered employee of the Workspace with name, employee ID, account status (`No account`, `Active`, `Disabled`), assigned digital employees and last activity. Bots set to `All signed-in users` serve everyone and are not listed under each employee. Assignments are still made in the **Employees** tab on the bot's page.
+In the LangBot WebUI, open **Employees** in the sidebar. The **Employees** tab lists every registered employee of the Workspace with name, employee ID, department, account status (`No account`, `Active`, `Disabled`), usable digital employees and last activity. Usable digital employees include those assigned individually and through the department; bots set to `All signed-in users` serve everyone and are not listed under each employee. Assignments are still made in the **Employees** tab on the bot's page. The department column is a drop-down that changes the employee's department directly, and the department filter next to the search box shows only the employees of one department or those without one.
 
 | Action | Description |
 |--------|-------------|
@@ -271,11 +273,21 @@ In the LangBot WebUI, open **Employees** in the sidebar. The **Employees** tab l
 | Disable | From the employee's next action on, the workbench rejects the account and returns to the sign-in page; a disabled account cannot sign in. Replies already in progress are not interrupted. |
 | Enable | The employee can sign in again with their current password. |
 
-To create accounts for several employees at once, click **Create accounts in bulk** to the right of the search box and enter one employee per line: the employee ID and the name, separated by a comma or a tab, so rows can be pasted from a spreadsheet. A registered employee needs only the ID, and their name is not changed; an employee who is not registered yet needs a name and is registered with the account. Up to 200 employees fit in one batch, and a repeated ID counts once. Every row to be created is listed below the input; check that the ID and name columns are not swapped and that any header row is deleted, otherwise the header is registered as an employee too. All passwords are generated. Leaving the page during the batch stops it before the remaining rows. The dialog then lists the outcome of every row: created accounts show their password, existing accounts are left unchanged and failures show the reason. The passwords are shown only this once; **Copy IDs and passwords** copies every created row, only **Done** closes the results, and the passwords cannot be viewed again after that.
+To create accounts for several employees at once, click **Create accounts in bulk** to the right of the search box and enter one employee per line: the employee ID, the name and the department, separated by commas or tabs, so rows can be pasted from a spreadsheet. A registered employee needs only the ID, and their name is not changed; an employee who is not registered yet needs a name and is registered with the account. The department is optional; departments that do not exist yet are created first, and after each row's account is handled (including rows that already have one) the employee is moved to that department; the results give the reason for any row whose department could not be set. Up to 200 employees fit in one batch, and a repeated ID counts once. Every row to be created is listed below the input; check that the ID and name columns are not swapped and that any header row is deleted, otherwise the header is registered as an employee too. All passwords are generated. Leaving the page during the batch stops it before the remaining rows. The dialog then lists the outcome of every row: created accounts show their password, existing accounts are left unchanged and failures show the reason. The passwords are shown only this once; **Copy IDs and passwords** copies every created row, only **Done** closes the results, and the passwords cannot be viewed again after that.
 
 - A workbench account serves only the employee workbench. It is not a Workspace member and has no access to the LangBot WebUI.
 - The **Employees** page requires the permission to invite members (by default only the Owner and Admin roles have it) and is available in local deployments only.
 - **Open employee workbench** in the page header opens the workbench in a new tab. An administrator can stay signed in to the WebUI and the workbench in the same browser.
+
+### Departments
+
+The **Departments** tab of the **Employees** page lists the Workspace's departments with name, head count and the digital employees assigned to each. Departments have a single level, and an employee belongs to at most one department.
+
+- **New** and **Rename**: a name has 1 to 100 characters and must be unique within the Workspace.
+- **Delete**: the department's employees are left without a department and the department's bot assignments are removed; the employees' own assignments are not affected.
+- Set an employee's department in the department column of the **Employees** tab or in bulk account creation. Assign digital employees to a department in the **Employees** tab on the bot's page; see [Employees and assignment](#employees-and-assignment).
+
+Departments are maintained in AsBot only and are not read from the business system's token.
 
 ### Signing in and settings
 
@@ -365,6 +377,7 @@ The **Usage** tab of the **Employees** page reports employee workbench usage ove
 
 - Totals at the top: employees, tasks, runs, failed runs, tokens and ratings (likes, dislikes).
 - **By employee**: tasks, runs, failed runs, tokens and last activity of each employee.
+- **By department**: employees, tasks, runs, failed runs, tokens, likes and dislikes summed by each employee's current department; employees without a department are summed as "No department".
 - **By bot**: employees who used it, runs, failed runs, tokens, likes and dislikes of each digital employee and personal assistant. A personal assistant carries a "Personal assistant" tag after its name.
 
 How it counts:

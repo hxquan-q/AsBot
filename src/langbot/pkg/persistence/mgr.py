@@ -118,6 +118,8 @@ _ALEMBIC_TENANT_TABLES = {
     'scheduled_workspace_counters',
     'bizsystem_employees',
     'bizsystem_employee_bots',
+    'bizsystem_departments',
+    'bizsystem_department_bots',
     'bizsystem_assistants',
     'bizsystem_assistant_mcp_servers',
     'bizsystem_assistant_usage',

@@ -502,6 +502,15 @@ export interface BizSystemEmployee {
     bot_enabled: boolean;
     month_tokens: number;
   } | null;
+  department: { id: number; name: string } | null;
+}
+
+/** A workbench department as seen from a bot, and whether the bot is assigned to it. */
+export interface BizSystemDepartment {
+  id: number;
+  name: string;
+  employee_count: number;
+  assigned: boolean;
 }
 
 export interface BotCommandProcessorBinding {

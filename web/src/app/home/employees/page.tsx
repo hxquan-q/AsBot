@@ -4,13 +4,14 @@ import { ExternalLink } from 'lucide-react';
 import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import DepartmentsTab from './DepartmentsTab';
 import EmployeeTasksSheet, { type EmployeeRef } from './EmployeeTasksSheet';
 import EmployeesTab from './EmployeesTab';
 import UsageTab from './UsageTab';
 
-type View = 'employees' | 'usage';
+type View = 'employees' | 'departments' | 'usage';
 
-/** Employee workbench administration: accounts on one tab, usage on the other. */
+/** Employee workbench administration: accounts, departments and usage, one tab each. */
 export default function EmployeesPage() {
   const { t } = useTranslation();
   const workspace = useCurrentWorkspace();
@@ -38,6 +39,9 @@ export default function EmployeesPage() {
             <TabsTrigger value="employees">
               {t('employeesAdmin.tabs.employees')}
             </TabsTrigger>
+            <TabsTrigger value="departments">
+              {t('employeesAdmin.tabs.departments')}
+            </TabsTrigger>
             <TabsTrigger value="usage">
               {t('employeesAdmin.tabs.usage')}
             </TabsTrigger>
@@ -53,6 +57,8 @@ export default function EmployeesPage() {
       <div className="min-h-0 flex-1 overflow-y-auto">
         {view === 'employees' ? (
           <EmployeesTab onViewTasks={setViewing} />
+        ) : view === 'departments' ? (
+          <DepartmentsTab />
         ) : (
           <UsageTab onViewTasks={setViewing} />
         )}

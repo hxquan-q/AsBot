@@ -70,7 +70,8 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
 
     Every verified user is registered as an employee of the Workspace. When
     ``employee_access`` is ``assigned``, the bot answers only the employees an
-    administrator assigned it to; any other user gets 403 ``not_assigned``.
+    administrator assigned it to, individually or through their department; any
+    other user gets 403 ``not_assigned``.
     """
 
     message_converter: BizSystemMessageConverter = BizSystemMessageConverter()

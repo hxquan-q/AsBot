@@ -64,6 +64,7 @@ import {
   ApiRespPlatformBot,
   Bot,
   BizSystemEmployee,
+  BizSystemDepartment,
   ApiRespPlugins,
   ApiRespPlugin,
   ApiRespPluginConfig,
@@ -1157,6 +1158,30 @@ export class BackendClient extends BaseHttpClient {
     );
   }
 
+  public getBotDepartments(
+    botId: string,
+  ): Promise<{ departments: BizSystemDepartment[] }> {
+    return this.get(`/api/v1/platform/bots/${botId}/departments`);
+  }
+
+  public assignBotDepartment(
+    botId: string,
+    departmentId: number,
+  ): Promise<object> {
+    return this.put(
+      `/api/v1/platform/bots/${botId}/departments/${departmentId}`,
+    );
+  }
+
+  public unassignBotDepartment(
+    botId: string,
+    departmentId: number,
+  ): Promise<object> {
+    return this.delete(
+      `/api/v1/platform/bots/${botId}/departments/${departmentId}`,
+    );
+  }
+
   public getWorkbenchEmployees(): Promise<{
     employees: WorkbenchAdminEmployee[];
   }> {
@@ -1191,6 +1216,40 @@ export class BackendClient extends BaseHttpClient {
       `/api/v1/workbench/admin/employees/${encodeURIComponent(userId)}/account/status`,
       { status },
     );
+  }
+
+  /** Sets the employee's department; `null` leaves them without one. */
+  public setWorkbenchEmployeeDepartment(
+    userId: string,
+    departmentId: number | null,
+  ): Promise<{ department: WorkbenchDepartmentRef | null }> {
+    return this.put(
+      `/api/v1/workbench/admin/employees/${encodeURIComponent(userId)}/department`,
+      { department_id: departmentId },
+    );
+  }
+
+  public listWorkbenchDepartments(): Promise<{
+    departments: WorkbenchDepartment[];
+  }> {
+    return this.get('/api/v1/workbench/admin/departments');
+  }
+
+  public createWorkbenchDepartment(name: string): Promise<WorkbenchDepartment> {
+    return this.post('/api/v1/workbench/admin/departments', { name });
+  }
+
+  public renameWorkbenchDepartment(
+    departmentId: number,
+    name: string,
+  ): Promise<WorkbenchDepartment> {
+    return this.put(`/api/v1/workbench/admin/departments/${departmentId}`, {
+      name,
+    });
+  }
+
+  public deleteWorkbenchDepartment(departmentId: number): Promise<object> {
+    return this.delete(`/api/v1/workbench/admin/departments/${departmentId}`);
   }
 
   public getWorkbenchUsage(days: 7 | 30): Promise<WorkbenchUsage> {
@@ -3505,12 +3564,24 @@ export interface SurveyOption {
 
 export type WorkbenchAccountStatus = 'active' | 'disabled';
 
+export interface WorkbenchDepartmentRef {
+  id: number;
+  name: string;
+}
+
+export interface WorkbenchDepartment extends WorkbenchDepartmentRef {
+  employee_count: number;
+  /** The digital employees assigned to the department. */
+  bots: { uuid: string; name: string }[];
+}
+
 export interface WorkbenchAdminEmployee {
   user_id: string;
   user_name: string;
   last_seen_at: string;
   account: { status: WorkbenchAccountStatus } | null;
   bots: { uuid: string; name: string }[];
+  department: WorkbenchDepartmentRef | null;
 }
 
 export interface WorkbenchUsageTotals {
@@ -3530,7 +3601,11 @@ export interface WorkbenchEmployeeUsage {
   runs: number;
   failed_runs: number;
   tokens: number;
+  likes: number;
+  dislikes: number;
   last_active_at: string | null;
+  /** The department's name; null when the employee has none. */
+  department: string | null;
 }
 
 export interface WorkbenchBotUsage {

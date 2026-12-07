@@ -399,6 +399,42 @@ class BotsRouterGroup(group.RouterGroup):
             return self.success()
 
         @self.route(
+            '/<bot_uuid>/departments',
+            methods=['GET'],
+            auth_type=group.AuthType.USER_TOKEN_OR_API_KEY,
+            permission=Permission.RESOURCE_VIEW,
+        )
+        async def _(bot_uuid: str, request_context: RequestContext) -> str:
+            departments = await self.ap.application_api.execute(
+                'bot.departments.list', request_context, {'bot_uuid': bot_uuid}
+            )
+            return self.success(data={'departments': departments})
+
+        @self.route(
+            '/<bot_uuid>/departments/<int:department_id>',
+            methods=['PUT'],
+            auth_type=group.AuthType.USER_TOKEN_OR_API_KEY,
+            permission=Permission.RESOURCE_MANAGE,
+        )
+        async def _(bot_uuid: str, department_id: int, request_context: RequestContext) -> str:
+            await self.ap.application_api.execute(
+                'bot.departments.assign', request_context, {'bot_uuid': bot_uuid, 'department_id': department_id}
+            )
+            return self.success()
+
+        @self.route(
+            '/<bot_uuid>/departments/<int:department_id>',
+            methods=['DELETE'],
+            auth_type=group.AuthType.USER_TOKEN_OR_API_KEY,
+            permission=Permission.RESOURCE_MANAGE,
+        )
+        async def _(bot_uuid: str, department_id: int, request_context: RequestContext) -> str:
+            await self.ap.application_api.execute(
+                'bot.departments.unassign', request_context, {'bot_uuid': bot_uuid, 'department_id': department_id}
+            )
+            return self.success()
+
+        @self.route(
             '/<bot_uuid>/group-filter-migration',
             methods=['GET'],
             auth_type=group.AuthType.USER_TOKEN_OR_API_KEY,

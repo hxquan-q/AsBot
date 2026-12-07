@@ -17,7 +17,7 @@ import sqlalchemy
 
 from ....entity.persistence import bot as persistence_bot
 from ....entity.persistence.agent_run import AgentRun
-from ....entity.persistence.bizsystem import BizSystemAssistant, BizSystemEmployee
+from ....entity.persistence.bizsystem import BizSystemAssistant, BizSystemDepartment, BizSystemEmployee
 from ....entity.persistence.monitoring import MonitoringFeedback, MonitoringLLMCall
 from ....entity.persistence.workbench import WorkbenchTask
 from .tenant import TenantContext, require_workspace_uuid, scope_statement
@@ -76,6 +76,7 @@ class WorkbenchUsageService:
                         WorkbenchTask.user_id,
                         WorkbenchTask.bot_uuid,
                         BizSystemEmployee.user_name,
+                        BizSystemDepartment.name.label('department'),
                         Bot.name.label('bot_name'),
                         sqlalchemy.exists()
                         .where(
@@ -96,7 +97,8 @@ class WorkbenchUsageService:
                         sqlalchemy.and_(
                             Bot.workspace_uuid == WorkbenchTask.workspace_uuid, Bot.uuid == WorkbenchTask.bot_uuid
                         ),
-                    ),
+                    )
+                    .outerjoin(BizSystemDepartment, BizSystemDepartment.id == BizSystemEmployee.department_id),
                     WorkbenchTask,
                     context,
                 )
@@ -175,10 +177,13 @@ class WorkbenchUsageService:
                 {
                     'user_id': task.user_id,
                     'user_name': task.user_name,
+                    'department': task.department,
                     'tasks': 0,
                     'runs': 0,
                     'failed_runs': 0,
                     'tokens': 0,
+                    'likes': 0,
+                    'dislikes': 0,
                     'last_active_at': None,
                 },
             )
@@ -223,8 +228,8 @@ class WorkbenchUsageService:
             task = by_conversation.get(row.session_id)
             if task is None or row.feedback_type not in (LIKE, DISLIKE):
                 continue
-            _, bot = rows(task)
-            bot['likes' if row.feedback_type == LIKE else 'dislikes'] += int(row.count)
+            for item in rows(task):
+                item['likes' if row.feedback_type == LIKE else 'dislikes'] += int(row.count)
 
         for bot_uuid, bot in bots.items():
             bot['employees'] = len(bot_employees[bot_uuid])

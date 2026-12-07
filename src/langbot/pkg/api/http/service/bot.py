@@ -19,10 +19,16 @@ from ....command.permissions import (
 from ....entity.persistence import agent as persistence_agent
 from ....entity.persistence import bot as persistence_bot
 from ....entity.persistence import pipeline as persistence_pipeline
-from ....entity.persistence.bizsystem import BizSystemEmployee, BizSystemEmployeeBot
+from ....entity.persistence.bizsystem import (
+    BizSystemDepartment,
+    BizSystemDepartmentBot,
+    BizSystemEmployee,
+    BizSystemEmployeeBot,
+)
 from ....persistence.dialect import is_unique_violation, upsert_insert
 from ....workspace.errors import WorkspaceNotFoundError
 from .bot_errors import BotApplyError, bot_error_message
+from .bizsystem_assistant import department_sizes, employee_assignments
 from .tenant import TenantContext, require_workspace_uuid, scope_statement
 from ....utils import httpclient
 from ....platform.sources import http_bot_signing
@@ -2032,7 +2038,7 @@ class BotService:
     # ============ Business system employees ============
     # Users of a host business system (the ``bizsystem`` adapter) are registered on
     # their first visit. A bot whose ``employee_access`` is ``assigned`` answers only
-    # the employees assigned to it here.
+    # the employees assigned to it here, individually or through their department.
 
     async def register_bizsystem_employee(self, context: TenantContext, user_id: str, user_name: str) -> None:
         """Record a user the business system signed in, refreshing the name and the last visit."""
@@ -2054,14 +2060,7 @@ class BotService:
 
     async def is_bizsystem_employee_assigned(self, context: TenantContext, bot_uuid: str, user_id: str) -> bool:
         result = await self.ap.persistence_mgr.execute_async(
-            scope_statement(
-                sqlalchemy.select(BizSystemEmployeeBot.id).where(
-                    BizSystemEmployeeBot.bot_uuid == bot_uuid,
-                    BizSystemEmployeeBot.user_id == user_id,
-                ),
-                BizSystemEmployeeBot,
-                context,
-            ).limit(1)
+            employee_assignments(require_workspace_uuid(context), user_id=user_id, bot_uuid=bot_uuid).limit(1)
         )
         return result.first() is not None
 
@@ -2090,8 +2089,11 @@ class BotService:
                     BizSystemEmployee.first_seen_at,
                     BizSystemEmployee.last_seen_at,
                     BizSystemEmployeeBot.id.is_not(None).label('assigned'),
+                    BizSystemDepartment.id.label('department_id'),
+                    BizSystemDepartment.name.label('department_name'),
                 )
                 .outerjoin(BizSystemEmployeeBot, assignment)
+                .outerjoin(BizSystemDepartment, BizSystemDepartment.id == BizSystemEmployee.department_id)
                 .order_by(BizSystemEmployee.last_seen_at.desc()),
                 BizSystemEmployee,
                 context,
@@ -2105,6 +2107,9 @@ class BotService:
                 'first_seen_at': row.first_seen_at.isoformat(),
                 'last_seen_at': row.last_seen_at.isoformat(),
                 'assigned': bool(row.assigned),
+                'department': None
+                if row.department_id is None
+                else {'id': row.department_id, 'name': row.department_name},
                 'assistant': assistants.get(row.user_id),
             }
             for row in result.all()
@@ -2144,6 +2149,76 @@ class BotService:
                     BizSystemEmployeeBot.user_id == user_id,
                 ),
                 BizSystemEmployeeBot,
+                context,
+            )
+        )
+
+    async def get_bot_departments(self, context: TenantContext, bot_uuid: str) -> list[dict]:
+        """Every department of the Workspace by name, its employee count and whether this bot is assigned to it."""
+        await self._require_bizsystem_bot(context, bot_uuid)
+        execute = self.ap.persistence_mgr.execute_async
+        departments = (
+            await execute(
+                scope_statement(
+                    sqlalchemy.select(
+                        BizSystemDepartment.id,
+                        BizSystemDepartment.name,
+                        BizSystemDepartmentBot.id.is_not(None).label('assigned'),
+                    )
+                    .outerjoin(
+                        BizSystemDepartmentBot,
+                        sqlalchemy.and_(
+                            BizSystemDepartmentBot.department_id == BizSystemDepartment.id,
+                            BizSystemDepartmentBot.bot_uuid == bot_uuid,
+                        ),
+                    )
+                    .order_by(BizSystemDepartment.name),
+                    BizSystemDepartment,
+                    context,
+                )
+            )
+        ).all()
+        counts = dict((await execute(department_sizes(require_workspace_uuid(context)))).all())
+        return [
+            {
+                'id': row.id,
+                'name': row.name,
+                'employee_count': int(counts.get(row.id, 0)),
+                'assigned': bool(row.assigned),
+            }
+            for row in departments
+        ]
+
+    async def assign_bot_department(self, context: TenantContext, bot_uuid: str, department_id: int) -> None:
+        """Let every employee of a department use the bot. Assigning twice changes nothing."""
+        await self._require_bizsystem_bot(context, bot_uuid)
+        found = await self.ap.persistence_mgr.execute_async(
+            scope_statement(
+                sqlalchemy.select(BizSystemDepartment.id).where(BizSystemDepartment.id == department_id),
+                BizSystemDepartment,
+                context,
+            )
+        )
+        if found.first() is None:
+            raise WorkspaceNotFoundError('Department not found')
+        statement = upsert_insert(self.ap.persistence_mgr, BizSystemDepartmentBot).values(
+            workspace_uuid=require_workspace_uuid(context), department_id=department_id, bot_uuid=bot_uuid
+        )
+        await self.ap.persistence_mgr.execute_async(
+            statement.on_conflict_do_nothing(
+                index_elements=[BizSystemDepartmentBot.department_id, BizSystemDepartmentBot.bot_uuid]
+            )
+        )
+
+    async def unassign_bot_department(self, context: TenantContext, bot_uuid: str, department_id: int) -> None:
+        await self._require_bizsystem_bot(context, bot_uuid)
+        await self.ap.persistence_mgr.execute_async(
+            scope_statement(
+                sqlalchemy.delete(BizSystemDepartmentBot).where(
+                    BizSystemDepartmentBot.bot_uuid == bot_uuid,
+                    BizSystemDepartmentBot.department_id == department_id,
+                ),
+                BizSystemDepartmentBot,
                 context,
             )
         )

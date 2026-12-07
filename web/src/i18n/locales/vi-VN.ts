@@ -2642,6 +2642,16 @@ const viVN = {
       assistantEnabled: 'Đang bật',
       assistantDisabled: 'Đã tắt',
       monthTokens: 'Tháng này: {{tokens}} token',
+      department: 'Phòng ban',
+      noDepartment: 'Chưa có phòng ban',
+      viaDepartment: 'Qua phòng ban',
+      byDepartment: 'Phân công theo phòng ban',
+      byDepartmentHint:
+        'Bật công tắc để phân công bot này cho mọi nhân viên trong phòng ban, kể cả nhân viên gia nhập sau.',
+      noDepartments:
+        'Chưa có phòng ban nào. Hãy tạo trong thẻ Phòng ban của trang Nhân viên.',
+      departmentMembers: '{{count}} người',
+      departmentsLoadError: 'Không tải được phòng ban',
     },
   },
   agents: {
@@ -7300,6 +7310,7 @@ const viVN = {
     tabs: {
       employees: 'Nhân viên',
       usage: 'Mức sử dụng',
+      departments: 'Phòng ban',
     },
     intro:
       'Người dùng hệ thống nghiệp vụ được tự động đăng ký tại đây khi lần đầu mở một nhân viên số. Việc phân công nhân viên số thực hiện trong thẻ Nhân viên của từng bot.',
@@ -7354,13 +7365,44 @@ const viVN = {
     accountDisabled: 'Đã vô hiệu hóa tài khoản.',
     accountEnabled: 'Đã kích hoạt tài khoản.',
     statusError: 'Không thay đổi được trạng thái tài khoản',
+    department: 'Phòng ban',
+    noDepartment: 'Chưa có phòng ban',
+    allDepartments: 'Tất cả phòng ban',
+    departmentFilter: 'Lọc theo phòng ban',
+    departmentOf: 'Phòng ban của {{name}}',
+    departmentError: 'Không đổi được phòng ban',
+    departments: {
+      intro:
+        'Mỗi nhân viên thuộc tối đa một phòng ban. Khi phân công một nhân viên số cho phòng ban trong thẻ Nhân viên của bot đó, mọi nhân viên trong phòng ban đều dùng được nhân viên số này.',
+      name: 'Tên phòng ban',
+      employees: 'Số người',
+      namePlaceholder: 'Ví dụ: Phòng chất lượng',
+      create: 'Tạo phòng ban',
+      createTitle: 'Tạo phòng ban',
+      renameTitle: 'Đổi tên phòng ban',
+      rename: 'Đổi tên',
+      created: 'Đã tạo phòng ban.',
+      renamed: 'Đã đổi tên phòng ban.',
+      deleted: 'Đã xóa phòng ban.',
+      deleteTitle: 'Xóa phòng ban “{{name}}”?',
+      deleteDescription:
+        'Nhân viên trong phòng ban sẽ chuyển thành “Chưa có phòng ban”, và các nhân viên số được phân công cho phòng ban này cũng bị hủy phân công. Nhân viên số được phân công riêng cho từng nhân viên không bị ảnh hưởng.',
+      empty: 'Chưa có phòng ban nào.',
+      loadError: 'Không tải được phòng ban',
+      createError: 'Không tạo được phòng ban',
+      renameError: 'Không đổi tên được phòng ban',
+      deleteError: 'Không xóa được phòng ban',
+      exists: 'Đã có phòng ban trùng tên.',
+      badName: 'Tên phòng ban phải dài từ 1 đến 100 ký tự.',
+      notFound: 'Phòng ban này không còn tồn tại.',
+    },
     bulk: {
       title: 'Tạo tài khoản hàng loạt',
       description:
-        'Mỗi dòng một nhân viên: mã nhân viên và họ tên, cách nhau bằng dấu phẩy hoặc tab, nên có thể dán thẳng từ bảng tính. Nhân viên đã đăng ký chỉ cần mã. Mật khẩu được tạo tự động và chỉ hiển thị một lần.',
+        'Mỗi dòng một nhân viên: mã nhân viên, họ tên và phòng ban, cách nhau bằng dấu phẩy hoặc tab, nên có thể dán thẳng từ bảng tính. Nhân viên đã đăng ký chỉ cần mã, có thể bỏ trống phòng ban, và các phòng ban chưa có sẽ được tạo tự động. Mật khẩu được tạo tự động và chỉ hiển thị một lần.',
       label: 'Nhân viên',
       previewHint:
-        'Kiểm tra cột mã nhân viên và cột tên không bị đảo, và xóa dòng tiêu đề nếu có: mỗi dòng bên dưới sẽ thành một nhân viên.',
+        'Kiểm tra các cột mã nhân viên, họ tên và phòng ban đúng thứ tự, và xóa dòng tiêu đề: mỗi dòng bên dưới sẽ trở thành một nhân viên.',
       tooMany: 'Tối đa {{max}} nhân viên mỗi lần.',
       submit: 'Tạo {{count}} tài khoản',
       progress: 'Đang tạo tài khoản {{done}}/{{total}}',
@@ -7373,6 +7415,8 @@ const viVN = {
       exists: 'Đã có tài khoản',
       failed: 'Thất bại',
       copyAll: 'Sao chép mã và mật khẩu',
+      placeholder: 'E1001,Nhân viên mẫu,Phòng chất lượng',
+      departmentFailed: 'Chưa đặt được phòng ban',
     },
     usage: {
       days7: '7 ngày qua',
@@ -7388,6 +7432,7 @@ const viVN = {
       likes: 'Thích',
       dislikes: 'Không thích',
       byEmployee: 'Theo nhân viên',
+      byDepartment: 'Theo phòng ban',
       byBot: 'Theo bot',
       employee: 'Nhân viên',
       bot: 'Bot',

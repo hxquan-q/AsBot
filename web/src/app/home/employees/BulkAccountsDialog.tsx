@@ -25,7 +25,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
-import { errorMessage } from './helpers';
+import { departmentError, errorMessage } from './helpers';
 
 // Accounts are created one request at a time, so a batch is kept small enough to wait for; larger lists go in several batches.
 const MAX_ROWS = 200;
@@ -33,25 +33,36 @@ const MAX_ROWS = 200;
 interface Row {
   userId: string;
   name: string;
+  department: string;
 }
 
 interface Outcome extends Row {
   status: 'created' | 'exists' | 'failed';
   password?: string;
   error?: string;
+  /** Whether the row named a department the employee could not be put in. */
+  departmentFailed?: boolean;
+  departmentError?: string;
 }
 
+/** A department named in the list: its ID, or the reason it could not be created. */
+type DepartmentTarget = number | { error?: string };
+
 /**
- * One employee per line, "ID,name" or "ID<tab>name" as pasted from a spreadsheet; the name may be left
- * out, further columns are ignored and a repeated ID counts once.
+ * One employee per line, "ID,name,department" or tab-separated as pasted from a spreadsheet; the name
+ * and the department may be left out, further columns are ignored and a repeated ID counts once.
  */
 function parseRows(text: string): Row[] {
   const rows = new Map<string, Row>();
   for (const line of text.split(/\r?\n/)) {
-    const [id, name = ''] = line.split(/[\t,，]/);
+    const [id, name = '', department = ''] = line.split(/[\t,，]/);
     const userId = id.trim();
     if (userId && !rows.has(userId)) {
-      rows.set(userId, { userId, name: name.trim() });
+      rows.set(userId, {
+        userId,
+        name: name.trim(),
+        department: department.trim(),
+      });
     }
   }
   return [...rows.values()];
@@ -59,7 +70,9 @@ function parseRows(text: string): Row[] {
 
 /**
  * Creates workbench accounts for a pasted list of employees through the single-account route, with
- * generated passwords, then lists every outcome; the passwords are shown once and dropped on close.
+ * generated passwords, and puts each employee given a department in it, creating the departments
+ * that do not exist yet first; then lists every outcome. The passwords are shown once and dropped on
+ * close.
  */
 export function BulkAccountsDialog({
   open,
@@ -106,28 +119,73 @@ export function BulkAccountsDialog({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (rows.length === 0 || tooMany) return;
-    const results: Outcome[] = [];
     setProgress(0);
+    // The departments the list names, keyed by name; the missing ones are created first.
+    const departments = new Map<string, DepartmentTarget>();
+    const named = [
+      ...new Set(rows.map((row) => row.department).filter(Boolean)),
+    ];
+    if (named.length > 0) {
+      try {
+        const existing = await httpClient.listWorkbenchDepartments();
+        for (const department of existing.departments) {
+          departments.set(department.name, department.id);
+        }
+      } catch (error) {
+        toast.error(t('employeesAdmin.departments.loadError'), {
+          description: errorMessage(error),
+        });
+        setProgress(null);
+        return;
+      }
+      for (const name of named) {
+        if (departments.has(name)) continue;
+        if (!mounted.current) return;
+        try {
+          const created = await httpClient.createWorkbenchDepartment(name);
+          departments.set(name, created.id);
+        } catch (error) {
+          departments.set(name, { error: departmentError(error, t) });
+        }
+      }
+    }
+    const results: Outcome[] = [];
     for (const row of rows) {
       if (!mounted.current) return;
+      let outcome: Outcome;
       try {
         const created = await httpClient.createWorkbenchAccount(row.userId, {
           user_name: row.name || undefined,
         });
-        results.push({
-          userId: row.userId,
+        outcome = {
+          ...row,
           name: created.user_name,
           status: 'created',
           password: created.password,
-        });
+        };
       } catch (error) {
         const exists = (error as { code?: unknown })?.code === 'account_exists';
-        results.push({
+        outcome = {
           ...row,
           status: exists ? 'exists' : 'failed',
           error: exists ? undefined : errorMessage(error),
-        });
+        };
       }
+      const target = departments.get(row.department);
+      if (outcome.status !== 'failed' && target !== undefined) {
+        if (typeof target === 'number') {
+          try {
+            await httpClient.setWorkbenchEmployeeDepartment(row.userId, target);
+          } catch (error) {
+            outcome.departmentFailed = true;
+            outcome.departmentError = departmentError(error, t);
+          }
+        } else {
+          outcome.departmentFailed = true;
+          outcome.departmentError = target.error;
+        }
+      }
+      results.push(outcome);
       setProgress(results.length);
     }
     setProgress(null);
@@ -179,6 +237,7 @@ export function BulkAccountsDialog({
                 value={text}
                 disabled={running}
                 spellCheck={false}
+                placeholder={t('employeesAdmin.bulk.placeholder')}
                 aria-invalid={tooMany || undefined}
                 className="font-mono text-sm"
                 onChange={(event) => setText(event.target.value)}
@@ -200,6 +259,7 @@ export function BulkAccountsDialog({
                       <TableRow>
                         <TableHead>{t('employeesAdmin.userId')}</TableHead>
                         <TableHead>{t('employeesAdmin.name')}</TableHead>
+                        <TableHead>{t('employeesAdmin.department')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -209,6 +269,7 @@ export function BulkAccountsDialog({
                             {row.userId}
                           </TableCell>
                           <TableCell>{row.name}</TableCell>
+                          <TableCell>{row.department}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -259,6 +320,7 @@ export function BulkAccountsDialog({
                 <TableRow>
                   <TableHead>{t('employeesAdmin.userId')}</TableHead>
                   <TableHead>{t('employeesAdmin.name')}</TableHead>
+                  <TableHead>{t('employeesAdmin.department')}</TableHead>
                   <TableHead>{t('employeesAdmin.bulk.result')}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -269,6 +331,7 @@ export function BulkAccountsDialog({
                       {outcome.userId}
                     </TableCell>
                     <TableCell>{outcome.name}</TableCell>
+                    <TableCell>{outcome.department}</TableCell>
                     <TableCell className="whitespace-normal">
                       {outcome.status === 'created' ? (
                         outcome.password ? (
@@ -288,6 +351,14 @@ export function BulkAccountsDialog({
                           {outcome.error ? `: ${outcome.error}` : ''}
                         </span>
                       )}
+                      {outcome.departmentFailed ? (
+                        <p className="mt-1 text-sm text-destructive">
+                          {t('employeesAdmin.bulk.departmentFailed')}
+                          {outcome.departmentError
+                            ? `: ${outcome.departmentError}`
+                            : ''}
+                        </p>
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))}

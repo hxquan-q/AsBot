@@ -30,10 +30,65 @@ class BizSystemEmployee(Base):
         sqlalchemy.ForeignKey('users.uuid', ondelete='SET NULL', name='fk_bizsystem_employees_account'),
         nullable=True,
     )
+    # The department the admin put the employee in, if any.
+    department_id = sqlalchemy.Column(
+        sqlalchemy.Integer,
+        sqlalchemy.ForeignKey(
+            'bizsystem_departments.id', ondelete='SET NULL', name='fk_bizsystem_employees_department'
+        ),
+        nullable=True,
+    )
 
     __table_args__ = (
         sqlalchemy.UniqueConstraint('workspace_uuid', 'user_id', name='uq_bizsystem_employee'),
         sqlalchemy.Index('uq_bizsystem_employee_account', 'account_uuid', unique=True),
+    )
+
+
+class BizSystemDepartment(Base):
+    """A department the admin groups employees in; bots can be assigned to a whole department."""
+
+    __tablename__ = 'bizsystem_departments'
+
+    id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True, autoincrement=True)
+    workspace_uuid = sqlalchemy.Column(
+        sqlalchemy.String(36),
+        sqlalchemy.ForeignKey('workspaces.uuid', ondelete='CASCADE'),
+        nullable=False,
+    )
+    name = sqlalchemy.Column(sqlalchemy.String(100), nullable=False)
+    created_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=False, server_default=sqlalchemy.func.now())
+
+    __table_args__ = (sqlalchemy.UniqueConstraint('workspace_uuid', 'name', name='uq_bizsystem_department'),)
+
+
+class BizSystemDepartmentBot(Base):
+    """A bot every employee of a department may use when the bot admits assigned employees only."""
+
+    __tablename__ = 'bizsystem_department_bots'
+
+    id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True, autoincrement=True)
+    workspace_uuid = sqlalchemy.Column(
+        sqlalchemy.String(36),
+        sqlalchemy.ForeignKey('workspaces.uuid', ondelete='CASCADE'),
+        nullable=False,
+    )
+    department_id = sqlalchemy.Column(
+        sqlalchemy.Integer,
+        sqlalchemy.ForeignKey('bizsystem_departments.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    bot_uuid = sqlalchemy.Column(sqlalchemy.String(255), nullable=False)
+    created_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=False, server_default=sqlalchemy.func.now())
+
+    __table_args__ = (
+        sqlalchemy.UniqueConstraint('department_id', 'bot_uuid', name='uq_bizsystem_department_bot'),
+        sqlalchemy.ForeignKeyConstraint(
+            ['workspace_uuid', 'bot_uuid'],
+            ['bots.workspace_uuid', 'bots.uuid'],
+            name='fk_bizsystem_department_bots_bot',
+            ondelete='CASCADE',
+        ),
     )
 
 

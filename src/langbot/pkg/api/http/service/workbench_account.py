@@ -20,12 +20,17 @@ import sqlalchemy
 from ....core import app
 from ....entity.persistence import bot as persistence_bot
 from ....entity.persistence import user as persistence_user
-from ....entity.persistence.bizsystem import BizSystemAssistant, BizSystemEmployee, BizSystemEmployeeBot
-from ....persistence.dialect import upsert_insert
+from ....entity.persistence.bizsystem import (
+    BizSystemAssistant,
+    BizSystemDepartment,
+    BizSystemDepartmentBot,
+    BizSystemEmployee,
+)
+from ....persistence.dialect import is_unique_violation, upsert_insert
 from ....platform.adapters.bizsystem.types import ADAPTER_NAME
 from ....utils import bounded_executor
 from ....workspace.collaboration import normalize_email
-from .bizsystem_assistant import admits_everyone, assistant_enabled
+from .bizsystem_assistant import admits_everyone, assistant_enabled, department_sizes, employee_assignments
 from .tenant import TenantContext, require_workspace_uuid, scope_statement
 from .totp import TotpRequiredError
 from .workbench_run import WorkbenchError
@@ -36,6 +41,7 @@ FAILURE_WINDOW_SECONDS = 15 * 60
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128
 MAX_TEXT_LENGTH = 255
+MAX_DEPARTMENT_NAME_LENGTH = 100
 ACCOUNT_EMAIL_DOMAIN = 'employee.invalid'
 # Starter prompts a digital employee shows, and the length of each.
 MAX_STARTER_PROMPTS = 4
@@ -55,6 +61,19 @@ def _text(value: typing.Any, field: str) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > MAX_TEXT_LENGTH:
         raise WorkbenchError(400, 'bad_request', f'{field} must be 1 to {MAX_TEXT_LENGTH} characters')
     return value
+
+
+def _department_name(value: typing.Any) -> str:
+    if not isinstance(value, str) or not 1 <= len(value.strip()) <= MAX_DEPARTMENT_NAME_LENGTH:
+        raise WorkbenchError(400, 'bad_request', f'name must be 1 to {MAX_DEPARTMENT_NAME_LENGTH} characters')
+    return value.strip()
+
+
+def _department_conflict(exc: sqlalchemy.exc.IntegrityError) -> Exception:
+    """The 409 for a department name already taken, or the error itself for any other failure."""
+    if is_unique_violation(exc, constraints=('uq_bizsystem_department',), columns=('workspace_uuid', 'name')):
+        return WorkbenchError(409, 'department_exists', 'a department with this name exists')
+    return exc
 
 
 def is_employee_account(normalized_email: str) -> bool:
@@ -167,7 +186,8 @@ class WorkbenchAccountService:
     async def list_employees(self, context: TenantContext) -> dict:
         """Every employee of the Workspace, most recently active first, with their account and bots.
 
-        A bot that admits every signed-in employee is assigned to no one, so it is not listed.
+        The bots are the employee's own and their department's. A bot that admits every signed-in
+        employee is assigned to no one, so it is not listed.
         """
         self.require_local()
         execute = self.ap.persistence_mgr.execute_async
@@ -182,27 +202,25 @@ class WorkbenchAccountService:
                         BizSystemEmployee.last_seen_at,
                         BizSystemEmployee.account_uuid,
                         User.status,
+                        BizSystemDepartment.id.label('department_id'),
+                        BizSystemDepartment.name.label('department_name'),
                     )
                     .outerjoin(User, User.uuid == BizSystemEmployee.account_uuid)
+                    .outerjoin(BizSystemDepartment, BizSystemDepartment.id == BizSystemEmployee.department_id)
                     .order_by(BizSystemEmployee.last_seen_at.desc()),
                     BizSystemEmployee,
                     context,
                 )
             )
         ).all()
+        assigned = employee_assignments(require_workspace_uuid(context)).subquery()
         assignments = (
             await execute(
                 scope_statement(
-                    sqlalchemy.select(BizSystemEmployeeBot.user_id, Bot.uuid, Bot.name, Bot.adapter_config)
-                    .join(
-                        Bot,
-                        sqlalchemy.and_(
-                            Bot.workspace_uuid == BizSystemEmployeeBot.workspace_uuid,
-                            Bot.uuid == BizSystemEmployeeBot.bot_uuid,
-                        ),
-                    )
+                    sqlalchemy.select(assigned.c.user_id, Bot.uuid, Bot.name, Bot.adapter_config)
+                    .join(Bot, Bot.uuid == assigned.c.bot_uuid)
                     .order_by(Bot.name),
-                    BizSystemEmployeeBot,
+                    Bot,
                     context,
                 )
             )
@@ -218,6 +236,9 @@ class WorkbenchAccountService:
                     'user_name': row.user_name,
                     'last_seen_at': row.last_seen_at.replace(tzinfo=datetime.UTC).isoformat(),
                     'account': None if row.account_uuid is None else {'status': row.status},
+                    'department': None
+                    if row.department_id is None
+                    else {'id': row.department_id, 'name': row.department_name},
                     'bots': bots.get(row.user_id, []),
                 }
                 for row in employees
@@ -256,6 +277,146 @@ class WorkbenchAccountService:
             .values(status=status)
         )
         return {'status': status}
+
+    # -- departments -----------------------------------------------------------
+
+    async def list_departments(self, context: TenantContext) -> dict:
+        """Every department by name, with its employee count and the bots assigned to it.
+
+        As in the employee list, a bot that admits every signed-in employee is not listed.
+        """
+        self.require_local()
+        execute = self.ap.persistence_mgr.execute_async
+        Bot = persistence_bot.Bot
+        departments = (
+            await execute(
+                scope_statement(
+                    sqlalchemy.select(BizSystemDepartment.id, BizSystemDepartment.name).order_by(
+                        BizSystemDepartment.name
+                    ),
+                    BizSystemDepartment,
+                    context,
+                )
+            )
+        ).all()
+        counts = dict((await execute(department_sizes(require_workspace_uuid(context)))).all())
+        assignments = (
+            await execute(
+                scope_statement(
+                    sqlalchemy.select(BizSystemDepartmentBot.department_id, Bot.uuid, Bot.name, Bot.adapter_config)
+                    .join(
+                        Bot,
+                        sqlalchemy.and_(
+                            Bot.workspace_uuid == BizSystemDepartmentBot.workspace_uuid,
+                            Bot.uuid == BizSystemDepartmentBot.bot_uuid,
+                        ),
+                    )
+                    .order_by(Bot.name),
+                    BizSystemDepartmentBot,
+                    context,
+                )
+            )
+        ).all()
+        bots: dict[int, list[dict]] = {}
+        for row in assignments:
+            if not admits_everyone(row.adapter_config):
+                bots.setdefault(row.department_id, []).append({'uuid': row.uuid, 'name': row.name})
+        return {
+            'departments': [
+                {
+                    'id': row.id,
+                    'name': row.name,
+                    'employee_count': int(counts.get(row.id, 0)),
+                    'bots': bots.get(row.id, []),
+                }
+                for row in departments
+            ]
+        }
+
+    async def create_department(self, context: TenantContext, name: str) -> dict:
+        self.require_local()
+        name = _department_name(name)
+        try:
+            department_id = (
+                await self.ap.persistence_mgr.execute_async(
+                    sqlalchemy.insert(BizSystemDepartment)
+                    .values(workspace_uuid=require_workspace_uuid(context), name=name)
+                    .returning(BizSystemDepartment.id)
+                )
+            ).scalar_one()
+        except sqlalchemy.exc.IntegrityError as exc:
+            raise _department_conflict(exc) from exc
+        return {'id': department_id, 'name': name, 'employee_count': 0, 'bots': []}
+
+    async def rename_department(self, context: TenantContext, department_id: int, name: str) -> dict:
+        self.require_local()
+        name = _department_name(name)
+        try:
+            renamed = await self.ap.persistence_mgr.execute_async(
+                scope_statement(
+                    sqlalchemy.update(BizSystemDepartment)
+                    .where(BizSystemDepartment.id == department_id)
+                    .values(name=name),
+                    BizSystemDepartment,
+                    context,
+                )
+            )
+        except sqlalchemy.exc.IntegrityError as exc:
+            raise _department_conflict(exc) from exc
+        if renamed.rowcount == 0:
+            raise WorkbenchError(404, 'department_not_found', 'no department with this ID')
+        listed = (await self.list_departments(context))['departments']
+        return next(department for department in listed if department['id'] == department_id)
+
+    async def delete_department(self, context: TenantContext, department_id: int) -> dict:
+        """Delete a department: its employees are left without one and its bot assignments go with it.
+
+        An employee's own assignments stay.
+        """
+        self.require_local()
+        deleted = await self.ap.persistence_mgr.execute_async(
+            scope_statement(
+                sqlalchemy.delete(BizSystemDepartment).where(BizSystemDepartment.id == department_id),
+                BizSystemDepartment,
+                context,
+            )
+        )
+        if deleted.rowcount == 0:
+            raise WorkbenchError(404, 'department_not_found', 'no department with this ID')
+        return {}
+
+    async def set_employee_department(self, context: TenantContext, user_id: str, department_id: int | None) -> dict:
+        """Put an employee in a department, or in none."""
+        self.require_local()
+        execute = self.ap.persistence_mgr.execute_async
+        department = None
+        if department_id is not None:
+            row = (
+                await execute(
+                    scope_statement(
+                        sqlalchemy.select(BizSystemDepartment.id, BizSystemDepartment.name).where(
+                            BizSystemDepartment.id == department_id
+                        ),
+                        BizSystemDepartment,
+                        context,
+                    )
+                )
+            ).first()
+            if row is None:
+                raise WorkbenchError(404, 'department_not_found', 'no department with this ID')
+            department = {'id': row.id, 'name': row.name}
+        updated = await execute(
+            scope_statement(
+                sqlalchemy.update(BizSystemEmployee)
+                .where(BizSystemEmployee.user_id == user_id)
+                .values(department_id=department_id),
+                BizSystemEmployee,
+                context,
+            )
+        )
+        if updated.rowcount == 0:
+            raise WorkbenchError(404, 'employee_not_found', 'no employee with this ID')
+        return {'department': department}
 
     async def _account_uuid(self, context: TenantContext, user_id: str) -> str:
         """The account of an employee, or the 404 that says which of the two is missing."""
@@ -378,19 +539,9 @@ class WorkbenchAccountService:
                     )
                 )
             ).all()
-            assigned = set(
-                (
-                    await execute(
-                        scope_statement(
-                            sqlalchemy.select(BizSystemEmployeeBot.bot_uuid).where(
-                                BizSystemEmployeeBot.user_id == employee.user_id
-                            ),
-                            BizSystemEmployeeBot,
-                            workspace_uuid,
-                        )
-                    )
-                ).scalars()
-            )
+            assigned = {
+                row.bot_uuid for row in await execute(employee_assignments(workspace_uuid, user_id=employee.user_id))
+            }
             assistants = (
                 await execute(
                     scope_statement(

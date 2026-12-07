@@ -114,10 +114,10 @@ spec:
         zh_Hant: 哪些員工可以使用
         ja_JP: 利用できる従業員
       description:
-        en_US: Every signed-in user is registered as an employee on their first visit. With "Assigned employees only", the bot answers only the employees you assign it to on its Employees tab; others see that the bot is not assigned to them.
-        zh_Hans: 登录用户第一次进入时会自动登记为员工。选择“仅已分配的员工”后，机器人只回复在其“员工”标签页里分配了它的员工；其他人会看到自己未被分配这个机器人。
-        zh_Hant: 登入使用者第一次進入時會自動登記為員工。選擇「僅已分配的員工」後，機器人只回覆在其「員工」分頁裡分配了它的員工；其他人會看到自己未被分配這個機器人。
-        ja_JP: ログインユーザーは初回アクセス時に従業員として自動登録されます。「割り当てた従業員のみ」を選ぶと、ボットは「従業員」タブで割り当てた従業員にだけ返信し、それ以外のユーザーにはこのボットが割り当てられていないことが表示されます。
+        en_US: Every signed-in user is registered as an employee on their first visit. With "Assigned employees only", the bot answers only the employees you assign it to on its Employees tab, individually or through their department; others see that the bot is not assigned to them.
+        zh_Hans: 登录用户第一次进入时会自动登记为员工。选择“仅已分配的员工”后，机器人只回复在其“员工”标签页里分配了它的员工，或所在部门分配了它的员工；其他人会看到自己未被分配这个机器人。
+        zh_Hant: 登入使用者第一次進入時會自動登記為員工。選擇「僅已分配的員工」後，機器人只回覆在其「員工」分頁裡分配了它的員工，或所在部門分配了它的員工；其他人會看到自己未被分配這個機器人。
+        ja_JP: ログインユーザーは初回アクセス時に従業員として自動登録されます。「割り当てた従業員のみ」を選ぶと、ボットは「従業員」タブで個別に、または部署ごとに割り当てた従業員にだけ返信し、それ以外のユーザーにはこのボットが割り当てられていないことが表示されます。
       type: select
       required: false
       default: all

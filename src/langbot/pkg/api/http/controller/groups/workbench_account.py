@@ -71,6 +71,58 @@ class WorkbenchAccountRouterGroup(group.RouterGroup):
                 )
             )
 
+        @self.route('/admin/employees/<path:user_id>/department', methods=['PUT'], permission=Permission.MEMBER_INVITE)
+        async def set_employee_department(user_id: str, request_context: RequestContext):
+            payload = await quart.request.get_json(silent=True)
+            if not isinstance(payload, dict) or 'department_id' not in payload:
+                return self.http_status(400, 'bad_request', 'department_id is required')
+            department_id = payload['department_id']
+            if department_id is not None and type(department_id) is not int:
+                return self.http_status(400, 'bad_request', 'department_id must be an integer or null')
+            return self.success(
+                await self.ap.application_api.execute(
+                    'workbench.employees.set_department',
+                    request_context,
+                    {'user_id': user_id, 'department_id': department_id},
+                )
+            )
+
+        @self.route('/admin/departments', methods=['GET'], permission=Permission.MEMBER_INVITE)
+        async def list_departments(request_context: RequestContext):
+            return self.success(
+                await self.ap.application_api.execute('workbench.departments.list', request_context, {})
+            )
+
+        @self.route('/admin/departments', methods=['POST'], permission=Permission.MEMBER_INVITE)
+        async def create_department(request_context: RequestContext):
+            payload = await quart.request.get_json(silent=True)
+            name = payload.get('name') if isinstance(payload, dict) else None
+            if not isinstance(name, str):
+                return self.http_status(400, 'bad_request', 'name must be a string')
+            return self.success(
+                await self.ap.application_api.execute('workbench.departments.create', request_context, {'name': name})
+            )
+
+        @self.route('/admin/departments/<int:department_id>', methods=['PUT'], permission=Permission.MEMBER_INVITE)
+        async def rename_department(department_id: int, request_context: RequestContext):
+            payload = await quart.request.get_json(silent=True)
+            name = payload.get('name') if isinstance(payload, dict) else None
+            if not isinstance(name, str):
+                return self.http_status(400, 'bad_request', 'name must be a string')
+            return self.success(
+                await self.ap.application_api.execute(
+                    'workbench.departments.rename', request_context, {'department_id': department_id, 'name': name}
+                )
+            )
+
+        @self.route('/admin/departments/<int:department_id>', methods=['DELETE'], permission=Permission.MEMBER_INVITE)
+        async def delete_department(department_id: int, request_context: RequestContext):
+            return self.success(
+                await self.ap.application_api.execute(
+                    'workbench.departments.delete', request_context, {'department_id': department_id}
+                )
+            )
+
         @self.route('/admin/usage', methods=['GET'], permission=Permission.MEMBER_INVITE)
         async def usage(request_context: RequestContext):
             days = quart.request.args.get('days', '7')

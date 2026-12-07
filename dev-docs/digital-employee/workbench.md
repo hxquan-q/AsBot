@@ -565,7 +565,8 @@ class WorkbenchAccountService:
 | `POST /admin/employees/<user_id>/account/password` | `{"password": "<可选>"}`，也可以没有请求体 | `{"password": "..."}` 只在自动生成时出现，否则 `{}`；`Cache-Control: no-store` | `workbench.accounts.reset_password` |
 | `PUT /admin/employees/<user_id>/account/status` | `{"status": "active" \| "disabled"}` | `{"status": ...}` | `workbench.accounts.set_status` |
 
-- 员工对象：`{"user_id", "user_name", "last_seen_at", "account": null | {"status": "active" | "disabled"}, "bots": [{"uuid", "name"}]}`。`bots` 是分配给这位员工的数字员工；设为“所有登录用户”的机器人不分配给具体的人，不列出。整个列表两条查询。
+- 员工对象：`{"user_id", "user_name", "last_seen_at", "department": null | {"id", "name"}, "account": null | {"status": "active" | "disabled"}, "bots": [{"uuid", "name"}]}`。`bots` 是这位员工可用的数字员工，即单独分配和通过部门分配的并集；设为“所有登录用户”的机器人不分配给具体的人，不列出。整个列表两条查询。
+- 部门（八期，契约见 `workbench-phase8.md`）：`GET`/`POST /admin/departments`、`PUT`/`DELETE /admin/departments/<id>`、`PUT /admin/employees/<user_id>/department`，操作 `workbench.departments.*` 和 `workbench.employees.set_department`。“仅已分配的员工”的机器人对单独分配或所在部门分配了它的员工开放，三处判断共用 `bizsystem_assistant.employee_assignments`。
 - 重置密码：给了就用（8 到 128 位），没给就随机生成（同 S1 的开账号，不以 `-` 开头），用上游 argon2 哈希写回账号。已经登录的会话仍然有效，同上游的重置密码。明文密码只在响应里出现一次：操作记录只记以 `_id`、`_uuid` 结尾的字段。
 - 停用写 `users.status = disabled`，从下一次请求起上游鉴权返回 401，已经打开的流不中断；启用写回 `active`。
 - 员工不存在返回 404 `employee_not_found`；员工没有账号返回 404 `account_not_found`；密码少于 8 位或多于 128 位、状态不是两者之一返回 400 `bad_request`。
@@ -580,7 +581,7 @@ class WorkbenchAccountService:
 ```json
 {"since": "...",
  "totals": {"employees": 0, "tasks": 0, "runs": 0, "failed_runs": 0, "tokens": 0, "likes": 0, "dislikes": 0},
- "employees": [{"user_id": "demo-0001", "user_name": "演示员工甲", "tasks": 0, "runs": 0, "failed_runs": 0, "tokens": 0, "last_active_at": "..."}],
+ "employees": [{"user_id": "demo-0001", "user_name": "演示员工甲", "department": "演示部门", "tasks": 0, "runs": 0, "failed_runs": 0, "tokens": 0, "likes": 0, "dislikes": 0, "last_active_at": "..."}],
  "bots": [{"bot_uuid": "...", "name": "...", "kind": "digital_employee", "employees": 0, "runs": 0, "failed_runs": 0, "tokens": 0, "likes": 0, "dislikes": 0}]}
 ```
 
@@ -589,7 +590,8 @@ class WorkbenchAccountService:
 - 固定四条查询：工作区的任务表（连员工姓名和机器人名），`agent_run` 按对话分组，`monitoring_llm_calls` 按 `session_id` 分组，`monitoring_feedback`（`platform = workbench`）按对话和类型分组。后三条都只取 `person_wb_` 开头、窗口内的记录，再用任务表把对话 id 对回员工和机器人，不拆对话 id（工号可能含下划线）。已删除任务的记录对不回，不计入。
 - `failed_runs` 的口径同 S2：失败、超时，以及账本里没结束、而 Core 里也没在跑的运行。
 - `tasks` 是窗口内有运行的任务数；`employees`（机器人一行里）是窗口内用过它的员工数；`last_active_at` 是该员工最后一次运行的时间。评价按记录时间计入窗口，改评价会更新时间。
-- 管理端页面 `/home/employees` 的“用量”标签：一行汇总数字，按员工和按机器人两张表（个人助手的行带“个人助手”标记），时间窗可选 7 天或 30 天。
+- 员工一行的 `department` 是员工当前所在部门的名称，没有部门时为 `null`（八期）；`likes`、`dislikes` 是这位员工的任务在窗口内收到的评价；前端用它们按部门汇总，没有部门的员工汇总为“未分配部门”。
+- 管理端页面 `/home/employees` 的“用量”标签：一行汇总数字，按员工、按部门和按机器人三张表（个人助手的行带“个人助手”标记），时间窗可选 7 天或 30 天。
 
 ### S12 管理员查看员工的任务（四期 P3）
 
@@ -607,7 +609,7 @@ class WorkbenchAccountService:
 
 ### 不在第 1 步
 
-部门、改品牌。重置密码的界面已在三期 S10 完成，未读标记在五期 S2 完成，批量开号在六期 S10 完成。
+改品牌。重置密码的界面已在三期 S10 完成，未读标记在五期 S2 完成，批量开号在六期 S10 完成，部门在八期完成。
 
 后续顺序：
 

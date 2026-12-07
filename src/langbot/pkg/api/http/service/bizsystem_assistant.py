@@ -26,6 +26,9 @@ from ....entity.persistence.bizsystem import (
     BizSystemAssistant,
     BizSystemAssistantMCPServer,
     BizSystemAssistantUsage,
+    BizSystemDepartmentBot,
+    BizSystemEmployee,
+    BizSystemEmployeeBot,
 )
 from ....i18n import language_scope, t
 from ....i18n.workspace import get_workspace_language
@@ -64,6 +67,46 @@ def admits_everyone(host_config: dict) -> bool:
     """Whether a host bot answers every employee; any ``employee_access`` but the default
     ``all`` admits assigned employees only."""
     return str(host_config.get('employee_access') or 'all') == 'all'
+
+
+def employee_assignments(
+    workspace_uuid: str, user_id: str | None = None, bot_uuid: str | None = None
+) -> sqlalchemy.CompoundSelect:
+    """``(user_id, bot_uuid)`` of the Workspace's bot assignments, optionally of one employee or bot.
+
+    An employee is assigned a bot individually or through their department; a bot that admits
+    assigned employees only answers both.
+    """
+    individual = sqlalchemy.select(BizSystemEmployeeBot.user_id, BizSystemEmployeeBot.bot_uuid).where(
+        BizSystemEmployeeBot.workspace_uuid == workspace_uuid
+    )
+    through_department = (
+        sqlalchemy.select(BizSystemEmployee.user_id, BizSystemDepartmentBot.bot_uuid)
+        .join(
+            BizSystemEmployee,
+            sqlalchemy.and_(
+                BizSystemEmployee.workspace_uuid == BizSystemDepartmentBot.workspace_uuid,
+                BizSystemEmployee.department_id == BizSystemDepartmentBot.department_id,
+            ),
+        )
+        .where(BizSystemDepartmentBot.workspace_uuid == workspace_uuid)
+    )
+    if user_id is not None:
+        individual = individual.where(BizSystemEmployeeBot.user_id == user_id)
+        through_department = through_department.where(BizSystemEmployee.user_id == user_id)
+    if bot_uuid is not None:
+        individual = individual.where(BizSystemEmployeeBot.bot_uuid == bot_uuid)
+        through_department = through_department.where(BizSystemDepartmentBot.bot_uuid == bot_uuid)
+    return sqlalchemy.union(individual, through_department)
+
+
+def department_sizes(workspace_uuid: str) -> sqlalchemy.Select:
+    """``(department_id, employees)`` of every department of the Workspace that has employees."""
+    return (
+        sqlalchemy.select(BizSystemEmployee.department_id, sqlalchemy.func.count(BizSystemEmployee.id))
+        .where(BizSystemEmployee.workspace_uuid == workspace_uuid, BizSystemEmployee.department_id.is_not(None))
+        .group_by(BizSystemEmployee.department_id)
+    )
 
 
 def monthly_token_limit(host_config: dict) -> int:

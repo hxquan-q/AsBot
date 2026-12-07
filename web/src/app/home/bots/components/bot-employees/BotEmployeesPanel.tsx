@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Info, Loader2 } from 'lucide-react';
 import { httpClient } from '@/app/infra/http/HttpClient';
-import type { BizSystemEmployee } from '@/app/infra/entities/api';
+import type {
+  BizSystemDepartment,
+  BizSystemEmployee,
+} from '@/app/infra/entities/api';
 import { Badge } from '@/components/ui/badge';
 import { ClearableInput } from '@/components/ui/clearable-input';
 import { Switch } from '@/components/ui/switch';
@@ -27,7 +30,10 @@ interface BotEmployeesPanelProps {
   employeeAccess?: string;
 }
 
-/** Business system users registered through any bot, and whether this bot is assigned to them. */
+/**
+ * Business system users registered through any bot, and whether this bot is assigned to them
+ * individually or through their department.
+ */
 export default function BotEmployeesPanel({
   botId,
   canManage,
@@ -35,8 +41,14 @@ export default function BotEmployeesPanel({
 }: BotEmployeesPanelProps) {
   const { t } = useTranslation();
   const [employees, setEmployees] = useState<BizSystemEmployee[] | null>(null);
+  const [departments, setDepartments] = useState<BizSystemDepartment[] | null>(
+    null,
+  );
   const [query, setQuery] = useState('');
   const [pending, setPending] = useState<Set<string>>(new Set());
+  const [pendingDepartments, setPendingDepartments] = useState<Set<number>>(
+    new Set(),
+  );
 
   const load = useCallback(() => {
     httpClient
@@ -46,9 +58,27 @@ export default function BotEmployeesPanel({
         setEmployees([]);
         showBotError(error, t('bots.employees.loadError'), t);
       });
+    httpClient
+      .getBotDepartments(botId)
+      .then((res) => setDepartments(res.departments))
+      .catch((error) => {
+        setDepartments([]);
+        showBotError(error, t('bots.employees.departmentsLoadError'), t);
+      });
   }, [botId, t]);
 
   useEffect(load, [load]);
+
+  // The departments this bot is assigned to; their employees may use it.
+  const assignedDepartments = useMemo(
+    () =>
+      new Set(
+        (departments ?? [])
+          .filter((department) => department.assigned)
+          .map((department) => department.id),
+      ),
+    [departments],
+  );
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -81,6 +111,27 @@ export default function BotEmployeesPanel({
     }
   }
 
+  async function setDepartmentAssigned(id: number, assigned: boolean) {
+    setPendingDepartments((current) => new Set(current).add(id));
+    try {
+      if (assigned) await httpClient.assignBotDepartment(botId, id);
+      else await httpClient.unassignBotDepartment(botId, id);
+      setDepartments((current) =>
+        (current ?? []).map((department) =>
+          department.id === id ? { ...department, assigned } : department,
+        ),
+      );
+    } catch (error) {
+      showBotError(error, t('bots.employees.assignError'), t);
+    } finally {
+      setPendingDepartments((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3 pb-4">
       <p className="text-sm text-muted-foreground">
@@ -91,6 +142,51 @@ export default function BotEmployeesPanel({
           <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <span>{t('bots.employees.openToAll')}</span>
         </div>
+      )}
+      {departments !== null && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium">
+            {t('bots.employees.byDepartment')}
+          </h3>
+          {departments.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t('bots.employees.noDepartments')}
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {t('bots.employees.byDepartmentHint')}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {departments.map((department) => (
+                  <label
+                    key={department.id}
+                    className="flex items-center gap-3 rounded-md border px-3 py-2 text-sm"
+                  >
+                    <span className="font-medium">{department.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t('bots.employees.departmentMembers', {
+                        count: department.employee_count,
+                      })}
+                    </span>
+                    <Switch
+                      checked={department.assigned}
+                      disabled={
+                        !canManage || pendingDepartments.has(department.id)
+                      }
+                      aria-label={t('bots.employees.assignTo', {
+                        name: department.name,
+                      })}
+                      onCheckedChange={(checked) =>
+                        setDepartmentAssigned(department.id, checked)
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
       )}
       <ClearableInput
         className="max-w-sm"
@@ -117,9 +213,10 @@ export default function BotEmployeesPanel({
             <TableRow>
               <TableHead>{t('bots.employees.name')}</TableHead>
               <TableHead>{t('bots.employees.userId')}</TableHead>
+              <TableHead>{t('bots.employees.department')}</TableHead>
               <TableHead>{t('bots.employees.lastSeen')}</TableHead>
               <TableHead>{t('bots.employees.assistant')}</TableHead>
-              <TableHead className="w-24 text-right">
+              <TableHead className="text-right">
                 {t('bots.employees.assigned')}
               </TableHead>
             </TableRow>
@@ -132,6 +229,14 @@ export default function BotEmployeesPanel({
                 </TableCell>
                 <TableCell className="font-mono text-xs text-muted-foreground">
                   {employee.user_id}
+                </TableCell>
+                <TableCell
+                  className={
+                    employee.department ? undefined : 'text-muted-foreground'
+                  }
+                >
+                  {employee.department?.name ??
+                    t('bots.employees.noDepartment')}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {formatDateTime(parseUTCTimestamp(employee.last_seen_at))}
@@ -165,17 +270,25 @@ export default function BotEmployeesPanel({
                     </span>
                   )}
                 </TableCell>
-                <TableCell className="text-right">
-                  <Switch
-                    checked={employee.assigned}
-                    disabled={!canManage || pending.has(employee.user_id)}
-                    aria-label={t('bots.employees.assignTo', {
-                      name: employee.user_name || employee.user_id,
-                    })}
-                    onCheckedChange={(checked) =>
-                      setAssigned(employee.user_id, checked)
-                    }
-                  />
+                <TableCell>
+                  <div className="flex items-center justify-end gap-2">
+                    {employee.department &&
+                      assignedDepartments.has(employee.department.id) && (
+                        <Badge variant="secondary">
+                          {t('bots.employees.viaDepartment')}
+                        </Badge>
+                      )}
+                    <Switch
+                      checked={employee.assigned}
+                      disabled={!canManage || pending.has(employee.user_id)}
+                      aria-label={t('bots.employees.assignTo', {
+                        name: employee.user_name || employee.user_id,
+                      })}
+                      onCheckedChange={(checked) =>
+                        setAssigned(employee.user_id, checked)
+                      }
+                    />
+                  </div>
                 </TableCell>
               </TableRow>
             ))}

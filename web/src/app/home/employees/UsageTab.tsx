@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ListChecks, Loader2, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
-import type { WorkbenchUsage } from '@/app/infra/http/BackendClient';
+import type {
+  WorkbenchEmployeeUsage,
+  WorkbenchUsage,
+} from '@/app/infra/http/BackendClient';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,6 +25,47 @@ import type { EmployeeRef } from './EmployeeTasksSheet';
 import { errorMessage, formatTime } from './helpers';
 
 type Days = 7 | 30;
+type Grouping = 'employee' | 'department';
+
+interface DepartmentUsage {
+  /** The department's name; null groups the employees without one. */
+  department: string | null;
+  employees: number;
+  tasks: number;
+  runs: number;
+  failed_runs: number;
+  tokens: number;
+  likes: number;
+  dislikes: number;
+}
+
+/** The per-employee usage summed by department, busiest first like the per-employee rows. */
+function byDepartment(employees: WorkbenchEmployeeUsage[]): DepartmentUsage[] {
+  const groups = new Map<string | null, DepartmentUsage>();
+  for (const employee of employees) {
+    const group = groups.get(employee.department) ?? {
+      department: employee.department,
+      employees: 0,
+      tasks: 0,
+      runs: 0,
+      failed_runs: 0,
+      tokens: 0,
+      likes: 0,
+      dislikes: 0,
+    };
+    group.employees += 1;
+    group.tasks += employee.tasks;
+    group.runs += employee.runs;
+    group.failed_runs += employee.failed_runs;
+    group.tokens += employee.tokens;
+    group.likes += employee.likes;
+    group.dislikes += employee.dislikes;
+    groups.set(employee.department, group);
+  }
+  return [...groups.values()].sort(
+    (a, b) => b.runs - a.runs || b.tokens - a.tokens,
+  );
+}
 
 function count(value: number): string {
   return value.toLocaleString();
@@ -42,7 +86,7 @@ function Failed({ value }: { value: number }) {
   );
 }
 
-/** Workbench usage over the last 7 or 30 days, by employee and by digital employee. */
+/** Workbench usage over the last 7 or 30 days, by employee or department and by digital employee. */
 export default function UsageTab({
   onViewTasks,
 }: {
@@ -52,6 +96,11 @@ export default function UsageTab({
   const [days, setDays] = useState<Days>(7);
   const [usage, setUsage] = useState<WorkbenchUsage | null>(null);
   const [loading, setLoading] = useState(true);
+  const [grouping, setGrouping] = useState<Grouping>('employee');
+  const departments = useMemo(
+    () => byDepartment(usage?.employees ?? []),
+    [usage],
+  );
 
   useEffect(() => {
     // A slower response for the previous window must not replace the current one.
@@ -139,13 +188,89 @@ export default function UsageTab({
       {usage && (
         <>
           <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium">
-              {t('employeesAdmin.usage.byEmployee')}
-            </h3>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              className="self-start"
+              value={grouping}
+              onValueChange={(value) => value && setGrouping(value as Grouping)}
+            >
+              <ToggleGroupItem value="employee" className="px-3">
+                {t('employeesAdmin.usage.byEmployee')}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="department" className="px-3">
+                {t('employeesAdmin.usage.byDepartment')}
+              </ToggleGroupItem>
+            </ToggleGroup>
             {usage.employees.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
                 {t('employeesAdmin.usage.empty')}
               </p>
+            ) : grouping === 'department' ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('employeesAdmin.department')}</TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.employees')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.tasks')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.runs')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.failedRuns')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.tokens')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.likes')}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t('employeesAdmin.usage.dislikes')}
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {departments.map((group) => (
+                    <TableRow key={group.department ?? ''}>
+                      <TableCell
+                        className={cn(
+                          'font-medium',
+                          group.department === null && 'text-muted-foreground',
+                        )}
+                      >
+                        {group.department ?? t('employeesAdmin.noDepartment')}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(group.employees)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(group.tasks)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(group.runs)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        <Failed value={group.failed_runs} />
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(group.tokens)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(group.likes)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {count(group.dislikes)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             ) : (
               <Table>
                 <TableHeader>

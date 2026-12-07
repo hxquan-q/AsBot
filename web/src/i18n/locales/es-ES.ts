@@ -2692,6 +2692,16 @@ const esES = {
       assistantEnabled: 'Activado',
       assistantDisabled: 'Desactivado',
       monthTokens: '{{tokens}} tokens este mes',
+      department: 'Departamento',
+      noDepartment: 'Sin departamento',
+      viaDepartment: 'Por departamento',
+      byDepartment: 'Asignar por departamento',
+      byDepartmentHint:
+        'Activa un interruptor para asignar este bot a todos los empleados del departamento, incluidos los que se incorporen más tarde.',
+      noDepartments:
+        'Todavía no hay departamentos. Créalos en la pestaña Departamentos de la página Empleados.',
+      departmentMembers: 'Empleados: {{count}}',
+      departmentsLoadError: 'No se pudieron cargar los departamentos',
     },
   },
   agents: {
@@ -7446,6 +7456,7 @@ const esES = {
     tabs: {
       employees: 'Empleados',
       usage: 'Uso',
+      departments: 'Departamentos',
     },
     intro:
       'Los usuarios del sistema de negocio se registran aquí la primera vez que abren un empleado digital. Los empleados digitales se asignan en la pestaña Empleados de cada bot.',
@@ -7501,13 +7512,45 @@ const esES = {
     accountDisabled: 'Cuenta desactivada.',
     accountEnabled: 'Cuenta activada.',
     statusError: 'No se pudo cambiar el estado de la cuenta',
+    department: 'Departamento',
+    noDepartment: 'Sin departamento',
+    allDepartments: 'Todos los departamentos',
+    departmentFilter: 'Filtrar por departamento',
+    departmentOf: 'Departamento de {{name}}',
+    departmentError: 'No se pudo cambiar el departamento',
+    departments: {
+      intro:
+        'Cada empleado pertenece como máximo a un departamento. Si asignas un empleado digital a un departamento en la pestaña Empleados de su bot, todos los empleados del departamento pueden usarlo.',
+      name: 'Nombre del departamento',
+      employees: 'Empleados',
+      namePlaceholder: 'Por ejemplo: Calidad',
+      create: 'Nuevo departamento',
+      createTitle: 'Nuevo departamento',
+      renameTitle: 'Cambiar el nombre del departamento',
+      rename: 'Cambiar nombre',
+      created: 'Departamento creado.',
+      renamed: 'Nombre del departamento cambiado.',
+      deleted: 'Departamento eliminado.',
+      deleteTitle: '¿Eliminar el departamento «{{name}}»?',
+      deleteDescription:
+        'Sus empleados pasan a «Sin departamento» y se retiran las asignaciones de empleados digitales al departamento. Los empleados digitales asignados a un empleado de forma individual se mantienen.',
+      empty: 'Todavía no hay departamentos.',
+      loadError: 'No se pudieron cargar los departamentos',
+      createError: 'No se pudo crear el departamento',
+      renameError: 'No se pudo cambiar el nombre del departamento',
+      deleteError: 'No se pudo eliminar el departamento',
+      exists: 'Ya existe un departamento con este nombre.',
+      badName:
+        'El nombre del departamento debe tener entre 1 y 100 caracteres.',
+      notFound: 'Este departamento ya no existe.',
+    },
     bulk: {
       title: 'Crear cuentas en bloque',
       description:
-        'Un empleado por línea: el número de empleado y el nombre, separados por una coma o un tabulador, para poder pegar filas de una hoja de cálculo. A un empleado ya registrado le basta el número. Las contraseñas se generan y se muestran una sola vez.',
+        'Un empleado por línea: el número de empleado, el nombre y el departamento, separados por comas o tabuladores, para poder pegar filas de una hoja de cálculo. A un empleado ya registrado le basta el número, el departamento es opcional y los departamentos que aún no existen se crean. Las contraseñas se generan y se muestran una sola vez.',
       label: 'Empleados',
       previewHint:
-        'Comprueba que las columnas de número de empleado y nombre no estén invertidas y elimina la fila de encabezado: cada fila de abajo se convierte en un empleado.',
+        'Comprueba que las columnas de número de empleado, nombre y departamento estén en el orden correcto y elimina la fila de encabezado: cada fila de abajo se convierte en un empleado.',
       tooMany: 'Como máximo {{max}} empleados a la vez.',
       submit: 'Crear {{count}} cuentas',
       progress: 'Creando cuentas {{done}}/{{total}}',
@@ -7520,6 +7563,8 @@ const esES = {
       exists: 'Ya tiene cuenta',
       failed: 'Falló',
       copyAll: 'Copiar números y contraseñas',
+      placeholder: 'E1001,Empleado de prueba,Calidad',
+      departmentFailed: 'Departamento sin asignar',
     },
     usage: {
       days7: 'Últimos 7 días',
@@ -7535,6 +7580,7 @@ const esES = {
       likes: 'Me gusta',
       dislikes: 'No me gusta',
       byEmployee: 'Por empleado',
+      byDepartment: 'Por departamento',
       byBot: 'Por bot',
       employee: 'Empleado',
       bot: 'Bot',

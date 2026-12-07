@@ -2665,6 +2665,16 @@ const jaJP = {
       assistantEnabled: '有効',
       assistantDisabled: '無効',
       monthTokens: '今月 {{tokens}} トークン使用',
+      department: '部署',
+      noDepartment: '部署未設定',
+      viaDepartment: '部署経由',
+      byDepartment: '部署単位で割り当て',
+      byDepartmentHint:
+        'スイッチをオンにすると、このボットを部署の全員に割り当てます。あとから部署に加わった従業員も含まれます。',
+      noDepartments:
+        '部署はまだありません。「従業員」ページの「部署」タブで作成できます。',
+      departmentMembers: '{{count}} 人',
+      departmentsLoadError: '部署の読み込みに失敗しました',
     },
   },
   agents: {
@@ -7349,6 +7359,7 @@ const jaJP = {
     tabs: {
       employees: '従業員',
       usage: '利用状況',
+      departments: '部署',
     },
     intro:
       '業務システムのユーザーは、デジタル社員を初めて開いたときにここへ自動登録されます。デジタル社員の割り当ては、各ボットの「従業員」タブで行います。',
@@ -7404,13 +7415,44 @@ const jaJP = {
     accountDisabled: 'アカウントを無効化しました。',
     accountEnabled: 'アカウントを有効化しました。',
     statusError: 'アカウント状態の変更に失敗しました',
+    department: '部署',
+    noDepartment: '部署未設定',
+    allDepartments: 'すべての部署',
+    departmentFilter: '部署で絞り込む',
+    departmentOf: '{{name}} の部署',
+    departmentError: '部署の変更に失敗しました',
+    departments: {
+      intro:
+        '従業員が所属できる部署は 1 つまでです。デジタル社員の詳細の「従業員」タブで部署に割り当てると、その部署の従業員全員がそのデジタル社員を使えます。',
+      name: '部署名',
+      employees: '人数',
+      namePlaceholder: '例：品質管理部',
+      create: '部署を作成',
+      createTitle: '部署を作成',
+      renameTitle: '部署名を変更',
+      rename: '名前を変更',
+      created: '部署を作成しました。',
+      renamed: '部署名を変更しました。',
+      deleted: '部署を削除しました。',
+      deleteTitle: '部署「{{name}}」を削除しますか？',
+      deleteDescription:
+        'この部署の従業員は「部署未設定」になり、この部署へのデジタル社員の割り当ても解除されます。従業員に個別に割り当てたデジタル社員はそのまま残ります。',
+      empty: '部署はまだありません。',
+      loadError: '部署の読み込みに失敗しました',
+      createError: '部署の作成に失敗しました',
+      renameError: '部署名の変更に失敗しました',
+      deleteError: '部署の削除に失敗しました',
+      exists: '同じ名前の部署がすでにあります。',
+      badName: '部署名は 1〜100 文字で入力してください。',
+      notFound: 'この部署はもう存在しません。',
+    },
     bulk: {
       title: 'アカウントの一括作成',
       description:
-        '1 行に 1 人：社員番号と氏名をカンマまたはタブで区切ります。表からそのまま貼り付けられます。登録済みの社員は社員番号だけで構いません。パスワードは自動生成され、一度だけ表示されます。',
+        '1 行に 1 人：社員番号、氏名、部署をカンマまたはタブで区切ります。表からそのまま貼り付けられます。登録済みの社員は社員番号だけで構いません。部署は省略でき、まだない部署は自動で作成されます。パスワードは自動生成され、一度だけ表示されます。',
       label: '社員',
       previewHint:
-        '社員番号と氏名の列が入れ替わっていないか確認し、見出し行があれば削除してください。下の各行が 1 人の社員になります。',
+        '社員番号・氏名・部署の列の順番が正しいか確認し、見出し行があれば削除してください。下の各行が 1 人の社員になります。',
       tooMany: '一度に最大 {{max}} 人までです。',
       submit: '{{count}} 人のアカウントを作成',
       progress: 'アカウントを作成中 {{done}}/{{total}}',
@@ -7423,6 +7465,8 @@ const jaJP = {
       exists: '作成済み',
       failed: '失敗',
       copyAll: '社員番号とパスワードをコピー',
+      placeholder: 'E1001,デモ社員,品質管理部',
+      departmentFailed: '部署を設定できませんでした',
     },
     usage: {
       days7: '過去 7 日間',
@@ -7438,6 +7482,7 @@ const jaJP = {
       likes: '高評価',
       dislikes: '低評価',
       byEmployee: '従業員別',
+      byDepartment: '部署別',
       byBot: 'ボット別',
       employee: '従業員',
       bot: 'ボット',

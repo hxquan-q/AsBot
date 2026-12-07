@@ -11,7 +11,10 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
-import type { WorkbenchAdminEmployee } from '@/app/infra/http/BackendClient';
+import type {
+  WorkbenchAdminEmployee,
+  WorkbenchDepartment,
+} from '@/app/infra/http/BackendClient';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,6 +28,13 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ClearableInput } from '@/components/ui/clearable-input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -41,7 +51,12 @@ import {
 } from './AccountDialogs';
 import { BulkAccountsDialog } from './BulkAccountsDialog';
 import type { EmployeeRef } from './EmployeeTasksSheet';
-import { errorMessage, formatTime } from './helpers';
+import { departmentError, errorMessage, formatTime } from './helpers';
+
+// Select values for "no department" and, in the filter, "every department";
+// department IDs are numbers, so neither collides with one.
+const NO_DEPARTMENT = 'none';
+const ALL_DEPARTMENTS = 'all';
 
 function displayName(employee: WorkbenchAdminEmployee): string {
   return employee.user_name || employee.user_id;
@@ -69,7 +84,10 @@ export default function EmployeesTab({
   const [employees, setEmployees] = useState<WorkbenchAdminEmployee[] | null>(
     null,
   );
+  const [departments, setDepartments] = useState<WorkbenchDepartment[]>([]);
   const [query, setQuery] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState(ALL_DEPARTMENTS);
+  const [moving, setMoving] = useState<Set<string>>(new Set());
   const [action, setAction] = useState<AccountAction | null>(null);
   const [revealed, setRevealed] = useState<RevealedPassword | null>(null);
   const [toggling, setToggling] = useState<WorkbenchAdminEmployee | null>(null);
@@ -86,19 +104,57 @@ export default function EmployeesTab({
           description: errorMessage(error),
         });
       });
+    httpClient
+      .listWorkbenchDepartments()
+      .then((res) => setDepartments(res.departments))
+      .catch((error) =>
+        toast.error(t('employeesAdmin.departments.loadError'), {
+          description: errorMessage(error),
+        }),
+      );
   }, [t]);
 
   useEffect(load, [load]);
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!employees || !needle) return employees ?? [];
-    return employees.filter(
+    return (employees ?? []).filter(
       (employee) =>
-        employee.user_name.toLowerCase().includes(needle) ||
-        employee.user_id.toLowerCase().includes(needle),
+        (departmentFilter === ALL_DEPARTMENTS ||
+          String(employee.department?.id ?? NO_DEPARTMENT) ===
+            departmentFilter) &&
+        (!needle ||
+          employee.user_name.toLowerCase().includes(needle) ||
+          employee.user_id.toLowerCase().includes(needle)),
     );
-  }, [employees, query]);
+  }, [employees, query, departmentFilter]);
+
+  async function moveEmployee(userId: string, value: string) {
+    setMoving((current) => new Set(current).add(userId));
+    try {
+      const { department } = await httpClient.setWorkbenchEmployeeDepartment(
+        userId,
+        value === NO_DEPARTMENT ? null : Number(value),
+      );
+      setEmployees((current) =>
+        (current ?? []).map((employee) =>
+          employee.user_id === userId ? { ...employee, department } : employee,
+        ),
+      );
+      // The digital employees the department is assigned count among the employee's.
+      load();
+    } catch (error) {
+      toast.error(t('employeesAdmin.departmentError'), {
+        description: departmentError(error, t),
+      });
+    } finally {
+      setMoving((current) => {
+        const next = new Set(current);
+        next.delete(userId);
+        return next;
+      });
+    }
+  }
 
   function accountSaved(password?: string) {
     if (!action) return;
@@ -165,6 +221,27 @@ export default function EmployeesTab({
           aria-label={t('employeesAdmin.search')}
           onChange={(event) => setQuery(event.target.value)}
         />
+        <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
+          <SelectTrigger
+            className="w-44"
+            aria-label={t('employeesAdmin.departmentFilter')}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_DEPARTMENTS}>
+              {t('employeesAdmin.allDepartments')}
+            </SelectItem>
+            <SelectItem value={NO_DEPARTMENT}>
+              {t('employeesAdmin.noDepartment')}
+            </SelectItem>
+            {departments.map((department) => (
+              <SelectItem key={department.id} value={String(department.id)}>
+                {department.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Button
           variant="outline"
           className="ml-auto"
@@ -192,6 +269,7 @@ export default function EmployeesTab({
             <TableRow>
               <TableHead>{t('employeesAdmin.name')}</TableHead>
               <TableHead>{t('employeesAdmin.userId')}</TableHead>
+              <TableHead>{t('employeesAdmin.department')}</TableHead>
               <TableHead>{t('employeesAdmin.account')}</TableHead>
               <TableHead>{t('employeesAdmin.bots')}</TableHead>
               <TableHead>{t('employeesAdmin.lastActive')}</TableHead>
@@ -208,6 +286,38 @@ export default function EmployeesTab({
                 </TableCell>
                 <TableCell className="font-mono text-xs text-muted-foreground">
                   {employee.user_id}
+                </TableCell>
+                <TableCell>
+                  <Select
+                    value={String(employee.department?.id ?? NO_DEPARTMENT)}
+                    disabled={moving.has(employee.user_id)}
+                    onValueChange={(value) =>
+                      void moveEmployee(employee.user_id, value)
+                    }
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      className="w-36"
+                      aria-label={t('employeesAdmin.departmentOf', {
+                        name: displayName(employee),
+                      })}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_DEPARTMENT}>
+                        {t('employeesAdmin.noDepartment')}
+                      </SelectItem>
+                      {departments.map((department) => (
+                        <SelectItem
+                          key={department.id}
+                          value={String(department.id)}
+                        >
+                          {department.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </TableCell>
                 <TableCell>
                   <AccountBadge employee={employee} />
