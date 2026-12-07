@@ -7,8 +7,8 @@
 // employees, scheduled tasks, files), the
 // grouped task list and an account menu that shows the employee, opens the
 // settings dialog and signs out; below 768px the rail moves into the mobile
-// drawer (backdrop, slide-in, inert while closed) behind a top bar with the
-// menu, search and new-task buttons, and any navigation closes it; companies,
+// drawer (the shadcn/ui Sheet) behind a top bar with the menu, search and
+// new-task buttons, and any navigation closes it; companies,
 // plugins, projects, the swipe gestures, the bottom nav, banners and the
 // breadcrumb bar are dropped; the tab's title counts the tasks with an unread
 // reply; texts are translated.
@@ -39,6 +39,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { buildDocumentTitle } from '@/hooks/useDocumentTitle';
 import { cn } from '@/lib/utils';
@@ -147,8 +153,10 @@ function DesktopRail({ onSearch }: { onSearch: () => void }) {
 
 /**
  * Below 768px: a top bar with the menu, search and new-task buttons, and the
- * rail in a drawer over the page. The drawer stays open only for the location
- * it was opened at, so following any link in it, or from the palette, closes it.
+ * rail in a sheet over the page (a modal dialog: Esc and the backdrop close it,
+ * focus stays inside and returns to the menu button). The sheet stays open only
+ * for the location it was opened at, so following any link in it, or from the
+ * palette, closes it.
  */
 function MobileNav({ onSearch }: { onSearch: () => void }) {
   const { t } = useTranslation();
@@ -157,50 +165,43 @@ function MobileNav({ onSearch }: { onSearch: () => void }) {
   const open = openedAt === location.key;
   const close = () => setOpenedAt(null);
   return (
-    <>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => setOpenedAt(next ? location.key : null)}
+    >
       <div
         data-testid="workbench-topbar"
         className="border-border bg-sidebar flex h-12 shrink-0 items-center gap-1 border-b px-2"
       >
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={() => setOpenedAt(location.key)}
-          aria-expanded={open}
-          aria-label={t('workbench.rail.expand')}
-          title={t('workbench.rail.expand')}
-          data-testid="workbench-menu"
-          className="text-muted-foreground size-8 shrink-0"
-        >
-          <MenuIcon />
-        </Button>
+        <SheetTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t('workbench.rail.expand')}
+            title={t('workbench.rail.expand')}
+            data-testid="workbench-menu"
+            className="text-muted-foreground size-8 shrink-0"
+          >
+            <MenuIcon />
+          </Button>
+        </SheetTrigger>
         <span className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">
           {t('workbench.title')}
         </span>
         <SearchButton onClick={onSearch} />
         <NewTaskButton />
       </div>
-      {open ? (
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={close}
-          aria-label={t('workbench.rail.collapse')}
-          className="fixed inset-0 z-40 bg-black/50"
-        />
-      ) : null}
-      <div
+      <SheetContent
+        side="left"
+        aria-describedby={undefined}
         data-testid="workbench-drawer"
-        inert={!open}
-        className={cn(
-          'border-border fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] border-r transition-transform duration-100 ease-out',
-          open ? 'translate-x-0' : '-translate-x-full',
-        )}
+        className="w-72 max-w-[85vw] gap-0 p-0 [&>button]:hidden"
       >
+        <SheetTitle className="sr-only">{t('workbench.title')}</SheetTitle>
         <Rail onCollapse={close} onSearch={onSearch} />
-      </div>
-    </>
+      </SheetContent>
+    </Sheet>
   );
 }
 

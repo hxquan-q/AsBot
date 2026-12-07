@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -112,9 +113,10 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
 
   // Load the first page and follow the run in progress: on opening, after a
   // reload, when coming back to a task whose run went on in the background and
-  // when the list shows a run this tab did not start.
+  // when the list shows a run this tab did not start, running or already ended.
   const listedTask = tasks?.find((item) => item.uuid === taskUuid);
   const running = listedTask?.status === 'running';
+  const lastRunAt = listedTask?.last_run_at;
   useEffect(() => {
     if (!taskUuid || isDraft(taskUuid)) return;
     openTask(taskUuid, running).catch((error) => {
@@ -122,18 +124,24 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
       if (error instanceof WorkbenchError && error.code === 'task_not_found')
         navigate('/workbench', { replace: true });
     });
-  }, [taskUuid, running, showError, navigate]);
+  }, [taskUuid, running, lastRunAt, showError, navigate]);
 
-  // The open task's replies are seen while its tab is in front, including one
-  // that ends while it is open; one that ends in the background stays unread
-  // until the employee comes back.
+  // Opening the task in front marks it read, so a task from before read marks
+  // starts counting too. A reply that ends while it is open is seen at once if
+  // the tab is in front; one that ends in the background stays unread until
+  // the employee comes back. The newer run that made it unread is loaded by
+  // the effect above, in the same render.
+  const inList = listedTask !== undefined;
   const unread = listedTask?.unread === true;
   const visible = usePageVisible();
+  const markedOnOpen = useRef(false);
   useEffect(() => {
-    if (!unread || !visible || isDraft(taskUuid)) return;
-    patchTask(taskUuid, { unread: false });
+    if (!inList || !visible || isDraft(taskUuid)) return;
+    if (markedOnOpen.current && !unread) return;
+    markedOnOpen.current = true;
+    if (unread) patchTask(taskUuid, { unread: false });
     markTaskRead(taskUuid).catch(showError);
-  }, [taskUuid, unread, visible, patchTask, showError]);
+  }, [taskUuid, inList, unread, visible, patchTask, showError]);
 
   const [input, setInput] = useState('');
   const [attached, setAttached] = useState<File[]>([]);

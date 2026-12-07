@@ -7458,6 +7458,11 @@ const enUS = {
       copyAll: 'Copy IDs and passwords',
       placeholder: 'E1001,Demo Employee,Quality',
       departmentFailed: 'Department not set',
+      leaveTitle: 'Leave bulk account creation?',
+      leaveDescription:
+        "The new passwords are shown only once and cannot be viewed after you leave; a batch in progress stops after the current row. You can reset these employees' passwords one by one in the employee list.",
+      stay: 'Stay',
+      leave: 'Leave',
     },
     usage: {
       days7: 'Last 7 days',

@@ -329,11 +329,18 @@ const runningTurn = (sequence) => ({
 
 test('opening a task with an unended turn follows its run after the last sequence', async () => {
   const { store, mergeTurn } = load();
+  const ended = {
+    ...runningTurn(1),
+    frames: [
+      JSON.parse(deltaLine(2, '正在查询 RN-DEMO-0001')),
+      { kind: 'completed', data: { run_id: RUN } },
+    ],
+  };
   const requests = serveStreams({
-    '/tasks/demo-task-a/history': {
-      turns: [runningTurn(1)],
-      next_before: null,
-    },
+    '/tasks/demo-task-a/history': [
+      { turns: [runningTurn(1)], next_before: null },
+      { turns: [ended], next_before: null },
+    ],
   });
   const opened = store.openTask('demo-task-a');
   await settle();
@@ -356,9 +363,13 @@ test('opening a task with an unended turn follows its run after the last sequenc
   assert.equal(mergeTurn(task.turns[0]).reply, '正在查询 RN-DEMO-0001');
   assert.equal(mergeTurn(task.turns[0]).state.status, 'completed');
 
-  // An opened task with an ended newest turn is not followed again.
+  // Opening it again reads the newest page; its ended turn is not followed.
   await store.openTask('demo-task-a');
   assert.equal(requests.length, 1);
+  assert.equal(
+    mergeTurn(store.getTaskState('demo-task-a').turns[0]).state.status,
+    'completed',
+  );
 });
 
 test('a run the task list reports is loaded and followed although the newest turn here ended', async () => {

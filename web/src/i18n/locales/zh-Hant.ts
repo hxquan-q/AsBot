@@ -7057,6 +7057,11 @@ const zhHant = {
       copyAll: '複製工號和密碼',
       placeholder: 'E1001,示範員工,品質部',
       departmentFailed: '部門未設定',
+      leaveTitle: '離開批次開號？',
+      leaveDescription:
+        '新密碼只顯示這一次，離開後無法再查看；正在開號時，會在目前這一列之後停止。之後可以在員工列表裡逐一重設這些員工的密碼。',
+      stay: '留下',
+      leave: '離開',
     },
     usage: {
       days7: '近 7 天',

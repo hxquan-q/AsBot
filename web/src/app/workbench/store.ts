@@ -136,12 +136,13 @@ function failureFrame(error: unknown): WorkbenchFrame {
 
 /**
  * Replace the newest turns with the server's, keeping older pages already
- * loaded. Resolves with whether the store took the page.
+ * loaded. Resolves with whether the store took the page; it does not when a
+ * run of the task started meanwhile, since the page may not have its turn.
  */
 async function reloadNewest(taskUuid: string): Promise<boolean> {
   const started = generation;
   const page = await getHistory(taskUuid);
-  if (generation !== started) return false;
+  if (generation !== started || runs.has(taskUuid)) return false;
   update(taskUuid, (task) => {
     const first = page.turns[0]?.event_id;
     const index = first
@@ -443,21 +444,22 @@ export async function attachRun(taskUuid: string): Promise<void> {
 
 /**
  * Load the first page of a task opened in this tab and its file list, then
- * follow its run if the newest turn has not ended. `running` is the task
- * list's word that a run is in progress: one started after this tab read the
- * turns (in another tab or by a schedule) is loaded and followed too. Rejects
- * with the history request's error.
+ * follow its run if the newest turn has not ended. A task this tab loaded
+ * before gets its newest page again: a run may have gone on in another tab or
+ * by a schedule since. `running` is the task list's word that a run is in
+ * progress: one started after this tab read the turns is loaded and followed
+ * too. Rejects with the history request's error.
  */
 export async function openTask(
   taskUuid: string,
   running = false,
 ): Promise<void> {
-  if (getTaskState(taskUuid).nextBefore === undefined)
-    await loadOlderTurns(taskUuid);
+  const loaded = getTaskState(taskUuid).nextBefore !== undefined;
+  if (!loaded) await loadOlderTurns(taskUuid);
   void refreshArtifacts(taskUuid);
   if (getTaskState(taskUuid).streaming) return;
   let last = getTaskState(taskUuid).turns.at(-1);
-  if (running && (!last || turnEnded(last))) {
+  if ((running || loaded) && (!last || turnEnded(last))) {
     await reloadNewest(taskUuid);
     const task = getTaskState(taskUuid);
     if (task.streaming) return;
@@ -465,7 +467,7 @@ export async function openTask(
     // The run may have started too recently to be in the history. Following
     // the ended turn's run, the server waits for the new run's first frame and
     // answers idle; the history read after that has the new run's turn.
-    if (last && turnEnded(last) && turnRunId(last)) {
+    if (running && last && turnEnded(last) && turnRunId(last)) {
       await attachRun(taskUuid);
       return;
     }

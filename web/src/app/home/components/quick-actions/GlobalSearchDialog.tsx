@@ -11,6 +11,7 @@ import {
   Server,
   Settings,
   Sparkles,
+  Users,
   Workflow,
   Zap,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useCurrentWorkspace } from '@/app/infra/http';
+import { systemInfo } from '@/app/infra/http/HttpClient';
 import {
   useSidebarData,
   type SidebarEntityItem,
@@ -108,6 +110,9 @@ export default function GlobalSearchDialog({
   const { t } = useTranslation();
   const data = useSidebarData();
   const workspace = useCurrentWorkspace();
+  const canManageEmployees =
+    (workspace?.permissions.includes('member.invite') ?? false) &&
+    systemInfo.deployment_mode !== 'cloud';
   const { navItems: settingsItems } = useSettingsNavItems();
   const [query, setQuery] = useState('');
   const recentStorageKey = `${RECENT_KEY_PREFIX}:${workspace?.workspace.uuid ?? 'default'}`;
@@ -171,6 +176,15 @@ export default function GlobalSearchDialog({
         ['wizard', 'quick start'],
       ],
     ];
+    // AsBot: the employee admin page, shown as the sidebar shows it.
+    if (canManageEmployees)
+      pages.push([
+        'employees',
+        t('employeesAdmin.title'),
+        <Users className={ICON} />,
+        '/home/employees',
+        ['employees', 'accounts', 'departments'],
+      ]);
     for (const [id, title, icon, route, keywords] of pages) {
       list.push({
         key: `page:${id}`,
@@ -364,7 +378,7 @@ export default function GlobalSearchDialog({
       });
     }
     return list;
-  }, [data, settingsItems, createOptions, t]);
+  }, [data, settingsItems, createOptions, canManageEmployees, t]);
 
   const byKey = useMemo(
     () => new Map(entries.map((entry) => [entry.key, entry])),

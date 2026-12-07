@@ -42,7 +42,7 @@ from ....agent.runner.execution_context import build_execution_query
 from ....agent.runner.host_models import AgentBinding, AgentEventEnvelope
 from ....agent.runner.pipeline_entry import build_pipeline_query
 from ....i18n import t
-from ....platform.botmgr import RuntimeBot
+from ....platform import botmgr  # module import: botmgr imports the HTTP controllers, which import this module
 from ...application.contracts import ApplicationAPIException
 from ..context import ExecutionContext, PrincipalContext, PrincipalType
 
@@ -301,7 +301,7 @@ def _agent_input(
         else:
             chain.append(platform_message.File(name=file.name, size=len(file.content), base64=data_url))
     event = _message_event(employee.user_id, launcher_id(employee.user_id, task_uuid), bot_uuid, chain)
-    result = RuntimeBot._build_agent_input(event)
+    result = botmgr.RuntimeBot._build_agent_input(event)
     for attachment, file in zip(result.attachments, files):
         attachment.name = file.name
         attachment.size = len(file.content)
@@ -579,7 +579,7 @@ class WorkbenchRunService:
         if route['target_type'] == 'agent':
             agent = await self.ap.agent_service.get_agent(context, route['target_uuid'])
             binding = (
-                RuntimeBot._agent_product_to_binding(agent, route, EVENT_TYPE, bot_uuid)
+                botmgr.RuntimeBot._agent_product_to_binding(agent, route, EVENT_TYPE, bot_uuid)
                 if agent and agent.get('kind') == 'agent'
                 else None
             )
@@ -620,8 +620,8 @@ class WorkbenchRunService:
     def _route(bot: dict, user_id: str, task_uuid: str) -> dict:
         """The bot's ``message.received`` route for the task's private chat."""
         probe = _message_event(user_id, launcher_id(user_id, task_uuid), bot['uuid'], [])
-        bindings = RuntimeBot._get_event_bindings_from_value(bot.get('event_bindings'))
-        selected, _ = RuntimeBot._evaluate_eba_event_bindings(bindings, probe, EVENT_TYPE)
+        bindings = botmgr.RuntimeBot._get_event_bindings_from_value(bot.get('event_bindings'))
+        selected, _ = botmgr.RuntimeBot._evaluate_eba_event_bindings(bindings, probe, EVENT_TYPE)
         if not selected or selected.get('target_type') not in {'agent', 'pipeline'}:
             raise WorkbenchError(422, 'no_route', 'the bot routes no Agent or Pipeline for messages')
         return selected

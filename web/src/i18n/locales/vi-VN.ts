@@ -7417,6 +7417,11 @@ const viVN = {
       copyAll: 'Sao chép mã và mật khẩu',
       placeholder: 'E1001,Nhân viên mẫu,Phòng chất lượng',
       departmentFailed: 'Chưa đặt được phòng ban',
+      leaveTitle: 'Rời khỏi tạo tài khoản hàng loạt?',
+      leaveDescription:
+        'Mật khẩu mới chỉ hiển thị một lần và không thể xem lại sau khi rời đi; lô đang chạy sẽ dừng sau dòng hiện tại. Bạn có thể đặt lại mật khẩu của từng nhân viên trong danh sách nhân viên.',
+      stay: 'Ở lại',
+      leave: 'Rời đi',
     },
     usage: {
       days7: '7 ngày qua',

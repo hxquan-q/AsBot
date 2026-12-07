@@ -1,10 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useBlocker } from 'react-router-dom';
 import { Copy, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { copyToClipboard } from '@/app/utils/clipboard';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -101,13 +111,18 @@ export function BulkAccountsDialog({
       mounted.current = false;
     };
   }, []);
-  // Reloading or closing the tab during a batch asks first.
+  // Leaving during a batch or before Done drops the new passwords: reloading
+  // or closing the tab asks through the browser, going back or following a
+  // link in the app asks below.
+  const guarded =
+    running || (outcomes?.some((outcome) => outcome.password) ?? false);
   useEffect(() => {
-    if (!running) return;
+    if (!guarded) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [running]);
+  }, [guarded]);
+  const blocker = useBlocker(guarded);
 
   function close() {
     if (running) return;
@@ -378,6 +393,34 @@ export function BulkAccountsDialog({
           </div>
         )}
       </DialogContent>
+      <AlertDialog
+        open={blocker.state === 'blocked'}
+        onOpenChange={(next) => !next && blocker.reset?.()}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('employeesAdmin.bulk.leaveTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('employeesAdmin.bulk.leaveDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {t('employeesAdmin.bulk.stay')}
+            </AlertDialogCancel>
+            {/* Not an AlertDialogAction: closing would also reset the blocker. */}
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => blocker.proceed?.()}
+            >
+              {t('employeesAdmin.bulk.leave')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

@@ -42,7 +42,7 @@ interface WorkbenchData {
 
 const WorkbenchContext = createContext<WorkbenchData | null>(null);
 
-// How often a visible workbench reloads the task list.
+// How often the workbench reloads the task list.
 const LIST_RELOAD_MS = 30_000;
 
 /**
@@ -114,17 +114,20 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   }, [showError, refreshTasks]);
 
   // Runs this tab did not start, in another tab or by a schedule, reach the list
-  // this way. A failed reload is left for the next one instead of a toast.
+  // this way. A hidden tab reloads too, so its title count stays current. A
+  // failed reload is left for the next one instead of a toast.
   useEffect(() => {
     const reload = () => {
-      if (document.visibilityState === 'visible')
-        listTasks().then(setTasks, () => {});
+      listTasks().then(setTasks, () => {});
+    };
+    const reloadWhenShown = () => {
+      if (document.visibilityState === 'visible') reload();
     };
     const timer = window.setInterval(reload, LIST_RELOAD_MS);
-    document.addEventListener('visibilitychange', reload);
+    document.addEventListener('visibilitychange', reloadWhenShown);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', reload);
+      document.removeEventListener('visibilitychange', reloadWhenShown);
     };
   }, []);
 
