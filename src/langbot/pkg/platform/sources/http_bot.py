@@ -535,9 +535,7 @@ class HttpBotAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
         if not secret and not self.unsigned_callback_warned:
             # Outbound callbacks are then unsigned: receivers cannot verify them.
             object.__setattr__(self, 'unsigned_callback_warned', True)
-            await self.logger.warning(
-                'http_bot has no outbound signing secret configured; callbacks are sent unsigned'
-            )
+            await self.logger.warning('http_bot has no outbound signing secret configured; callbacks are sent unsigned')
         ts, sig = signing.sign(secret, body)
         headers = {
             'Content-Type': 'application/json',
