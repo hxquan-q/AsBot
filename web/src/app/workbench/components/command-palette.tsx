@@ -120,7 +120,8 @@ export function CommandPalette({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
+      // Caps Lock or Shift makes the key "K".
+      if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         onOpenChange(true);
       }

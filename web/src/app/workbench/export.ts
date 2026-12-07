@@ -4,8 +4,45 @@ import { mergeTurn, type WorkbenchArtifact, type WorkbenchTurn } from './turns';
 
 // The most turns the history route returns in one page.
 const PAGE_SIZE = 50;
-// Characters a file name cannot hold on common systems.
-const UNSAFE_NAME = /[\\/:*?"<>|]/g;
+// Characters a file name cannot hold on common systems, control characters included.
+const UNSAFE_NAME = /[\\/:*?"<>|\u0000-\u001f\u007f]/g;
+// A Markdown code fence: three or more backticks or tildes, indented up to three spaces.
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+
+/**
+ * The text with a closing fence added when it leaves a code block open, so
+ * the block does not swallow the rest of the document.
+ */
+export function closeFences(text: string): string {
+  let open: string | null = null;
+  for (const line of text.split('\n')) {
+    const fence = FENCE.exec(line)?.[1];
+    if (!fence) continue;
+    if (open === null) open = fence;
+    // A closing fence repeats the opening character at least as often and
+    // has nothing after it.
+    else if (
+      fence[0] === open[0] &&
+      fence.length >= open.length &&
+      line.trim() === fence
+    )
+      open = null;
+  }
+  return open === null ? text : `${text}\n${open}`;
+}
+
+/** The task title on one line, as the document heading. */
+function headingTitle(title: string): string {
+  return title.replace(/\s+/g, ' ').trim();
+}
+
+/** A file name for the task: no unsafe characters, and no trailing dots or spaces Windows drops. */
+export function exportFileName(title: string): string {
+  const name = headingTitle(title)
+    .replace(UNSAFE_NAME, '_')
+    .replace(/[. ]+$/, '');
+  return `${name || 'task'}.md`;
+}
 
 /** The words of the exported document, in the employee's language. */
 export interface ExportLabels {
@@ -42,13 +79,13 @@ export function taskMarkdown(
   labels: ExportLabels,
   formatTime: (date: Date) => string,
 ): string {
-  const lines = [`# ${title}`];
+  const lines = [`# ${headingTitle(title)}`];
   for (const turn of turns) {
     const view = mergeTurn(turn);
     if (turn.created_at)
       lines.push('', `## ${formatTime(new Date(turn.created_at))}`);
     lines.push('', `**${labels.me}**`);
-    if (turn.text) lines.push('', turn.text);
+    if (turn.text) lines.push('', closeFences(turn.text));
     const attachments = turn.attachments ?? [];
     if (attachments.length)
       lines.push(
@@ -56,7 +93,7 @@ export function taskMarkdown(
         `${labels.attachments}: ${attachments.map((file) => file.name).join(', ')}`,
       );
     lines.push('', `**${labels.assistant}**`);
-    if (view.reply) lines.push('', view.reply);
+    if (view.reply) lines.push('', closeFences(view.reply));
     const files = runArtifacts(listed, view.artifacts, view.runId);
     if (files.length)
       lines.push(
@@ -86,6 +123,6 @@ export async function exportTask(
   const markdown = taskMarkdown(title, turns, listed, labels, formatTime);
   saveBlob(
     new Blob([markdown], { type: 'text/markdown;charset=utf-8' }),
-    `${title.replace(UNSAFE_NAME, '_')}.md`,
+    exportFileName(title),
   );
 }

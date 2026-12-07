@@ -60,12 +60,15 @@ type DepartmentTarget = number | { error?: string };
 
 /**
  * One employee per line, "ID,name,department" or tab-separated as pasted from a spreadsheet; the name
- * and the department may be left out, further columns are ignored and a repeated ID counts once.
+ * and the department may be left out, further columns are ignored and a repeated ID counts once. A
+ * line with a tab splits at tabs only, so a name pasted from a spreadsheet keeps its commas.
  */
 function parseRows(text: string): Row[] {
   const rows = new Map<string, Row>();
   for (const line of text.split(/\r?\n/)) {
-    const [id, name = '', department = ''] = line.split(/[\t,，]/);
+    const [id, name = '', department = ''] = line.split(
+      line.includes('\t') ? '\t' : /[,，]/,
+    );
     const userId = id.trim();
     if (userId && !rows.has(userId)) {
       rows.set(userId, {

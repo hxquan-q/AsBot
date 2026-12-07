@@ -39,14 +39,17 @@ export function ThemeProvider({
     root.classList.remove('light', 'dark');
 
     if (theme === 'system') {
-      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
-        .matches
-        ? 'dark'
-        : 'light';
-
-      root.classList.add(systemTheme);
-      setResolvedTheme(systemTheme);
-      return;
+      // Follow the system as it switches, for example at sunset.
+      const query = window.matchMedia('(prefers-color-scheme: dark)');
+      const apply = () => {
+        const systemTheme = query.matches ? 'dark' : 'light';
+        root.classList.remove('light', 'dark');
+        root.classList.add(systemTheme);
+        setResolvedTheme(systemTheme);
+      };
+      apply();
+      query.addEventListener('change', apply);
+      return () => query.removeEventListener('change', apply);
     }
 
     root.classList.add(theme);

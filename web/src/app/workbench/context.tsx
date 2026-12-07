@@ -131,16 +131,22 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // The tasks with a run this tab followed, until the list shows it ended.
-  const followed = useRef(new Set<string>());
+  // The tasks with a run this tab followed, until the list shows it ended, each
+  // with the task's last run before. A message the server refused starts no
+  // run and leaves it unchanged.
+  const followed = useRef(new Map<string, string | null>());
   const phases = useSyncExternalStore(subscribe, runPhases);
   const lastPhases = useRef(phases);
   useEffect(() => {
     for (const [key, task] of Object.entries(getSnapshot().tasks))
-      if (!isDraft(key) && task.streaming) followed.current.add(key);
+      if (!isDraft(key) && task.streaming && !followed.current.has(key))
+        followed.current.set(
+          key,
+          tasks?.find((item) => item.uuid === key)?.last_run_at ?? null,
+        );
     if (phases !== lastPhases.current) void refreshTasks();
     lastPhases.current = phases;
-  }, [phases, refreshTasks]);
+  }, [phases, refreshTasks, tasks]);
 
   // A followed run that the list shows completed or failed while the tab is
   // hidden ended in the background.
@@ -151,7 +157,9 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
         continue;
       // A queued message starts the next run at once; only the last end is told.
       if (getTaskState(task.uuid).streaming) continue;
+      const before = followed.current.get(task.uuid);
       followed.current.delete(task.uuid);
+      if ((task.last_run_at ?? null) === before) continue;
       if (document.visibilityState === 'visible') continue;
       if (task.status !== 'completed' && task.status !== 'failed') continue;
       notify(
