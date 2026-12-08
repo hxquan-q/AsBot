@@ -202,20 +202,28 @@ export function isEmployeeSchedule(
   processorUuid: string | null,
   channelUuids: string[],
 ) {
+  const uses = scheduleUses(task);
+  return (
+    (processorUuid !== null && uses.processors.includes(processorUuid)) ||
+    uses.bots.some((uuid) => channelUuids.includes(uuid))
+  );
+}
+
+/** The processors a schedule runs and the bots it acts or delivers through. */
+export function scheduleUses(task: ScheduledTask) {
   const spec = (task.action_spec ?? {}) as Record<string, unknown>;
   const processor = (spec.processor ?? {}) as Record<string, unknown>;
   const delivery = (spec.response_delivery ?? {}) as Record<string, unknown>;
-  const isProcessor = (value: unknown) =>
-    Boolean(processorUuid) && value === processorUuid;
-  const isChannel = (value: unknown) =>
-    typeof value === 'string' && channelUuids.includes(value);
-  return (
-    isProcessor(spec.agent_uuid) ||
-    isProcessor(processor.agent_uuid) ||
-    isProcessor(processor.pipeline_uuid) ||
-    isChannel(spec.bot_uuid) ||
-    isChannel(delivery.bot_uuid)
-  );
+  const ids = (...values: unknown[]) =>
+    values.filter((value): value is string => typeof value === 'string');
+  return {
+    processors: ids(
+      spec.agent_uuid,
+      processor.agent_uuid,
+      processor.pipeline_uuid,
+    ),
+    bots: ids(spec.bot_uuid, delivery.bot_uuid),
+  };
 }
 
 function sameRoute(a: EventBinding, b: EventBinding) {
@@ -254,18 +262,34 @@ export function withMessageRoutes(
   });
 }
 
+/** The message routes `routeMessagesTo` points at a processor. */
+export function movedMessageRoutes(bindings: EventBinding[]): EventBinding[] {
+  return bindings.filter(
+    (binding) =>
+      binding.event_pattern === MESSAGE_EVENT &&
+      binding.target_type !== 'discard',
+  );
+}
+
 /**
- * The bot's message routes pointed at the processor, ids and policies kept;
- * a bot with none that answer gets the private and @-mention group routes.
+ * The bot's message routes pointed at the processor and switched on, ids
+ * and policies kept; a bot with none that answer gets the private and
+ * @-mention group routes.
  */
 export function routeMessagesTo(
   t: TFunction,
   bindings: EventBinding[],
   processor: ProcessorRef,
 ): EventBinding[] {
+  const moved = movedMessageRoutes(bindings);
   const retargeted = bindings.map((binding) =>
-    binding.event_pattern === MESSAGE_EVENT && binding.target_type !== 'discard'
-      ? { ...binding, target_type: processor.kind, target_uuid: processor.uuid }
+    moved.includes(binding)
+      ? {
+          ...binding,
+          target_type: processor.kind,
+          target_uuid: processor.uuid,
+          enabled: true,
+        }
       : binding,
   );
   return retargeted.some(

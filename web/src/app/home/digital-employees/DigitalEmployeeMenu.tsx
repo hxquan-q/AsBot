@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -10,7 +10,9 @@ import {
   Trash2,
   Workflow,
 } from 'lucide-react';
+import { httpClient } from '@/app/infra/http/HttpClient';
 import type { Bot } from '@/app/infra/entities/api';
+import type { ScheduledTask } from '@/app/infra/entities/schedule';
 import { BotOption } from '@/app/home/components/entity-select/EntityOptions';
 import { showBotError } from '@/app/home/bots/bot-error';
 import { Button } from '@/components/ui/button';
@@ -44,6 +46,7 @@ import {
   primaryProcessor,
   quoteNames,
   routesTo,
+  scheduleUses,
   sharingBots,
 } from './model';
 
@@ -170,9 +173,28 @@ function DeleteDigitalEmployeeDialog({
   const processor = primaryProcessor(bot);
   const sharers = sharingBots(bots, bot);
   const channels = channelBots(bots, bot);
+  // With shared settings a channel may answer for another digital employee
+  // as well, so its channels are never deleted with it.
+  const offerChannels = channels.length > 0 && sharers.length === 0;
   const [withChannels, setWithChannels] = useState(true);
   const [withProcessor, setWithProcessor] = useState(true);
   const [deleting, setDeleting] = useState(false);
+  // Schedules that would fail once what they use is deleted.
+  const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
+  const [tasksFailed, setTasksFailed] = useState(false);
+
+  const loadTasks = useCallback(async () => {
+    setTasksFailed(false);
+    try {
+      setTasks((await httpClient.getSchedules()).schedules ?? []);
+    } catch {
+      setTasksFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (open) void loadTasks();
+  }, [open, loadTasks]);
+
   // Bots besides its channels that still send something to the processor.
   const otherUsers = processor
     ? bots.filter(
@@ -189,17 +211,59 @@ function DeleteDigitalEmployeeDialog({
   const offerProcessor =
     processor?.kind === 'agent' &&
     otherUsers.length === 0 &&
-    (channels.length === 0 || withChannels);
+    (channels.length === 0 || (offerChannels && withChannels));
+  const deletedChannels =
+    offerChannels && withChannels
+      ? channels.map((channel) => channel.uuid!)
+      : [];
+  const deletedProcessor =
+    processor && offerProcessor && withProcessor ? processor.uuid : null;
+  const doomed = (tasks ?? []).filter((task) => {
+    const uses = scheduleUses(task);
+    return (
+      (deletedProcessor !== null &&
+        uses.processors.includes(deletedProcessor)) ||
+      uses.bots.some((uuid) => deletedChannels.includes(uuid))
+    );
+  });
 
   async function confirm() {
     setDeleting(true);
     try {
+      const failed: ScheduledTask[] = [];
+      for (const task of doomed) {
+        try {
+          await httpClient.deleteSchedule(task.uuid);
+        } catch {
+          failed.push(task);
+        }
+      }
+      // What a remaining schedule still uses is kept, and so is the Agent
+      // while a kept channel routes to it.
+      const stillUsed = failed.map(scheduleUses);
+      const keptChannels = deletedChannels.filter((uuid) =>
+        stillUsed.some((uses) => uses.bots.includes(uuid)),
+      );
+      const keepProcessor =
+        keptChannels.length > 0 ||
+        stillUsed.some(
+          (uses) =>
+            deletedProcessor !== null &&
+            uses.processors.includes(deletedProcessor),
+        );
       const result = await deleteDigitalEmployee(
         bot.uuid!,
-        withChannels ? channels.map((channel) => channel.uuid!) : [],
-        processor && offerProcessor && withProcessor ? processor.uuid : null,
+        deletedChannels.filter((uuid) => !keptChannels.includes(uuid)),
+        keepProcessor ? null : deletedProcessor,
       );
-      if (result) {
+      if (failed.length > 0) {
+        toast.warning(t('asbot.digitalEmployees.schedulesNotDeleted'), {
+          description: quoteNames(
+            t,
+            failed.map((task) => task.name),
+          ),
+        });
+      } else if (result) {
         toast.warning(t('asbot.digitalEmployees.deletedKeptProcessor'), {
           description: errorMessage(result.processorError),
         });
@@ -231,7 +295,7 @@ function DeleteDigitalEmployeeDialog({
             {t('asbot.digitalEmployees.deleteDescription')}
           </DialogDescription>
         </DialogHeader>
-        {channels.length > 0 && (
+        {offerChannels && (
           <div className="space-y-2">
             <CheckOption
               id="delete-channels"
@@ -250,6 +314,13 @@ function DeleteDigitalEmployeeDialog({
               ))}
             </ul>
           </div>
+        )}
+        {channels.length > 0 && sharers.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {t('asbot.digitalEmployees.deleteKeepsSharedChannels', {
+              count: channels.length,
+            })}
+          </p>
         )}
         {processor &&
           (sharers.length > 0 ? (
@@ -278,6 +349,30 @@ function DeleteDigitalEmployeeDialog({
               {t('asbot.digitalEmployees.deleteKeepsUsed')}
             </p>
           ))}
+        {tasksFailed ? (
+          <div className="flex items-center gap-3 text-sm text-destructive">
+            {t('asbot.digitalEmployees.deleteSchedulesUnchecked')}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void loadTasks()}
+            >
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : (
+          doomed.length > 0 && (
+            <div className="space-y-1 text-sm" data-testid="delete-schedules">
+              <p>{t('asbot.digitalEmployees.deleteSchedules')}</p>
+              <ul className="ml-6 list-disc text-muted-foreground">
+                {doomed.map((task) => (
+                  <li key={task.uuid}>{task.name}</li>
+                ))}
+              </ul>
+            </div>
+          )
+        )}
         <DialogFooter>
           <Button
             type="button"
@@ -290,7 +385,8 @@ function DeleteDigitalEmployeeDialog({
           <Button
             type="button"
             variant="destructive"
-            disabled={deleting}
+            // Deleting waits until it is known which schedules it would break.
+            disabled={deleting || tasks === null}
             onClick={() => void confirm()}
           >
             {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}

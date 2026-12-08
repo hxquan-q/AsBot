@@ -202,7 +202,7 @@ export default {
     addChannelFinishHint:
       'El bot está creado. Termina la configuración en la plataforma con los datos de abajo y luego actívalo.',
     channelSettingsIncomplete:
-      'Faltan ajustes obligatorios. Complétalos en los Ajustes del canal y luego actívalo.',
+      'Faltan ajustes obligatorios. Complétalos abajo, o más tarde en los Ajustes del canal.',
     channelEnabled: 'Canal activado',
     previousStep: 'Atrás',
     createChannel: 'Crear (desactivado)',
@@ -211,7 +211,6 @@ export default {
     attachBotDescription:
       'Sus mensajes irán a este empleado digital. Sus rutas de otros eventos no cambian.',
     noBotsToAttach: 'No hay otro bot disponible. Añade un canal en su lugar.',
-    attachMovesFrom: 'Sus mensajes ahora van a {{names}}; pasarán a este.',
     attachSubmit: 'Usar este bot',
     channelAttached: 'Canal añadido',
     deleteChannels: 'Eliminar también sus canales ({{count}})',
@@ -254,6 +253,18 @@ export default {
       'Describe cómo debe atender este evento en su personalidad, en la pestaña Diseño.',
     addEventTriggerSubmit: 'Añadir',
     sessionChannel: 'Canal',
+    attachMovesFrom: 'Sus mensajes van ahora a lo siguiente; pasarán a este:',
+    attachTargetEmployee: 'Empleado digital {{names}}',
+    deleteKeepsSharedChannels:
+      'Sus canales ({{count}}) se conservan: con la configuración compartida pueden responder también por los otros empleados digitales.',
+    deleteSchedules:
+      'Estas tareas programadas usan lo que se elimina, así que también se eliminan:',
+    deleteSchedulesUnchecked:
+      'No se pudo comprobar qué tareas programadas lo usan.',
+    schedulesNotDeleted:
+      'Algunas tareas programadas no se pudieron eliminar, así que se conservó lo que usan',
+    connectionUnavailable:
+      'No se pudo cargar la configuración de conexión. Cierre este diálogo e inténtelo de nuevo.',
     guide: {
       title: 'Configurar empleados digitales',
       description:

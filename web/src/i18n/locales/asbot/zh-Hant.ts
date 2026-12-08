@@ -182,7 +182,7 @@ export default {
     addChannelFinishHint:
       '機器人已建立。依下方資訊在平台上完成設定，然後啟用。',
     channelSettingsIncomplete:
-      '還有必填設定為空。可以稍後在該渠道的「設定」中補全後再啟用。',
+      '還有必填設定為空。請在下方補全，或稍後在該渠道的「設定」中補全。',
     channelEnabled: '渠道已啟用',
     previousStep: '上一步',
     createChannel: '建立（未啟用）',
@@ -191,7 +191,6 @@ export default {
     attachBotDescription:
       '它收到的訊息改由這個數位員工處理，其他事件的路由保持不變。',
     noBotsToAttach: '沒有可綁定的機器人，請改用「新增渠道」。',
-    attachMovesFrom: '它的訊息目前由{{names}}處理，將移到這裡。',
     attachSubmit: '綁定',
     channelAttached: '已綁定渠道',
     deleteChannels: '同時刪除 {{count}} 個渠道',
@@ -228,6 +227,14 @@ export default {
     eventsPersonaHint: '在「編排」的人設裡寫明它該如何處理這個事件。',
     addEventTriggerSubmit: '新增',
     sessionChannel: '渠道',
+    attachMovesFrom: '它的訊息目前交給以下對象，將移到這裡：',
+    attachTargetEmployee: '數位員工{{names}}',
+    deleteKeepsSharedChannels:
+      '它的 {{count}} 個渠道會保留：設定是共用的，這些渠道也可能在為其他數位員工回覆。',
+    deleteSchedules: '以下排程任務用到了要刪除的內容，會一併刪除：',
+    deleteSchedulesUnchecked: '無法確認哪些排程任務用到了它。',
+    schedulesNotDeleted: '部分排程任務未能刪除，它們用到的內容已保留',
+    connectionUnavailable: '無法載入接入設定。請關閉對話框後重試。',
     guide: {
       title: '設定數位員工',
       description:

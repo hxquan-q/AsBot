@@ -182,7 +182,7 @@ export default {
     addChannelFinishHint:
       '机器人已创建。按下面的信息在平台上完成配置，然后启用。',
     channelSettingsIncomplete:
-      '还有必填设置为空。可以稍后在该渠道的「设置」中补全后再启用。',
+      '还有必填设置为空。请在下方补全，或稍后在该渠道的「设置」中补全。',
     channelEnabled: '渠道已启用',
     previousStep: '上一步',
     createChannel: '创建（未启用）',
@@ -191,7 +191,6 @@ export default {
     attachBotDescription:
       '它收到的消息改由这个数字员工处理，其他事件的路由保持不变。',
     noBotsToAttach: '没有可绑定的机器人，请改用「添加渠道」。',
-    attachMovesFrom: '它的消息目前由{{names}}处理，将移到这里。',
     attachSubmit: '绑定',
     channelAttached: '已绑定渠道',
     deleteChannels: '同时删除 {{count}} 个渠道',
@@ -228,6 +227,14 @@ export default {
     eventsPersonaHint: '在「编排」的人设里写明它该如何处理这个事件。',
     addEventTriggerSubmit: '添加',
     sessionChannel: '渠道',
+    attachMovesFrom: '它的消息目前交给以下对象，将移到这里：',
+    attachTargetEmployee: '数字员工{{names}}',
+    deleteKeepsSharedChannels:
+      '它的 {{count}} 个渠道会保留：设定是共用的，这些渠道也可能在为其他数字员工回复。',
+    deleteSchedules: '以下定时任务用到了要删除的内容，会一并删除：',
+    deleteSchedulesUnchecked: '无法确认哪些定时任务用到了它。',
+    schedulesNotDeleted: '部分定时任务未能删除，它们用到的内容已保留',
+    connectionUnavailable: '无法加载接入设置。请关闭对话框后重试。',
     guide: {
       title: '设置数字员工',
       description:

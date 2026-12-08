@@ -199,7 +199,7 @@ export default {
     addChannelFinishHint:
       'ボットを作成しました。下の情報でプラットフォーム側の設定を完了してから有効にしてください。',
     channelSettingsIncomplete:
-      '必須の設定が空のままです。チャネルの「設定」で入力してから有効にしてください。',
+      '必須の設定が空のままです。下で入力するか、あとでチャネルの「設定」で入力してください。',
     channelEnabled: 'チャネルを有効にしました',
     previousStep: '戻る',
     createChannel: '作成（無効）',
@@ -209,8 +209,6 @@ export default {
       'メッセージはこのデジタル従業員に届くようになります。ほかのイベントのルートはそのままです。',
     noBotsToAttach:
       '使えるボットがありません。「チャネルを追加」を使ってください。',
-    attachMovesFrom:
-      'メッセージは現在 {{names}} に届いています。ここに移ります。',
     attachSubmit: 'このボットを使う',
     channelAttached: 'チャネルを追加しました',
     deleteChannels: 'チャネル（{{count}} 件）も削除する',
@@ -253,6 +251,19 @@ export default {
       'このイベントの扱い方は「編成」タブのペルソナに書いてください。',
     addEventTriggerSubmit: '追加',
     sessionChannel: 'チャネル',
+    attachMovesFrom:
+      'メッセージは現在次の宛先に渡されています。ここへ移ります：',
+    attachTargetEmployee: 'デジタル社員{{names}}',
+    deleteKeepsSharedChannels:
+      'チャネル（{{count}} 件）は残します。設定を共有しているため、他のデジタル社員の応答にも使われている可能性があります。',
+    deleteSchedules:
+      '次のスケジュールタスクは削除するものを使っているため、一緒に削除します：',
+    deleteSchedulesUnchecked:
+      'これを使っているスケジュールタスクを確認できませんでした。',
+    schedulesNotDeleted:
+      '一部のスケジュールタスクを削除できなかったため、それらが使うものは残しました',
+    connectionUnavailable:
+      '接続設定を読み込めませんでした。ダイアログを閉じてからやり直してください。',
     guide: {
       title: 'デジタル社員を設定',
       description:

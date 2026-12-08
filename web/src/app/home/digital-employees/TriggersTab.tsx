@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Info, Loader2, Plus, Trash2 } from 'lucide-react';
@@ -119,6 +120,7 @@ function SchedulesSection({
   canManage: boolean;
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -139,10 +141,18 @@ function SchedulesSection({
     void load();
   }, [load]);
 
-  const edit = useCallback((task: ScheduledTask) => {
-    setEditing(task);
-    setEditorOpen(true);
-  }, []);
+  const edit = useCallback(
+    (task: ScheduledTask) => {
+      // A workflow's start step owns its schedule and action.
+      if (task.owner_type === 'workflow' && task.owner_ref) {
+        navigate(`/home/workflows?id=${task.owner_ref}`);
+        return;
+      }
+      setEditing(task);
+      setEditorOpen(true);
+    },
+    [navigate],
+  );
   const showRuns = useCallback((task: ScheduledTask) => {
     setSheetTab('runs');
     setOpenId(task.uuid);

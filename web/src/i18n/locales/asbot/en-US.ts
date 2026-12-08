@@ -198,7 +198,7 @@ export default {
     addChannelFinishHint:
       'The bot is created. Finish the setup on the platform with the details below, then switch it on.',
     channelSettingsIncomplete:
-      "Some required settings are still empty. Fill them in under the channel's Settings, then switch it on.",
+      "Some required settings are still empty. Fill them in below, or later under the channel's Settings.",
     channelEnabled: 'Channel enabled',
     previousStep: 'Back',
     createChannel: 'Create (switched off)',
@@ -207,7 +207,6 @@ export default {
     attachBotDescription:
       'Its messages will go to this digital employee. Its routes for other events stay as they are.',
     noBotsToAttach: 'There is no other bot to use. Add a channel instead.',
-    attachMovesFrom: 'Its messages now go to {{names}}; they will move here.',
     attachSubmit: 'Use this bot',
     channelAttached: 'Channel added',
     deleteChannels: 'Also delete its channels ({{count}})',
@@ -250,6 +249,18 @@ export default {
       'Describe how it should handle this event in its persona on the Design tab.',
     addEventTriggerSubmit: 'Add',
     sessionChannel: 'Channel',
+    attachMovesFrom:
+      'Its messages now go to the following; they will move here:',
+    attachTargetEmployee: 'Digital employee {{names}}',
+    deleteKeepsSharedChannels:
+      'Its channels ({{count}}) are kept: with shared settings they may answer for the other digital employees too.',
+    deleteSchedules:
+      'These scheduled tasks use what is deleted, so they are deleted too:',
+    deleteSchedulesUnchecked: 'Could not check which scheduled tasks use it.',
+    schedulesNotDeleted:
+      'Some scheduled tasks could not be deleted, so what they use was kept',
+    connectionUnavailable:
+      'Could not load the connection settings. Close this dialog and try again.',
     guide: {
       title: 'Set up digital employees',
       description:

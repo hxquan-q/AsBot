@@ -1,4 +1,11 @@
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ChevronRight, Loader2, RotateCcw } from 'lucide-react';
@@ -66,6 +73,13 @@ export default function CreateDigitalEmployeeDialog({
   const canInherit = Boolean(String(inherited.jwt_public_key ?? '').trim());
 
   const [schema, setSchema] = useState<IDynamicFormItemSchema[]>([]);
+  const [schemaState, setSchemaState] = useState<
+    'loading' | 'ready' | 'failed'
+  >('loading');
+  const validateRef = useRef<(() => Promise<boolean>) | null>(null);
+  const keepValidate = useCallback((validate: () => Promise<boolean>) => {
+    validateRef.current = validate;
+  }, []);
   const [avatar, setAvatar] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -82,10 +96,12 @@ export default function CreateDigitalEmployeeDialog({
     httpClient
       .getAdapter(BIZSYSTEM_ADAPTER)
       .then((response) => {
-        if (!cancelled) setSchema(response.adapter.spec.config);
+        if (cancelled) return;
+        setSchema(response.adapter.spec.config);
+        setSchemaState('ready');
       })
       .catch(() => {
-        // Labels fall back to field names; the bot gets backend defaults.
+        if (!cancelled) setSchemaState('failed');
       });
     return () => {
       cancelled = true;
@@ -109,10 +125,15 @@ export default function CreateDigitalEmployeeDialog({
     const trimmed = name.trim();
     const missingName = !trimmed;
     const missingKey = !connectionValue('jwt_public_key').trim();
+    // The open form marks its own required fields.
+    const formValid =
+      editConnection && validateRef.current
+        ? await validateRef.current()
+        : true;
     setNameError(missingName);
     setKeyError(missingKey);
     if (missingKey) setEditConnection(true);
-    if (missingName || missingKey) return;
+    if (missingName || missingKey || !formValid) return;
 
     setSubmitting(true);
     try {
@@ -274,16 +295,30 @@ export default function CreateDigitalEmployeeDialog({
                 )}
               </div>
               <CollapsibleContent className="space-y-3 pt-2">
-                {/* The token settings, as the adapter describes them. */}
-                <DynamicFormComponent
-                  itemConfigList={connectionFields}
-                  initialValues={connection}
-                  onSubmit={(values) => {
-                    setConnection(values as Values);
-                    if (String((values as Values).jwt_public_key ?? '').trim())
-                      setKeyError(false);
-                  }}
-                />
+                {/* The token settings, as the adapter describes them; the
+                    form starts once they are known, so it shows and keeps
+                    their defaults. */}
+                {schemaState === 'ready' ? (
+                  <DynamicFormComponent
+                    key={connectionFields.map((item) => item.name).join(',')}
+                    itemConfigList={connectionFields}
+                    initialValues={connection}
+                    onValidate={keepValidate}
+                    onSubmit={(values) => {
+                      setConnection(values as Values);
+                      if (
+                        String((values as Values).jwt_public_key ?? '').trim()
+                      )
+                        setKeyError(false);
+                    }}
+                  />
+                ) : schemaState === 'failed' ? (
+                  <p className="text-xs text-destructive">
+                    {t('asbot.digitalEmployees.connectionUnavailable')}
+                  </p>
+                ) : (
+                  <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                )}
                 {keyError && (
                   <p className="text-xs text-destructive">
                     {t('asbot.digitalEmployees.keyRequired')}

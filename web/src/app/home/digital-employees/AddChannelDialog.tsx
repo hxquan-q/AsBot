@@ -107,6 +107,8 @@ export default function AddChannelDialog({
   const validateRef = useRef<(() => Promise<boolean>) | null>(null);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
+  // Step 3 shows every setting once enabling found the setup unfinished.
+  const [showAll, setShowAll] = useState(false);
 
   const reportValues = useCallback((next: object) => {
     valuesRef.current = next as Values;
@@ -230,6 +232,9 @@ export default function AddChannelDialog({
   async function enable() {
     if (!created) return;
     if (validateRef.current && !(await validateRef.current())) {
+      // The settings left empty, such as those a login was to fill, are
+      // shown here so the setup can be finished without leaving.
+      setShowAll(true);
       toast.error(t('asbot.digitalEmployees.channelSettingsIncomplete'));
       return;
     }
@@ -243,6 +248,7 @@ export default function AddChannelDialog({
     } catch (error) {
       if (!isApplyFailure(error)) {
         showBotError(error, t('bots.setBotEnableError'), t);
+        setShowAll(true);
         setBusy(false);
         return;
       }
@@ -375,7 +381,7 @@ export default function AddChannelDialog({
               <DynamicFormComponent
                 key={`finish:${created.uuid}`}
                 itemConfigList={items}
-                hiddenItemNames={finishHidden}
+                hiddenItemNames={showAll ? controllers : finishHidden}
                 initialValues={values}
                 onSubmit={reportValues}
                 onValidate={keepValidate}

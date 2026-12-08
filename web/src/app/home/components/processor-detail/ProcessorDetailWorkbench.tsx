@@ -223,15 +223,23 @@ export default function ProcessorDetailWorkbench({
     >
       <CardHeader className="flex h-12 shrink-0 flex-row items-center gap-2 border-b px-4 font-medium [.border-b]:pb-0">
         {configTabs ? (
+          // Tabs that do not fit scroll; the scroll padding keeps the focus
+          // ring of a tab scrolled into view inside the list's padding.
           <TabsList
             aria-label={configTitle}
-            className="max-w-full min-w-0 justify-start overflow-x-auto"
+            className="max-w-full min-w-0 scroll-px-[3px] justify-start overflow-x-auto"
           >
             {configTabs.items.map((tab) => (
               <TabsTrigger
                 key={tab.value}
                 value={tab.value}
                 data-guide={`${saveFormId}-tab-${tab.value}`}
+                onFocus={(event) =>
+                  event.currentTarget.scrollIntoView({
+                    block: 'nearest',
+                    inline: 'nearest',
+                  })
+                }
               >
                 {tab.icon}
                 {tab.label}

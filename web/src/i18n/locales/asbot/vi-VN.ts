@@ -198,7 +198,7 @@ export default {
     addChannelFinishHint:
       'Đã tạo bot. Hoàn tất thiết lập trên nền tảng theo thông tin bên dưới rồi bật nó.',
     channelSettingsIncomplete:
-      'Vẫn còn thiết lập bắt buộc để trống. Hãy điền trong Cài đặt của kênh rồi bật nó.',
+      'Vẫn còn thiết lập bắt buộc để trống. Hãy điền bên dưới, hoặc sau này trong Cài đặt của kênh.',
     channelEnabled: 'Đã bật kênh',
     previousStep: 'Quay lại',
     createChannel: 'Tạo (đang tắt)',
@@ -207,8 +207,6 @@ export default {
     attachBotDescription:
       'Tin nhắn của nó sẽ chuyển cho nhân viên số này. Tuyến của các sự kiện khác giữ nguyên.',
     noBotsToAttach: 'Không có bot nào khác để dùng. Hãy thêm kênh.',
-    attachMovesFrom:
-      'Hiện tin nhắn của nó do {{names}} xử lý; sẽ chuyển sang đây.',
     attachSubmit: 'Dùng bot này',
     channelAttached: 'Đã thêm kênh',
     deleteChannels: 'Xóa cả các kênh ({{count}})',
@@ -250,6 +248,19 @@ export default {
       'Mô tả cách xử lý sự kiện này trong tính cách ở thẻ Thiết kế.',
     addEventTriggerSubmit: 'Thêm',
     sessionChannel: 'Kênh',
+    attachMovesFrom:
+      'Tin nhắn của nó hiện đi tới các đích sau; chúng sẽ chuyển sang đây:',
+    attachTargetEmployee: 'Nhân viên số {{names}}',
+    deleteKeepsSharedChannels:
+      'Các kênh của nó ({{count}}) được giữ lại: với thiết lập dùng chung, chúng có thể đang trả lời cho cả các nhân viên số khác.',
+    deleteSchedules:
+      'Các tác vụ định kỳ này dùng những gì bị xóa nên cũng bị xóa:',
+    deleteSchedulesUnchecked:
+      'Không kiểm tra được những tác vụ định kỳ nào đang dùng nó.',
+    schedulesNotDeleted:
+      'Không xóa được một số tác vụ định kỳ, nên những gì chúng dùng được giữ lại',
+    connectionUnavailable:
+      'Không tải được thiết lập kết nối. Hãy đóng hộp thoại này và thử lại.',
     guide: {
       title: 'Thiết lập nhân viên số',
       description:

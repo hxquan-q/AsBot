@@ -19,6 +19,7 @@ interface PipelineMock {
   emoji: string;
   kind: 'agent' | 'pipeline';
   is_default: boolean;
+  supported_event_patterns?: string[];
   updated_at: string;
 }
 
@@ -129,6 +130,7 @@ interface LangBotApiMockState {
   withBizSystemAdapter: boolean;
   withChannelAdapter: boolean;
   schedules: JsonRecord[];
+  workflows: JsonRecord[];
   withRunnerPrompt: boolean;
   withRunnerToolSelector: boolean;
   workspaces: WorkspaceEntryMock[];
@@ -440,6 +442,9 @@ function makePipeline(
     emoji: String(data.emoji || '⚙️'),
     kind,
     is_default: false,
+    ...(Array.isArray(data.supported_event_patterns)
+      ? { supported_event_patterns: data.supported_event_patterns as string[] }
+      : {}),
     updated_at: now(),
   };
 }
@@ -793,6 +798,39 @@ function demoChatAdapter() {
   };
 }
 
+/** A chat platform whose credentials a QR code login fills in. */
+function demoLoginAdapter() {
+  return {
+    name: 'demo-login',
+    label: { en_US: 'Demo Login', zh_Hans: '演示扫码' },
+    description: {
+      en_US: 'A fictional platform connected by scanning a QR code.',
+      zh_Hans: '扫码接入的虚构平台。',
+    },
+    spec: {
+      categories: ['global'],
+      supported_events: ['message.received'],
+      config: [
+        {
+          name: 'qr_login',
+          label: { en_US: 'Scan to connect', zh_Hans: '扫码接入' },
+          type: 'qr-code-login',
+          required: false,
+          default: '',
+          login_platform: 'feishu',
+        },
+        {
+          name: 'login_secret',
+          label: { en_US: 'Login secret', zh_Hans: '登录密钥' },
+          type: 'string',
+          required: true,
+          default: '',
+        },
+      ],
+    },
+  };
+}
+
 function mockAdapters(
   withAdapterEvents = false,
   withBizSystem = false,
@@ -826,7 +864,7 @@ function mockAdapters(
       },
     },
     ...(withBizSystem ? [bizSystemAdapter()] : []),
-    ...(withChannel ? [demoChatAdapter()] : []),
+    ...(withChannel ? [demoChatAdapter(), demoLoginAdapter()] : []),
   ];
 }
 
@@ -1086,7 +1124,7 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
   if (await handleWorkbenchAdmin(route, state, path, method)) return;
 
   if (path === '/api/v1/workflows') {
-    return fulfillJson(route, { workflows: [] });
+    return fulfillJson(route, { workflows: state.workflows });
   }
 
   if (path === '/api/v1/system/info') {
@@ -1964,6 +2002,8 @@ export async function installLangBotApiMocks(
     withChannelAdapter?: boolean;
     /** Scheduled tasks that exist from the start, each with its `uuid`. */
     schedules?: (JsonRecord & { uuid: string })[];
+    /** Workflows the workflow list returns. */
+    workflows?: (JsonRecord & { uuid: string })[];
     /** Adds a prompt-editor field to the runner settings. */
     withRunnerPrompt?: boolean;
     withRunnerToolSelector?: boolean;
@@ -1987,6 +2027,7 @@ export async function installLangBotApiMocks(
     withBizSystemAdapter = false,
     withChannelAdapter = false,
     schedules = [],
+    workflows = [],
     withRunnerPrompt = false,
     withRunnerToolSelector = false,
     workspaces = [defaultWorkspaceEntry()],
@@ -2016,6 +2057,7 @@ export async function installLangBotApiMocks(
     withBizSystemAdapter,
     withChannelAdapter,
     schedules: schedules.map((task) => structuredClone(task)),
+    workflows,
     withRunnerPrompt,
     withRunnerToolSelector,
     workspaces,

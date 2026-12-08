@@ -724,10 +724,33 @@ test.describe('deleting a digital employee', () => {
     await expect(cards(page)).toHaveCount(0);
   });
 
-  test('deletes its channels first unless unchecked, then its Agent', async ({
+  // A task that speaks through the channel Chat Bot.
+  const CHAT_SCHEDULE = {
+    uuid: 'sched-chat',
+    name: 'Morning order reminder',
+    enabled: true,
+    owner_type: 'user',
+    status: 'active',
+    schedule_type: 'cron',
+    cron_expression: '0 8 * * 1-5',
+    timezone: 'UTC',
+    action_type: 'conversation',
+    action_spec: {
+      type: 'conversation',
+      bot_uuid: 'bot-chat',
+      target: { target_type: 'group', target_id: 'demo-group' },
+      processor: { mode: 'route' },
+      instruction: 'Remind the team of late orders.',
+    },
+    recent_runs_json: [],
+  };
+
+  test('deletes its channels first unless unchecked, then its Agent and the tasks using them', async ({
     page,
   }) => {
-    await open(page, '/home/digital-employees');
+    await open(page, '/home/digital-employees', {
+      schedules: [...SCHEDULES, CHAT_SCHEDULE],
+    });
     const dialog = await openDelete(page, 'emp-purchase', 'Purchase Helper');
     const withChannels = dialog.getByRole('checkbox', {
       name: /Also delete its channels \(1\)/,
@@ -738,13 +761,20 @@ test.describe('deleting a digital employee', () => {
       name: /Also delete its own settings/,
     });
     await expect(withAgent).toBeChecked();
+    const tasks = dialog.getByTestId('delete-schedules').getByRole('listitem');
+    await expect(tasks).toHaveText([
+      'Weekly purchase report',
+      'Morning order reminder',
+    ]);
 
-    // Kept channels still route to the Agent, so it has to stay.
+    // Kept channels still route to the Agent, so it has to stay, and so do
+    // the tasks.
     await withChannels.uncheck();
     await expect(withAgent).toHaveCount(0);
     await expect(dialog).toContainText(
       'Its settings are kept because other bots still route to them.',
     );
+    await expect(dialog.getByTestId('delete-schedules')).toHaveCount(0);
     await withChannels.check();
     await expect(withAgent).toBeChecked();
 
@@ -753,21 +783,74 @@ test.describe('deleting a digital employee', () => {
     await dialog.getByRole('button', { name: 'Confirm Delete' }).click();
     await deleteAgent;
     expect(deletes).toEqual([
+      '/api/v1/schedules/sched-purchase',
+      '/api/v1/schedules/sched-chat',
       '/api/v1/platform/bots/bot-chat',
       '/api/v1/platform/bots/emp-purchase',
       '/api/v1/agents/agent-own',
     ]);
   });
 
-  test('keeps an Agent other bots use and never offers to delete it', async ({
+  test('keeps the Agent when a task using it cannot be deleted', async ({
     page,
   }) => {
     await open(page, '/home/digital-employees');
+    await page.route('**/api/v1/schedules/sched-purchase', (route) =>
+      route.request().method() === 'DELETE'
+        ? route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ code: -1, msg: 'Busy.', data: null }),
+          })
+        : route.fallback(),
+    );
+    const dialog = await openDelete(page, 'emp-purchase', 'Purchase Helper');
+    await expect(
+      dialog.getByTestId('delete-schedules').getByRole('listitem'),
+    ).toHaveText(['Weekly purchase report']);
+
+    const deletes = recordRequests(page, 'DELETE');
+    const deleteBot = nextRequest(
+      page,
+      'DELETE',
+      '/api/v1/platform/bots/emp-purchase',
+    );
+    await dialog.getByRole('button', { name: 'Confirm Delete' }).click();
+    await deleteBot;
+    await expect(
+      page.getByText(
+        'Some scheduled tasks could not be deleted, so what they use was kept',
+      ),
+    ).toBeVisible();
+    await expect(page.getByText('"Weekly purchase report"')).toBeVisible();
+    expect(deletes).toEqual([
+      '/api/v1/schedules/sched-purchase',
+      '/api/v1/platform/bots/bot-chat',
+      '/api/v1/platform/bots/emp-purchase',
+    ]);
+  });
+
+  test('keeps an Agent other bots use and never offers to delete it or its channels', async ({
+    page,
+  }) => {
+    // With shared settings this channel may answer for Quality Inspector too.
+    await open(page, '/home/digital-employees', {
+      bots: [
+        ...BOTS,
+        chatBot('bot-repair', 'Repair Bot', [
+          { ...routes('agent-shared')[0], id: 'route-repair-bot' },
+        ]),
+      ],
+    });
     const dialog = await openDelete(page, 'emp-repair', 'Equipment Repair');
     await expect(dialog).toContainText(
       'Its settings are kept because "Quality Inspector" still use them.',
     );
+    await expect(dialog).toContainText(
+      'Its channels (1) are kept: with shared settings they may answer for the other digital employees too.',
+    );
     await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+    await expect(dialog.getByTestId('delete-schedules')).toHaveCount(0);
 
     const deletes = recordRequests(page, 'DELETE');
     const deleteBot = nextRequest(
@@ -991,6 +1074,54 @@ test('a failed bot creation removes the Agent made for it', async ({
   ).toBeVisible();
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/action=create/);
+});
+
+test('the first digital employee asks for the connection, with its defaults', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?action=create', {
+    bots: [],
+    agents: [],
+  });
+  const dialog = page.getByRole('dialog', { name: 'New digital employee' });
+  await expect(
+    dialog.getByTestId('digital-employee-connection-source'),
+  ).toHaveText("Enter how your business system signs its users' tokens.", {
+    timeout: 15_000,
+  });
+  // The adapter's defaults show once its settings are loaded.
+  const field = (name: string) =>
+    dialog
+      .getByText(new RegExp(`^${name}`))
+      .locator('xpath=following::*[self::input or self::textarea][1]');
+  await expect(field('user_id_claim')).toHaveValue('sub');
+  await expect(field('user_name_claim')).toHaveValue('name');
+
+  await dialog.getByLabel('Name').fill('Line Planner');
+  const create = dialog.getByRole('button', { name: 'Create', exact: true });
+  const posts = recordRequests(page, 'POST');
+  await create.click();
+  await expect(dialog.getByText('Enter the token public key.')).toBeVisible();
+  // The dynamic form marks the control wrapping the field as invalid.
+  await expect(
+    dialog.locator('[aria-invalid="true"]', {
+      has: page.locator('textarea[name="jwt_public_key"]'),
+    }),
+  ).toHaveCount(1);
+  expect(posts).toEqual([]);
+
+  await field('jwt_public_key').fill(PUBLIC_KEY);
+  await expect(dialog.getByText('Enter the token public key.')).toHaveCount(0);
+  const botRequest = nextRequest(page, 'POST', '/api/v1/platform/bots');
+  await create.click();
+  expect(body(await botRequest).adapter_config).toMatchObject({
+    jwt_public_key: PUBLIC_KEY,
+    jwt_issuer: '',
+    jwt_audience: '',
+    user_id_claim: 'sub',
+    user_name_claim: 'name',
+    employee_access: 'assigned',
+  });
 });
 
 test('a member without manage rights reads the page and can still preview', async ({
@@ -1323,6 +1454,151 @@ test.describe('channels', () => {
     await expect(dialog).toHaveCount(0);
     await expect(channelRow(page, 'Line Bot')).toBeVisible();
   });
+
+  test('using a bot routed to a workflow names the workflow and switches its route on', async ({
+    page,
+  }) => {
+    const flowRoute = {
+      id: 'route-flow',
+      event_pattern: 'message.received',
+      target_type: 'workflow',
+      target_uuid: 'wf-intake',
+      filters: [],
+      priority: 0,
+      enabled: false,
+    };
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=channels',
+      {
+        bots: [...BOTS, chatBot('bot-flow', 'Flow Bot', [flowRoute])],
+        workflows: [{ uuid: 'wf-intake', name: 'Order intake', emoji: '📥' }],
+      },
+    );
+    await page
+      .getByRole('button', { name: 'Use an existing bot' })
+      .click({ timeout: 15_000 });
+    const dialog = page.getByRole('dialog', { name: 'Use an existing bot' });
+    await dialog.getByRole('radio', { name: /Flow Bot/ }).click();
+    const moves = dialog.getByTestId('attach-moves-from');
+    await expect(moves).toContainText(
+      'Its messages now go to the following; they will move here:',
+    );
+    await expect(moves.getByRole('listitem')).toHaveText(['📥Order intake']);
+
+    const attach = nextRequest(page, 'PUT', '/api/v1/platform/bots/bot-flow');
+    await dialog.getByRole('button', { name: 'Use this bot' }).click();
+    expect(body(await attach).event_bindings).toEqual([
+      {
+        ...flowRoute,
+        target_type: 'agent',
+        target_uuid: 'agent-own',
+        enabled: true,
+      },
+    ]);
+  });
+
+  test('a platform connected by QR code login asks for what is missing on enabling', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=channels',
+    );
+    await page
+      .getByRole('button', { name: 'Add channel' })
+      .click({ timeout: 15_000 });
+    const dialog = page.getByRole('dialog', { name: 'Add channel' });
+    await dialog.getByRole('button', { name: /^Demo Login/ }).click();
+    // The login fills the secret later, so it is not asked for yet.
+    const createRequest = nextRequest(page, 'POST', '/api/v1/platform/bots');
+    await dialog.getByRole('button', { name: 'Create (switched off)' }).click();
+    expect(body(await createRequest)).toMatchObject({
+      adapter: 'demo-login',
+      enable: false,
+    });
+
+    await expect(dialog).toContainText('Step 3 of 3: Finish the setup');
+    await expect(dialog.getByText('Scan to connect')).toBeVisible();
+    const secret = dialog.getByText(/^Login secret/);
+    await expect(secret).toHaveCount(0);
+
+    const puts = recordRequests(page, 'PUT');
+    await dialog.getByRole('button', { name: 'Enable', exact: true }).click();
+    await expect(
+      page.getByText('Some required settings are still empty.'),
+    ).toBeVisible();
+    await expect(secret).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Enable later' }),
+    ).toBeVisible();
+    expect(puts).toEqual([]);
+
+    await secret.locator('xpath=following::input[1]').fill('demo-login-secret');
+    const enable = nextRequest(page, 'PUT', '/api/v1/platform/bots/bot-1');
+    await dialog.getByRole('button', { name: 'Enable', exact: true }).click();
+    expect(body(await enable)).toMatchObject({
+      enable: true,
+      adapter_config: { login_secret: 'demo-login-secret' },
+    });
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test('a channel saved but not applied still reaches the last step', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=channels',
+    );
+    const notApplied = (uuid: string) => ({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 'bot_apply_failed',
+        msg: 'Demo Chat rejected the credentials.',
+        data: { uuid },
+      }),
+    });
+    await page.route('**/api/v1/platform/bots', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill(notApplied('bot-pending'))
+        : route.fallback(),
+    );
+    await page.route('**/api/v1/platform/bots/bot-pending', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill(notApplied('bot-pending'))
+        : route.fallback(),
+    );
+    await page
+      .getByRole('button', { name: 'Add channel' })
+      .click({ timeout: 15_000 });
+    const dialog = page.getByRole('dialog', { name: 'Add channel' });
+    await dialog.getByRole('button', { name: /^Demo Chat/ }).click();
+    await dialog
+      .getByText(/^App ID/)
+      .locator('xpath=following::input[1]')
+      .fill('demo-app-002');
+    await dialog.getByRole('button', { name: 'Create (switched off)' }).click();
+    await expect(dialog).toContainText('Step 3 of 3: Finish the setup');
+    await expect(
+      page.getByText('Demo Chat rejected the credentials.').first(),
+    ).toBeVisible();
+
+    const enable = nextRequest(
+      page,
+      'PUT',
+      '/api/v1/platform/bots/bot-pending',
+    );
+    await dialog.getByRole('button', { name: 'Enable', exact: true }).click();
+    expect(body(await enable)).toMatchObject({ enable: true });
+    await expect(
+      page.getByText(
+        'The routes were saved, but the bot could not apply them.',
+      ),
+    ).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+  });
 });
 
 test.describe('triggers', () => {
@@ -1481,5 +1757,27 @@ test.describe('triggers', () => {
     await expect(
       page.getByRole('button', { name: 'New scheduled task' }),
     ).toBeDisabled({ timeout: 15_000 });
+  });
+
+  test('only events the Agent takes are offered', async ({ page }) => {
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=triggers',
+      {
+        agents: [
+          AGENTS[0],
+          { ...AGENTS[1], supported_event_patterns: ['message.*', 'group.*'] },
+        ],
+      },
+    );
+    await page
+      .getByRole('button', { name: 'Add event trigger' })
+      .click({ timeout: 15_000 });
+    const dialog = page.getByRole('dialog', { name: 'Add event trigger' });
+    await dialog.getByRole('combobox', { name: 'Event' }).click();
+    // group.member_joined is handed over already; friend requests are not
+    // among the Agent's events.
+    await expect(page.getByRole('option')).toHaveCount(1);
+    await expect(page.getByRole('option')).toContainText('group.member_left');
   });
 });

@@ -1,10 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { AlertTriangle, Loader2 } from 'lucide-react';
-import type { Bot } from '@/app/infra/entities/api';
+import { httpClient } from '@/app/infra/http/HttpClient';
+import type {
+  Agent,
+  Bot,
+  EventBinding,
+  WorkflowSummary,
+} from '@/app/infra/entities/api';
 import { showBotError } from '@/app/home/bots/bot-error';
-import { BotOption } from '@/app/home/components/entity-select/EntityOptions';
+import {
+  BotOption,
+  ProcessorOption,
+  type ProcessorKind,
+} from '@/app/home/components/entity-select/EntityOptions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,9 +29,9 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { changeRoutes } from './actions';
 import {
-  MESSAGE_EVENT,
   type ProcessorRef,
   isDigitalEmployee,
+  movedMessageRoutes,
   primaryProcessor,
   quoteNames,
   routeMessagesTo,
@@ -51,24 +61,41 @@ export default function AttachBotDialog({
   const { t } = useTranslation();
   const [selected, setSelected] = useState('');
   const [saving, setSaving] = useState(false);
+  // Names of the processors and workflows its messages may go to now.
+  const [processors, setProcessors] = useState<Agent[]>([]);
+  const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
+  useEffect(() => {
+    httpClient
+      .getAgents()
+      .then((response) => setProcessors(response.agents))
+      .catch(() => setProcessors([]));
+    httpClient
+      .getWorkflows()
+      .then((response) => setWorkflows(response.workflows))
+      .catch(() => setWorkflows([]));
+  }, []);
+
   const candidates = bots.filter(
     (bot) => !isDigitalEmployee(bot) && !sendsMessagesTo(bot, processor.uuid),
   );
   const chosen = candidates.find((bot) => bot.uuid === selected);
-  // The digital employees whose processor now answers its messages.
-  const targets = new Set(
-    (chosen?.event_bindings ?? [])
-      .filter((binding) => binding.event_pattern === MESSAGE_EVENT)
-      .map((binding) => binding.target_uuid),
-  );
-  const owners = bots.filter((bot) => {
-    const ref = isDigitalEmployee(bot) ? primaryProcessor(bot) : null;
-    return (
-      bot.uuid !== employee.uuid &&
-      ref !== null &&
-      ref.uuid !== processor.uuid &&
-      targets.has(ref.uuid)
+  // Where the message routes that move here lead now, one entry per target.
+  const current = new Map<string, EventBinding>();
+  for (const binding of movedMessageRoutes(chosen?.event_bindings ?? []))
+    if (binding.target_uuid !== processor.uuid)
+      current.set(binding.target_uuid, binding);
+  const targets = [...current.values()].map((binding) => {
+    const owners = bots.filter(
+      (bot) =>
+        bot.uuid !== employee.uuid &&
+        isDigitalEmployee(bot) &&
+        primaryProcessor(bot)?.uuid === binding.target_uuid,
     );
+    const named =
+      binding.target_type === 'workflow'
+        ? workflows.find((item) => item.uuid === binding.target_uuid)
+        : processors.find((item) => item.uuid === binding.target_uuid);
+    return { binding, owners, named };
   });
 
   async function attach() {
@@ -134,19 +161,34 @@ export default function AttachBotDialog({
               ))}
             </RadioGroup>
           )}
-          {owners.length > 0 && (
+          {targets.length > 0 && (
             <Alert
               className="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
               data-testid="attach-moves-from"
             >
               <AlertTriangle />
               <AlertDescription className="text-inherit">
-                {t('asbot.digitalEmployees.attachMovesFrom', {
-                  names: quoteNames(
-                    t,
-                    owners.map((bot) => bot.name),
-                  ),
-                })}
+                <p>{t('asbot.digitalEmployees.attachMovesFrom')}</p>
+                <ul className="mt-1 space-y-1">
+                  {targets.map(({ binding, owners, named }) => (
+                    <li key={binding.target_uuid}>
+                      {owners.length > 0 ? (
+                        t('asbot.digitalEmployees.attachTargetEmployee', {
+                          names: quoteNames(
+                            t,
+                            owners.map((bot) => bot.name),
+                          ),
+                        })
+                      ) : (
+                        <ProcessorOption
+                          kind={binding.target_type as ProcessorKind}
+                          emoji={named?.emoji}
+                          name={named?.name || binding.target_uuid}
+                        />
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </AlertDescription>
             </Alert>
           )}
