@@ -64,9 +64,9 @@ MES 员工从 MES 进入 AsBot 的助手页面，自己配置一个只属于自�
   - 返回 `None` 时继续；
   - `{'reason': 'exhausted', 'limit', 'used'}` 时中断，用工作区语言回复“本月额度已用完”；
   - `{'reason': 'disabled'}`（宿主机器人关闭了个人助手）时中断，回复个人助手已关闭；
-  - `{'reason': 'not_assigned'}`（宿主机器人的 `employee_access` 不是 `all`，而助手的主人不在分配名单里）时中断，回复助手已暂停，错误码 `assistant_owner_not_assigned`。分配判断和适配器的 `_admits` 共用 `admits_everyone`。
+  - `{'reason': 'not_assigned'}`（宿主机器人的 `employee_access` 不是 `all`，而助手的主人没有任何角色授权这个机器人）时中断，回复助手已暂停，错误码 `assistant_owner_not_assigned`。分配判断和适配器的 `_admits` 共用 `admits_everyone`。
   - 流水线不属于任何助手（例如管理员复制出来的流水线）时返回 `None`，按公司流水线处理。
-- 额度和分配每次从宿主机器人的配置和分配表现读，管理员改了下一条消息就生效。`0` 表示不限制。
+- 额度和授权每次从宿主机器人的配置和角色授权现读，管理员改了下一条消息就生效。`0` 表示不限制。
 - 计数在回复之后才写入，所以最后一轮可能超出额度一点。
 
 ## 微信绑定

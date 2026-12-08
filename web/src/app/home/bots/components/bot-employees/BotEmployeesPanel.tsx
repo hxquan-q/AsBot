@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Info, Loader2, ShieldCheck } from 'lucide-react';
 import { httpClient } from '@/app/infra/http/HttpClient';
-import { useCurrentWorkspace } from '@/app/infra/http';
+import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
 import type {
   BizSystemEmployee,
   BizSystemGrantingRole,
@@ -41,9 +41,10 @@ export default function BotEmployeesPanel({
 }: BotEmployeesPanelProps) {
   const { t } = useTranslation();
   const workspace = useCurrentWorkspace();
-  // The Employees page, where roles are managed, needs this permission.
+  // The Employees page, where roles are managed, needs this permission and a local deployment.
   const canManageRoles =
-    workspace?.permissions.includes('member.invite') ?? false;
+    (workspace?.permissions.includes('member.invite') ?? false) &&
+    systemInfo.deployment_mode !== 'cloud';
   const [employees, setEmployees] = useState<BizSystemEmployee[] | null>(null);
   const [roles, setRoles] = useState<BizSystemGrantingRole[]>([]);
   const [query, setQuery] = useState('');

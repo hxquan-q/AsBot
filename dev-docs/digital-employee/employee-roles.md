@@ -65,7 +65,8 @@ PostgreSQL 上迁移账号拥有这些表，但没有超级用户和 BYPASSRLS�
 - 角色对象：`{"id": 1, "name": "质检员", "bots": [{"uuid", "name"}], "members": 3}`。`bots` 是角色授权的全部机器人，按名称排序，包括全员开放的机器人（授权与否对它们不起作用）；`members` 是持有人数。
 - 名称规则同部门（`_name`）：去掉首尾空白后 1 到 100 字，不含控制字符、零宽等格式字符和换行，否则 400 `bad_request`；同名 409 `role_exists`。
 - 角色不存在或属于别的工作区 404 `role_not_found`；员工不存在 404 `employee_not_found`；`bot_uuids` 里有不是本工作区业务系统机器人的 400 `invalid_bot`。请求体类型不对（不是整数列表、不是字符串列表、缺 `name`）400 `bad_request`。
-- 并发：角色在检查之后、写入之前被删除，返回 404 `role_not_found`（改名后重读、设机器人、设员工角色）；员工被删除返回 404 `employee_not_found`；机器人被删除返回 400 `invalid_bot`。替换在一个写事务里完成。
+- 并发：角色在检查之后、写入之前被删除，返回 404 `role_not_found`（改名后重读、设机器人、设员工角色）；员工被删除返回 404 `employee_not_found`；机器人被删除返回 400 `invalid_bot`。替换在一个写事务里完成。已知限制：PostgreSQL 的 READ COMMITTED 下，两个管理员同时替换同一员工的角色（或同一角色的机器人）时，结果可能是两次集合的并集，而不是后提交的那次；SQLite 的写入是串行的，没有这个问题。
+- 授权给角色的机器人改成其他适配器后，角色不再列出它，下次替换机器人集合时会删掉这条授权。
 - `GET /employees` 的员工对象多 `"roles": [{"id", "name"}]`；`bots` 仍是“通过角色可用、不含全员开放”的机器人；`department` 不变。
 - `GET /departments` 的部门对象去掉 `bots`：`{"id", "name", "employee_count"}`；`POST`/`PUT` 同。
 

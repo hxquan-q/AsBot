@@ -163,6 +163,19 @@ async def test_only_business_system_bots_of_the_workspace_are_granted(ap):
     assert (await service.list_roles(WORKSPACE))['roles'][0]['bots'] == []
 
 
+async def test_a_granted_bot_moved_to_another_adapter_leaves_the_role_editable(ap):
+    service = ap.workbench_account_service
+    role = (await service.create_role(WORKSPACE, '质检员'))['role']
+    await service.set_role_bots(WORKSPACE, role['id'], [GRANTED_BOT])
+    await ap.persistence_mgr.execute_async(sa.update(Bot).where(Bot.uuid == GRANTED_BOT).values(adapter='websocket'))
+
+    # The role no longer lists it, so the WebUI resubmits the set without it.
+    assert (await service.list_roles(WORKSPACE))['roles'][0]['bots'] == []
+    assert (await service.set_role_bots(WORKSPACE, role['id'], [OPEN_BOT]))['role']['bots'] == [
+        {'uuid': OPEN_BOT, 'name': '演示开放助手'}
+    ]
+
+
 async def test_a_role_or_employee_of_another_workspace_is_not_found(ap):
     service = ap.workbench_account_service
     foreign = (await service.create_role(OTHER_WORKSPACE, '别处的角色'))['role']

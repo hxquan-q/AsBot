@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
@@ -105,11 +105,18 @@ export default function EmployeesTab({
   const [busy, setBusy] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
 
+  // Only the latest employee list applies: an older one read before a later role change.
+  const employeesRequest = useRef(0);
+
   const load = useCallback(() => {
+    const request = ++employeesRequest.current;
     httpClient
       .getWorkbenchEmployees()
-      .then((res) => setEmployees(res.employees))
+      .then((res) => {
+        if (request === employeesRequest.current) setEmployees(res.employees);
+      })
       .catch((error) => {
+        if (request !== employeesRequest.current) return;
         setEmployees([]);
         toast.error(t('employeesAdmin.loadError'), {
           description: errorMessage(error),

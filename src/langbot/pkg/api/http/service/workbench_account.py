@@ -597,7 +597,10 @@ class WorkbenchAccountService:
         return {'roles': [{'id': row.id, 'name': row.name} for row in await self._held_roles(context, user_id)]}
 
     async def _roles(self, context: TenantContext, role_id: int | None = None) -> list[dict]:
-        """The roles by name, or the one with ``role_id``, with the bots each grants and its holders."""
+        """The roles by name, or the one with ``role_id``, with the bots each grants and its holders.
+
+        A granted bot moved to another adapter is left out, so the next ``set_role_bots`` drops it.
+        """
         execute = self.ap.persistence_mgr.execute_async
         Bot = persistence_bot.Bot
         roles = sqlalchemy.select(BizSystemRole.id, BizSystemRole.name).order_by(BizSystemRole.name)
@@ -609,6 +612,7 @@ class WorkbenchAccountService:
                     Bot.workspace_uuid == BizSystemRoleBot.workspace_uuid, Bot.uuid == BizSystemRoleBot.bot_uuid
                 ),
             )
+            .where(Bot.adapter == ADAPTER_NAME)
             .order_by(Bot.name)
         )
         if role_id is not None:
