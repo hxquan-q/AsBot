@@ -19,7 +19,10 @@ class BuiltinSkill:
 
 
 SKILL_ROOT = files(__package__).joinpath('assistant_skill_catalog')
-_SKILL_DIRS = tuple(sorted(item for item in SKILL_ROOT.iterdir() if item.is_dir()))
+# AsBot: only playbooks for this product; langbot-docs teaches the upstream
+# documentation, Cloud and marketplace (branding.md A4).
+_PROVIDED_SKILLS = frozenset({'im-bot-setup', 'langbot-plugin-dev'})
+_SKILL_DIRS = tuple(sorted(item for item in SKILL_ROOT.iterdir() if item.is_dir() and item.name in _PROVIDED_SKILLS))
 RESOURCE_SUFFIXES = {'.md', '.txt'}
 
 
