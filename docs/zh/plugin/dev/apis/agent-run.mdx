@@ -15,7 +15,7 @@ title: "上下文 API"
 | Parser | `parse(context)` | `ParseContext` |
 | Page | `handle_api(request)` | `PageRequest` |
 
-本页只介绍上下文中的数据和方法。模型、知识库、存储等 LangBot 能力统一通过 `self.plugin` 调用，见 [LangBot API](/zh/plugin/dev/apis/common)；平台操作见[平台 API](/zh/plugin/dev/apis/platform)。
+本页只介绍上下文中的数据和方法。模型、知识库、存储等 AsBot 能力统一通过 `self.plugin` 调用，见 [AsBot API](/zh/plugin/dev/apis/common)；平台操作见[平台 API](/zh/plugin/dev/apis/platform)。
 
 `EventContext`、`ExecuteContext` 和 `Session` 还会携带 `instance_uuid`、`workspace_uuid` 和 `placement_generation`。这些字段用于标识当前执行所在的实例和工作区，不应作为插件自行鉴权的依据。
 
@@ -118,7 +118,7 @@ sender_id = session.sender_id
 | --- | --- |
 | `params` | 模型或调用方根据工具 JSON Schema 生成的参数 |
 | `session` | 当前会话数据 |
-| `query_id` | 当前请求 ID；调用需要请求上下文的 LangBot API 时原样传入 |
+| `query_id` | 当前请求 ID；调用需要请求上下文的 AsBot API 时原样传入 |
 
 `Session` 的常用字段如下：
 
@@ -133,7 +133,7 @@ sender_id = session.sender_id
 | `use_prompt_name` | 当前使用的提示词名称 |
 | `create_time`、`update_time` | Session 的创建时间和更新时间 |
 
-`session` 只保存数据，不提供 `reply()` 等上下文方法。工具的返回值交给调用方，不会自动发送到聊天平台。需要调用 LangBot 或平台能力时使用 `self.plugin`；相关接口要求 `session` 和 `query_id` 时，传入本次调用收到的值。
+`session` 只保存数据，不提供 `reply()` 等上下文方法。工具的返回值交给调用方，不会自动发送到聊天平台。需要调用 AsBot 或平台能力时使用 `self.plugin`；相关接口要求 `session` 和 `query_id` 时，传入本次调用收到的值。
 
 <span id="runner"></span>
 
@@ -162,7 +162,7 @@ event_type = ctx.event.event_type
 | `resources` | `AgentResources` | 本次运行已授权的模型、工具、知识库、技能和存储 |
 | `context` | `ContextAccess` | 会话游标、内联范围和可用上下文 API |
 | `state` | `AgentRunState` | 本次运行开始时读取到的各作用域状态快照 |
-| `runtime` | `AgentRuntimeContext` | LangBot 版本、追踪 ID 和截止时间 |
+| `runtime` | `AgentRuntimeContext` | AsBot 版本、追踪 ID 和截止时间 |
 | `config` | `dict[str, Any]` | 当前 Agent 或插件处理器配置 |
 | `adapter` | `AdapterContext \| None` | 入口适配器附加数据 |
 | `variables` | `dict[str, Any]` | 公开的请求变量，可用于运行器插值模板 |
@@ -179,7 +179,7 @@ event_type = ctx.event.event_type
 | `ctx.reply_stream()` | 异步上下文管理器 | 流式更新同一条回复 |
 | `await ctx.log(text, level="info")` | - | 写入本次运行日志；级别支持 `debug`、`info`、`warning`、`error` |
 
-`reply_stream()` 的 `update(text)` 接收当前完整文本。平台不支持流式时，LangBot 会在结束时发送一条完整消息；调试模式只模拟发送。
+`reply_stream()` 的 `update(text)` 接收当前完整文本。平台不支持流式时，AsBot 会在结束时发送一条完整消息；调试模式只模拟发送。
 
 ### 结构化交互
 
@@ -242,11 +242,11 @@ spec:
 
 | 方法 | 返回值 | 说明 |
 | --- | --- | --- |
-| `await ctx.read_input_attachment(attachment)` | `InputAttachmentData \| None` | 按 `ref` 读取附件内容，返回 `data`、`name`、`mime_type` 和 `size`；参数也可以是 `ref` 字符串。LangBot 不提供该接口时返回 `None` |
+| `await ctx.read_input_attachment(attachment)` | `InputAttachmentData \| None` | 按 `ref` 读取附件内容，返回 `data`、`name`、`mime_type` 和 `size`；参数也可以是 `ref` 字符串。AsBot 不提供该接口时返回 `None` |
 
 单个附件最大 10 MiB，每次运行累计最多读取 50 MiB；内容读取 API 在首次使用时将原件存为当前 run 的临时 Artifact；二进制不写入对话历史或工具事件。`ctx.context.available_apis.input_attachments` 表示该接口是否可用。通过 steering 转入当前运行的后续消息，其附件只有元数据，没有 `ref`。
 
-该方法需要 `langbot-plugin` 0.7.23 或更高版本。需要兼容旧版 LangBot 或旧版 SDK 时，先判断方法是否存在，再回退到原有逻辑：
+该方法需要 `langbot-plugin` 0.7.23 或更高版本。需要兼容旧版 AsBot 或旧版 SDK 时，先判断方法是否存在，再回退到原有逻辑：
 
 ```python
 data = None
@@ -262,7 +262,7 @@ if data is None:
 
 ### Box 与附件
 
-Box 是否启用、何时创建以及如何复用，由运行器决定。获取状态和申请 Box 使用 [LangBot API](/zh/plugin/dev/apis/common#box-沙箱)；当前运行的绑定和附件操作使用下列方法。
+Box 是否启用、何时创建以及如何复用，由运行器决定。获取状态和申请 Box 使用 [AsBot API](/zh/plugin/dev/apis/common#box-沙箱)；当前运行的绑定和附件操作使用下列方法。
 
 | 方法 | 返回值 | 说明 |
 | --- | --- | --- |
@@ -344,7 +344,7 @@ Box 是否启用、何时创建以及如何复用，由运行器决定。获取�
 
 以下方法在运行中同样可以通过 `self.plugin` 或 `ctx.api` 调用，但它们不针对某次运行，因此按安装获得的[插件能力](/zh/plugin/dev/permissions#插件能力)授权，不受 `ctx.resources` 限制：`get_bots`、`get_bot_info`、`get_config_file`、`list_plugins_manifest`、`list_commands`、`vector_upsert`、`vector_search`、`vector_delete`、`vector_list`、`get_knowledge_file_stream`、`list_parsers` 和 `invoke_parser`。在运行中调用 `send_message` 也可以传 `timeout`，但不会超过本次运行的截止时间；不传时默认 180 秒。需要 `langbot-plugin` 0.7.31 及以上，更早的版本在运行中调用这些方法会报 `AttributeError`。
 
-`ctx.api` 是底层的运行级代理。普通组件代码应优先使用本页列出的 `ctx` 方法，并通过 `self.plugin` 调用 LangBot API。它额外提供三个同步方法 `ctx.api.get_allowed_models()`、`ctx.api.get_allowed_tools()` 和 `ctx.api.get_allowed_knowledge_bases()`，返回本次运行被授权的资源列表副本，内容与 `ctx.resources.models`、`ctx.resources.tools`、`ctx.resources.knowledge_bases` 相同。
+`ctx.api` 是底层的运行级代理。普通组件代码应优先使用本页列出的 `ctx` 方法，并通过 `self.plugin` 调用 AsBot API。它额外提供三个同步方法 `ctx.api.get_allowed_models()`、`ctx.api.get_allowed_tools()` 和 `ctx.api.get_allowed_knowledge_bases()`，返回本次运行被授权的资源列表副本，内容与 `ctx.resources.models`、`ctx.resources.tools`、`ctx.resources.knowledge_bases` 相同。
 
 ## 数据型上下文
 
@@ -360,7 +360,7 @@ Box 是否启用、何时创建以及如何复用，由运行器决定。获取�
 
 ## ACP daemon 文件回复
 
-ACP daemon 复用 LangBot 现有的 run-scoped MCP 桥。Box 可用且已授权 `event_reply` 时，先绑定 Box，在其中生成文件，通过 `langbot_export_box_files` 导出选定的绝对路径，再调用 `langbot_reply_files` 发送返回的文件 ID。媒体上传与投递由平台适配器负责，ACP Agent 无需获取平台凭据。
+ACP daemon 复用 AsBot 现有的 run-scoped MCP 桥。Box 可用且已授权 `event_reply` 时，先绑定 Box，在其中生成文件，通过 `langbot_export_box_files` 导出选定的绝对路径，再调用 `langbot_reply_files` 发送返回的文件 ID。媒体上传与投递由平台适配器负责，ACP Agent 无需获取平台凭据。
 
 文件 ID 只在导出它的 run 内有效。即使过滤器改写了处理中的文本，回复目标仍是原始入站消息。
 

@@ -2,7 +2,7 @@
 title: "Service API Overview"
 ---
 
-LangBot provides a set of RESTful APIs for external services to integrate and automate management. These APIs are authenticated with API keys, which are a subset of the HTTP API.
+AsBot provides a set of RESTful APIs for external services to integrate and automate management. These APIs are authenticated with API keys, which are a subset of the HTTP API.
 
 <Warning>
 Service API is currently in Beta and some APIs may change frequently.
@@ -66,7 +66,7 @@ The left sidebar lists all available APIs. You can fill in your instance address
 
 ### Provider + Model Architecture
 
-LangBot uses a **Provider + Model** two-layer architecture for AI model management:
+AsBot uses a **Provider + Model** two-layer architecture for AI model management:
 
 - **Provider**: Defines the API endpoint (`base_url`), requester type, and API keys. A single provider can be associated with multiple models.
 - **Model**: Associated with a provider (via `provider_uuid`), defining the specific model name and parameters. Models inherit the provider's API endpoint and keys.

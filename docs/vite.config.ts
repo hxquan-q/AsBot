@@ -8,7 +8,7 @@ import { defineConfig, type Plugin } from "vite";
  *
  * `npm run build` finishes with `scripts/finalize-base-path.mjs`, which rewrites
  * root-absolute asset URLs in the generated output so they resolve under the
- * docs mount point inside langbot-landing-page (https://langbot.app/docs/...).
+ * `/docs` mount point of the documentation site.
  *
  * The dev server serves the same content under `basePath: "/docs/"` but never
  * runs that step, so those URLs 404 locally. Only assets that survive as literal
@@ -27,8 +27,8 @@ const prefixBasePathAssets = (): Plugin => ({
       const url = req.url ?? "";
       const isUnprefixedAsset =
         url.startsWith("/images/") ||
-        url.startsWith("/favicon.ico") ||
-        url.startsWith("/langbot-logo.png") ||
+        url.startsWith("/favicon.svg") ||
+        url.startsWith("/logo/asbot-logo.svg") ||
         url.startsWith("/rss.xml");
       if (isUnprefixedAsset) req.url = `/docs${url}`;
       next();

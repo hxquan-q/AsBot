@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC_ROOT = path.join(ROOT, "dist/public");
-const ORIGIN = "https://langbot.app";
+// Placeholder origin; keep in step with SITE_URL in press.config.tsx.
+const ORIGIN = "https://asbot.example.com";
 const BASE_PATH = "/docs";
 const TEXT_EXTENSIONS = new Set([".html", ".md", ".txt", ".xml", ".json", ".js", ".css"]);
 
@@ -24,10 +25,10 @@ function prefixPublicAssets(content) {
   return content
     .replaceAll('"/images/', `"${BASE_PATH}/images/`)
     .replaceAll("'/images/", `'${BASE_PATH}/images/`)
-    .replaceAll('"/favicon.ico"', `"${BASE_PATH}/favicon.ico"`)
-    .replaceAll("'/favicon.ico'", `'${BASE_PATH}/favicon.ico'`)
-    .replaceAll('"/langbot-logo.png"', `"${BASE_PATH}/langbot-logo.png"`)
-    .replaceAll("'/langbot-logo.png'", `'${BASE_PATH}/langbot-logo.png'`)
+    .replaceAll('"/favicon.svg"', `"${BASE_PATH}/favicon.svg"`)
+    .replaceAll("'/favicon.svg'", `'${BASE_PATH}/favicon.svg'`)
+    .replaceAll('"/logo/asbot-logo.svg"', `"${BASE_PATH}/logo/asbot-logo.svg"`)
+    .replaceAll("'/logo/asbot-logo.svg'", `'${BASE_PATH}/logo/asbot-logo.svg'`)
     .replaceAll('"/rss.xml"', `"${BASE_PATH}/rss.xml"`)
     .replaceAll("'/rss.xml'", `'${BASE_PATH}/rss.xml'`);
 }
@@ -35,8 +36,9 @@ function prefixPublicAssets(content) {
 export async function finalizeBasePath(publicRoot = PUBLIC_ROOT) {
   const sitemapPath = path.join(publicRoot, "sitemap.xml");
   const originalSitemap = await readFile(sitemapPath, "utf8");
-  const sourceUrls = [...originalSitemap.matchAll(/<loc>(https:\/\/langbot\.app\/[^<]+)<\/loc>/g)]
-    .map((match) => match[1].replace(/\/$/, ""));
+  const sourceUrls = [...originalSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
+    .map((match) => match[1].replace(/\/$/, ""))
+    .filter((url) => url.startsWith(`${ORIGIN}/`));
   const replacements = sourceUrls
     .map((source) => [source, `${ORIGIN}${BASE_PATH}${source.slice(ORIGIN.length)}`])
     .sort((left, right) => right[0].length - left[0].length);
@@ -46,9 +48,6 @@ export async function finalizeBasePath(publicRoot = PUBLIC_ROOT) {
     let content = await readFile(file, "utf8");
     const before = content;
     for (const [source, destination] of replacements) content = content.replaceAll(source, destination);
-    content = content
-      .replaceAll(`${ORIGIN}/sitemap.xml`, `${ORIGIN}${BASE_PATH}/sitemap.xml`)
-      .replaceAll(`${ORIGIN}/sitemap-alternates.xml`, `${ORIGIN}${BASE_PATH}/sitemap-alternates.xml`);
     content = prefixPublicAssets(content);
     if (content !== before) {
       await writeFile(file, content);

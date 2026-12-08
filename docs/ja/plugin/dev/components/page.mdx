@@ -2,7 +2,7 @@
 title: "コンポーネント：ページ"
 ---
 
-Pageコンポーネントを使用すると、プラグインはLangBot WebUIのサイドバーにカスタムビジュアルページを登録できます。ページはiframeサンドボックス内で実行され、Page SDKを介してホストと通信し、プラグインのバックエンドAPIを呼び出すことができます。
+Pageコンポーネントを使用すると、プラグインはAsBot WebUIのサイドバーにカスタムビジュアルページを登録できます。ページはiframeサンドボックス内で実行され、Page SDKを介してホストと通信し、プラグインのバックエンドAPIを呼び出すことができます。
 
 ## ユースケース
 
@@ -234,7 +234,7 @@ await langbot.api('/entries', { question: '...', answer: '...' }, 'POST');
 await langbot.api('/entries', { id: '...' }, 'DELETE');
 ```
 
-完全なサンプルコードは[FAQManagerプラグイン](https://github.com/langbot-app/LangBot/tree/master/plugins/misc/FAQManager)を参照してください。
+完全なサンプルコードはFAQManagerプラグイン（`plugins/misc/FAQManager`）を参照してください。
 
 ## 1 つの installation、複数の用途
 
@@ -244,8 +244,6 @@ await langbot.api('/entries', { id: '...' }, 'DELETE');
 - ページのデータは常に installation スコープの Host ストレージに置いてください。`self.plugin` はプロセスレベルの共有オブジェクトであり、テナントデータを保存できません。
 - 別々の Workspace のリクエストは同じ Page インスタンスを共有するため、インスタンスフィールドの使用が交錯します。リクエストをまたいで保持するデータは Host ストレージに置いてください。
 - installation 単位でプロセス内キャッシュを保持する場合は、`on_installation_revoked(binding)` で解放してください。
-
-完全な仕様は[認証プラグインと共有実行](/ja/plugin/certified-plugins)を参照してください。
 
 ## 注意事項
 

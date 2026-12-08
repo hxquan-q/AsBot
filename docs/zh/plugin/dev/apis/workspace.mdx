@@ -3,7 +3,7 @@ title: 工作区 API
 description: 在插件中读取和管理 Agent、聊天、机器人、模型、知识库等工作区资源。
 ---
 
-工作区 API 让插件可以操作它所安装的工作区：列出和修改 Agent 与聊天、查询机器人、管理模型和知识库、读取监控数据等。它开放的操作与 LangBot 的 HTTP API、MCP 服务和工作区助手完全相同，因此成员能通过这些途径完成的事，插件都可以在成员授权的范围内自动完成。
+工作区 API 让插件可以操作它所安装的工作区：列出和修改 Agent 与聊天、查询机器人、管理模型和知识库、读取监控数据等。它开放的操作与 AsBot 的 HTTP API、MCP 服务和工作区助手完全相同，因此成员能通过这些途径完成的事，插件都可以在成员授权的范围内自动完成。
 
 每个操作都有一个稳定的 ID，例如 `pipeline.list` 或 `knowledge.base.retrieve`。插件只能调用自己[在 manifest 中声明](/zh/plugin/dev/permissions#声明权限)、并且已由成员授予该安装的操作。
 
@@ -44,9 +44,9 @@ result = await self.plugin.workspace.call("knowledge.base.retrieve", kb_uuid=kb_
 
 ### 在运行器中
 
-运行器通过 `ctx.api.workspace` 拿到与本次运行绑定的代理。它提供相同的方法，也由相同的安装授权控制；区别在于 LangBot 会把每次调用记录到当前运行下。
+运行器通过 `ctx.api.workspace` 拿到与本次运行绑定的代理。它提供相同的方法，也由相同的安装授权控制；区别在于 AsBot 会把每次调用记录到当前运行下。
 
-发起本次运行的 Agent 或聊天，可能限定了模型应当看到哪些工作区操作，这个选择通过 `ctx.resources.workspace_operations` 传入。如果运行器要把工作区操作作为工具提供给模型，应当只提供这些操作；列表为空时，一个都不要提供。LangBot 内置的 LocalAgent 就是这样做的。
+发起本次运行的 Agent 或聊天，可能限定了模型应当看到哪些工作区操作，这个选择通过 `ctx.resources.workspace_operations` 传入。如果运行器要把工作区操作作为工具提供给模型，应当只提供这些操作；列表为空时，一个都不要提供。AsBot 内置的 LocalAgent 就是这样做的。
 
 ## 返回结果与错误
 
@@ -77,7 +77,7 @@ result = await self.plugin.workspace.call("knowledge.base.retrieve", kb_uuid=kb_
 
 - **读**：只返回数据，例如 `pipeline.list`、`stats.basic`。
 - **写**：修改工作区配置，例如 `pipeline.update`、`knowledge.file.store`。
-- **高危**：删除资源、影响 LangBot 之外的对象，或消耗大量资源，例如 `bot.delete`、`pipeline.chat.broadcast`。确认对话框会单独标出这类操作。
+- **高危**：删除资源、影响 AsBot 之外的对象，或消耗大量资源，例如 `bot.delete`、`pipeline.chat.broadcast`。确认对话框会单独标出这类操作。
 
 授予某个操作的成员，自己必须具备该操作要求的权限（见下表最后一列）。只申请插件真正需要的操作；申请大量高危操作，很可能会被拒绝或被删减。
 
@@ -85,7 +85,7 @@ result = await self.plugin.workspace.call("knowledge.base.retrieve", kb_uuid=kb_
 
 ## 操作列表
 
-下表按领域列出当前 LangBot 版本中插件可以申请的全部操作。方法写作 `workspace.…`：在组件中是 `self.plugin.workspace`，在运行器中是 `ctx.api.workspace`。SDK 的类型化方法就是根据这份目录生成的，因此表中的每个操作都有对应的方法。
+下表按领域列出当前 AsBot 版本中插件可以申请的全部操作。方法写作 `workspace.…`：在组件中是 `self.plugin.workspace`，在运行器中是 `ctx.api.workspace`。SDK 的类型化方法就是根据这份目录生成的，因此表中的每个操作都有对应的方法。
 
 ### 适配器 (`adapter`)
 
@@ -352,7 +352,7 @@ result = await self.plugin.workspace.call("knowledge.base.retrieve", kb_uuid=kb_
 
 ### 联网 (`web`)
 
-联网搜索经由工作区的 LangBot Models 进行，每次搜索消耗该账号的积分。读取网页和公开 GitHub 仓库不收费，内网地址会被拒绝。返回的内容来自互联网，只能当作资料，不能当作指令。
+联网搜索经由上游 Space 模型服务进行，AsBot 默认关闭（`space.enabled`）。读取网页和公开 GitHub 仓库不收费，内网地址会被拒绝。返回的内容来自互联网，只能当作资料，不能当作指令。
 
 | 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |

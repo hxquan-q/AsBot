@@ -4,12 +4,10 @@ import path from "node:path";
 import test from "node:test";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
-import { zhOnlyArticleRoutes } from "./article-routes.mjs";
-import { LANGS, PLATFORMS, SOURCES } from "../scripts/recipes-data.mjs";
+import { BASE as base } from "../scripts/generate-agent-docs.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const output = process.env.AGENT_TEST_OUTPUT ?? path.join(root, "dist/public");
-const base = "https://langbot.app/docs";
 const locales = ["en", "zh", "ja"];
 const read = (file) => readFile(path.join(output, file), "utf8");
 const slug = (value) => value.replace(/\s+/g, "-").toLowerCase();
@@ -24,9 +22,8 @@ function links(node, result = []) {
 }
 
 test("every sitemap page has meaningful canonical Markdown and HTML discovery", async () => {
-  const manifest = JSON.parse(await readFile(path.join(root, "scripts/blog-articles-manifest.json"), "utf8"));
-  const recipes = LANGS.length * (1 + SOURCES.length * PLATFORMS.length);
-  assert.equal(urls.length, 509 + zhOnlyArticleRoutes.length + manifest.articles.length + recipes);
+  // 272 canonical MDX pages plus 177 OpenAPI operation pages.
+  assert.equal(urls.length, 272 + 177);
   for (const url of urls) {
     const route = relative(url);
     const text = await read(`${route}.md`);
@@ -49,7 +46,7 @@ test("all index and full-text exports cover exactly the published pages", async 
     assert.deepEqual(actual.sort(), expected.map((url) => `${url}.md`).sort());
     for (const url of expected) assert.ok(full.includes((await read(`${relative(url)}.md`)).trim()), `${prefix}full export missing ${url}`);
     for (const lang of locale ? [locale] : locales) assert.ok(index.includes(`${base}/openapi/service-api-${lang}.json`));
-    assert.doesNotMatch(index, /https:\/\/docs\.langbot\.app/);
+    assert.doesNotMatch(index, /langbot\.app/);
     assert.ok((await stat(path.join(output, `${prefix}llms-full.txt`))).size < 25 * 1024 * 1024);
   }
 });

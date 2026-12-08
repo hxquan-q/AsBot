@@ -1,14 +1,10 @@
 ---
-title: "Configure HTTP Reverse Proxy or Access LangBot Through Gateway"
+title: "Configure HTTP Reverse Proxy or Access AsBot Through Gateway"
 ---
 
-LangBot does not have built-in SSL support for HTTPS services. If you need to resolve a domain name to a LangBot instance, or need to use HTTPS to access LangBot WebUI and webhook addresses for various bots, please refer to this document to deploy NGINX or Caddy to implement HTTP reverse proxy.
+AsBot does not have built-in SSL support for HTTPS services. If you need to resolve a domain name to a AsBot instance, or need to use HTTPS to access AsBot WebUI and webhook addresses for various bots, please refer to this document to deploy NGINX or Caddy to implement HTTP reverse proxy.
 
-You need to deploy LangBot on a host with a public IP address, purchase a domain name, and resolve the domain name to the host's public IP.
-
-<Tip>
-**Too much hassle?** [LangBot Cloud](https://space.langbot.app/cloud) comes with built-in domain and HTTPS — no need to buy a server, domain, or configure reverse proxies. Sign up and start using webhook-based platforms like Slack, LINE, and WeCom immediately.
-</Tip>
+You need to deploy AsBot on a host with a public IP address, purchase a domain name, and resolve the domain name to the host's public IP.
 
 <Warning>
 If you need to use bots that require Webhook callback addresses such as QQ Official Bot, WeChat Official Account, WeCom, Slack, LINE, etc., you must configure HTTP reverse proxy according to this document.
@@ -22,7 +18,7 @@ Caddy is a modern HTTP server that supports automatic HTTPS certificate applicat
 
 ### Configure Caddyfile
 
-This document assumes using the Ubuntu system to deploy LangBot. In the system, the default location of Caddyfile is `/etc/caddy/Caddyfile`.
+This document assumes using the Ubuntu system to deploy AsBot. In the system, the default location of Caddyfile is `/etc/caddy/Caddyfile`.
 Use vim or nano to edit Caddyfile, and fill in the Caddyfile as follows:
 
 ```json
@@ -32,10 +28,10 @@ your.domain.com {
 ```
 
 <Info>
-If your Caddy and LangBot are deployed using containers, please check [Container Network Configuration Details](/en/workshop/network-details)
+If your Caddy and AsBot are deployed using containers, please check [Container Network Configuration Details](/en/workshop/network-details)
 </Info>
 
-Now, you can access LangBot WebUI through your browser at `https://your.domain.com`.
+Now, you can access AsBot WebUI through your browser at `https://your.domain.com`.
 
 ### Set Bot Callback Address Prefix
 
@@ -45,7 +41,7 @@ After that, you will see the correctly displayed callback address on the bot man
 
 ## NGINX
 
-NGINX is also a commonly used HTTP server and reverse proxy tool that can be used to implement HTTPS access to LangBot.
+NGINX is also a commonly used HTTP server and reverse proxy tool that can be used to implement HTTPS access to AsBot.
 
 ### Install NGINX
 
@@ -69,7 +65,7 @@ Follow the prompts to enter your domain name, and certificate application and NG
 
 ### Configure NGINX Reverse Proxy
 
-LangBot's Chat debugging feature requires using WebSocket connections, so NGINX needs to be configured to support WebSocket.
+AsBot's Chat debugging feature requires using WebSocket connections, so NGINX needs to be configured to support WebSocket.
 
 Edit the NGINX configuration file `/etc/nginx/sites-available/langbot` (you can use vim or nano editor):
 
@@ -128,4 +124,4 @@ sudo systemctl reload nginx
 
 Similarly, set `api.webhook_prefix` to `https://your.domain.com` in the `data/config.yaml` configuration file, so that the bot Webhook callback address will be correct.
 
-After completing the above configuration, you can securely access LangBot WebUI and bot Webhook services through `https://your.domain.com`.
+After completing the above configuration, you can securely access AsBot WebUI and bot Webhook services through `https://your.domain.com`.

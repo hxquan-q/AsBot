@@ -7,12 +7,12 @@ import remarkParse from "remark-parse";
 const routes = new Set(["zh/insight/guide", "zh/usage/models/readme"]);
 const document = "zh/insight/guide.mdx";
 test("canonical links preserve external/example URLs without trying to repair them", () => {
-  for (const url of ["http://127.0.0.1:5300。", "mailto:user@example.org", "https://space.langbot.app/cloud", "https://langbot.app/zh/roadmap"]) {
+  for (const url of ["http://127.0.0.1:5300。", "mailto:user@example.org", "https://example.org/docs/zh/usage/models/readme", `${new URL(BASE).origin}/zh/roadmap`]) {
     assert.equal(canonicalLink(url, document, routes), url);
   }
 });
-test("canonical links handle base paths, Unicode, legacy hosts, relative routes and images", () => {
-  for (const url of ["/zh/usage/models/readme", "/docs/zh/usage/models/readme", "../usage/models/readme.html", "https://docs.langbot.app/zh/usage/models/readme.html", `${BASE}/zh/usage/models/readme.md`]) {
+test("canonical links handle base paths, Unicode, relative routes and images", () => {
+  for (const url of ["/zh/usage/models/readme", "/docs/zh/usage/models/readme", "../usage/models/readme.html", `${BASE}/zh/usage/models/readme.html`, `${BASE}/zh/usage/models/readme.md`]) {
     assert.equal(canonicalLink(`${url}?q=1#model`, document, routes), `${BASE}/zh/usage/models/readme.md?q=1#model`);
   }
   assert.equal(canonicalLink("../../images/测试.png", document, routes), `${BASE}/images/%E6%B5%8B%E8%AF%95.png`);

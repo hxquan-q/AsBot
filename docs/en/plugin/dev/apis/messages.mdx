@@ -2,7 +2,7 @@
 title: "Message Platform Entities"
 ---
 
-LangBot supports multiple messaging platforms, and each platform has different `message entity` formats. To abstract away these differences, we have implemented a unified standard. Plugin developers only need to master and use the message entities described on this page in plugins, and LangBot's internal message processing logic can automatically handle message parsing and conversion.
+AsBot supports multiple messaging platforms, and each platform has different `message entity` formats. To abstract away these differences, we have implemented a unified standard. Plugin developers only need to master and use the message entities described on this page in plugins, and AsBot's internal message processing logic can automatically handle message parsing and conversion.
 
 ## Message Chain
 
@@ -24,7 +24,7 @@ from langbot_plugin.api.entities.builtin.platform.message import *
 # Build a message containing text "Hello LangBot" and an image (from URL)
 msg_chain = MessageChain([
     Plain(text="Hello LangBot"),
-    Image(url='https://qchatgpt.rockchin.top/langbot-logo.png')
+    Image(url='https://example.com/image.png')
 ])
 
 # Build a message containing @everyone and text "Hello LangBot"

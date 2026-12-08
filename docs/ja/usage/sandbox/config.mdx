@@ -1,9 +1,9 @@
 ---
 title: "サンドボックス設定"
-description: "LangBot Box Runtime を設定し、Docker・nsjail・E2B、または明示的に有効化する非隔離 Host バックエンドを選択。"
+description: "AsBot Box Runtime を設定し、Docker・nsjail・E2B、または明示的に有効化する非隔離 Host バックエンドを選択。"
 ---
 
-Box の設定は LangBot メインプロセスが管理し、Box Runtime が実際の実行を担当します。通常のデプロイでは、バックエンド、ワークスペースディレクトリ、セキュリティプロファイルだけを決めれば十分です。Docker、nsjail、E2B はサンドボックス環境を提供し、Host バックエンドは Box Runtime のホスト上でコマンドを直接実行します。
+Box の設定は AsBot メインプロセスが管理し、Box Runtime が実際の実行を担当します。通常のデプロイでは、バックエンド、ワークスペースディレクトリ、セキュリティプロファイルだけを決めれば十分です。Docker、nsjail、E2B はサンドボックス環境を提供し、Host バックエンドは Box Runtime のホスト上でコマンドを直接実行します。
 
 <Note>
 このページの `box.*` 設定はすべて `data/config.yaml` に記述します。ファイルの場所と読み込みの仕組みは[システム環境設定](../../deploy/settings)を参照してください。
@@ -98,18 +98,18 @@ box:
 WebUI、Agent ツール、呼び出し方法は変わりません。セッションスコープ、`exec/read/write/edit/glob/grep`、Skills、stdio MCP は既存の Box API をそのまま使います。違いは実行層だけです：
 
 - `/workspace`、`workdir`、Skill のマウントパスは Box Runtime ホスト上の実パスに変換されます。
-- 子プロセスは最小限のパス、ロケール、端末環境と、リクエストで明示的に渡された変数だけを継承します。LangBot / Box の制御シークレットは自動継承されません。これは意図しない漏えいを減らしますが、ファイルシステム隔離を提供するものではありません。
+- 子プロセスは最小限のパス、ロケール、端末環境と、リクエストで明示的に渡された変数だけを継承します。AsBot / Box の制御シークレットは自動継承されません。これは意図しない漏えいを減らしますが、ファイルシステム隔離を提供するものではありません。
 - `exec` と管理対象プロセスは個別のプロセスグループで起動します。タイムアウト、キャンセル、プロセス停止、セッション削除、Runtime 終了時には対応するプロセスツリーを終了します。
 - アイドルクリーンアップ、管理対象プロセスによる維持、`persistent` のルールは他のバックエンドと同じです。
 - ステータスレスポンスには `unsafe_direct_execution: true` が含まれ、サンドボックス隔離がないことを運用側で識別できます。
 
 <Note>
-Host は **Box Runtime が動作する環境**を指します。LangBot がローカル stdio Box Runtime を管理する場合は現在のマシンです。Box Runtime 自体がコンテナ内で動作している場合、コマンドはそのコンテナ内で直接実行され、物理ホストへ自動的に抜けることはありません。
+Host は **Box Runtime が動作する環境**を指します。AsBot がローカル stdio Box Runtime を管理する場合は現在のマシンです。Box Runtime 自体がコンテナ内で動作している場合、コマンドはそのコンテナ内で直接実行され、物理ホストへ自動的に抜けることはありません。
 </Note>
 
 Host MVP は `sh` を備えた POSIX システム（Linux / macOS）をサポートします。Windows では WSL を使用してください。Windows ネイティブのプロセスバックエンドはまだサポートされていません。
 
-外部 WebSocket Box Runtime で Host を使う場合、LangBot と Box Runtime の両方に同じ強力なランダム値の `LANGBOT_BOX_CONTROL_TOKEN` を設定してください。ローカル管理の stdio Runtime では追加のトークン設定は不要です。管理サンドボックス admission を有効にした Cloud 環境では、隔離能力と必須バックエンドの検証が継続され、Host がこれらを迂回することはありません。
+外部 WebSocket Box Runtime で Host を使う場合、AsBot と Box Runtime の両方に同じ強力なランダム値の `LANGBOT_BOX_CONTROL_TOKEN` を設定してください。ローカル管理の stdio Runtime では追加のトークン設定は不要です。管理サンドボックス admission を有効にした Cloud 環境では、隔離能力と必須バックエンドの検証が継続され、Host がこれらを迂回することはありません。
 
 ## Docker バックエンド設定（box.docker.*）
 
@@ -139,12 +139,12 @@ Core と Box 間のファイル転送（添付ファイル、明示的エクス�
 
 ## Docker Compose デプロイ
 
-Docker Compose では、サンドボックス設定は `langbot` サービス側に記述します。LangBot は起動時に INIT RPC で設定を `langbot_box` に転送します。`langbot` 自身に Box ボリュームをマウントする必要はなく、`langbot_box` のみ自身の `LANGBOT_BOX_DATA_DIR` と `docker.sock` をマウントします。
+Docker Compose では、サンドボックス設定は `langbot` サービス側に記述します。AsBot は起動時に INIT RPC で設定を `langbot_box` に転送します。`langbot` 自身に Box ボリュームをマウントする必要はなく、`langbot_box` のみ自身の `LANGBOT_BOX_DATA_DIR` と `docker.sock` をマウントします。
 
 ```yaml
 services:
   langbot_box:
-    image: rockchin/langbot:latest
+    image: asbot
     container_name: langbot_box
     profiles: ["box", "all"]
     volumes:
@@ -155,7 +155,7 @@ services:
     command: ["uv", "run", "--no-sync", "-m", "langbot_plugin.cli.__init__", "box"]
 
   langbot:
-    image: rockchin/langbot:latest
+    image: asbot
     volumes:
       - ./data:/app/data
     environment:
@@ -190,5 +190,5 @@ box:
 | `BOX__E2B__TEMPLATE` | `box.e2b.template` |
 
 <Note>
-`langbot_box` サービス側には `BOX__*` を設定しないでください。Box Runtime はこれらを直接読みません——設定は LangBot から INIT RPC 経由で渡されます。`langbot_box` 自身が参照するのは `LANGBOT_BOX_DATA_DIR`、`LANGBOT_BOX_INSTANCE_ID`、`LANGBOT_BOX_CONTROL_TOKEN` です。
+`langbot_box` サービス側には `BOX__*` を設定しないでください。Box Runtime はこれらを直接読みません——設定は AsBot から INIT RPC 経由で渡されます。`langbot_box` 自身が参照するのは `LANGBOT_BOX_DATA_DIR`、`LANGBOT_BOX_INSTANCE_ID`、`LANGBOT_BOX_CONTROL_TOKEN` です。
 </Note>

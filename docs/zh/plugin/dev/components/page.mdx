@@ -2,7 +2,7 @@
 title: "组件：页面"
 ---
 
-Page 组件允许插件在 LangBot 的 WebUI 侧边栏中注册自定义的可视化页面。页面运行在 iframe 沙箱中，通过 Page SDK 与宿主通信，并可调用插件后端 API。
+Page 组件允许插件在 AsBot 的 WebUI 侧边栏中注册自定义的可视化页面。页面运行在 iframe 沙箱中，通过 Page SDK 与宿主通信，并可调用插件后端 API。
 
 ## 适用场景
 
@@ -234,7 +234,7 @@ await langbot.api('/entries', { question: '...', answer: '...' }, 'POST');
 await langbot.api('/entries', { id: '...' }, 'DELETE');
 ```
 
-完整示例代码请参考 [FAQManager 插件](https://github.com/langbot-app/LangBot/tree/master/plugins/misc/FAQManager)。
+完整示例代码请参考 FAQManager 插件（`plugins/misc/FAQManager`）。
 
 ## 一个安装，多份用法
 
@@ -244,8 +244,6 @@ await langbot.api('/entries', { id: '...' }, 'DELETE');
 - 页面数据一律按安装作用域存放（installation-scoped Host 存储）；`self.plugin` 是进程级共享对象，不能保存租户数据。
 - 不同工作区的请求会共享同一个 Page 实例，实例字段会被交织使用；需要跨请求保留的数据放 Host 存储。
 - 如果按安装维护了进程内缓存，请在 `on_installation_revoked(binding)` 中释放。
-
-以上约束的完整说明见[认证插件与共享运行](/zh/plugin/certified-plugins)。
 
 ## 注意事项
 

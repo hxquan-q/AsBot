@@ -1,14 +1,12 @@
-# [LangBot](https://github.com/langbot-app/LangBot) 官方文档
+# AsBot 文档
 
-> 文档源码位于 [LangBot/docs](https://github.com/langbot-app/LangBot/tree/master/docs)，[langbot-docs](https://github.com/langbot-app/langbot-docs) 将作为历史归档保留。
-> [LangBot 代码仓库](https://github.com/langbot-app/LangBot)  
-> 这是 LangBot 4.0 的文档，3.0 文档请见 [langbot-docs 的 v3 分支](https://github.com/langbot-app/langbot-docs/tree/v3)
+`docs/` 是 AsBot 自有的用户文档，合并上游时保留本目录的版本，需要的上游文档改动手工移植（见 `dev-docs/digital-employee/development.md`）。站点地址尚未确定，`press.config.tsx`、`scripts/finalize-base-path.mjs` 和 `scripts/generate-agent-docs.mjs` 里暂用占位地址 `https://asbot.example.com/docs`。
 
 ## 参与编写
 
 文档使用 [Fumapress](https://press.fumadocs.dev/) 和 [Fumadocs](https://fumadocs.dev/) 生成，本地开发需要 Node.js 24 或更高版本。
 
-Clone LangBot 主仓后进入 `docs/` 目录，执行以下命令安装依赖：
+在仓库的 `docs/` 目录执行以下命令安装依赖：
 
 ```bash
 npm ci
@@ -30,7 +28,7 @@ npm run dev
 
 ### 部署细节
 
-文档构建为 `dist/public` 下的静态站点，并托管在 Cloudflare Pages。部署前会运行类型检查、文档契约测试及完整静态构建。
+文档构建为 `dist/public` 下的静态站点（含 Cloudflare Pages 格式的 `_redirects`），目前不对外发布。
 
 ### Agent 可读导出
 
@@ -56,7 +54,4 @@ npm run dev
 - 子文件（夹）的命名，**不加前缀**（即文件夹的名称），如：`deploy`文件夹下的，文件夹`langbot`，`langbot`文件夹下的`manual`文件称之为`manual.mdx`
 - 文档文件格式统一使用 `.mdx`；构建脚本会把现有 Mintlify 兼容组件转换为 Fumadocs 可渲染格式。
 - 在 `docs.json` 中配置侧边栏导航结构。
-
----
-
-**[English README](README_EN.md)**
+- 正文里的产品名写 AsBot。提交前运行仓库根目录的 `python3 scripts/gates/check_brand.py`。

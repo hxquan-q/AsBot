@@ -1,9 +1,9 @@
 ---
 title: "MCP サーバー"
-description: "Claude、Cursor などの MCP クライアントから LangBot ワークスペースを管理する：エンドポイント、認証、ツール。"
+description: "Claude、Cursor などの MCP クライアントから AsBot ワークスペースを管理する：エンドポイント、認証、ツール。"
 ---
 
-LangBot には専用の MCP サーバーがあります。外部の AI アシスタントや Agent から、1 つのワークスペースのボット、処理、ワークフロー、ナレッジベース、スケジュール、モニタリングを管理できます。（ボットに他の MCP サーバーのツールを使わせる場合は [MCP](/ja/usage/mcp/readme) を参照してください。）
+AsBot には専用の MCP サーバーがあります。外部の AI アシスタントや Agent から、1 つのワークスペースのボット、処理、ワークフロー、ナレッジベース、スケジュール、モニタリングを管理できます。（ボットに他の MCP サーバーのツールを使わせる場合は [MCP](/ja/usage/mcp/readme) を参照してください。）
 
 ## 接続
 
@@ -32,9 +32,8 @@ LangBot には専用の MCP サーバーがあります。外部の AI アシス
 | モニタリング | `get_monitoring_executions`、`get_inflight_executions`、`get_monitoring_errors`、`get_monitoring_llm_calls` など |
 | ワークスペースとサンドボックス | `get_system_info`、`get_workspace_timezone`、`get_sandbox_status` など |
 
-ワークフローのグラフ構造、手順の種類、トリガーの形式はスキル [`langbot-mcp-ops`](https://github.com/langbot-app/LangBot/blob/master/skills/skills/langbot-mcp-ops/SKILL.md) に記載されています。Agent にワークフローを作らせる前に読ませてください。`get_workflow_options` は、そのインスタンスで使える手順の種類と操作を返します。
+ワークフローのグラフ構造、手順の種類、トリガーの形式はスキル `skills/skills/langbot-mcp-ops/SKILL.md` に記載されています。Agent にワークフローを作らせる前に読ませてください。`get_workflow_options` は、そのインスタンスで使える手順の種類と操作を返します。
 
 ## 関連
 
-- [`lbctl`](/ja/deploy/lbctl)：同じワークスペースをターミナルから操作します。
 - [設定ファイル](/ja/deploy/settings)：`api.global_api_key`。

@@ -1,15 +1,11 @@
 ---
 title: "モデル (Models)"
-description: "LangBot で LLM プロバイダを設定：OpenAI GPT・Anthropic Claude・Google Gemini・DeepSeek・Qwen・Ollama・OpenAI 互換モデル。"
+description: "AsBot で LLM プロバイダを設定：OpenAI GPT・Anthropic Claude・Google Gemini・DeepSeek・Qwen・Ollama・OpenAI 互換モデル。"
 ---
 
-## LangBot Models
-
-LangBot Modelsは、LangBotが公式に提供するモデルサービスです。LangBot Spaceアカウントでローカルインスタンスを初期化すると、利用可能なモデルが自動的にインスタンスに追加され、設定は不要です。すぐに始められるように、一定の無料枠が提供されます。
-
-<img src="/images/zh/deploy/models/langbot_models.png" alt="langbot_models" />
-
-具体的な利用可能モデルについては、[LangBot Space](https://space.langbot.app/models)をご確認ください。
+<Info>
+上流 Space サービスのモデルサービスは AsBot では既定で無効です（[`space.enabled`](/ja/deploy/settings#上流-space-サービス) を参照）。以下の手順で独自のモデルプロバイダを追加してください。
+</Info>
 
 ## カスタムモデル
 
@@ -47,7 +43,7 @@ LangBot Modelsは、LangBotが公式に提供するモデルサービスです�
 これら4つのパラメータを入力します: `モデル名`、`モデルプロバイダー`、`リクエストURL`、`APIキー`、そして送信します。その後、ナレッジベースでこのモデルを使用するように設定してください。
 
 ### seekdb 内蔵埋め込みモデルの使用（オプション依存関係が必要）
-リクエストパラメータの入力は不要です。ワンラインインストール（lbctl ネイティブ）では `lbctl install --extra seekdb`、ソースデプロイでは `uv sync --extra seekdb`、パッケージデプロイでは `uvx --from 'langbot[seekdb]@latest' langbot` を使用します。Docker/Kubernetes デプロイでは `-seekdb` サフィックス付きの公式イメージ（例：`rockchin/langbot:latest-seekdb`）を使用してください。デフォルトイメージには SeekDB は含まれません。ネイティブデプロイの対応環境は `pylibseekdb` wheel に依存します。
+リクエストパラメータの入力は不要です。ソースデプロイでは `uv sync --extra seekdb` を使用します。Docker では `Dockerfile` の `langbot-extra` ターゲット（`LANGBOT_EXTRA=seekdb`）で独自のイメージをビルドしてください。デフォルトイメージには SeekDB は含まれません。[Docker デプロイ](/ja/deploy/langbot/docker#任意のベクトルデータベース)を参照してください。対応環境は `pylibseekdb` wheel に依存します。
 - 「埋め込みモデル」ページで「seekdb-内蔵」を選択します；
 - 「保存」をクリックするとすぐに使用できます；
 - その後、ナレッジベースでこのモデルを選択すると有効になります。

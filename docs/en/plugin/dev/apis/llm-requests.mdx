@@ -3,7 +3,7 @@ title: "LLM request configuration"
 description: "Retries, deadlines, reasoning budgets, caching and stream cancellation for plugins and Runners"
 ---
 
-These options require a Core build containing [Core #2661](https://github.com/langbot-app/LangBot/pull/2661). A merged PR does not imply a published release. Pass them through the existing `extra_args`; plugin and Runner signatures, message types and authorization remain unchanged. See [LangBot API](/en/plugin/dev/apis/common) and [Context APIs](/en/plugin/dev/apis/agent-run).
+Pass them through the existing `extra_args`; plugin and Runner signatures, message types and authorization remain unchanged. See [AsBot API](/en/plugin/dev/apis/common) and [Context APIs](/en/plugin/dev/apis/agent-run).
 
 ## Retries and timeouts
 
@@ -90,7 +90,7 @@ Hints do not guarantee hits. Inspect `usage.model_dump()` for provider fields su
 
 ## Application and session headers
 
-Direct OpenRouter calls receive `HTTP-Referer: https://langbot.app`, `X-OpenRouter-Title: LangBot`, and, with conversation context, `x-session-id: lb-<opaque scoped hash>`. Custom gateway addresses do not automatically inherit these headers. `request_policy.attribution=False` disables only automatic application attribution. Explicit `extra_headers` remain and take precedence case-insensitively.
+Direct OpenRouter calls receive `X-OpenRouter-Title: AsBot` and, with conversation context, `x-session-id: lb-<opaque scoped hash>`. Custom gateway addresses do not automatically inherit these headers. `request_policy.attribution=False` disables only automatic application attribution. Explicit `extra_headers` remain and take precedence case-insensitively.
 
 A gateway can use an explicitly configured session header:
 
@@ -98,8 +98,8 @@ A gateway can use an explicitly configured session header:
 {
   "request_policy": {"conversation_header": "x-litellm-session-id"},
   "extra_headers": {
-    "HTTP-Referer": "https://langbot.app",
-    "X-OpenRouter-Title": "LangBot"
+    "HTTP-Referer": "https://your-app.example.com",
+    "X-OpenRouter-Title": "Your App"
   }
 }
 ```
@@ -129,7 +129,7 @@ async with aclosing(self.plugin.invoke_llm_stream_events(
 
 This example intentionally stops after the first nonempty content chunk and may miss final usage. For a complete response, remove `break`; a final event can have usage without a chunk. `invoke_llm` still returns `Message`, and `invoke_llm_stream` still yields `MessageChunk`. Choose `invoke_llm_with_usage` or `invoke_llm_stream_events` for accounting. Usage may be `None`; nested cache/reasoning counts and provider-specific fields are preserved.
 
-SDK ≤0.7.11 has a proxy-layer defect that delays upstream cancellation on early close. Deterministic close requires **langbot-plugin ≥0.7.12**, which publishes the fix from [SDK #177](https://github.com/langbot-app/langbot-plugin-sdk/pull/177). A Core dependency pin does not automatically upgrade a separately deployed Runtime or plugin development environment; upgrade those executing environments too. Ordinary signatures, payloads and return types remain compatible. Total deadlines include consumer time, but cannot interrupt a consumer while the generator is suspended at `yield`; expiration is enforced on the next pull.
+SDK ≤0.7.11 has a proxy-layer defect that delays upstream cancellation on early close. Deterministic close requires **langbot-plugin ≥0.7.12**, which includes the fix. A Core dependency pin does not automatically upgrade a separately deployed Runtime or plugin development environment; upgrade those executing environments too. Ordinary signatures, payloads and return types remain compatible. Total deadlines include consumer time, but cannot interrupt a consumer while the generator is suspended at `yield`; expiration is enforced on the next pull.
 
 ## Diagnostics
 

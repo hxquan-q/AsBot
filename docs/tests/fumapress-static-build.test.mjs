@@ -4,14 +4,12 @@ import path from "node:path";
 import test from "node:test";
 import { flexsearchStaticClient } from "fumadocs-core/search/client/flexsearch-static";
 import { collectMdxDocuments } from "../scripts/prepare-fumapress.mjs";
-import { zhOnlyArticleRoutes } from "./article-routes.mjs";
-import { LANGS, PLATFORMS, SOURCES } from "../scripts/recipes-data.mjs";
+import { BASE } from "../scripts/generate-agent-docs.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
-const articleManifest = JSON.parse(await readFile(path.join(root, "scripts/blog-articles-manifest.json"), "utf8"));
-// The fixed documentation baseline excludes synchronized Blog pages.
-const recipeDocuments = LANGS.length * (1 + SOURCES.length * PLATFORMS.length);
-const expectedDocuments = 335 + articleManifest.articles.length + recipeDocuments;
+// Canonical MDX pages across en/zh/ja; update when pages are added or removed.
+const expectedDocuments = 272;
+const escapedBase = BASE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const publicRoot = path.join(root, "dist/public");
 
@@ -98,10 +96,12 @@ test("representative localized guides and canonical host are emitted", async () 
   }
   const sitemap = await readFile(path.join(publicRoot, "sitemap.xml"), "utf8");
   const robots = await readFile(path.join(publicRoot, "robots.txt"), "utf8");
-  assert.match(sitemap, /https:\/\/langbot\.app\/docs\//);
-  assert.doesNotMatch(sitemap, /https:\/\/docs\.langbot\.app\//);
-  assert.match(robots, /https:\/\/langbot\.app\/docs\/sitemap\.xml/);
-  assert.doesNotMatch(robots, /https:\/\/docs\.langbot\.app\//);
+  assert.match(sitemap, new RegExp(`<loc>${escapedBase}/`));
+  assert.doesNotMatch(sitemap, /langbot\.app/);
+  assert.doesNotMatch(robots, /^Sitemap:/m);
+  for (const file of ["sitemap-alternates.xml", "google7804ffd730579dcd.html", "googleebab2ef285c63b19.html"]) {
+    await assert.rejects(access(path.join(publicRoot, file)), { code: "ENOENT" });
+  }
 });
 
 test("platform navigation renders logo assets instead of icon path text", async () => {
@@ -178,7 +178,7 @@ test("all locales emit the OpenAPI surface with endpoint semantics", async () =>
     const representative = path.join(apiRoot, representativePath, "index.html");
     const html = await readFile(representative, "utf8");
     for (const semantic of semantics) assert.ok(html.includes(semantic), `${locale} page is missing ${semantic}`);
-    assert.ok(sitemap.includes(`https://langbot.app/docs/${locale}/api-reference/${encodedRepresentativePath}`));
+    assert.ok(sitemap.includes(`${BASE}/${locale}/api-reference/${encodedRepresentativePath}`));
 
     const spec = JSON.parse(await readFile(path.join(root, `openapi/service-api-${locale}.json`), "utf8"));
     const tagOrder = [];
@@ -201,46 +201,38 @@ test("all locales emit the OpenAPI surface with endpoint semantics", async () =>
   }
 });
 
-test("canonical sitemap preserves legacy routes and includes current documents", async () => {
-  const legacy = new Set((await readFile(path.join(root, "tests/fixtures/legacy-sitemap-routes.txt"), "utf8"))
-    .trim().split("\n").map((route) => route.replace(/\/$/, "")));
-  // Mintlify accidentally indexed this repository maintenance note; preserve
-  // its URL as a redirect without treating it as public documentation.
-  legacy.delete("/scripts/README-blog-articles");
-  // New guides added after migration extend, rather than replace, the legacy routes.
-  for (const locale of ["en", "zh", "ja"]) {
-    legacy.add(`/${locale}/usage/platforms/mattermost`);
-    legacy.add(`/${locale}/plugin/certified-plugins`);
-  }
-  for (const route of zhOnlyArticleRoutes) legacy.add(`/zh/${route}`);
-  const sitemap = await readFile(path.join(publicRoot, "sitemap.xml"), "utf8");
-  const actual = new Set([...sitemap.matchAll(/<loc>https:\/\/langbot\.app\/docs(\/[^<]+)<\/loc>/g)]
-    .map((match) => decodeURIComponent(match[1]).replace(/\/$/, "")));
-  const expected = new Set(legacy);
+test("canonical sitemap lists exactly the current documents and API operations", async () => {
+  const slug = (value) => value.replace(/\s+/g, "-").toLowerCase();
+  const expected = new Set();
   for (const document of await collectMdxDocuments(root)) {
     expected.add(`/${document.replace(/\.mdx$/, "").replace(/\/index$/, "")}`);
   }
+  for (const locale of locales) {
+    const spec = JSON.parse(await readFile(path.join(root, `openapi/service-api-${locale}.json`), "utf8"));
+    for (const pathItem of Object.values(spec.paths)) {
+      for (const [method, operation] of Object.entries(pathItem)) {
+        if (!/^(get|put|post|delete|patch|options|head|trace)$/.test(method)) continue;
+        expected.add(`/${locale}/api-reference/${slug(operation.tags?.[0] ?? "unknown")}/${slug(operation.summary)}`);
+      }
+    }
+  }
+  const sitemap = await readFile(path.join(publicRoot, "sitemap.xml"), "utf8");
+  const actual = new Set([...sitemap.matchAll(new RegExp(`<loc>${escapedBase}(/[^<]+)</loc>`, "g"))]
+    .map((match) => decodeURIComponent(match[1]).replace(/\/$/, "")));
   assert.deepEqual([...actual].sort(), [...expected].sort());
 });
 
 const locales = ["en", "zh", "ja"];
 const hreflangByLocale = { en: "en", zh: "zh-CN", ja: "ja" };
 const zhOnlyRoutes = [
-  ...zhOnlyArticleRoutes,
   "develop/adapter/discord/README",
   "develop/adapter/discord/api_reference",
   "develop/adapter/discord/design",
   "develop/adapter/discord/quick_start",
   "develop/adapter/discord/troubleshooting",
-  "tob/contact",
-  "tob/index",
-  "tob/platform",
-  "tob/provider",
   "usage/pipelines/tbox",
   "usage/platforms/qq/official",
   "usage/platforms/wechat/wechatpad",
-  "workshop/shengsuanyun-integration",
-  "workshop/tokenpony-integration",
 ];
 
 function routeFromHtml(file) {
@@ -260,33 +252,21 @@ function extractHeadLinks(html, rel) {
 
 test("rendered navbar and documentation tree use each locale's docs.json labels", async () => {
   const expected = {
-    en: ["https://langbot.app/en", "Guides", "Quick Start", "Installation", "Developers", "Articles", "API Reference"],
-    zh: ["https://langbot.app/zh", "指南", "快速开始", "安装部署", "开发者", "文章", "API 参考"],
-    ja: ["https://langbot.app/ja", "ガイド", "クイックスタート", "インストール", "開発者", "記事", "API リファレンス"],
+    en: ["Guides", "Quick Start", "Installation", "Developers", "API Reference"],
+    zh: ["指南", "快速开始", "安装部署", "开发者", "API 参考"],
+    ja: ["ガイド", "クイックスタート", "インストール", "開発者", "API リファレンス"],
   };
-  const removedQuickLinks = [
-    "https://space.langbot.app/cloud?language=",
-    "https://space.langbot.app/market?language=",
-    "https://langbot.app/en/blog",
-    "https://langbot.app/zh/blog",
-    "https://langbot.app/ja/blog",
-    "https://langbot.app/en/roadmap",
-    "https://langbot.app/zh/roadmap",
-    "https://langbot.app/ja/roadmap",
-  ];
   for (const locale of locales) {
     const html = await readFile(path.join(publicRoot, locale, "insight/guide/index.html"), "utf8");
     for (const value of expected[locale]) assert.ok(html.includes(value), `${locale} navbar missing ${value}`);
-    assert.ok(html.includes("https://github.com/langbot-app/LangBot"), `${locale} navbar missing GitHub`);
-    assert.match(html, /<img[^>]+src="\/docs\/langbot-logo\.png"[^>]*>/, `${locale} docs brand logo is not base-path scoped`);
-    assert.doesNotMatch(html, /<img[^>]+src="\/langbot-logo\.png"[^>]*>/, `${locale} docs brand logo points outside /docs`);
-    for (const link of removedQuickLinks) assert.ok(!html.includes(link), `${locale} navbar still includes ${link}`);
+    assert.match(html, /<img[^>]+src="\/docs\/logo\/asbot-logo\.svg"[^>]*>/, `${locale} docs brand logo is not base-path scoped`);
+    assert.match(html, /<link rel="icon" href="\/docs\/favicon\.svg"/, `${locale} favicon is not base-path scoped`);
+    for (const upstream of ["langbot.app", "github.com/langbot-app", "langbot-logo", "LangBot Docs"]) {
+      assert.ok(!html.includes(upstream), `${locale} page still includes ${upstream}`);
+    }
     assert.doesNotMatch(html, /fonts\.googleapis\.com/, `${locale} page loads Google Fonts`);
     for (const languageName of ["English", "简体中文", "日本語"]) {
       assert.ok(html.includes(languageName), `${locale} language selector missing ${languageName}`);
-    }
-    for (const other of locales.filter((item) => item !== locale)) {
-      assert.ok(!html.includes(`href="${expected[other][0]}"`), `${locale} navbar includes ${other} site link`);
     }
   }
 });
@@ -370,7 +350,7 @@ test("the Chinese quick-start navigation keeps the incumbent troubleshooting pag
   assert.doesNotMatch(sidebar, /href="\/docs\/zh\/develop\/adapter\/discord\/troubleshooting"/);
 });
 
-test("the exact 17 zh-only sources publish no fallback en or ja routes", async () => {
+test("the exact zh-only sources publish no fallback en or ja routes", async () => {
   const documents = await collectMdxDocuments(root);
   const byLocale = Object.fromEntries(locales.map((locale) => [
     locale,
@@ -401,14 +381,14 @@ test("the exact 17 zh-only sources publish no fallback en or ja routes", async (
 
 test("every page emits a canonical and reciprocal available hreflangs", async () => {
   const sitemap = await readFile(path.join(publicRoot, "sitemap.xml"), "utf8");
-  const routes = new Set([...sitemap.matchAll(/<loc>https:\/\/langbot\.app\/docs(\/[^<]+)<\/loc>/g)].map((match) => match[1].replace(/\/$/, "")));
+  const routes = new Set([...sitemap.matchAll(new RegExp(`<loc>${escapedBase}(/[^<]+)</loc>`, "g"))].map((match) => match[1].replace(/\/$/, "")));
   const allFiles = await collectHtmlRoutes(publicRoot);
   const localized = allFiles.filter((file) => routes.has(routeFromHtml(file)));
   for (const file of localized) {
     const route = routeFromHtml(file);
     const html = await readFile(file, "utf8");
     const canonical = extractHeadLinks(html, "canonical");
-    assert.deepEqual(canonical, [{ href: `https://langbot.app/docs${route}`, hreflang: undefined }], route);
+    assert.deepEqual(canonical, [{ href: `${BASE}${route}`, hreflang: undefined }], route);
 
     const [, locale, ...suffixParts] = route.split("/");
     const suffix = suffixParts.join("/");
@@ -428,46 +408,12 @@ test("every page emits a canonical and reciprocal available hreflangs", async ()
       const expected = {};
       for (const candidate of locales) {
         const candidateRoute = `/${candidate}/${suffix}`.replace(/\/$/, "");
-        if (routes.has(candidateRoute)) expected[hreflangByLocale[candidate]] = `https://langbot.app/docs${candidateRoute}`;
+        if (routes.has(candidateRoute)) expected[hreflangByLocale[candidate]] = `${BASE}${candidateRoute}`;
       }
       expected["x-default"] = expected.en ?? expected["zh-CN"] ?? expected.ja;
       assert.deepEqual(actual, expected, route);
     }
   }
-});
-
-test("alternate sitemap is complete, reciprocal, and advertised", async () => {
-  const sitemap = await readFile(path.join(publicRoot, "sitemap-alternates.xml"), "utf8");
-  const robots = await readFile(path.join(publicRoot, "robots.txt"), "utf8");
-  assert.match(robots, /^Sitemap: https:\/\/langbot\.app\/docs\/sitemap\.xml$/m);
-  assert.match(robots, /^Sitemap: https:\/\/langbot\.app\/docs\/sitemap-alternates\.xml$/m);
-
-  const blocks = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((match) => match[1]);
-  const groups = new Map();
-  for (const block of blocks) {
-    const loc = block.match(/<loc>([^<]+)<\/loc>/)?.[1];
-    const links = Object.fromEntries([...block.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)].map((match) => [match[1], match[2]]));
-    assert.ok(loc && links.en && links["zh-CN"] && links.ja && links["x-default"]);
-    const key = [links.en, links["zh-CN"], links.ja].join("\n");
-    groups.set(key, [...(groups.get(key) ?? []), loc]);
-  }
-  assert.ok(groups.size >= 155, `only ${groups.size} shared groups`);
-  for (const [key, locations] of groups) assert.deepEqual(locations.sort(), key.split("\n").sort());
-  for (const slug of [
-    "articles",
-    "articles/langbot-cloud-multi-user-workspaces",
-    "articles/langbot-v4100-sandbox-skills",
-    "articles/langbot-v490-rag-plugin-architecture",
-    "articles/langbot-plugin-system-deep-dive",
-    "articles/langtars-remote-pc-control-dify-n8n",
-    "articles/connect-deepseek-to-wechat",
-    "articles/deploy-ai-bot-in-5-minutes",
-    "articles/dify-agent-discord-telegram-slack",
-    "articles/langflow-drag-and-drop-ai-bot",
-    "articles/n8n-multi-platform-ai-chatbot",
-    "articles/dify-langbot-rag-knowledge-base",
-    "articles/welcome",
-  ]) assert.ok(sitemap.includes(`https://langbot.app/docs/en/${slug}`), `alternate sitemap missing ${slug}`);
 });
 
 test("generated pages contain no internal .html route links", async () => {
@@ -505,35 +451,29 @@ test("localized static search shards fit Cloudflare Pages and return localized r
     assert.equal(shard.type, "i18n");
     assert.deepEqual(Object.keys(shard.raw), [locale]);
     const client = flexsearchStaticClient({ locale, from: `/docs/api/search/${locale}.json` });
-    const results = await client.search("LangBot");
-    assert.ok(results.length, `${locale}: expected LangBot search results`);
+    const results = await client.search("AsBot");
+    assert.ok(results.length, `${locale}: expected AsBot search results`);
     for (const { url } of results) assert.match(url, new RegExp(`^/${locale}/`));
   }
   assert.deepEqual(requested, locales);
 });
 
 
-test("beta deployment instructions render in all six localized deployment pages", async () => {
-  const composeUrl = "https://raw.githubusercontent.com/langbot-app/LangBot/dev/4.11.x/docker/docker-compose.yaml";
+test("deployment pages render only the source-based installation commands", async () => {
   for (const locale of ["en", "zh", "ja"]) {
-    for (const page of ["docker", "package"]) {
+    for (const [page, command] of [["docker", "cd docker\ndocker compose up -d --build"], ["manual", "uv run main.py"]]) {
       const html = await readFile(path.join(publicRoot, locale, "deploy/langbot", page, "index.html"), "utf8");
       const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/)?.[1];
       assert.ok(article, `${locale}/${page} has a rendered article`);
-      const text = article.replace(/<[^>]+>/g, "");
       const commands = [...article.matchAll(/<pre\b[^>]*>([\s\S]*?)<\/pre>/g)]
         .map((match) => match[1].replace(/<[^>]+>/g, ""));
-      if (page === "docker") {
-        assert.ok(article.includes(`href="${composeUrl}"`));
-        for (const literal of ["compose.yaml", "rockchin/langbot:beta", "langbot", "langbot_plugin_runtime", "langbot_box"]) {
-          assert.ok(article.includes(`<code>${literal}</code>`), `${locale}/${page}: ${literal}`);
-        }
-        assert.ok(commands.includes("docker compose --profile all pull\ndocker compose --profile all up -d"));
-      } else {
-        assert.ok(commands.includes("uvx langbot@latest"));
-        assert.ok(commands.includes("uvx --prerelease=allow --refresh langbot==4.11.0b3"));
+      assert.ok(commands.some((item) => item.includes(command)), `${locale}/${page}: ${command}`);
+      for (const upstream of ["rockchin/langbot", "uvx langbot", "install.sh", "lbctl"]) {
+        assert.ok(!article.includes(upstream), `${locale}/${page}: ${upstream}`);
       }
-      assert.ok(text.includes("Beta"), `${locale}/${page} keeps the opt-in heading`);
+    }
+    for (const page of ["one-line", "package", "kubernetes", "one-click/bt", "one-click/1panel"]) {
+      await assert.rejects(access(path.join(publicRoot, locale, "deploy/langbot", page, "index.html")), { code: "ENOENT" });
     }
   }
 });

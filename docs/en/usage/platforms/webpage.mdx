@@ -1,14 +1,14 @@
 ---
 title: "Web Page Bot"
-description: "Embed a LangBot AI chatbot on your web page. Add an LLM-powered chat widget to any website."
+description: "Embed a AsBot AI chatbot on your web page. Add an LLM-powered chat widget to any website."
 icon: "/images/platforms/webpage.svg"
 ---
 
-Embed a LangBot chat widget into any website with a single script tag.
+Embed a AsBot chat widget into any website with a single script tag.
 
 ## Create Bot
 
-Open LangBot WebUI, go to **Bots > Create Bot**, enter a bot name, and select `Web Page Bot` as the platform/adapter.
+Open AsBot WebUI, go to **Bots > Create Bot**, enter a bot name, and select `Web Page Bot` as the platform/adapter.
 
 ![Create Web Page Bot](/images/zh/deploy/bots/web_page/webpage_01.png)
 
@@ -16,7 +16,7 @@ Open LangBot WebUI, go to **Bots > Create Bot**, enter a bot name, and select `W
 
 | Option | Description |
 |--------|-------------|
-| Component Title | Title displayed at the top of the chat widget, defaults to LangBot |
+| Component Title | Title displayed at the top of the chat widget, defaults to AsBot |
 | Bubble Icon | Icon displayed on the floating chat bubble |
 | Component Language | Display language for the chat widget (Simplified Chinese, English, etc.) |
 | Turnstile Site Key | Cloudflare Turnstile site key for anti-abuse protection. Leave empty to disable |
@@ -35,7 +35,7 @@ Copy this code and paste it into your website HTML (typically before `</body>`).
 ```
 
 <Warning>
-The embed code URL defaults to `localhost`. If your LangBot is deployed on a server, replace `localhost:5300` with your actual address.
+The embed code URL defaults to `localhost`. If your AsBot is deployed on a server, replace `localhost:5300` with your actual address.
 </Warning>
 
 ## Anti-Abuse (Optional)
@@ -44,15 +44,15 @@ To protect against abuse, you can enable Cloudflare Turnstile:
 
 1. Go to [Cloudflare Turnstile](https://dash.cloudflare.com/) > Add Site
 2. Get the **Site Key** and **Secret Key**
-3. Fill them into the corresponding fields in the LangBot Web Page Bot configuration
+3. Fill them into the corresponding fields in the AsBot Web Page Bot configuration
 4. Save to take effect
 
 ## Local Preview / Demo
 
-Want to try the embed widget before wiring it into your own site? The LangBot
+Want to try the embed widget before wiring it into your own site? The AsBot
 main repo ships a self-contained single-file demo page `index.html` under
-[`examples/web-page-bot/`](https://github.com/langbot-app/LangBot/tree/master/examples/web-page-bot):
-open it in a browser, fill in your LangBot address and Page Bot UUID, and it
+`examples/web-page-bot`:
+open it in a browser, fill in your AsBot address and Page Bot UUID, and it
 loads the live embed widget so you can chat with the bot just like a site
 visitor — and generates the exact `<script>` snippet to paste into your own site.
 

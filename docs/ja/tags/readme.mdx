@@ -2,7 +2,7 @@
 title: "Service API 概要"
 ---
 
-LangBotは、外部サービスと統合・自動管理するための RESTful API を提供します。これらのAPIはAPIキーで認証され、HTTP APIのサブセットです。
+AsBotは、外部サービスと統合・自動管理するための RESTful API を提供します。これらのAPIはAPIキーで認証され、HTTP APIのサブセットです。
 
 <Warning>
 Service APIは現在ベータ版であり、一部のAPIは頻繁に変更される可能性があります。
@@ -66,7 +66,7 @@ WebUIのサイドバーの**システム**グループにある **API** ペー�
 
 ### Provider + Model アーキテクチャ
 
-LangBotは **プロバイダー（Provider）+ モデル（Model）** の2層アーキテクチャでAIモデルを管理します：
+AsBotは **プロバイダー（Provider）+ モデル（Model）** の2層アーキテクチャでAIモデルを管理します：
 
 - **プロバイダー**: APIエンドポイント（`base_url`）、リクエスタータイプ、APIキーを定義。1つのプロバイダーに複数のモデルを関連付け可能。
 - **モデル**: プロバイダーに関連付け（`provider_uuid` 経由）、具体的なモデル名とパラメータを定義。プロバイダーのAPIエンドポイントとキーを継承。

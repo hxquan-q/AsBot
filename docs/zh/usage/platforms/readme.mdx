@@ -1,6 +1,6 @@
 ---
 title: "机器人 (Bots)"
-description: "将 LangBot 接入各消息平台：Discord、Telegram、Slack、微信、QQ、飞书、钉钉、LINE 等。"
+description: "将 AsBot 接入各消息平台：Discord、Telegram、Slack、微信、QQ、飞书、钉钉、LINE 等。"
 ---
 机器人用于从消息平台接收消息事件，并按「事件路由」交给聊天、Agent、[工作流](/zh/usage/workflows)或插件处理器处理。
 
@@ -32,7 +32,7 @@ description: "将 LangBot 接入各消息平台：Discord、Telegram、Slack、�
 
 运行 `lbctl bot get <bot>` 查看路由 ID，再用 `lbctl bot routes bind <bot> --binding <id> --agent <agent> --dry-run` 预览。确认后用 `--yes` 应用。绑定聊天时可用 `--pipeline`，绑定工作流用 `--workflow`。若有人并发修改了路由，Core 返回冲突，此时可重新读取并核对。
 
-**按群路由**：要让某个群使用指定的聊天或 Agent，打开机器人的**会话监控**，选中该群的会话，标题下方会显示完整的**群 ID**（可复制）。点击**为此群配置路由**，LangBot 会在事件路由最上方添加一条“会话类型 = 群聊、会话 ID = 该群 ID”的规则，选择处理目标后保存即可；其他群继续走下方的规则。执行详情抽屉中同样会显示群 ID 和该入口。
+**按群路由**：要让某个群使用指定的聊天或 Agent，打开机器人的**会话监控**，选中该群的会话，标题下方会显示完整的**群 ID**（可复制）。点击**为此群配置路由**，AsBot 会在事件路由最上方添加一条“会话类型 = 群聊、会话 ID = 该群 ID”的规则，选择处理目标后保存即可；其他群继续走下方的规则。执行详情抽屉中同样会显示群 ID 和该入口。
 
 ## 会话监控与升级检查
 
@@ -62,6 +62,3 @@ description: "将 LangBot 接入各消息平台：Discord、Telegram、Slack、�
 | 页面机器人 | ✅ | 将聊天组件嵌入网站 | [教程](/zh/usage/platforms/webpage) |
 | 业务系统内嵌 | ✅ | 嵌入自有 MES、ERP、CRM，用该系统的登录身份对话 | [教程](/zh/usage/platforms/bizsystem) |
 
-<Tip>
-**不想折腾公网 IP 和域名？** 企业微信、微信公众号、QQ 官方机器人、飞书、钉钉、Slack、LINE 等平台需要配置 Webhook 回调地址，这意味着你需要公网服务器、域名和 HTTPS 证书。[LangBot Cloud](https://space.langbot.app/cloud) 自带域名解析和 HTTPS，注册即可直接使用，省去繁琐的网络配置。
-</Tip>

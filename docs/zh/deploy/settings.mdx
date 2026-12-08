@@ -1,9 +1,9 @@
 ---
 title: "系统环境设置"
-description: "完整说明 LangBot config.yaml 的 API、并发、数据库、向量库、存储、插件、MCP、监控与 Box 配置。"
+description: "完整说明 AsBot config.yaml 的 API、并发、数据库、向量库、存储、插件、MCP、监控与 Box 配置。"
 ---
 
-LangBot 的运行配置位于 `data/config.yaml`。首次启动会从默认模板生成该文件；下面的示例与 LangBot 仓库中的 [`src/langbot/templates/config.yaml`](https://github.com/langbot-app/LangBot/blob/master/src/langbot/templates/config.yaml) 保持一致。
+AsBot 的运行配置位于 `data/config.yaml`。首次启动会从默认模板生成该文件；下面的示例与仓库中的 `src/langbot/templates/config.yaml` 保持一致，只省略了上游 Space 服务的地址项。
 
 <Info>
 大多数自部署用户只需要关注公网地址、数据库/向量库、对象存储与 Box Runtime。未理解用途的容量和 Cloud 安全上限建议保持默认值。
@@ -11,9 +11,9 @@ LangBot 的运行配置位于 `data/config.yaml`。首次启动会从默认模�
 
 ## 工作区沙箱覆盖
 
-工作区沙箱设置覆盖部署默认配置。使用配套的 Core 和 `lbctl`，先运行 `lbctl sandbox config reset --dry-run` 检查前置条件，再运行 `lbctl sandbox config reset --yes` 清除工作区保存的后端、E2B 连接及凭据和资源限制。后续任务继承部署默认配置，已有任务保留配置快照。
+工作区沙箱设置覆盖部署默认配置。调用下面的重置接口可以清除工作区保存的后端、E2B 连接及凭据和资源限制。后续任务继承部署默认配置，已有任务保留配置快照。
 
-接口为 `DELETE /api/v1/workspaces/current/sandbox`，操作标识为 `workspace.sandbox.reset`，需要 `workspace.update` 权限。响应以 `{reset: true}` 确认重置提交，通过 GET 独立回读继承的配置，支持重复重置。CLI 写后回读还需要 `workspace.view` 权限。
+接口为 `DELETE /api/v1/workspaces/current/sandbox`，操作标识为 `workspace.sandbox.reset`，需要 `workspace.update` 权限。响应以 `{reset: true}` 确认重置提交，通过 GET 独立回读继承的配置，支持重复重置。回读需要 `workspace.view` 权限。
 
 ## 完整默认配置
 
@@ -49,7 +49,7 @@ email:
         password: ''
         starttls: true
         ssl: false
-# 工作区失败告警（站内、邮件、LangBot Space、Webhook）。
+# 工作区失败告警（站内、邮件、Webhook）。
 alerts:
     # false 表示整个实例停止判定告警和发送通知。
     enabled: true
@@ -329,11 +329,11 @@ box:
         api_key: ''
         api_url: ''
         template: ''
-# LangBot Space OAuth、模型网关和遥测设置。
+# 上游 Space 服务（账号、插件市场、模型服务、分享、版本检查等），AsBot 默认关闭。
 space:
-    url: 'https://space.langbot.app'
-    models_gateway_api_url: 'https://api.langbot.cloud/v1'
-    oauth_authorize_url: 'https://space.langbot.app/auth/authorize'
+    # 总开关；为 false 时下面各项都不生效，环境变量 SPACE__ENABLED=true 可重新打开。
+    enabled: false
+    # 模板中的 url、models_gateway_api_url、oauth_authorize_url 指向上游服务，此处省略。
     disable_models_service: false
     disable_telemetry: true
 ```
@@ -342,7 +342,7 @@ space:
 
 ### API、WebUI 与成员邀请
 
-- `api.port`：LangBot HTTP API 与 WebUI 的监听端口，默认 `5300`。
+- `api.port`：AsBot HTTP API 与 WebUI 的监听端口，默认 `5300`。
 - `api.webhook_prefix`：对外可访问的服务地址，用于生成机器人平台的 Webhook 回调地址；生产环境通常应设置为反向代理后的 HTTPS 域名。
 - `api.extra_webhook_prefix`：需要同时展示第二个回调入口时使用，留空即不启用。
 - `api.webui_url`：WebUI 与 API 跨域部署时的浏览器端规范来源，例如开发环境的 `http://localhost:3000`。OAuth 回调只信任该配置与 `webhook_prefix`，不会信任请求中的 `Host` 或 `Origin` 请求头。
@@ -366,7 +366,7 @@ space:
 
 ### Cloud 目录安全上限
 
-`cloud.directory` 是单个 LangBot Cloud 逻辑实例的**运行安全上限**，不是套餐权益：
+`cloud.directory` 是单个 Cloud 逻辑实例的**运行安全上限**，不是套餐权益：
 
 - `max_active_workspaces`：允许加载的活跃 Workspace 数量，Core 绝对上限为 `10000`。
 - `max_snapshot_workspaces` / `max_snapshot_memberships`：一次签名目录快照允许携带的 Workspace 与成员关系数量。
@@ -393,7 +393,7 @@ space:
 - PostgreSQL 的 `pool_size`、`max_overflow`、连接池超时与回收参数共同限制连接资源；三个数据库超时字段只应用于 Cloud 运行时连接。
 - `database.cloud_migration.operator_dsn_env` 指定 Cloud 发布迁移读取的运维级 DSN 环境变量。运维角色必须与运行时角色分离，密码不要写入配置文件或命令行参数。
 - `vdb.use` 选择向量后端。页面列出了 Qdrant、SeekDB、Milvus、pgvector 与 Valkey Search 的连接参数；只需要配置实际选中的后端。
-- SeekDB、Milvus 与 Valkey Search 是可选依赖，默认安装和默认镜像都不包含。选用 `vdb.use: seekdb` / `milvus` / `valkey_search` 时：一行命令安装（lbctl 原生部署）使用 `lbctl install --extra seekdb`（或 `milvus`、`valkey`），源码部署执行 `uv sync --extra seekdb`（或 `milvus`、`valkey`），包管理器部署使用 `uvx --from 'langbot[seekdb]@latest' langbot`（或 `[milvus]`、`[valkey]`）；Docker/Kubernetes 部署将 `langbot` 服务的镜像换成对应后缀的标签，如 `rockchin/langbot:latest-seekdb`、`latest-milvus`、`latest-valkey`。Chroma、Qdrant 与 pgvector 无需额外依赖。
+- SeekDB、Milvus 与 Valkey Search 是可选依赖，默认安装和默认镜像都不包含。选用 `vdb.use: seekdb` / `milvus` / `valkey_search` 时：源码部署执行 `uv sync --extra seekdb`（或 `milvus`、`valkey`）；Docker 部署用仓库根目录 `Dockerfile` 的 `langbot-extra` 构建目标自行构建镜像（构建参数 `LANGBOT_EXTRA`），见 [Docker 部署](/zh/deploy/langbot/docker#可选向量数据库)。Chroma、Qdrant 与 pgvector 无需额外依赖。
 - `vdb.runtime_cache_limit` 限制进程内集合/索引句柄数量。
 - `vdb.pgvector.use_business_database: true` 表示复用 `database.postgresql`；`allowed_dimensions` 限定发布迁移创建 ANN 索引的向量维度。
 - `vdb.valkey_search` 需要带 Search 模块的 Valkey 服务，例如 `valkey/valkey-bundle:9.1.0`。连接按需建立，支持 HNSW/FLAT 与 COSINE/L2/IP。
@@ -421,10 +421,11 @@ space:
 - `box.docker.cpu_limit_enabled: false` 只取消 Docker 的 CPU 参数，内存与 PID 限制仍然生效。
 - `box.e2b` 用于 E2B 或自托管兼容服务。
 
-### LangBot Space
+### 上游 Space 服务
 
+- `space.enabled`：上游 Space 服务的总开关，默认 `false`，环境变量 `SPACE__ENABLED=true` 可重新打开。关闭时，账号登录和绑定、插件市场、模型服务、分享和上传、提示词库和工作流库、版本检查都会关闭，相关入口也会隐藏。下面的分项设置只在总开关打开后才生效。
 - `space.url`：Space OAuth 与 API 服务地址。
-- `space.models_gateway_api_url`：LangBot MaaS 的 OpenAI 兼容模型网关地址。
+- `space.models_gateway_api_url`：Space 模型服务的 OpenAI 兼容网关地址。
 - `space.oauth_authorize_url`：OAuth 授权页地址。
 - `space.disable_models_service` / `disable_telemetry`：分别关闭 Space 模型服务与遥测上报。
 
@@ -442,17 +443,17 @@ space:
 - `MCP__STDIO__ENABLED` → `mcp.stdio.enabled`
 - `BOX__DEFAULT_MEMORY_MB` → `box.default_memory_mb`
 
-启动时，LangBot 会读取环境变量、应用对应配置，并写入 `data/config.yaml`。
+启动时，AsBot 会读取环境变量、应用对应配置，并写入 `data/config.yaml`。
 
 <Note>
-Docker 部署中，统一把 `BOX__*` 环境变量设置在 `langbot` 服务上。LangBot 会通过 INIT RPC 将 Box 配置传给 `langbot_box`；直接在 `langbot_box` 服务上设置 `LANGBOT_BOX_*` 或 `BOX__*` 不会被读取。
+Docker 部署中，统一把 `BOX__*` 环境变量设置在 `langbot` 服务上。AsBot 会通过 INIT RPC 将 Box 配置传给 `langbot_box`；直接在 `langbot_box` 服务上设置 `LANGBOT_BOX_*` 或 `BOX__*` 不会被读取。
 </Note>
 
 ## 可选遥测
 
-遥测默认关闭，可以开启。
+遥测默认关闭。遥测上报到上游 Space 服务，只在 `space.enabled: true` 时生效。
 
-此开关统一控制产品遥测（包括心跳和执行记录）和问卷获取。要开启遥测，在 `data/config.yaml` 的现有 `space` 节点中设置以下值，保留其他配置，然后重启 LangBot：
+此开关统一控制产品遥测（包括心跳和执行记录）和问卷获取。要开启遥测，在 `data/config.yaml` 的现有 `space` 节点中设置以下值，保留其他配置，然后重启 AsBot：
 
 ```yaml
 space:
@@ -491,4 +492,3 @@ WebUI 调试执行在 `all`、`sampled` 和 `failures` 下均保留并带有调�
 
 每次刷新最多发送 128 条，缓冲最多 512 条；发送失败保留重试，缓冲满时丢弃最旧记录，因此全量模式也不保证完整送达。活跃工作区在启动约 30 秒后首次发送心跳，此后普通部署每天一次，Cloud runtime 每 5 分钟一次。执行原始记录按 30 天窗口分批清理，积压可能延迟删除。
 
-参见[数据收集政策](../insight/data-collection-policy)。

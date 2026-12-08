@@ -1,9 +1,9 @@
 ---
 title: "Sandbox Configuration"
-description: "Configure LangBot Box Runtime with Docker, nsjail, E2B, or the explicitly enabled non-isolated Host backend."
+description: "Configure AsBot Box Runtime with Docker, nsjail, E2B, or the explicitly enabled non-isolated Host backend."
 ---
 
-Box settings are owned by the LangBot main process; Box Runtime performs the actual execution. For most deployments, you only need to choose a backend, set the workspace directory, and pick a security profile. Docker, nsjail, and E2B provide sandbox environments; the Host backend runs commands directly on the Box Runtime host.
+Box settings are owned by the AsBot main process; Box Runtime performs the actual execution. For most deployments, you only need to choose a backend, set the workspace directory, and pick a security profile. Docker, nsjail, and E2B provide sandbox environments; the Host backend runs commands directly on the Box Runtime host.
 
 <Note>
 All `box.*` settings on this page live in `data/config.yaml`. See [System Environment Settings](../../deploy/settings) for the file's location and how it's loaded.
@@ -99,18 +99,18 @@ box:
 The WebUI, Agent tools, and calling conventions stay the same: session scopes, `exec/read/write/edit/glob/grep`, Skills, and stdio MCP all use the existing Box APIs. Only the execution layer changes:
 
 - `/workspace`, `workdir`, and Skill mount paths are translated to real paths on the Box Runtime host.
-- Child processes inherit only a minimal path, locale, and terminal environment plus variables explicitly supplied by the request. LangBot / Box control secrets are not inherited automatically. This reduces accidental leakage but does not provide filesystem isolation.
+- Child processes inherit only a minimal path, locale, and terminal environment plus variables explicitly supplied by the request. AsBot / Box control secrets are not inherited automatically. This reduces accidental leakage but does not provide filesystem isolation.
 - `exec` and managed processes start in separate process groups. Timeouts, cancellation, process stop, session deletion, and Runtime shutdown terminate the corresponding process trees.
 - Idle cleanup, managed-process keepalive, and `persistent` rules match the other backends.
 - Status responses include `unsafe_direct_execution: true` so operators can detect the lack of sandbox isolation.
 
 <Note>
-Host means the environment **where Box Runtime runs**. With LangBot's local stdio-managed Box Runtime, that is the current machine. If Box Runtime itself runs in a container, commands run directly in that container; Host does not automatically break through to the physical host.
+Host means the environment **where Box Runtime runs**. With AsBot's local stdio-managed Box Runtime, that is the current machine. If Box Runtime itself runs in a container, commands run directly in that container; Host does not automatically break through to the physical host.
 </Note>
 
 The Host MVP supports POSIX systems with `sh` (Linux / macOS). Use WSL on Windows; a native Windows process backend is not yet supported.
 
-When Host is used through an external WebSocket Box Runtime, set the same strong random `LANGBOT_BOX_CONTROL_TOKEN` on both LangBot and Box Runtime. The locally managed stdio Runtime needs no extra token configuration. Cloud environments with managed-sandbox admission still validate isolation capabilities and the required backend; Host does not bypass those checks.
+When Host is used through an external WebSocket Box Runtime, set the same strong random `LANGBOT_BOX_CONTROL_TOKEN` on both AsBot and Box Runtime. The locally managed stdio Runtime needs no extra token configuration. Cloud environments with managed-sandbox admission still validate isolation capabilities and the required backend; Host does not bypass those checks.
 
 ## Box Sandbox Memory Configuration
 
@@ -164,7 +164,7 @@ In Docker Compose, sandbox settings live on the `langbot` service and are forwar
 ```yaml
 services:
   langbot_box:
-    image: rockchin/langbot:latest
+    image: asbot
     container_name: langbot_box
     profiles: ["box", "all"]
     volumes:
@@ -175,7 +175,7 @@ services:
     command: ["uv", "run", "--no-sync", "-m", "langbot_plugin.cli.__init__", "box"]
 
   langbot:
-    image: rockchin/langbot:latest
+    image: asbot
     volumes:
       - ./data:/app/data
     environment:
@@ -187,7 +187,7 @@ services:
 `langbot_box` needs the Docker daemon. Only mount `docker.sock` in trusted environments, and keep the `LANGBOT_BOX_DATA_DIR` path identical on the host and inside the `langbot_box` container.
 </Warning>
 
-To point LangBot at an externally-managed Box Runtime (e.g. a remote host), use `box.runtime.endpoint`:
+To point AsBot at an externally-managed Box Runtime (e.g. a remote host), use `box.runtime.endpoint`:
 
 ```yaml
 box:
@@ -211,5 +211,5 @@ box:
 | `BOX__E2B__TEMPLATE` | `box.e2b.template` |
 
 <Note>
-Don't set `BOX__*` on the `langbot_box` service — Box Runtime doesn't read them directly; its configuration arrives over INIT RPC from LangBot. `langbot_box` itself reads `LANGBOT_BOX_DATA_DIR`, `LANGBOT_BOX_INSTANCE_ID`, and `LANGBOT_BOX_CONTROL_TOKEN`.
+Don't set `BOX__*` on the `langbot_box` service — Box Runtime doesn't read them directly; its configuration arrives over INIT RPC from AsBot. `langbot_box` itself reads `LANGBOT_BOX_DATA_DIR`, `LANGBOT_BOX_INSTANCE_ID`, and `LANGBOT_BOX_CONTROL_TOKEN`.
 </Note>

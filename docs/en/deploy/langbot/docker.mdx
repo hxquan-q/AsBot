@@ -1,11 +1,9 @@
 ---
 title: "Docker Deployment"
-description: "Deploy LangBot with Docker Compose on Windows, Linux, or macOS."
+description: "Build and run AsBot from source with Docker Compose on Windows, Linux, or macOS."
 ---
 
-<Tip>
-Easier option: choose Docker in the one-line installer (`curl -fsSL https://langbot.app/install.sh | bash -s -- --driver docker`). lbctl generates the Compose configuration, picks a working image source and takes care of upgrades, logs and autostart afterwards. Deployments set up with this guide can also be [brought under lbctl](/en/deploy/lbctl#bring-an-existing-docker-compose-deployment-under-lbctl).
-</Tip>
+The AsBot Docker image is built from the source in this repository: `docker/docker-compose.yaml` builds an image named `asbot` from the `Dockerfile` at the repository root instead of pulling one from a registry.
 
 ## 1. Prepare your environment
 
@@ -13,28 +11,18 @@ Easier option: choose Docker in the one-line installer (`curl -fsSL https://lang
 - **Windows / macOS**: install and start Docker Desktop.
 - **Linux**: install Docker and Docker Compose.
 
-## 2. Download the project
+## 2. Get the source
 
 Choose a regular directory that you can write to. On Linux, avoid system directories such as `/root` and `/etc`; we recommend a location under `/opt` so sandbox features are not blocked by security rules.
 
-Open a terminal in the directory where you want to store the project (PowerShell works on Windows), then run each line:
+Open a terminal in the directory where you want to store the project (PowerShell works on Windows). Replace `<repository-url>` with the AsBot repository address you were given, then run each line:
 
 ```bash
-git clone https://github.com/langbot-app/LangBot
-cd LangBot/docker
+git clone <repository-url> AsBot
+cd AsBot
 ```
 
-### Mainland China: change the image source before startup (optional)
-
-If Docker Hub downloads are slow, edit `LangBot/docker/docker-compose.yaml` first. Replace every occurrence of `rockchin/langbot:latest` with:
-
-```text
-docker.langbot.app/langbot-public/rockchin/langbot:latest
-```
-
-Save the file before starting. No other configuration changes are needed.
-
-## 3. Start LangBot
+## 3. Build and start AsBot
 
 <Note>
   On a server, use a firewall to restrict dashboard and runtime ports to trusted sources only.
@@ -43,13 +31,14 @@ Save the file before starting. No other configuration changes are needed.
 In the same terminal, run:
 
 ```bash
-docker compose --profile all up -d
+cd docker
+docker compose up -d --build
 ```
 
-The first startup downloads the container images. On Windows / macOS, keep Docker Desktop running.
+The first start builds the image, which downloads base images and dependencies and takes a while. On Windows / macOS, keep Docker Desktop running.
 
 <Note>
-The official Docker images come pre-equipped with minimal `ffmpeg` and `pilk` audio tools. Native voice transcoding (including SILK for WeChat) is supported out-of-the-box without extra host configuration.
+The image comes pre-equipped with minimal `ffmpeg` and `pilk` audio tools. Native voice transcoding (including SILK for WeChat) is supported out-of-the-box without extra host configuration.
 </Note>
 
 ## 4. Open the dashboard
@@ -57,25 +46,10 @@ The official Docker images come pre-equipped with minimal `ffmpeg` and `pilk` au
 - **Local installation**: open `http://localhost:5300`.
 - **Server installation**: open `http://YOUR_SERVER_IP:5300` and make sure the firewall allows your device to access this port.
 
-Follow the on-screen initialization steps, then add a [model](/en/usage/models/readme) and a [bot](/en/usage/platforms/readme).
+Follow the on-screen initialization steps. The setup wizard installs the official plugins bundled with AsBot (including the default LocalAgent runner); no plugin marketplace is needed. Then add a [model](/en/usage/models/readme) and a [bot](/en/usage/platforms/readme).
 
-## Beta releases (optional)
+To update, see [Update AsBot](/en/deploy/update).
 
-To try a beta instead of the stable setup above, download the [dev/4.11.x Compose file](https://raw.githubusercontent.com/langbot-app/LangBot/dev/4.11.x/docker/docker-compose.yaml) as `compose.yaml` in a separate writable directory. Manually change **every** `rockchin/langbot` image to `rockchin/langbot:beta`: Core (`langbot`), plugin runtime (`langbot_plugin_runtime`), and Box (`langbot_box`, when present). The `beta` tag is updated with every beta release. From that directory, start or update with:
+## Optional vector databases
 
-```bash
-docker compose --profile all pull
-docker compose --profile all up -d
-```
-
-## Optional vector store images (optional)
-
-To keep downloads small, the default image only ships Chroma, Qdrant and pgvector support. To use SeekDB (including the "seekdb-built-in" embedding model), Milvus or Valkey Search, change only the `langbot` service in `docker-compose.yaml` to the image tag with the matching suffix; the plugin runtime and Box stay unchanged:
-
-| Vector store | Stable | Specific version | Beta |
-| --- | --- | --- | --- |
-| SeekDB | `rockchin/langbot:latest-seekdb` | `rockchin/langbot:vX.Y.Z-seekdb` | `rockchin/langbot:beta-seekdb` |
-| Milvus | `rockchin/langbot:latest-milvus` | `rockchin/langbot:vX.Y.Z-milvus` | `rockchin/langbot:beta-milvus` |
-| Valkey Search | `rockchin/langbot:latest-valkey` | `rockchin/langbot:vX.Y.Z-valkey` | `rockchin/langbot:beta-valkey` |
-
-The mainland China mirror serves the same tags, such as `docker.langbot.app/langbot-public/rockchin/langbot:latest-seekdb`. Every release publishes the default image together with all of these variants. After the change, run `pull` and `up -d` again as above.
+To keep the image small, the default image only supports Chroma, Qdrant and pgvector. To use SeekDB (including the "seekdb-builtin" embedding model), Milvus or Valkey Search, build your own image from the `langbot-extra` target of the `Dockerfile` at the repository root (build argument `LANGBOT_EXTRA` set to `seekdb`, `milvus` or `valkey`) and point the Core service in the Compose file at it, or switch to the [source deployment](/en/deploy/langbot/manual) and install the matching extra.

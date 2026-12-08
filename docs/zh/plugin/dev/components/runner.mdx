@@ -176,11 +176,11 @@ async with ctx.reply_stream() as reply:
 | 机器人被解除禁言 | `bot.unmuted` | `BotUnmutedEvent` |
 | 平台自定义事件 | `platform.specific` | `PlatformSpecificEvent` |
 
-可用事件及字段见 SDK 的 [events.py](https://github.com/langbot-app/LangBot/blob/master/sdk/src/langbot_plugin/api/entities/builtin/platform/events.py)。各平台支持的事件有所不同。
+可用事件及字段见 SDK 的 `sdk/src/langbot_plugin/api/entities/builtin/platform/events.py`。各平台支持的事件有所不同。
 
 ## 测试事件处理器
 
-按[插件开发教程](/zh/plugin/dev/tutor)配置调试连接，在插件目录执行 `lbp run`。然后在 LangBot 中：
+按[插件开发教程](/zh/plugin/dev/tutor)配置调试连接，在插件目录执行 `lbp run`。然后在 AsBot 中：
 
 1. 创建「插件处理器」，在详情页选择「欢迎新成员」组件，填写配置并保存。
 2. 在左侧选择「成员加入群组」，填写成员昵称、ID 和群组 ID，点击「运行测试」。
@@ -202,12 +202,10 @@ async with ctx.reply_stream() as reply:
 - 多个处理器会共享同一个 Runner 实例，不要在实例字段上累积当前运行的数据；如果运行器必须依赖进程内持有的跨调用状态（例如长期驻留的外部会话进程），就不要声明共享运行，保持专属。
 - 如果按安装维护了进程内缓存，请在 `on_installation_revoked(binding)` 中释放。
 
-以上约束的完整说明见[认证插件与共享运行](/zh/plugin/certified-plugins)。
-
 ## 接下来做什么
 
 - 查看 [`RunnerContext` 上下文 API](/zh/plugin/dev/apis/agent-run#runner)。
-- 查看模型、工具、知识库和存储相关的 [LangBot API](/zh/plugin/dev/apis/common)。
+- 查看模型、工具、知识库和存储相关的 [AsBot API](/zh/plugin/dev/apis/common)。
 - 查看消息发送等[平台 API](/zh/plugin/dev/apis/platform)。
-- 查看 [RunnerDemo](https://github.com/langbot-app/LangBot/tree/master/plugins/Runner/RunnerDemo) 中的更多示例。
+- 查看 `plugins/Runner/RunnerDemo` 中的更多示例。
 - 如果要扩展聊天的预处理、模型调用完成等步骤，请使用[事件监听器](/zh/plugin/dev/components/event-listener)。

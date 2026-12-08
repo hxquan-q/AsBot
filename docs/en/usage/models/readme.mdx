@@ -1,15 +1,11 @@
 ---
 title: "Models"
-description: "Configure LLM providers in LangBot: OpenAI GPT, Anthropic Claude, Google Gemini, DeepSeek, Qwen, Ollama and OpenAI-compatible models."
+description: "Configure LLM providers in AsBot: OpenAI GPT, Anthropic Claude, Google Gemini, DeepSeek, Qwen, Ollama and OpenAI-compatible models."
 ---
 
-## LangBot Models
-
-LangBot Models is an official model service provided by LangBot. When you initialize a local instance with your LangBot Space account, available models will be automatically added to your instance without any configuration. You will receive a certain amount of free quota to get started quickly.
-
-<img src="/images/zh/deploy/models/langbot_models.png" alt="langbot_models" />
-
-For specific available models, please check [LangBot Space](https://space.langbot.app/models).
+<Info>
+The model service of the upstream Space service is off by default in AsBot (see [`space.enabled`](/en/deploy/settings#upstream-space-services)). Add your own model providers as described below.
+</Info>
 
 ## Custom Models
 
@@ -47,7 +43,7 @@ Embedding models are used to compute vector representations of messages. If you 
 Enter these four parameters: `Model Name`, `Model Provider`, `Request URL`, and `API Key`, then submit. After that, please configure the knowledge base to use this model.
 
 ### Using the seekdb Built-in Embedding Model (Optional Dependency Required)
-The model needs no request parameters. Use `lbctl install --extra seekdb` for the one-line (lbctl native) install, `uv sync --extra seekdb` for source deployments or `uvx --from 'langbot[seekdb]@latest' langbot` for package deployments. Docker/Kubernetes deployments need the official image with the `-seekdb` suffix (for example `rockchin/langbot:latest-seekdb`); the default image does not include SeekDB. Native deployment support depends on the available `pylibseekdb` wheel.
+The model needs no request parameters. Use `uv sync --extra seekdb` for source deployments. For Docker, build your own image from the `langbot-extra` target of the `Dockerfile` (`LANGBOT_EXTRA=seekdb`); the default image does not include SeekDB, see [Docker Deployment](/en/deploy/langbot/docker#optional-vector-databases). Platform support depends on the available `pylibseekdb` wheel.
 - On the "Embedding Model" page, select "seekdb-built-in";
 - Click "Save" to use it immediately;
 - Then select this model in your knowledge base to take effect.

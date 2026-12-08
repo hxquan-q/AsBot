@@ -1,10 +1,10 @@
 ---
 title: "Business System"
-description: "Embed a LangBot bot in your own business system (MES, ERP, CRM): signed-in users chat on its pages, identified by a token the system signs."
+description: "Embed a AsBot bot in your own business system (MES, ERP, CRM): signed-in users chat on its pages, identified by a token the system signs."
 icon: "/images/platforms/bizsystem.svg"
 ---
 
-The `Business System` adapter lets **users who are already signed in to your own system** talk to a bot. They need no LangBot account: your system signs a short-lived token for the current user, the page sends it with every call, and the bot knows who is asking.
+The `Business System` adapter lets **users who are already signed in to your own system** talk to a bot. They need no AsBot account: your system signs a short-lived token for the current user, the page sends it with every call, and the bot knows who is asking.
 
 <Note>
 For a chat widget that serves anonymous visitors, use [Page Bot](/en/usage/platforms/webpage). For backend-to-backend integration where replies go to a callback URL, use [HTTP Bot](/en/usage/platforms/http-bot).
@@ -18,11 +18,11 @@ Your page ──(2) sends the question with the token──► LangBot  /bots/<b
 Your page ◄─(3) replies stream back in the same response── LangBot (verifies the token → Chat or Agent)
 ```
 
-The private key never leaves your system. LangBot holds only the public key.
+The private key never leaves your system. AsBot holds only the public key.
 
 ## Create the bot
 
-In the LangBot WebUI, open **Bots > Create Bot**, choose `Business System` as the platform/adapter, then route messages to a **Chat** or an **Agent**.
+In the AsBot WebUI, open **Bots > Create Bot**, choose `Business System` as the platform/adapter, then route messages to a **Chat** or an **Agent**.
 
 | Field | Required | Description |
 |-------|----------|-------------|
@@ -62,7 +62,7 @@ Viewing the list requires the resource view permission; changing assignments req
 
 - The algorithm must be **RS256** and the token must carry `exp`. Every other algorithm is refused.
 - Keep the lifetime at 10 to 15 minutes; it must be longer than 5 minutes. The chat page asks your page for a new token when less than 5 minutes are left, so every question goes out with a token valid for at least 5 more minutes, and the Agent uses it for every tool call of that turn.
-- A clock difference of up to 30 seconds between your system and LangBot is tolerated.
+- A clock difference of up to 30 seconds between your system and AsBot is tolerated.
 
 ```json
 { "iss": "mes", "sub": "1001", "name": "张三", "exp": 1796313900 }
@@ -72,7 +72,7 @@ Access control lists name a user as `person_<user ID>`, for example `person_1001
 
 ## Embedded chat page
 
-LangBot ships a chat page that your system embeds in an `<iframe>`, so you do not have to build a chat UI:
+AsBot ships a chat page that your system embeds in an `<iframe>`, so you do not have to build a chat UI:
 
 ```
 https://your-langbot/embed/chat/<bot_uuid>
@@ -221,7 +221,7 @@ Give employees a "My assistant" entry in your system that opens this page. The a
 
 - The bot's **Employees** tab shows whether each employee has an assistant, whether it is running, and the tokens it used this month.
 - Each assistant consists of a personal WeChat bot, a Pipeline and the MCP servers the employee added. They appear in the bot, Pipeline and MCP lists: the bot and Pipeline are named after the employee, the MCP servers' names start with `bizsystem-assistant-`. Do not change or delete them there; let the employee change them on the assistant page.
-- LangBot tells an employee's MCP server by the `bizsystem-assistant-` at the start of its name: company Pipelines that use "all MCP servers" do not see it. Remove that prefix and company Pipelines use the employee's server; give a company MCP server a name with that prefix and company Pipelines no longer see it.
+- AsBot tells an employee's MCP server by the `bizsystem-assistant-` at the start of its name: company Pipelines that use "all MCP servers" do not see it. Remove that prefix and company Pipelines use the employee's server; give a company MCP server a name with that prefix and company Pipelines no longer see it.
 - Assistant conversations appear in monitoring like those of any other bot.
 - Deleting a Business System bot deletes its employees' assistants with their WeChat bots, Pipelines and MCP servers. Deleting an assistant's WeChat bot from the bot list deletes that assistant's Pipeline and MCP servers too; the employee then saves the settings on the assistant page again.
 
@@ -265,7 +265,7 @@ Workbench tasks and embedded chat page conversations are separate; they do not s
 
 An employee is registered automatically the first time they call any `Business System` bot with a token (see [Employees and assignment](#employees-and-assignment)); they then appear in the employee list, where an administrator can create their workbench account. Employees who are not registered yet can be registered and given an account at once through bulk creation.
 
-In the LangBot WebUI, open **Employees** in the sidebar. The **Employees** tab lists every registered employee of the Workspace with name, employee ID, department, account status (`No account`, `Active`, `Disabled`), usable digital employees and last activity. Usable digital employees include those assigned individually and through the department; bots set to `All signed-in users` serve everyone and are not listed under each employee. Assignments are still made in the **Employees** tab on the bot's page. The department column is a drop-down that changes the employee's department directly, and the department filter next to the search box shows only the employees of one department or those without one.
+In the AsBot WebUI, open **Employees** in the sidebar. The **Employees** tab lists every registered employee of the Workspace with name, employee ID, department, account status (`No account`, `Active`, `Disabled`), usable digital employees and last activity. Usable digital employees include those assigned individually and through the department; bots set to `All signed-in users` serve everyone and are not listed under each employee. Assignments are still made in the **Employees** tab on the bot's page. The department column is a drop-down that changes the employee's department directly, and the department filter next to the search box shows only the employees of one department or those without one.
 
 | Action | Description |
 |--------|-------------|
@@ -276,7 +276,7 @@ In the LangBot WebUI, open **Employees** in the sidebar. The **Employees** tab l
 
 To create accounts for several employees at once, click **Create accounts in bulk** to the right of the search box and enter one employee per line: the employee ID, the name and the department, separated by commas or tabs, so rows can be pasted from a spreadsheet. A line that holds a tab is split at tabs only, so commas in a name stay. A registered employee needs only the ID, and their name is not changed; an employee who is not registered yet needs a name and is registered with the account. The department is optional; departments that do not exist yet are created first, and after each row's account is handled (including rows that already have one) the employee is moved to that department; the results give the reason for any row whose department could not be set. Up to 200 employees fit in one batch, and a repeated ID counts once. Every row to be created is listed below the input; check that the ID and name columns are not swapped and that any header row is deleted, otherwise the header is registered as an employee too. All passwords are generated. Leaving the page during the batch or before closing the results (reloading, closing the tab, going back or following a link) asks first; once you leave, the remaining rows are not created and the passwords shown cannot be viewed again, so reset those employees' passwords one by one in the employee list if needed. The dialog then lists the outcome of every row: created accounts show their password, existing accounts are left unchanged and failures show the reason. The passwords are shown only this once; **Copy IDs and passwords** copies every created row, only **Done** closes the results, and the passwords cannot be viewed again after that.
 
-- A workbench account serves only the employee workbench. It is not a Workspace member and has no access to the LangBot WebUI.
+- A workbench account serves only the employee workbench. It is not a Workspace member and has no access to the AsBot WebUI.
 - The **Employees** page requires the permission to invite members (by default only the Owner and Admin roles have it) and is available in local deployments only.
 - Employees and administrators sign in on the same login page. A browser keeps one session at a time; to try the workbench as an employee, an administrator uses another browser or a private window.
 
@@ -297,7 +297,7 @@ Employees open `https://your-langbot/login`, enter their employee ID in **Email 
 - After 5 failed sign-ins for the same employee ID within 15 minutes, the employee has to wait until that period has passed.
 - A sign-in lasts as long as the instance's login validity, 7 days by default. **Sign out** in the account menu ends it.
 - **Settings** in the account menu has four items:
-  - **Language**: takes effect immediately and is saved in the current browser. The LangBot admin console opened in the same browser uses it too.
+  - **Language**: takes effect immediately and is saved in the current browser. The AsBot admin console opened in the same browser uses it too.
   - **Theme**: light, dark or match the system; takes effect immediately, is saved in the current browser and applies to the admin console as well.
   - **Notifications**: when on, a browser notification tells the employee that a reply they are following has finished or failed while the workbench is in the background; clicking it opens the task. The browser asks for permission the first time; if it already blocks notifications from the site, allow them in the browser's site settings first. Applies only to the current browser; Chrome on Android does not show these notifications.
   - **Change password**: enter the current and the new password; the new one needs 8 to 128 characters. When the instance setting `system.allow_modify_login_info` is `false`, the change is refused and the workbench says the administrator has turned password changes off. See [System Environment Settings](/en/deploy/settings).
@@ -353,7 +353,7 @@ The **Scheduled tasks** page lets a digital employee handle recurring work at se
 - The time zone is the Workspace's time zone when the scheduled task is created, or UTC when none is set.
 - Each scheduled task has a task of its own. At each set time the instruction is sent into that task as a message, and the reply shows there like any other turn.
 - Each employee can have up to 10 scheduled tasks and can edit, pause, resume and delete them. A deleted one stops running; its task and the replies it produced stay. **Run history** shows the last 20 runs.
-- A missed time (for example, while LangBot was not running) is skipped, not made up. When the task is still handling the previous run, the task was deleted, or the digital employee is no longer assigned to the employee, that run is recorded as failed.
+- A missed time (for example, while AsBot was not running) is skipped, not made up. When the task is still handling the previous run, the task was deleted, or the digital employee is no longer assigned to the employee, that run is recorded as failed.
 - Only the employee manages their scheduled tasks, in the workbench; they do not appear in the WebUI's default scheduled task list. Workspace members with view permission, plugins and the Workspace assistant can still read the instructions, so do not put passwords or other credentials in them.
 
 ### Capabilities and limits
@@ -384,7 +384,7 @@ The **Usage** tab of the **Employees** page reports employee workbench usage ove
 How it counts:
 
 - Only workbench conversations count. Conversations on the embedded chat page and personal assistant chats in WeChat do not, and neither do records of deleted tasks.
-- Tasks are the tasks that had a run in the period. Failed runs include timeouts and runs interrupted by a LangBot restart.
+- Tasks are the tasks that had a run in the period. Failed runs include timeouts and runs interrupted by a AsBot restart.
 - A rating counts at the time it was given; changing it updates that time.
 
 ### Viewing an employee's tasks
@@ -412,7 +412,7 @@ Activity does not show tokens per run; see the **Usage** tab for tokens. The per
 
 ## Letting tools reach the business system as the current user
 
-When the Agent reads and writes business data through an [MCP server](/en/usage/mcp/readme), the business system has to know which user is acting. Turn on **Send caller identity** for that MCP server and LangBot hands it the token that came with the user's message on every tool call, for the server to verify. The request format and the rules are in "Sending the Caller Identity to an MCP Server" on the MCP server page.
+When the Agent reads and writes business data through an [MCP server](/en/usage/mcp/readme), the business system has to know which user is acting. Turn on **Send caller identity** for that MCP server and AsBot hands it the token that came with the user's message on every tool call, for the server to verify. The request format and the rules are in "Sending the Caller Identity to an MCP Server" on the MCP server page.
 
 Runs in the employee workbench carry no business system token; see [Limits](#limits).
 
@@ -429,4 +429,4 @@ Runs in the employee workbench carry no business system token; see [Limits](#lim
 - Runs in the employee workbench, scheduled ones included, carry no business system token for the employee. MCP servers with **Send caller identity** on receive anonymous calls, and tool steps that need the employee's identity show as failed. Use the embedded chat page to read or write business data as the employee.
 - The employee workbench is available in local deployments only.
 - Personal assistants cannot run code, handle files or set reminders. In WeChat an assistant does not know which employee of your system it talks to, so it cannot read business data as that employee.
-- When the WeChat login expires, the assistant stops answering and the employee connects WeChat again on the assistant page. A LangBot restart interrupts a QR code login in progress; start it again.
+- When the WeChat login expires, the assistant stops answering and the employee connects WeChat again on the assistant page. A AsBot restart interrupts a QR code login in progress; start it again.

@@ -1,9 +1,9 @@
 ---
 title: "MCP server"
-description: "Manage a LangBot workspace from Claude, Cursor or any other MCP client: endpoint, authentication and tools."
+description: "Manage a AsBot workspace from Claude, Cursor or any other MCP client: endpoint, authentication and tools."
 ---
 
-LangBot has its own MCP server. With it, an AI assistant or agent outside LangBot can manage one workspace: bots, processors, workflows, knowledge bases, scheduled tasks and monitoring. (To let your bots use tools of other MCP servers, see [MCP](/en/usage/mcp/readme).)
+AsBot has its own MCP server. With it, an AI assistant or agent outside AsBot can manage one workspace: bots, processors, workflows, knowledge bases, scheduled tasks and monitoring. (To let your bots use tools of other MCP servers, see [MCP](/en/usage/mcp/readme).)
 
 ## Connect
 
@@ -32,9 +32,8 @@ Tools use the same operations, permissions and checks as the WebUI. Secrets are 
 | Monitoring | `get_monitoring_executions`, `get_inflight_executions`, `get_monitoring_errors`, `get_monitoring_llm_calls`, … |
 | Workspace and sandbox | `get_system_info`, `get_workspace_timezone`, `get_sandbox_status`, … |
 
-Workflow graphs, step types and trigger formats are described in the [`langbot-mcp-ops`](https://github.com/langbot-app/LangBot/blob/master/skills/skills/langbot-mcp-ops/SKILL.md) skill. Give that file to your agent before it builds workflows. `get_workflow_options` returns the step types and operations available on your instance.
+Workflow graphs, step types and trigger formats are described in the `skills/skills/langbot-mcp-ops/SKILL.md` skill. Give that file to your agent before it builds workflows. `get_workflow_options` returns the step types and operations available on your instance.
 
 ## Related
 
-- [`lbctl`](/en/deploy/lbctl): the same workspace from a terminal.
 - [Settings](/en/deploy/settings): `api.global_api_key`.

@@ -134,7 +134,6 @@ function cloudflarePattern(value, destination = false) {
 export function renderCloudflareRedirects(docs) {
   const lines = [
     "/zh/develop/adapter/discord /zh/develop/adapter/discord/README 308",
-    "/scripts/README-blog-articles /en/articles 308",
   ];
   for (const redirect of docs.redirects ?? []) {
     const status = redirect.permanent === false ? 307 : 308;
@@ -193,7 +192,7 @@ export async function prepareFumapress({ root = ROOT, outRoot = root } = {}) {
     await copyDirectory(path.join(root, directory), path.join(publicRoot, directory));
   }
   for (const entry of await readdir(root, { withFileTypes: true })) {
-    if (entry.isFile() && ROOT_ASSET_PATTERN.test(entry.name) && !["robots.txt", "sitemap-alternates.xml"].includes(entry.name)) {
+    if (entry.isFile() && ROOT_ASSET_PATTERN.test(entry.name) && entry.name !== "robots.txt") {
       await cp(path.join(root, entry.name), path.join(publicRoot, entry.name), { force: true });
     }
   }
@@ -205,7 +204,7 @@ export async function prepareFumapress({ root = ROOT, outRoot = root } = {}) {
     documents: documents.length,
     fallbackDefaults: 0,
     localeOnlyDocuments,
-    redirects: (docs.redirects?.length ?? 0) + 2,
+    redirects: (docs.redirects?.length ?? 0) + 1,
     locales: [...LOCALES],
     openapi,
   };

@@ -1,15 +1,11 @@
 ---
 title: "トラブルシューティング"
-description: "LangBot のローカルデプロイと実行時によくある問題を、症状・原因・解決方法ごとにまとめます。現在は Docker デプロイの問題を扱います。"
+description: "AsBot のローカルデプロイと実行時によくある問題を、症状・原因・解決方法ごとにまとめます。現在は Docker デプロイの問題を扱います。"
 ---
 
 このページは、よくある問題の調査手順をまとめるためのものです。現在は Docker デプロイ時の問題を扱います。今後、モデル、ボットアダプター、MCP、Skills などの章を追加できます。
 
-<Tip>
-ワンラインインストール、または [lbctl に移行](/ja/deploy/lbctl)したデプロイでは、まず `lbctl doctor` で環境（Docker、ポート、ディスク、ネットワーク、サンドボックスなど）を自動チェックし、`lbctl logs` でログを確認してください（Docker では `--service langbot_box` や `--service langbot_plugin_runtime` を指定できます）。
-</Tip>
-
-以下のコマンドは `LangBot/docker` ディレクトリで実行する前提です。
+以下のコマンドは `AsBot/docker` ディレクトリで実行する前提です。
 
 ## Docker デプロイ
 
@@ -59,7 +55,7 @@ Get-NetTCPConnection -LocalPort 5300,5401 | Select-Object LocalPort,OwningProces
 Get-Process -Id <PID>
 ```
 
-古い LangBot、プラグインランタイム、テストプロセスであることを確認できた場合は停止し、再起動します:
+古い AsBot、プラグインランタイム、テストプロセスであることを確認できた場合は停止し、再起動します:
 
 ```bash
 docker compose --profile all up -d
@@ -125,7 +121,7 @@ docker compose --profile all up -d --force-recreate
 
 #### 解決方法
 
-Docker がマウントできる絶対パスを `LangBot/docker/.env` に設定します:
+Docker がマウントできる絶対パスを `AsBot/docker/.env` に設定します:
 
 ```env
 LANGBOT_BOX_ROOT=/var/lib/langbot/box
@@ -134,7 +130,7 @@ LANGBOT_BOX_ROOT=/var/lib/langbot/box
 Windows Docker Desktop では、Docker VM から見えるパスを使用します。例:
 
 ```env
-LANGBOT_BOX_ROOT=/host_mnt/c/Users/<user>/code/projects/langbot/LangBot/docker/data/box
+LANGBOT_BOX_ROOT=/host_mnt/c/Users/<user>/code/projects/AsBot/docker/data/box
 ```
 
 ディレクトリが存在することを確認し、コンテナを再作成します:
@@ -167,7 +163,7 @@ box:
     profile: network_extended
 ```
 
-次に LangBot と Box を停止し、古い共有サンドボックスを削除して、コンテナを再作成します。
+次に AsBot と Box を停止し、古い共有サンドボックスを削除して、コンテナを再作成します。
 
 Linux/macOS:
 
@@ -204,7 +200,7 @@ MCP のコールドスタート完了後、MCP 管理ページで対象サーバ
 
 #### 解決方法
 
-LangBot Space では、認証情報が不要な MCP を優先するか、必要な認証情報を正しく設定してください。認証が必要な MCP では、インストール時に環境変数、ヘッダー、URL パラメーターを入力します。
+認証情報が不要な MCP を優先するか、必要な認証情報を正しく設定してください。認証が必要な MCP では、インストール時に環境変数、ヘッダー、URL パラメーターを入力します。
 
 実行時ログを確認します:
 
@@ -225,11 +221,11 @@ docker logs langbot_box --tail 200
 
 #### 解決方法
 
-3 つの LangBot サービスのイメージタグを一致させてから、pull と再作成を行います:
+3 つの AsBot サービスで同じイメージを使い、リポジトリの `docker/` ディレクトリで再ビルドと再作成を行います:
 
 ```bash
-docker pull rockchin/langbot:latest
-docker compose --profile all up -d --force-recreate
+cd docker
+docker compose up -d --build --force-recreate
 ```
 
 既定以外のタグを意図的に使う場合は、`docker-compose.yaml` の `langbot`、`langbot_plugin_runtime`、`langbot_box` の 3 箇所をすべて同じタグに変更してください。
