@@ -202,7 +202,8 @@ test('opens beside the application, is resized, and lies over it on small screen
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/home/bots');
   const panel = page.getByRole('dialog', { name: 'Workspace assistant' });
-  const bar = page.locator('[data-slot="app-bar"]');
+  // The assistant's button is at the end of the page header.
+  const bar = page.locator('[data-slot="shell-header"]');
   const ask = bar.getByRole('button', { name: 'Ask assistant' });
   const surface = page.locator('[data-slot="app-surface"]');
   const sidebar = page.locator('[data-slot="sidebar"]');
@@ -210,7 +211,7 @@ test('opens beside the application, is resized, and lies over it on small screen
   await expect(panel).toHaveCount(0);
   await expect(sidebar).toHaveAttribute('data-state', 'expanded');
   const whole = (await surface.boundingBox())!;
-  expect(whole.width).toBe(1424);
+  expect(whole.width).toBe(1440);
 
   // The surface gives way; nothing of it is covered.
   await ask.click();
@@ -221,9 +222,7 @@ test('opens beside the application, is resized, and lies over it on small screen
   expect(beside.width).toBe(400);
   expect(shrunk.x + shrunk.width).toBeLessThanOrEqual(beside.x);
   expect(beside.x + beside.width).toBeLessThanOrEqual(1440);
-  expect(beside.y + beside.height).toBeLessThanOrEqual(
-    (await bar.boundingBox())!.y + 1,
-  );
+  expect(beside.y + beside.height).toBeLessThanOrEqual(900);
   // The sidebar makes room, can be opened anyway, and comes back by itself.
   await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
   await page.getByRole('button', { name: 'Toggle Sidebar' }).first().click();
@@ -262,15 +261,13 @@ test('opens beside the application, is resized, and lies over it on small screen
   await expect(sidebar).toHaveAttribute('data-state', 'expanded');
   expect((await surface.boundingBox())!.width).toBe(whole.width);
 
-  // On a phone it lies over the page and above the bar, and starts closed.
+  // On a phone it lies over the page, and starts closed.
   await page.setViewportSize({ width: 375, height: 667 });
   await ask.click();
   const over = (await panel.boundingBox())!;
   expect(over.x).toBe(0);
   expect(over.width).toBe(375);
-  expect(over.y + over.height).toBeLessThanOrEqual(
-    (await bar.boundingBox())!.y + 1,
-  );
+  expect(over.y + over.height).toBeLessThanOrEqual(667);
   await expect(handle).toBeHidden();
   await expect(panel.getByRole('textbox')).toBeInViewport();
   expect(
@@ -281,7 +278,7 @@ test('opens beside the application, is resized, and lies over it on small screen
   await expect(panel).toHaveCount(0);
 });
 
-test('work in progress is shown in the bar at the bottom', async ({ page }) => {
+test('work in progress is shown in the page header', async ({ page }) => {
   await installLangBotApiMocks(page, { authenticated: true });
   const item = {
     source: 'execution',
@@ -309,20 +306,18 @@ test('work in progress is shown in the bar at the bottom', async ({ page }) => {
     }),
   );
   await page.goto('/home/bots');
-  const bar = page.locator('[data-slot="app-bar"]');
+  const bar = page.locator('[data-slot="shell-header"]');
   const status = bar.getByRole('button', { name: 'In flight: 1' });
   await expect(status).toContainText('Calling a tool', { timeout: 20_000 });
   await status.click();
   const list = page.getByRole('dialog', { name: 'In flight' });
   await expect(list.getByText('Website bot')).toBeVisible();
   await expect(list.getByText('Support')).toBeVisible();
-  const barTop = (await bar.boundingBox())!.y;
+  // It opens downwards, under its button in the header.
+  const statusBox = (await status.boundingBox())!;
   await expect
-    .poll(async () => {
-      const box = (await list.boundingBox())!;
-      return box.y + box.height;
-    })
-    .toBeLessThanOrEqual(barTop);
+    .poll(async () => (await list.boundingBox())!.y)
+    .toBeGreaterThanOrEqual(statusBox.y + statusBox.height);
   await page.keyboard.press('Escape');
   await expect(list).toBeHidden();
 });

@@ -1,7 +1,7 @@
 import { useUnsavedChanges } from '@/app/home/components/assistant/unsaved-changes';
 import { ReactNode, useContext } from 'react';
 import { createPortal } from 'react-dom';
-import { PageHeaderContext } from '@/app/home/components/app-shell/shell-bar';
+import { PageHeaderContext } from '@/components/shell/shell-bar';
 import { useSearchParams } from 'react-router-dom';
 import { BarChart3, Bug, Info, Settings } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';

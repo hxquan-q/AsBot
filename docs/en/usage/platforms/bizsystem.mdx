@@ -36,6 +36,7 @@ In the LangBot WebUI, open **Bots > Create Bot**, choose `Business System` as th
 | Monthly Tokens per Assistant | No | Shown when personal assistants are on. Tokens each assistant may use per calendar month. Defaults to 1000000; `0` means no limit. |
 | Workbench Category (`workbench_category`) | No | The category of this digital employee in the [employee workbench](#employee-workbench), such as `Quality` or `Purchasing`. The workbench's **Digital employees** page groups by it. |
 | Starter Prompts (`starter_prompts`) | No | Up to 4 suggestions of at most 200 characters each, such as `Summarize this week's incoming inspection exceptions`. The employee workbench shows them as cards under the message box; clicking one fills the box without sending. |
+| Workbench Avatar (`workbench_avatar`) | No | The picture of this digital employee on the employee workbench: one of the preset portraits, or an uploaded PNG, JPG, GIF or WebP image. Leave empty to use a preset picked for this bot. |
 | Monthly Tokens per Employee (`workbench_monthly_tokens`) | No | Tokens each employee may use with this digital employee on the employee workbench per calendar month. Defaults to `0`, meaning no limit. See [Capabilities and limits](#capabilities-and-limits). |
 
 After you save and enable the bot, its page shows the **Chat API Address**, such as `https://your-langbot/bots/<bot_uuid>`. The user's browser must be able to reach it.
@@ -277,7 +278,7 @@ To create accounts for several employees at once, click **Create accounts in bul
 
 - A workbench account serves only the employee workbench. It is not a Workspace member and has no access to the LangBot WebUI.
 - The **Employees** page requires the permission to invite members (by default only the Owner and Admin roles have it) and is available in local deployments only.
-- **Open employee workbench** in the page header opens the workbench in a new tab. An administrator can stay signed in to the WebUI and the workbench in the same browser.
+- Employees and administrators sign in on the same login page. A browser keeps one session at a time; to try the workbench as an employee, an administrator uses another browser or a private window.
 
 ### Departments
 
@@ -291,7 +292,7 @@ Departments are maintained in AsBot only and are not read from the business syst
 
 ### Signing in and settings
 
-Employees open `https://your-langbot/workbench/login` and sign in with their employee ID and password. The employee ID is the user ID in the business system token.
+Employees open `https://your-langbot/login`, enter their employee ID in **Email or employee ID** and their password, and land on the workbench. The employee ID is the user ID in the business system token. The old address `/workbench/login` leads to this login page.
 
 - After 5 failed sign-ins for the same employee ID within 15 minutes, the employee has to wait until that period has passed.
 - A sign-in lasts as long as the instance's login validity, 7 days by default. **Sign out** in the account menu ends it.

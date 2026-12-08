@@ -6,12 +6,13 @@ const appRoutes = [
   {
     path: '/home/bots',
     heading: 'Bots',
-    bodyText: 'Select a bot from the sidebar',
+    bodyText:
+      'Create and manage bots, which are the entry points for LangBot to connect with various platforms',
   },
   {
     path: '/home/agents',
     heading: 'Processors',
-    bodyText: 'Select a processor from the sidebar',
+    bodyText: 'Create reusable processors and use them in bot event routing',
   },
   {
     path: '/home/extensions',
@@ -19,14 +20,16 @@ const appRoutes = [
     bodyText: 'No extensions installed',
   },
   {
+    // MCP servers are listed with the other installed extensions.
     path: '/home/mcp',
-    heading: 'MCP',
-    bodyText: 'Select an MCP server from the sidebar',
+    finalPath: '/home/extensions',
+    heading: 'Extensions',
+    bodyText: 'No extensions installed',
   },
   {
     path: '/home/knowledge',
     heading: 'Knowledge',
-    bodyText: 'Select a knowledge base from the sidebar',
+    bodyText: 'Configuring knowledge bases for improved LLM responses',
   },
 ];
 
@@ -39,12 +42,15 @@ test.describe('authenticated app shell', () => {
 
       await page.goto(route.path);
 
-      await expect(page).toHaveURL(new RegExp(`${route.path}$`));
-      await expect(page.getByText('Home').first()).toBeVisible();
+      await expect(page).toHaveURL(
+        new RegExp(`${route.finalPath ?? route.path}$`),
+      );
+      const sidebar = page.locator('[data-slot="sidebar"]');
+      await expect(sidebar.getByText('Operations').first()).toBeVisible();
       await expect(
-        page.getByRole('button', { name: 'Dashboard' }),
+        sidebar.getByRole('link', { name: 'Dashboard' }),
       ).toBeVisible();
-      await expect(page.getByText('Extensions').first()).toBeVisible();
+      await expect(sidebar.getByText('Capabilities').first()).toBeVisible();
       await expect(page.getByText(route.heading).first()).toBeVisible();
       await expect(page.getByText(route.bodyText)).toBeVisible();
       await expect(page.getByText('Backend unavailable')).toHaveCount(0);

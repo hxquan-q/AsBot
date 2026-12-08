@@ -185,8 +185,8 @@ function WorkspaceMonitor() {
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          side="top"
-          align="start"
+          side="bottom"
+          align="end"
           sideOffset={8}
           collisionPadding={8}
           className="w-[min(340px,calc(100vw-16px))] overflow-hidden p-0"

@@ -1,8 +1,8 @@
 import { getBackendBaseUrl } from '@/app/infra/http/backendUrl';
 import type { WorkbenchArtifact, WorkbenchTurn } from './turns';
 
-// Separate from the admin session so both can live in one browser.
-const TOKEN_KEY = 'workbench_token';
+// The browser's one session, shared with the administration pages.
+const TOKEN_KEY = 'token';
 const BASE_PATH = '/api/v1/workbench';
 // 503 codes that leave the token valid; the request is tried again.
 const RETRY_CODES = new Set(['authentication_unavailable', 'busy']);
@@ -22,6 +22,8 @@ export interface WorkbenchBot {
   category: string | null;
   /** Suggestions offered when the bot is picked; empty for assistants. */
   starter_prompts: string[];
+  /** `preset:<id>` or `image:<key>` an admin chose; null (or absent on older servers) for the default. */
+  avatar?: string | null;
 }
 
 /** A tool a bot's runs can call; `group` names the MCP server or plugin, '' for the other sources. */
@@ -125,7 +127,7 @@ export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
-/** Called when the token is set or cleared; a cleared token means "go to the workbench login". */
+/** Called when the token is set or cleared; a cleared token means "go to the login page". */
 export function subscribeToken(listener: () => void): () => void {
   tokenListeners.add(listener);
   return () => {
@@ -188,17 +190,20 @@ async function call<T>(method: string, path: string, body?: unknown) {
   return (await response.json()).data as T;
 }
 
-export async function login(
-  userId: string,
-  password: string,
-): Promise<WorkbenchEmployee> {
-  const data = await call<{ token: string; employee: WorkbenchEmployee }>(
-    'POST',
-    '/auth/login',
-    { user_id: userId, password },
-  );
-  setToken(data.token);
-  return data.employee;
+/** Check an employee ID and password; resolves with the account token for the caller to store. */
+export async function login(userId: string, password: string) {
+  const data = await call<{ token: string }>('POST', '/auth/login', {
+    user_id: userId,
+    password,
+  });
+  return data.token;
+}
+
+/** Whether the signed-in account is a member of a Workspace, so the administration pages are its home. */
+export async function hasWorkspace() {
+  const response = await tokenFetch('/api/v1/workspaces/bootstrap', {});
+  const data = (await response.json()).data as { workspaces: unknown[] };
+  return data.workspaces.length > 0;
 }
 
 /** There is no logout endpoint; dropping the token is enough. */
@@ -334,6 +339,21 @@ export async function getArtifactContent(
 ): Promise<Blob> {
   const response = await workbenchFetch(
     `/tasks/${taskUuid}/artifacts/${encodeURIComponent(artifactId)}/content${inline ? '?inline=1' : ''}`,
+  );
+  return response.blob();
+}
+
+/**
+ * The image an admin uploaded as a digital employee's avatar. The server
+ * lets the browser keep it for an hour, so the address names the upload
+ * (`key`, which the server ignores): a new upload is a new address.
+ */
+export async function getBotAvatar(
+  botUuid: string,
+  key: string,
+): Promise<Blob> {
+  const response = await workbenchFetch(
+    `/bots/${encodeURIComponent(botUuid)}/avatar?v=${encodeURIComponent(key)}`,
   );
   return response.blob();
 }

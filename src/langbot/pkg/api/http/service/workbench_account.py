@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
+import re
 import secrets
 import time
 import typing
@@ -47,6 +48,14 @@ ACCOUNT_EMAIL_DOMAIN = 'employee.invalid'
 # Starter prompts a digital employee shows, and the length of each.
 MAX_STARTER_PROMPTS = 4
 MAX_STARTER_PROMPT_LENGTH = 200
+# The preset portraits the workbench draws for a digital employee.
+AVATAR_PRESETS = frozenset({'ops', 'qa', 'rd', 'supply', 'finance', 'admin', 'maint', 'support'})
+# The key POST /api/v1/files/images returns for an uploaded image: StorageMgr.scoped_object_key
+# with the owner type upload_image, ending in one of the image extensions that route accepts.
+AVATAR_IMAGE_KEY = re.compile(
+    r'v1/[a-f0-9]{24}/[0-9a-fA-F-]{36}/[1-9][0-9]*/upload_image/[a-f0-9]{32}/[a-f0-9]{64}'
+    r'\.(?i:png|jpe?g|gif|webp)'
+)
 # The account statuses an admin may set.
 ACCOUNT_STATUSES = (persistence_user.AccountStatus.ACTIVE.value, persistence_user.AccountStatus.DISABLED.value)
 
@@ -596,9 +605,13 @@ class WorkbenchAccountService:
                 **_bot_item(bot, 'digital_employee'),
                 'category': workbench_category(bot.adapter_config),
                 'starter_prompts': starter_prompts(bot.adapter_config),
+                'avatar': workbench_avatar(bot.adapter_config),
             }
             for bot in digital_employees
-        ] + [{**_bot_item(row, 'assistant'), 'category': None, 'starter_prompts': []} for row in own_assistants]
+        ] + [
+            {**_bot_item(row, 'assistant'), 'category': None, 'starter_prompts': [], 'avatar': None}
+            for row in own_assistants
+        ]
 
     async def may_use(self, employee: WorkbenchEmployee, bot_uuid: str) -> bool:
         return any(bot['uuid'] == bot_uuid for bot in await self.usable_bots(employee))
@@ -621,3 +634,22 @@ def starter_prompts(config: dict) -> list[str]:
         return []
     prompts = [item.strip()[:MAX_STARTER_PROMPT_LENGTH] for item in value if isinstance(item, str) and item.strip()]
     return prompts[:MAX_STARTER_PROMPTS]
+
+
+def workbench_avatar(config: dict) -> str | None:
+    """The picture of a digital employee: ``preset:<id>`` or ``image:<key>``, else None.
+
+    Only a known preset or the key of an image uploaded through POST /api/v1/files/images passes,
+    so the avatar route never reads any other stored object.
+    """
+    value = config.get('workbench_avatar')
+    if not isinstance(value, str):
+        return None
+    kind, _, ref = value.strip().partition(':')
+    if kind == 'preset' and ref in AVATAR_PRESETS:
+        return f'preset:{ref}'
+    if kind == 'image' and AVATAR_IMAGE_KEY.fullmatch(ref):
+        # Stored keys end in a lower-case extension.
+        stem, extension = ref.rsplit('.', 1)
+        return f'image:{stem}.{extension.lower()}'
+    return None

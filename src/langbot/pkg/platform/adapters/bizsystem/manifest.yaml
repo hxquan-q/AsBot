@@ -162,6 +162,20 @@ spec:
       type: array[string]
       required: false
       default: []
+    - name: workbench_avatar
+      label:
+        en_US: Workbench Avatar
+        zh_Hans: 工作台头像
+        zh_Hant: 工作台頭像
+        ja_JP: ワークベンチのアバター
+      description:
+        en_US: The digital employee's picture on the employee workbench, one of the preset portraits or an uploaded image. Leave empty to use a preset picked for this bot.
+        zh_Hans: 数字员工在员工工作台上显示的头像，可选一张预置头像，也可以上传图片。留空则为这个机器人自动选一张预置头像。
+        zh_Hant: 數位員工在員工工作台上顯示的頭像，可選一張預置頭像，也可以上傳圖片。留空則為這個機器人自動選一張預置頭像。
+        ja_JP: 従業員ワークベンチに表示されるデジタル社員の画像。用意されたポートレートから選ぶか、画像をアップロードします。空欄の場合は、このボット用に用意されたポートレートが自動で選ばれます。
+      type: employee-avatar
+      required: false
+      default: ""
     - name: workbench_monthly_tokens
       label:
         en_US: Monthly Tokens per Employee

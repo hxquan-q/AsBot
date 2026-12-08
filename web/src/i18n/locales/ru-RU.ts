@@ -2,6 +2,7 @@ import wxoaMenu from './wxoa-menu/ru-RU';
 import slackSetup from './slack-setup/ru-RU';
 import pipelineMigration from './pipeline-migration/ru-RU';
 import workbench from './workbench/ru-RU';
+import adminNav from './admin-nav/ru-RU';
 import pluginPermissions from './plugin-permissions/ru-RU';
 import pluginCompat from './plugin-compat/ru-RU';
 import pluginWebhooks from './plugin-webhooks/ru-RU';
@@ -862,6 +863,7 @@ const ruRU = {
   wxoaMenu,
   pipelineMigration,
   workbench,
+  adminNav,
   schedules: {
     title: 'Расписания',
     description:
@@ -1235,8 +1237,10 @@ const ruRU = {
     integration: 'Интеграция',
     email: 'Электронная почта',
     password: 'Пароль',
-    welcome: 'С возвращением в LangBot 👋',
-    continueToLogin: 'Войдите, чтобы продолжить',
+    loginHeroTag: 'Платформа цифровых сотрудников',
+    loginHeroTitle: 'Рабочее место цифровых сотрудников',
+    showPassword: 'Показать пароль',
+    hidePassword: 'Скрыть пароль',
     loginSuccess: 'Вход выполнен успешно',
     loginFailed: 'Ошибка входа, проверьте адрес электронной почты и пароль',
     loginLoadError: 'Не удалось подключиться к серверу',
@@ -1418,8 +1422,6 @@ const ruRU = {
       'Пожалуйста, скопируйте этот API-ключ. Если кнопка не работает, скопируйте вручную.',
     apiKeyStoredSecurely: 'Секрет показывается только при создании',
     none: 'Нет',
-    more: 'Ещё ({{count}})',
-    less: 'Свернуть',
     noItems: 'Нет элементов',
     createdAt: 'Создано',
     beta: 'Бета',
@@ -2134,7 +2136,6 @@ const ruRU = {
     description:
       'Создание и управление ботами — точками входа LangBot для подключения к различным платформам',
     createBot: 'Создать бота',
-    selectFromSidebar: 'Выберите бота из боковой панели',
     editBot: 'Редактировать бота',
     getBotListError: 'Не удалось получить список ботов: ',
     botName: 'Имя бота',
@@ -2917,15 +2918,12 @@ const ruRU = {
       'Создавайте переиспользуемые обработчики и используйте их в маршрутизации событий бота',
     create: 'Создать обработчик',
     editAgent: 'Редактировать Agent',
-    selectFromSidebar: 'Выберите обработчик на боковой панели',
     agentType: 'Agent',
     agentTypeDescription:
       'Используйте runner для обработки сообщений, участников групп, друзей, обратной связи и других событий платформы.',
     pipelineType: 'Чат',
     kindBadgeAgent: 'Agent',
     kindBadgePipeline: 'чат',
-    groupByKind: 'Группировать по типу',
-    groupByKindShort: 'Группа',
     pipelineTypeDescription:
       'Работает по заданному процессу: получить сообщение, вызвать AI и ответить пользователю. Поддерживает настройку баз знаний и плагинов; обрабатывает только события сообщений и подходит для задач с четкими шагами и контролем обработки.',
     allEvents: 'Поддерживает все события',
@@ -3158,6 +3156,7 @@ const ruRU = {
     editPlugin: 'Редактировать плагин',
     installed: 'Установленные',
     marketplace: 'Маркетплейс',
+    marketplaceDisabled: 'Маркетплейс отключён на этом экземпляре.',
     arrange: 'Сортировка плагинов',
     install: 'Установить',
     installPlugin: 'Установить плагин',
@@ -3182,7 +3181,6 @@ const ruRU = {
     noMatchingExtensions: 'Нет расширений, соответствующих «{{query}}»',
     loadingExtensions: 'Загрузка расширений...',
     groupByType: 'Группировать по формату',
-    groupByTypeShort: 'Группа',
     pluginConfig: 'Настройка плагина',
     pluginSort: 'Порядок плагинов',
     pluginSortDescription:
@@ -3250,7 +3248,6 @@ const ruRU = {
       Webhook: 'Webhook',
       Runner: 'Исполнитель',
     },
-    uploadLocal: 'Загрузить локально',
     debugging: 'Отладка',
     uploadLocalPlugin: 'Загрузить локальный плагин',
     spaceUpload: {
@@ -3498,8 +3495,6 @@ const ruRU = {
     update: 'Обновить плагин',
     new: 'Новый',
     updateConfirm: 'Подтверждение обновления',
-    confirmUpdatePlugin:
-      'Вы уверены, что хотите обновить плагин ({{author}}/{{name}})?',
     confirmUpdate: 'Подтвердить обновление',
     updating: 'Обновление...',
     updateSuccess: 'Плагин успешно обновлён',
@@ -3531,7 +3526,6 @@ const ruRU = {
       chooseFile: 'Выбрать файл',
       addFile: 'Добавить файл',
     },
-    installFromGithub: 'С GitHub',
     enterRepoUrl: 'Введите URL репозитория GitHub',
     repoUrlPlaceholder: 'Напр., https://github.com/owner/repo',
     fetchingReleases: 'Загрузка релизов...',
@@ -3570,7 +3564,6 @@ const ruRU = {
     assetSize: 'Размер: {{size}}',
     confirmInstall: 'Подтвердить установку',
     installFromGithubDesc: 'Установить плагин из GitHub Release',
-    goToMarketplace: 'Перейти в маркетплейс',
     notReady: {
       awaitingTitle: 'Ожидается подтверждение разрешений',
       awaitingDescription:
@@ -3866,7 +3859,6 @@ const ruRU = {
     sseTimeoutNonNegative: 'Таймаут SSE не может быть отрицательным',
     updateSuccess: 'Успешно обновлено',
     updateFailed: 'Ошибка обновления: ',
-    selectFromSidebar: 'Выберите MCP-сервер из боковой панели',
     dangerZone: 'Опасная зона',
     dangerZoneDescription:
       'Необратимые и деструктивные действия для этого MCP-сервера.',
@@ -3916,7 +3908,6 @@ const ruRU = {
     description:
       'Чаты определяют поток обработки событий сообщений и привязываются к ботам',
     createPipeline: 'Создать чат',
-    selectFromSidebar: 'Выберите чат из боковой панели',
     editPipeline: 'Редактировать чат',
     chat: 'Чат',
     configuration: 'Настройки',
@@ -4095,7 +4086,6 @@ const ruRU = {
   knowledge: {
     title: 'Знания',
     createKnowledgeBase: 'Создать базу знаний',
-    selectFromSidebar: 'Выберите базу знаний из боковой панели',
     editKnowledgeBase: 'Редактировать базу знаний',
     selectKnowledgeBase: 'Выберите базу знаний',
     selectKnowledgeBases: 'Выберите базы знаний',
@@ -5403,8 +5393,6 @@ const ruRU = {
     selectSkills: 'Выбрать навыки',
     addSkill: 'Добавить навык',
     builtin: 'Встроенный',
-    importFromGithub: 'Установить навык из GitHub',
-    createManually: 'Создать вручную',
     uploadZip: 'Загрузить ZIP-пакет',
     uploadZipOnly: 'Поддерживаются только ZIP-пакеты навыков',
     installSuccess: 'Навык успешно установлен',
@@ -5705,7 +5693,6 @@ const ruRU = {
     boundBy: 'Привязано пользователем QQ {{openid}}',
   },
   pluginPages: {
-    selectFromSidebar: 'Выберите страницу плагина на боковой панели',
     invalidPage: 'Недопустимая страница плагина',
   },
   cloud_banner: {
@@ -5764,7 +5751,6 @@ const ruRU = {
     createBasicInfo: 'Задайте имя и значок',
     bestFor:
       'Ответы по ключевым словам, маршрутизация по намерению, ответы из вашего API',
-    selectFromSidebar: 'Выберите сценарий на боковой панели',
     editor: 'Шаги',
     workbench: 'Редактор',
     runsTab: 'Запуски',
@@ -7378,7 +7364,6 @@ const ruRU = {
     noPermission: 'У вас нет прав на управление сотрудниками.',
     localOnly:
       'Учётные записи рабочего места сотрудника доступны только в локальных развёртываниях.',
-    openWorkbench: 'Открыть рабочее место сотрудника',
     tabs: {
       employees: 'Сотрудники',
       usage: 'Использование',
@@ -7575,6 +7560,29 @@ const ruRU = {
         cancelled: 'Остановлена',
       },
     },
+  },
+  employeeAvatar: {
+    default: 'По умолчанию',
+    uploadedImage: 'Загруженный аватар',
+    presetsLabel: 'Готовые аватары',
+    presets: {
+      ops: 'Ассистент по производственным операциям',
+      qa: 'Эксперт по анализу качества',
+      rd: 'Консультант по НИОКР и технологиям',
+      supply: 'Диспетчер цепочки поставок',
+      finance: 'Специалист по финансовой отчётности',
+      admin: 'Администратор и хранитель знаний',
+      maint: 'Ассистент по обслуживанию оборудования',
+      support: 'Специалист службы поддержки клиентов',
+    },
+    upload: 'Загрузить изображение',
+    uploading: 'Загрузка…',
+    reset: 'Вернуть по умолчанию',
+    hint: 'PNG, JPG, GIF или WebP, до 10 МБ',
+    invalidType: 'Поддерживаются только изображения PNG, JPG, GIF или WebP',
+    tooLarge: 'Размер изображения не должен превышать 10 МБ',
+    uploadFailed: 'Не удалось загрузить аватар',
+    loadFailed: 'Не удалось открыть изображение',
   },
 };
 export default ruRU;

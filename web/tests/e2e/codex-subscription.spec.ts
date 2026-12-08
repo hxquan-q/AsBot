@@ -113,7 +113,7 @@ async function fixture(page: Page) {
 
 async function openModels(page: Page) {
   await page.goto('/home/bots');
-  await page.getByRole('button', { name: 'Models', exact: true }).click();
+  await page.getByRole('link', { name: 'Models', exact: true }).click();
   await page.getByRole('button', { name: 'Add Provider', exact: true }).click();
 }
 async function choose(page: Page, name: string) {
@@ -308,7 +308,7 @@ test('model test retains the connected provider identity', async ({ page }) => {
     api_keys: [],
   });
   await page.goto('/home/bots');
-  await page.getByRole('button', { name: 'Models', exact: true }).click();
+  await page.getByRole('link', { name: 'Models', exact: true }).click();
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page
     .getByPlaceholder('Model Name', { exact: true })

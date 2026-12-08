@@ -98,28 +98,27 @@ test('quota-reached create actions are disabled and explain the current limit', 
     fulfill(route, { skills: [] }),
   );
 
+  // Each list page has the create control for its kind.
+  await page.goto('/home/agents');
+  await expect(
+    page.getByRole('button', { name: 'New Processors', exact: true }),
+  ).toBeDisabled();
+  await page.goto('/home/knowledge');
+  await expect(
+    page.getByRole('button', { name: 'New Knowledge', exact: true }),
+  ).toBeDisabled();
   await page.goto('/home/bots');
 
   const botCreate = page.getByRole('button', {
-    name: 'Create Bots',
+    name: 'New Bots',
     exact: true,
   });
-  const processorCreate = page.getByRole('button', {
-    name: 'Create Processors',
-    exact: true,
-  });
-  const knowledgeCreate = page.getByRole('button', {
-    name: 'Create Knowledge',
-    exact: true,
-  });
-  const addExtension = page.getByRole('button', {
+  const addExtension = page.getByRole('link', {
     name: 'Add Extension',
     exact: true,
   });
 
   await expect(botCreate).toBeDisabled();
-  await expect(processorCreate).toBeDisabled();
-  await expect(knowledgeCreate).toBeDisabled();
   await expect(addExtension).toBeEnabled();
 
   const botQuotaTrigger = botCreate.locator('..');

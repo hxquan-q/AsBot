@@ -34,7 +34,7 @@ for (const width of [1280, 390, 320]) {
     });
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/home/bots');
-    await page.getByRole('button', { name: 'Models', exact: true }).click();
+    await page.getByRole('link', { name: 'Models', exact: true }).click();
     await page
       .getByRole('button', { name: 'Add Provider', exact: true })
       .click();

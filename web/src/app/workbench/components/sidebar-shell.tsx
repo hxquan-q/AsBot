@@ -5,7 +5,8 @@
 // Modified for AsBot: the pane can sit on either side (the task page's right
 // panel uses it too), the sizes and the separator label are props, and the
 // animated width reset (usePaneWidthReset) is dropped, and a closed pane is
-// inert so its links cannot take focus.
+// inert so its links cannot take focus; opening and closing slide over 300ms
+// on the shared easing (none with reduced motion), a drag does not.
 import {
   useCallback,
   useRef,
@@ -121,15 +122,24 @@ export function SidebarShell({
     [commitWidth, direction, sizes, width],
   );
 
-  const style = { width: open ? `${width}px` : '0px' };
+  // Opening and closing slide the pane in on the shared easing, its content
+  // keeping its width under the clip; a drag follows the pointer.
   return (
-    <div className={cn('relative h-full shrink-0', className)} style={style}>
+    <div
+      className={cn(
+        'relative h-full shrink-0 overflow-x-clip',
+        !isResizing &&
+          'ease-standard transition-[width] duration-300 motion-reduce:transition-none',
+        className,
+      )}
+      style={{ width: open ? `${width}px` : '0px' }}
+    >
       <div
         className={cn(
           'absolute inset-y-0 z-0 flex flex-col overflow-hidden',
           side === 'left' ? 'left-0' : 'right-0',
         )}
-        style={style}
+        style={{ width: `${width}px` }}
         inert={!open}
       >
         {children}

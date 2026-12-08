@@ -90,7 +90,7 @@ async function fixture(page: Page, requester = 'openai', empty = false) {
     return ok(route, {});
   });
   await page.goto('/home/bots');
-  await page.getByRole('button', { name: 'Models', exact: true }).click();
+  await page.getByRole('link', { name: 'Models', exact: true }).click();
   return state;
 }
 const editDialog = (page: Page) =>

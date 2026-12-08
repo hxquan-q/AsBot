@@ -89,6 +89,8 @@ export enum DynamicFormItemType {
   EMBED_CODE = 'embed-code',
   QR_CODE_LOGIN = 'qr-code-login',
   DOWNLOAD_LINK = 'download-link',
+  /** A digital employee's avatar: '' (default), `preset:<id>` or `image:<file key>`. */
+  EMPLOYEE_AVATAR = 'employee-avatar',
   // Plugin manifest type aliases for compatibility
   SELECT_LLM_MODEL = 'select-llm-model',
   SELECT_KNOWLEDGE_BASES = 'select-knowledge-bases',

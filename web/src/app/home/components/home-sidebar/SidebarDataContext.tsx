@@ -71,21 +71,6 @@ export function SidebarDataProvider({
     }
   }, []);
 
-  const [agentsGroupByKind, setAgentsGroupByKindState] = useState<boolean>(
-    () => {
-      if (typeof window === 'undefined') return false;
-      return localStorage.getItem('agents_group_by_kind') === 'true';
-    },
-  );
-  const setAgentsGroupByKind = useCallback((enabled: boolean) => {
-    setAgentsGroupByKindState(enabled);
-    try {
-      localStorage.setItem('agents_group_by_kind', String(enabled));
-    } catch {
-      // ignore
-    }
-  }, []);
-
   const refreshBots = useCallback(async () => {
     const requestId = ++refreshRequestIds.current.bots;
     try {
@@ -381,8 +366,6 @@ export function SidebarDataProvider({
         setDetailEntityName,
         extensionsGroupByType,
         setExtensionsGroupByType,
-        agentsGroupByKind,
-        setAgentsGroupByKind,
       }}
     >
       {children}

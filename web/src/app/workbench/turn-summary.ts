@@ -13,10 +13,6 @@ export interface TurnSummary {
   phase: TurnPhase;
   /** From the message to the end of the run, or to `now` while it runs; unknown for most history turns. */
   elapsed?: number;
-  /** The tool step that is running, if one is. */
-  current?: ToolStep;
-  /** The reply text is arriving. */
-  replying: boolean;
 }
 
 /** Sum up a turn for its status line; `live` turns without a terminal frame are still running. */
@@ -25,7 +21,7 @@ export function summarizeTurn(
   live: boolean,
   now: number,
 ): TurnSummary {
-  const { state, steps, tools, startedAt, endedAt } = view;
+  const { state, steps, startedAt, endedAt } = view;
   let phase: TurnPhase;
   if (state.status === 'completed') phase = 'completed';
   else if (state.status === 'error')
@@ -34,17 +30,12 @@ export function summarizeTurn(
   else phase = steps.length || view.reply ? 'working' : 'thinking';
   const running = phase === 'thinking' || phase === 'working';
   const end = endedAt ?? (running ? now : undefined);
-  const last = steps.at(-1);
   return {
     phase,
     elapsed:
       startedAt !== undefined && end !== undefined
         ? Math.max(0, end - startedAt)
         : undefined,
-    current: running
-      ? tools.findLast((tool) => tool.status === 'running')
-      : undefined,
-    replying: running && last?.kind === 'message' && Boolean(last.text),
   };
 }
 

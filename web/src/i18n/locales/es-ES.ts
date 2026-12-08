@@ -2,6 +2,7 @@ import wxoaMenu from './wxoa-menu/es-ES';
 import slackSetup from './slack-setup/es-ES';
 import pipelineMigration from './pipeline-migration/es-ES';
 import workbench from './workbench/es-ES';
+import adminNav from './admin-nav/es-ES';
 import pluginPermissions from './plugin-permissions/es-ES';
 import pluginCompat from './plugin-compat/es-ES';
 import pluginWebhooks from './plugin-webhooks/es-ES';
@@ -866,6 +867,7 @@ const esES = {
   wxoaMenu,
   pipelineMigration,
   workbench,
+  adminNav,
   schedules: {
     title: 'Tareas programadas',
     description:
@@ -1246,8 +1248,10 @@ const esES = {
     integration: 'Integración',
     email: 'Correo electrónico',
     password: 'Contraseña',
-    welcome: 'Bienvenido de nuevo a LangBot 👋',
-    continueToLogin: 'Inicia sesión para continuar',
+    loginHeroTag: 'Plataforma de empleados digitales',
+    loginHeroTitle: 'Espacio de trabajo de empleados digitales',
+    showPassword: 'Mostrar contraseña',
+    hidePassword: 'Ocultar contraseña',
     loginSuccess: 'Inicio de sesión exitoso',
     loginFailed:
       'Error de inicio de sesión, por favor verifica tu correo y contraseña',
@@ -1433,8 +1437,6 @@ const esES = {
       'Por favor copia esta clave API, si el botón no funciona, cópiala manualmente.',
     apiKeyStoredSecurely: 'El secreto solo se muestra al crearlo',
     none: 'Ninguno',
-    more: 'Más ({{count}})',
-    less: 'Menos',
     noItems: 'Sin elementos',
     createdAt: 'Creado',
     beta: 'Beta',
@@ -2152,7 +2154,6 @@ const esES = {
     description:
       'Crea y gestiona Bots, que son los puntos de entrada para que LangBot se conecte con diversas plataformas',
     createBot: 'Crear Bot',
-    selectFromSidebar: 'Selecciona un Bot de la barra lateral',
     editBot: 'Editar Bot',
     getBotListError: 'Error al obtener la lista de Bots: ',
     botName: 'Nombre del Bot',
@@ -2934,15 +2935,12 @@ const esES = {
       'Crea procesadores reutilizables y úsalos en el enrutamiento de eventos del bot',
     create: 'Crear procesador',
     editAgent: 'Editar Agent',
-    selectFromSidebar: 'Selecciona un procesador en la barra lateral',
     agentType: 'Agent',
     agentTypeDescription:
       'Usa un runner para procesar mensajes, miembros de grupo, amigos, retroalimentación y otros eventos de plataforma.',
     pipelineType: 'Chat',
     kindBadgeAgent: 'Agent',
     kindBadgePipeline: 'Chat',
-    groupByKind: 'Agrupar por tipo',
-    groupByKindShort: 'Agrupar',
     pipelineTypeDescription:
       'Sigue un flujo fijo: recibir un mensaje, consultar a la IA y responder al usuario, con bases de conocimiento y plugins configurables. Solo procesa eventos de mensaje, para tareas con pasos claros y control del proceso.',
     allEvents: 'Compatible con todos los eventos',
@@ -3174,6 +3172,7 @@ const esES = {
     editPlugin: 'Editar plugin',
     installed: 'Instalados',
     marketplace: 'Tienda',
+    marketplaceDisabled: 'La tienda está desactivada en esta instancia.',
     arrange: 'Ordenar plugins',
     install: 'Instalar',
     installPlugin: 'Instalar plugin',
@@ -3197,7 +3196,6 @@ const esES = {
     noMatchingExtensions: 'Ninguna extensión coincide con "{{query}}"',
     loadingExtensions: 'Cargando extensiones...',
     groupByType: 'Agrupar por formato',
-    groupByTypeShort: 'Agrupar',
     pluginConfig: 'Configuración del plugin',
     pluginSort: 'Orden de plugins',
     pluginSortDescription:
@@ -3267,7 +3265,6 @@ const esES = {
       Webhook: 'Webhook',
       Runner: 'Ejecutor',
     },
-    uploadLocal: 'Subir local',
     debugging: 'Depuración',
     uploadLocalPlugin: 'Subir plugin local',
     spaceUpload: {
@@ -3521,8 +3518,6 @@ const esES = {
     update: 'Actualizar plugin',
     new: 'Nuevo',
     updateConfirm: 'Confirmación de actualización',
-    confirmUpdatePlugin:
-      '¿Estás seguro de que deseas actualizar el plugin ({{author}}/{{name}})?',
     confirmUpdate: 'Confirmar actualización',
     updating: 'Actualizando...',
     updateSuccess: 'Plugin actualizado correctamente',
@@ -3554,7 +3549,6 @@ const esES = {
       chooseFile: 'Elegir archivo',
       addFile: 'Añadir archivo',
     },
-    installFromGithub: 'Desde GitHub',
     enterRepoUrl: 'Introduce la URL del repositorio de GitHub',
     repoUrlPlaceholder: 'p. ej., https://github.com/owner/repo',
     fetchingReleases: 'Obteniendo versiones...',
@@ -3593,7 +3587,6 @@ const esES = {
     assetSize: 'Tamaño: {{size}}',
     confirmInstall: 'Confirmar instalación',
     installFromGithubDesc: 'Instalar plugin desde GitHub Release',
-    goToMarketplace: 'Ir a la tienda',
     notReady: {
       awaitingTitle: 'Esperando confirmación de permisos',
       awaitingDescription:
@@ -3891,7 +3884,6 @@ const esES = {
     sseTimeoutNonNegative: 'El tiempo de espera SSE no puede ser negativo',
     updateSuccess: 'Actualizado correctamente',
     updateFailed: 'Error al actualizar: ',
-    selectFromSidebar: 'Selecciona un servidor MCP de la barra lateral',
     dangerZone: 'Zona de peligro',
     dangerZoneDescription:
       'Acciones irreversibles y destructivas para este servidor MCP.',
@@ -3941,7 +3933,6 @@ const esES = {
     description:
       'Los Chats definen el flujo de procesamiento de eventos de mensajes, se usan para vincular a los Bots',
     createPipeline: 'Crear Chat',
-    selectFromSidebar: 'Selecciona un Chat de la barra lateral',
     editPipeline: 'Editar Chat',
     chat: 'Chat',
     configuration: 'Configuración',
@@ -4122,8 +4113,6 @@ const esES = {
   knowledge: {
     title: 'Conocimiento',
     createKnowledgeBase: 'Crear base de conocimiento',
-    selectFromSidebar:
-      'Selecciona una base de conocimiento de la barra lateral',
     editKnowledgeBase: 'Editar base de conocimiento',
     selectKnowledgeBase: 'Seleccionar base de conocimiento',
     selectKnowledgeBases: 'Seleccionar bases de conocimiento',
@@ -5461,8 +5450,6 @@ const esES = {
     selectSkills: 'Seleccionar skills',
     addSkill: 'Añadir skill',
     builtin: 'Integrada',
-    importFromGithub: 'Instalar skill desde GitHub',
-    createManually: 'Crear manualmente',
     uploadZip: 'Subir paquete ZIP',
     uploadZipOnly: 'Solo se admiten paquetes de skill .zip',
     installSuccess: 'Skill instalada correctamente',
@@ -5768,7 +5755,6 @@ const esES = {
     boundBy: 'Vinculado por el usuario QQ {{openid}}',
   },
   pluginPages: {
-    selectFromSidebar: 'Selecciona una página de plugin en la barra lateral',
     invalidPage: 'Página de plugin no válida',
   },
   cloud_banner: {
@@ -5827,7 +5813,6 @@ const esES = {
     createBasicInfo: 'Define un nombre y un icono',
     bestFor:
       'Respuestas por palabra clave, enrutar por intención, responder desde tu API',
-    selectFromSidebar: 'Selecciona un flujo en la barra lateral',
     editor: 'Pasos',
     workbench: 'Editar',
     runsTab: 'Ejecuciones',
@@ -7452,7 +7437,6 @@ const esES = {
     noPermission: 'No tienes permiso para gestionar empleados.',
     localOnly:
       'Las cuentas del panel del empleado solo están disponibles en despliegues locales.',
-    openWorkbench: 'Abrir el panel del empleado',
     tabs: {
       employees: 'Empleados',
       usage: 'Uso',
@@ -7652,6 +7636,29 @@ const esES = {
         cancelled: 'Detenida',
       },
     },
+  },
+  employeeAvatar: {
+    default: 'Predeterminado',
+    uploadedImage: 'Avatar subido',
+    presetsLabel: 'Avatares predefinidos',
+    presets: {
+      ops: 'Asistente de operaciones de producción',
+      qa: 'Experto en análisis de calidad',
+      rd: 'Asesor de procesos de I+D',
+      supply: 'Planificador de la cadena de suministro',
+      finance: 'Especialista en informes financieros',
+      admin: 'Gestor de administración y conocimiento',
+      maint: 'Asistente de mantenimiento de equipos',
+      support: 'Especialista de atención al cliente',
+    },
+    upload: 'Subir imagen',
+    uploading: 'Subiendo…',
+    reset: 'Restablecer predeterminado',
+    hint: 'PNG, JPG, GIF o WebP, hasta 10 MB',
+    invalidType: 'Solo se admiten imágenes PNG, JPG, GIF o WebP',
+    tooLarge: 'La imagen no puede superar los 10 MB',
+    uploadFailed: 'No se pudo subir el avatar',
+    loadFailed: 'No se pudo cargar la imagen',
   },
 };
 export default esES;

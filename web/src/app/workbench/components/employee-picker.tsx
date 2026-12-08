@@ -5,8 +5,8 @@
 // Modified for AsBot: picks one of the employee's digital employees for a new
 // task instead of opening an agent chat, so selecting is synchronous and the
 // load error, retry, unread counts and agent statuses are dropped; the trigger
-// is a chip in the composer that shows the picked employee; texts are
-// translated.
+// is a chip in the composer, or the home composer's employee chip with the
+// portrait and name (the approved cobalt draft); texts are translated.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BotIcon, CheckIcon, ChevronDownIcon } from 'lucide-react';
@@ -33,12 +33,15 @@ interface EmployeePickerProps {
   bots: WorkbenchBot[];
   botUuid: string;
   onSelect: (botUuid: string) => void;
+  /** `bar`: the home composer's chip with the employee's portrait. */
+  variant?: 'chip' | 'bar';
 }
 
 export function EmployeePicker({
   bots,
   botUuid,
   onSelect,
+  variant = 'chip',
 }: EmployeePickerProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -58,9 +61,22 @@ export function EmployeePicker({
           type="button"
           data-testid="workbench-employee-picker"
           aria-label={t('workbench.home.pickBot')}
-          className="border-border text-foreground/80 hover:bg-accent hover:text-foreground flex h-7 max-w-60 min-w-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors"
+          className={
+            variant === 'bar'
+              ? 'bg-accent/70 text-foreground hover:bg-accent focus-visible:ring-ring/50 flex h-9 max-w-56 min-w-0 shrink-0 items-center gap-2 rounded-xl ps-1 pe-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2'
+              : 'border-border text-foreground/80 hover:bg-accent hover:text-foreground flex h-7 max-w-60 min-w-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors'
+          }
         >
-          <BotIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          {variant === 'bar' && picked ? (
+            <EmployeeIcon bot={picked} size="sm" />
+          ) : (
+            <BotIcon
+              className={
+                variant === 'bar' ? 'size-4 shrink-0' : 'size-3.5 shrink-0'
+              }
+              aria-hidden="true"
+            />
+          )}
           <span className="truncate">
             {picked?.name ?? t('workbench.home.pickBot')}
           </span>
@@ -72,7 +88,7 @@ export function EmployeePicker({
       </DialogTrigger>
       <DialogContent
         aria-describedby={undefined}
-        className="gap-0 overflow-hidden p-0 sm:max-w-md"
+        className="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-md"
       >
         <div className="px-4 pt-4 pb-3">
           <DialogTitle>{t('workbench.home.pickBot')}</DialogTitle>
@@ -116,7 +132,7 @@ export function EmployeePicker({
                   }}
                   className="gap-3 px-3 py-3"
                 >
-                  <EmployeeIcon kind={bot.kind} className="size-8" />
+                  <EmployeeIcon bot={bot} size="md" />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="truncate font-medium">{bot.name}</span>
                     <span className="text-muted-foreground truncate text-xs">

@@ -152,7 +152,10 @@ function PreviewBox({ preview }: { preview: Preview }) {
       ) : null}
       {preview.status === 'loading' ? (
         <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-          <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+          <Loader2Icon
+            className="size-3.5 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
           {t('workbench.schedules.previewLoading')}
         </p>
       ) : null}
@@ -394,7 +397,7 @@ function EditorForm({
 
       <p
         data-testid="workbench-schedule-identity-note"
-        className="border-border text-muted-foreground flex gap-2 rounded-xl border border-dashed px-3 py-2.5 text-xs leading-relaxed"
+        className="bg-muted/60 text-muted-foreground flex gap-2 rounded-xl px-3 py-2.5 text-xs leading-relaxed"
       >
         <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         {t('workbench.schedules.identityNote')}
@@ -424,7 +427,10 @@ function EditorForm({
           data-testid="workbench-schedule-save"
         >
           {saving ? (
-            <Loader2Icon className="animate-spin" aria-hidden="true" />
+            <Loader2Icon
+              className="animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
           ) : null}
           {t('workbench.schedules.save')}
         </Button>
@@ -448,7 +454,7 @@ export function ScheduleEditor({
   if (target && target !== shown) setShown(target);
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[calc(100dvh-4rem)] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-2xl sm:max-w-lg">
         {shown ? (
           <EditorForm
             key={shown.schedule?.uuid ?? 'new'}

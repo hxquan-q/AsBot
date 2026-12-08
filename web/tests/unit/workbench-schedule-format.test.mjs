@@ -128,7 +128,7 @@ test('run times show in the schedule time zone', () => {
 });
 
 test('run statuses map to badge tones', () => {
-  assert.equal(runTone('completed'), 'green');
+  assert.equal(runTone('completed'), 'sky');
   assert.equal(runTone('failed'), 'red');
   assert.equal(runTone('interrupted'), 'red');
   assert.equal(runTone('running'), 'blue');

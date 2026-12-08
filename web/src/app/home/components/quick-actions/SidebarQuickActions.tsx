@@ -127,22 +127,22 @@ export default function SidebarQuickActions({
   const searchButton = (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="icon"
       aria-label={t('sidebar.search')}
       aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
       data-testid="sidebar-search-button"
       onClick={() => setSearchOpen(true)}
       className={cn(
-        'size-8 shrink-0 text-muted-foreground hover:text-foreground',
+        'size-8 shrink-0 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
         !canCreate &&
-          'w-full justify-start gap-2 px-2.5 group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
+          'h-8 w-full justify-start gap-2.5 px-3 font-normal group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
       )}
     >
       <Search className="size-4" />
       {!canCreate && (
         <>
-          <span className="text-sm group-data-[collapsible=icon]:hidden">
+          <span className="text-[15px] group-data-[collapsible=icon]:hidden">
             {t('sidebar.search')}
           </span>
           <kbd className="ml-auto text-[10px] font-sans text-muted-foreground group-data-[collapsible=icon]:hidden">
@@ -156,28 +156,20 @@ export default function SidebarQuickActions({
   return (
     <>
       <div
-        className="flex items-center gap-1.5 px-2 pt-1 pb-0.5 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1 group-data-[collapsible=icon]:px-0"
+        className="flex items-center gap-1 px-2 pt-1 pb-0.5 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1 group-data-[collapsible=icon]:px-0"
         data-testid="sidebar-quick-actions"
       >
-        <Tooltip>
-          <TooltipTrigger asChild>{searchButton}</TooltipTrigger>
-          <TooltipContent side={collapsed ? 'right' : 'bottom'}>
-            {t('sidebar.search')}
-            <span className="ml-2 opacity-70">{shortcut}</span>
-          </TooltipContent>
-        </Tooltip>
-
         {canCreate && (
           <Popover open={createOpen} onOpenChange={setCreateOpen}>
             <PopoverTrigger asChild>
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 aria-label={t('sidebar.create')}
                 data-testid="sidebar-create-button"
-                className="h-8 min-w-0 flex-1 justify-center gap-1.5 px-2.5 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:px-0"
+                className="hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent h-8 min-w-0 flex-1 justify-start gap-2.5 px-3 text-[15px] font-normal group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
               >
-                <Plus className="size-4 text-blue-500" />
+                <Plus className="size-4" />
                 <span className="truncate group-data-[collapsible=icon]:hidden">
                   {t('sidebar.create')}
                 </span>
@@ -215,6 +207,14 @@ export default function SidebarQuickActions({
             </PopoverContent>
           </Popover>
         )}
+
+        <Tooltip>
+          <TooltipTrigger asChild>{searchButton}</TooltipTrigger>
+          <TooltipContent side={collapsed ? 'right' : 'bottom'}>
+            {t('sidebar.search')}
+            <span className="ml-2 opacity-70">{shortcut}</span>
+          </TooltipContent>
+        </Tooltip>
       </div>
 
       <GlobalSearchDialog

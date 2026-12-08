@@ -38,10 +38,21 @@ test('workflow quota does not consume pipeline quota or block unrelated resource
         },
       }),
   );
-  await page.goto('/home/agents?id=new');
-  for (const name of ['Create Bots', 'Create Processors', 'Create Knowledge']) {
-    await expect(page.getByRole('button', { name, exact: true })).toBeEnabled();
+  // Each list page has the create control for its kind at the end of its
+  // search row; an allowed one is a link.
+  for (const [path, title, name] of [
+    ['/home/bots', 'Bots', 'New Bots'],
+    ['/home/agents', 'Processors', 'New Processors'],
+    ['/home/knowledge', 'Knowledge', 'New Knowledge'],
+  ]) {
+    await page.goto(path);
+    await expect(
+      page
+        .getByRole('toolbar', { name: title, exact: true })
+        .getByRole('link', { name, exact: true }),
+    ).toBeVisible();
   }
+  await page.goto('/home/agents?id=new');
   await page.locator('[data-processor-kind="workflow"]').click();
   await expect(
     page.getByRole('button', { name: 'Submit', exact: true }),
@@ -502,7 +513,8 @@ test('the canvas gets all the room below one bar', async ({ page }) => {
     .locator('[data-slot="app-surface"]')
     .boundingBox())!;
   const canvas = (await page.getByTestId('workflow-canvas').boundingBox())!;
-  expect(canvas.y - surface.y).toBeLessThan(52);
+  // Below the 53px page header.
+  expect(canvas.y - surface.y).toBeLessThanOrEqual(53);
   expect(surface.y + surface.height - canvas.y - canvas.height).toBeLessThan(4);
   expect(surface.x + surface.width - canvas.x - canvas.width).toBeLessThan(4);
   // The name, the views and saving share the bar.

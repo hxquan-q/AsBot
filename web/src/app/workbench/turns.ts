@@ -129,7 +129,7 @@ const tableCells = (line: string) =>
 // A stopped or still-streaming reply can end inside a table: a cut row, or a
 // header whose separator line is missing or short, renders as raw pipes. Leave
 // those lines out until they are complete.
-function withoutUnfinishedRow(text: string): string {
+export function withoutUnfinishedRow(text: string): string {
   const lines = text.split('\n');
   const last = lines.at(-1)!.trim();
   if (last.startsWith('|') && (last.length === 1 || !last.endsWith('|')))

@@ -9,6 +9,7 @@ import {
   Puzzle,
   PlusCircle,
   CalendarClock,
+  Settings,
   Users,
 } from 'lucide-react';
 
@@ -133,5 +134,19 @@ export const sidebarConfigList = [
       ja_JP: 'https://langbot.app/docs/ja/plugin/plugin-intro',
     },
     section: 'extensions',
+  }),
+
+  // ── Settings: a page per section, each linked from the navigation ──
+  new SidebarChildVO({
+    id: 'settings',
+    name: t('settingsDialog.title'),
+    icon: <Settings className="text-blue-500" />,
+    route: '/home/settings',
+    description: '',
+    helpLink: {
+      en_US: '',
+      zh_Hans: '',
+    },
+    section: 'home',
   }),
 ];

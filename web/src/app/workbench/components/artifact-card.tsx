@@ -8,7 +8,11 @@
 // @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
 // (see ../third_party/paperclip/LICENSE).
 // Modified for AsBot: one card per file a run kept, under the reply that made
-// it, with its type and size and separate preview and download buttons; the
+// it, with its type and size and separate preview and download buttons, laid
+// out as the WorkBuddy artifact card (dev-docs/digital-employee/
+// frontend-baseline.md, R4) in the approved cobalt draft's colours (wb4): a
+// cobalt-outlined light blue card whose name opens the preview, a solid
+// file-type tile in the type's colour; the
 // download fetches the bytes with the workbench token header (never a token in
 // a URL) and saves them under the file's name; image thumbnails, the folder
 // heading and toast-on-success are dropped; colours come from the theme. A
@@ -18,8 +22,8 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  ChevronRightIcon,
   DownloadIcon,
-  EyeIcon,
   FileCodeIcon,
   FileIcon,
   FileImageIcon,
@@ -47,13 +51,68 @@ const KIND_ICON: Record<ArtifactKind, typeof FileIcon> = {
   other: FileIcon,
 };
 
+// File-type colours of the cobalt palette: web pages cobalt, sheets sky,
+// images indigo, text and PDF slate, the rest grey (amber is kept for what
+// needs attention); tinted tiles in lists, solid ones on the reply's file
+// card. The icon and the type label beside the name tell the types apart
+// without the colour.
+const KIND_TONE: Record<ArtifactKind, string> = {
+  html: 'bg-primary/10 text-primary',
+  csv: 'bg-chart-2/10 text-chart-2',
+  text: 'bg-chart-5/12 text-chart-5',
+  pdf: 'bg-chart-5/12 text-chart-5',
+  image: 'bg-chart-3/10 text-chart-3',
+  other: 'bg-muted-foreground/10 text-muted-foreground',
+};
+const KIND_SOLID: Record<ArtifactKind, string> = {
+  html: 'bg-primary text-primary-foreground',
+  csv: 'bg-chart-2 text-white',
+  text: 'bg-chart-5 text-white',
+  pdf: 'bg-chart-5 text-white',
+  image: 'bg-chart-3 text-white',
+  other: 'bg-muted-foreground/70 text-white',
+};
+
+/** The file's kind, with spreadsheets other than CSV counted as CSV. */
+function displayKind(
+  artifact: Pick<WorkbenchArtifact, 'name' | 'mime_type'>,
+): ArtifactKind {
+  const kind = artifactKind(artifact);
+  return kind === 'other' && /\.(xlsx?|ods)$/i.test(artifact.name)
+    ? 'csv'
+    : kind;
+}
+
 export function artifactIcon(
   artifact: Pick<WorkbenchArtifact, 'name' | 'mime_type'>,
 ) {
-  const kind = artifactKind(artifact);
-  if (kind === 'other' && /\.(xlsx?|ods)$/i.test(artifact.name))
-    return FileSpreadsheetIcon;
-  return KIND_ICON[kind];
+  return KIND_ICON[displayKind(artifact)];
+}
+
+/** The file's type icon on a tile in the type's colour. */
+export function ArtifactTypeIcon({
+  artifact,
+  solid = false,
+  className,
+}: {
+  artifact: Pick<WorkbenchArtifact, 'name' | 'mime_type'>;
+  solid?: boolean;
+  className?: string;
+}) {
+  const kind = displayKind(artifact);
+  const Icon = KIND_ICON[kind];
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'inline-grid size-8 shrink-0 place-items-center rounded-lg [&>svg]:size-4',
+        solid ? KIND_SOLID[kind] : KIND_TONE[kind],
+        className,
+      )}
+    >
+      <Icon />
+    </span>
+  );
 }
 
 /** "CSV · 216 B" */
@@ -95,9 +154,9 @@ export function useArtifactDownload(
 }
 
 const ICON_BUTTON_CLASS =
-  'text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-grid size-7 place-items-center rounded-md transition-colors outline-none focus-visible:ring-2 disabled:cursor-wait disabled:opacity-60';
+  'text-muted-foreground hover:text-primary hover:bg-background focus-visible:ring-ring relative z-10 inline-grid size-8 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2 disabled:cursor-wait disabled:opacity-60';
 
-/** One file of a reply: [icon] name, type · size … [preview] [download]. */
+/** One file of a reply: [icon] name · open, type · size … [download] [>]. */
 export function ArtifactCard({
   artifact,
   downloading,
@@ -113,45 +172,54 @@ export function ArtifactCard({
   className?: string;
 }) {
   const { t } = useTranslation();
-  const Icon = artifactIcon(artifact);
   return (
     <div
       data-testid="workbench-artifact-card"
       data-artifact-id={artifact.artifact_id}
       className={cn(
-        'border-border bg-muted/40 hover:bg-background grid min-h-[46px] w-full max-w-[320px] grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-[9px] rounded-[10px] border px-2 py-1.5 transition-colors',
+        'border-primary/25 hover:border-primary/45 relative grid min-h-14 w-full max-w-[560px] grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border bg-highlight px-3.5 py-2.5 transition-[border-color,box-shadow] duration-200 ease-standard hover:shadow-raised motion-reduce:transition-none',
         className,
       )}
     >
-      <span className="bg-muted text-muted-foreground inline-grid size-8 place-items-center rounded-lg">
-        <Icon className="size-4" aria-hidden="true" />
-      </span>
-      <span className="grid min-w-0 gap-px">
-        <span
-          className="text-foreground truncate text-xs font-medium"
-          title={artifact.name}
-        >
-          {artifact.name}
-        </span>
-        <span className="text-muted-foreground truncate text-[11px]">
-          {artifactMeta(artifact)}
-        </span>
-      </span>
-      <span className="flex items-center gap-0.5">
+      <ArtifactTypeIcon
+        artifact={artifact}
+        solid
+        className="size-9 rounded-xl"
+      />
+      <span className="grid min-w-0 gap-0.5">
         {onPreview ? (
+          // The whole card opens the preview; the buttons sit above this layer.
           <button
             type="button"
             data-testid="workbench-artifact-preview"
             onClick={onPreview}
+            title={artifact.name}
             aria-label={t('workbench.artifact.preview', {
               name: artifact.name,
             })}
-            title={t('workbench.artifact.preview', { name: artifact.name })}
-            className={ICON_BUTTON_CLASS}
+            className="text-foreground focus-visible:ring-ring/50 flex min-w-0 items-baseline gap-1.5 rounded-2xl text-left text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2"
           >
-            <EyeIcon className="size-4" aria-hidden="true" />
+            <span className="truncate">{artifact.name}</span>
+            <span
+              aria-hidden="true"
+              className="text-primary shrink-0 text-note font-normal"
+            >
+              · {t('workbench.artifact.open')}
+            </span>
           </button>
-        ) : null}
+        ) : (
+          <span
+            className="text-foreground truncate text-sm font-medium"
+            title={artifact.name}
+          >
+            {artifact.name}
+          </span>
+        )}
+        <span className="text-muted-foreground truncate text-xs">
+          {artifactMeta(artifact)}
+        </span>
+      </span>
+      <span className="flex items-center gap-0.5">
         <button
           type="button"
           data-testid="workbench-artifact-download"
@@ -167,11 +235,20 @@ export function ArtifactCard({
           className={ICON_BUTTON_CLASS}
         >
           {downloading ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            <Loader2Icon
+              className="size-4 animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
           ) : (
             <DownloadIcon className="size-4" aria-hidden="true" />
           )}
         </button>
+        {onPreview ? (
+          <ChevronRightIcon
+            className="text-muted-foreground size-4"
+            aria-hidden="true"
+          />
+        ) : null}
       </span>
     </div>
   );
@@ -183,15 +260,12 @@ export function AttachmentCard({
 }: {
   attachment: WorkbenchAttachment;
 }) {
-  const Icon = artifactIcon(attachment);
   return (
     <div
       data-testid="workbench-attachment-card"
-      className="border-border bg-muted/40 grid min-h-[46px] w-full max-w-[320px] grid-cols-[32px_minmax(0,1fr)] items-center gap-[9px] rounded-[10px] border px-2 py-1.5"
+      className="bg-muted/70 grid min-h-[46px] w-full max-w-[320px] grid-cols-[32px_minmax(0,1fr)] items-center gap-[9px] rounded-xl px-2.5 py-1.5"
     >
-      <span className="bg-muted text-muted-foreground inline-grid size-8 place-items-center rounded-lg">
-        <Icon className="size-4" aria-hidden="true" />
-      </span>
+      <ArtifactTypeIcon artifact={attachment} />
       <span className="grid min-w-0 gap-px">
         <span
           className="text-foreground truncate text-xs font-medium"
@@ -199,7 +273,7 @@ export function AttachmentCard({
         >
           {attachment.name}
         </span>
-        <span className="text-muted-foreground truncate text-[11px]">
+        <span className="text-muted-foreground truncate text-caption">
           {artifactMeta(attachment)}
         </span>
       </span>

@@ -24,13 +24,13 @@ interface FeedbackCardProps {
   loading?: boolean;
 }
 
-// The variant only tints the icon tile; the card surface stays neutral so the
-// feedback row matches the token-monitoring cards.
+// The variant only colours the glyph, and only when it is a verdict; the card
+// surface stays neutral so the feedback row matches the token-monitoring cards.
 const variantAccents: Record<
   NonNullable<FeedbackCardProps['variant']>,
-  string
+  string | undefined
 > = {
-  default: '#64748b',
+  default: undefined,
   success: '#10b981',
   warning: '#f59e0b',
   danger: '#ef4444',
@@ -116,7 +116,7 @@ export function FeedbackStatsCards({ stats, loading }: FeedbackStatsProps) {
       value: stats ? `${stats.satisfactionRate}%` : '0%',
       icon: <Smile className="h-4 w-4" />,
       // The rate is the one feedback metric that is good or bad on its own, so
-      // its tile keeps encoding the verdict (as it did before the restyle).
+      // its glyph keeps encoding the verdict (as it did before the restyle).
       variant: (stats && stats.satisfactionRate >= 80
         ? 'success'
         : stats && stats.satisfactionRate >= 50

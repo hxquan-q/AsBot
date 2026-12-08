@@ -196,7 +196,7 @@
 - 成功返回上游 `success` 的格式 `{"code": 0, "msg": "ok", "data": ...}`；发消息成功仍是 A6 的 NDJSON 流。
 - 失败返回 `{"code": "<错误码>", "msg": "<按错误码给的固定英文句>"}` 和对应的 HTTP 状态码，前端按错误码显示文案。
 - 除登录外，员工接口都用 `ACCOUNT_TOKEN`，请求头 `Authorization: Bearer <JWT>`。
-  - 令牌缺失、无效、过期或账号已停用，由上游返回 401（`code` 可能是 `-1`，也可能是上游的错误码）。前端收到任何 401 都清掉令牌，回工作台登录页。
+  - 令牌缺失、无效、过期或账号已停用，由上游返回 401（`code` 可能是 `-1`，也可能是上游的错误码）。前端收到任何 401 都清掉令牌，回共用登录页 `/login`。
   - 上游鉴权暂时不可用时返回 503 `authentication_unavailable` 和 `Retry-After`。前端提示稍后重试，不清令牌。
   - 每次请求都按账号找员工：本地工作区里 `account_uuid` 等于这个账号的员工记录，找不到返回 403 `not_employee`。不缓存，所以停用账号从下一次请求起生效；已经打开的流不中断。
 - 只支持本地模式（单工作区）。云模式下开账号和登录都返回 400 `not_supported`。
@@ -249,9 +249,9 @@
 ```json
 {"bots": [
   {"uuid": "...", "name": "...", "description": "...", "kind": "digital_employee",
-   "category": "质量", "starter_prompts": ["汇总昨天的来料检验结果"]},
+   "category": "质量", "starter_prompts": ["汇总昨天的来料检验结果"], "avatar": "preset:qa"},
   {"uuid": "...", "name": "...", "description": "", "kind": "assistant",
-   "category": null, "starter_prompts": []}
+   "category": null, "starter_prompts": [], "avatar": null}
 ]}
 ```
 
@@ -263,8 +263,18 @@
   - `starter_prompts`：每条去掉首尾空白，丢掉空的和不是字符串的，每条截到 200 个字符，最多取前 4 条；没填返回空数组。
   - 限制在读配置时执行，保存时不校验，所以配置里多填的不报错，只是不返回。
   - 个人助手两项总是 `null` 和 `[]`。
+- `avatar`（数字员工头像）取自适配器配置的 `workbench_avatar`，和上面两项一样存在 `adapter_config` 里，不加列、不加迁移。管理端用自定义表单类型 `employee-avatar` 渲染成头像选择器。读配置时（`workbench_account.workbench_avatar`）去掉首尾空白，只认两种形式，其他一律返回 `null`：
+  - `preset:<id>`，`id` 是 `ops`、`qa`、`rd`、`supply`、`finance`、`admin`、`maint`、`support` 之一，前端画对应的预置头像；
+  - `image:<key>`，`key` 是 `POST /api/v1/files/images` 返回的 `file_key`，即 `StorageMgr.scoped_object_key` 生成的 `v1/<实例摘要>/<工作区>/<代次>/upload_image/<属主摘要>/<键摘要>.<扩展名>`，扩展名为 png、jpg、jpeg、gif、webp（不分大小写，返回时转小写）。整串按固定格式全匹配，`..`、其他属主类型和其他扩展名都不通过。
+  - 返回 `null`（没填、填错或个人助手）时，前端按机器人自己选一张预置头像。
 - 工作台首页在输入框下方显示所选数字员工的开场建议，点一条把文字填进输入框，不直接发送；数字员工列表按 `category` 分组，没有分类的排最后，归到“其他”；详情页列出开场建议，点一条带着 `?bot=<uuid>&prompt=<文字>` 回到首页，首页用 `prompt` 预填输入框。
 - “全员开放”以前指持有这台机器人所在 MES 有效令牌的人，现在指这个工作区的所有员工账号。单客户部署下两者相同。
+
+**头像图片**：`GET /bots/<bot_uuid>/avatar`
+
+- 员工能用这个机器人（在 `/bots` 里）并且 `avatar` 是 `image:<key>` 时，按 `storage_mgr.resolve_public_object(key, expected_owner_type='upload_image')` 读出图片返回，`Content-Type` 按扩展名给出（`image/png`、`image/jpeg`、`image/gif`、`image/webp`；不用 `mimetypes`，Python 3.12 在没有系统 mime.types 时猜不出 `.webp`），`Cache-Control: private, max-age=3600`，`X-Content-Type-Options: nosniff`。
+- 机器人不在 `/bots` 里返回 403 `not_assigned`；`avatar` 是预置头像、为空，或存储里找不到这张图，返回 404 `avatar_not_found`。
+- 员工账号不能调管理端的 `/api/v1/files/image/...`（只认管理员令牌），所以工作台显示上传的头像走这个接口；它只读员工能用的机器人当前配置里的那张图。实现在 `WorkbenchTaskService.avatar`，单测 `tests/unit_tests/api/test_workbench_avatar.py`。
 
 **能力清单**（四期 P1）：`GET /bots/<bot_uuid>/capabilities`
 
@@ -453,7 +463,7 @@ class WorkbenchAccountService:
 
 ### S7 前端（C）
 
-- 路由 `/workbench`，放在 `RootLayout` 外面。用自己的 fetch 客户端和 localStorage 键，不用 `BaseHttpClient`，所以管理员会话和员工会话能在同一个浏览器里共存。
+- 路由 `/workbench`，放在 `RootLayout` 外面。用自己的 fetch 客户端，不用 `BaseHttpClient`。统一入口（2026-12-07）之后与管理页共用登录页 `/login` 和 localStorage 键 `token`，一个浏览器同一时间只有一个会话：登录页账号栏不含 `@` 时按工号调 `POST /api/v1/workbench/auth/login`，否则走原来的邮箱登录；没有工作区的账号进 `/workbench`，有工作区的进 `/home`。工作台收到 `not_employee` 时查 `GET /api/v1/workspaces/bootstrap`，有工作区就转到 `/home`，否则显示无权限提示和退出按钮，两边不会来回跳转。
 - 实时和历史用同一个函数把帧合成对话轮次，工具步骤复用 `web/src/app/home/agents/components/debug-execution.ts` 的 `executionSteps`。发消息时先在本地建 `{text, frames: []}`，收到一行就追加一帧。
 - 刷新和关页都不停止运行，回来时接上：
   - 打开任务时先读历史；列表里任务是 `running`（而本页最后一轮已结束时先重读最新一页历史），或历史最后一轮没有结尾帧，就用这一轮最后一个 `sequence` 和它的 `run_id` 调 S3 的接上接口，跟到 `completed` 或 `error`。列表报 `running`、重读后最后一轮仍已结束但带 `run_id` 时也这样接上：新运行可能刚开始、还没写进历史，S3 等它的第一帧后返回 `idle`。收到 `idle` 说明这次运行已经结束，重新读一次历史；历史里最新一轮是另一轮且还没结束时接上它，否则不再接上。
@@ -463,15 +473,15 @@ class WorkbenchAccountService:
     - 本页这一轮还没收到任何带 `run_id` 的帧就断开（POST 的流在第一帧之前断了），而重连前另一次运行已经开始时，那次运行的回复会拼进本页这一轮，刷新后按历史纠正。LocalAgent 每次运行的第一帧就带 `run_id`，只有第一帧到达前断开才会遇到。
     - 排队的消息在两种情况下发出：`idle` 之后重读历史成功、且没有更新的未结束一轮（这时确实没有运行在跑）；或重读历史失败。后一种情况分不清是否换了运行，如果另一次运行还在跑，这条消息会因 `task_busy` 被拒并显示错误，需要重发。不在这时扣住队列，因为扣住之后没有确定的时机再发，队列可能一直发不出去。
     - 本页这个任务还没有任何一轮、或最后一轮没有带 `run_id` 的帧时，列表报的 `running` 如果早于这次运行写进历史（运行登记到写入账本之间，开发栈约 0.1–0.2 秒，随 Box 和 MCP 的准备时间变长），本页没有可带的 `run_id`，不会等它，这次运行要刷新页面后才显示（运行仍在跑时切换任务再回来也会显示）。
-  - 每 30 秒（页面在后台时也照常）和切回页面时重读任务列表，别的标签页或定时任务发起的运行由此显示，并按上一条接上。列表里任务的 `last_run_at` 变了（新运行可能已在两次刷新之间结束），任务页同样重新打开任务；本页读过的任务重新打开时先重读最新一页历史。
+  - 每 30 秒（页面在后台时也照常）和切回页面时重读任务列表和数字员工列表，别的标签页或定时任务发起的运行由此显示，并按上一条接上；管理员改了数字员工的头像、名称或简介，已打开的页面不用刷新也能看到（列表没变时不触发重新渲染）。列表里任务的 `last_run_at` 变了（新运行可能已在两次刷新之间结束），任务页同样重新打开任务；本页读过的任务重新打开时先重读最新一页历史。
   - 切到别的任务再切回来同样按上面接上，运行不中断。
   - 关页面前不再弹提示。
   - 只有“停止”按钮调停止接口。
-- 页面：`/workbench/login` 登录，`/workbench` 首页（`?bot=` 选数字员工，`?prompt=` 预填输入框），`/workbench/bots` 数字员工列表，`/workbench/bots/:botUuid` 数字员工详情，`/workbench/tasks/:taskUuid` 任务对话，`/workbench/schedules` 定时任务，`/workbench/files` 全部文件（三期 W3）。左栏任务列表顶部有搜索框，只在浏览器里按标题过滤已加载的任务。Ctrl/Cmd+K 或左栏顶部的搜索按钮打开命令面板（六期 W8，改编自 paperclip 的 `CommandPalette`）：没有输入时列最近 10 个任务和四个页面，有输入时在浏览器里给已加载的任务、数字员工和页面排序，不调后端。账号菜单的“设置”打开对话框，切换界面语言、主题（浅色、深色、跟随系统，用全站的 `ThemeProvider`，存在本浏览器，六期 W9）、回复通知（七期 W11）和修改密码（三期 W4，见 A8）。
+- 页面：`/login` 登录（旧地址 `/workbench/login` 跳到这里），`/workbench` 首页（`?bot=` 选数字员工，`?prompt=` 预填输入框），`/workbench/bots` 数字员工列表，`/workbench/bots/:botUuid` 数字员工详情，`/workbench/tasks/:taskUuid` 任务对话，`/workbench/schedules` 定时任务，`/workbench/files` 全部文件（三期 W3）。左栏任务列表顶部有搜索框，只在浏览器里按标题过滤已加载的任务。Ctrl/Cmd+K 或左栏顶部的搜索按钮打开命令面板（六期 W8，改编自 paperclip 的 `CommandPalette`）：没有输入时列最近 10 个任务和四个页面，有输入时在浏览器里给已加载的任务、数字员工和页面排序，不调后端。账号菜单的“设置”打开对话框，切换界面语言、主题（浅色、深色、跟随系统，用全站的 `ThemeProvider`，存在本浏览器，六期 W9）、回复通知（七期 W11）和修改密码（三期 W4，见 A8）。
 - 窄屏（七期 W10，改编自 paperclip 的 `Layout`）：768px 以下（`useIsMobile`）左栏换成顶栏（菜单、标题、搜索、新建任务）和抽屉。抽屉是 shadcn/ui 的 `Sheet`（模态，Esc 和遮罩关闭，焦点留在抽屉内，关闭后回到菜单按钮），里面是同一个左栏组件，只在打开它时的 `location.key` 保持打开，任何跳转都会关闭它。没有滑动手势和底部导航。表格容器带 `relative`，表头里 `sr-only` 的文字不会撑出页面。
 - 标签页标题（七期 W11）：列表里有 `unread` 的任务时，标题前加 `(n) `。
 - 回复通知（七期 W11）：员工在设置里打开、浏览器授权后生效，存在 localStorage `workbench_notify`。只通知本页跟过的运行：上下文记下这些任务，列表显示运行结束且本页不再接收它的流时移出；移出时页面在后台、状态是 `completed` 或 `failed` 就用 `Notification` 弹出（标题为任务名，`tag` 为任务 uuid，点击打开任务）。停止不通知；排队消息接着开始的运行不算结束。没有 Service Worker，Android 上的 Chrome 不显示。
-- 组件照搬成熟的开源实现，不自己画：登录页取 shadcn/ui 的 login-03 区块，外壳取 sidebar-07，另加 shadcn 的 field 组件；对话用 assistant-ui 的 `useExternalStoreRuntime` 接上面的数据层，轮次和工具步骤的组件改编自 paperclip 和 StaffDeck（来源和许可见 `web/src/app/workbench/third_party/README.md`）。保留的 assistant-ui 文件（markdown-text 及其依赖）放在 `web/src/components/assistant-ui/`，带它的 MIT 许可；它的样式放在同目录的 `assistant-ui.css`，`global.css` 里只加一行引入。不改上游 `components/ui/` 里已有的文件。
+- 组件照搬成熟的开源实现，不自己画：登录用管理端的 `/login`（统一入口后，见 [unified-shell.md](unified-shell.md)），外壳取 sidebar-07；对话用 assistant-ui 的 `useExternalStoreRuntime` 接上面的数据层，每轮回复按运行顺序变成 assistant-ui 的思考、工具调用和文字片段，由它的注册表组件（tool-group、tool-fallback、reasoning、markdown-text）显示（wb5，见 [frontend-baseline.md](frontend-baseline.md)；来源和许可见 `web/src/app/workbench/third_party/README.md`）。这些注册表文件及其依赖放在 `web/src/components/assistant-ui/`，带它的 MIT 许可；它的样式放在同目录的 `assistant-ui.css`，`global.css` 里只加一行引入。不改上游 `components/ui/` 里已有的文件。
 - 员工看到的文字都在 `web/src/i18n/locales/workbench/`，8 种语言。
 - 运行失败时按错误码显示提示，不展示供应商或插件的原始报错；`cancelled` 显示“已停止”。历史回放同样显示。
 - 产物（S8）：实时收到 `artifact` 帧就在这一轮显示文件卡；打开任务、刷新或接上运行后都重新取一次 S8 的列表，按 `run_id` 挂到对应轮次。HTML 以文本方式取回，放进 `<iframe sandbox srcdoc>` 显示，不给 `allow-scripts` 和 `allow-same-origin`；其他可预览的类型用 `?inline=1`。CSV、文本和 HTML 要整个读进页面，超过 2 MB 的只给下载。
@@ -608,7 +618,7 @@ class WorkbenchAccountService:
 - 员工不存在返回 404 `employee_not_found`；任务不属于这位员工或已删除返回 404 `task_not_found`；文件不被这个任务引用返回 404 `artifact_not_found`（同 S8）；`before`、`limit` 不是整数返回 400 `bad_request`。
 - 内容接口与员工侧共用 `content_response`（`groups/workbench.py`），`inline` 的类型白名单、`attachment` 默认值、`nosniff` 和 `no-store` 都与 S8 相同。
 - 已删除的任务不在列表里，它的运行仍在监控的“执行记录”里。工作台运行不写 `monitoring_messages` 和 `monitoring_sessions`，所以不出现在监控的会话和消息列表里。
-- 前端：`/home/employees` 的员工表和用量的“按员工”表每行有“查看任务”，打开右侧抽屉 `EmployeeTasksSheet.tsx`：先列任务（标题、数字员工、最近更新、状态），点开后只读显示对话：员工的消息和附件名、运行过程（复用工作台的 `TaskTurn` 和 `mergeTurn`）、Markdown 回复（不渲染图片）、评价，“加载更早的消息”按 `next_before` 翻页。十期起每轮回复下列出这次运行保存的文件（`runArtifacts`，与工作台相同），卡片可预览和下载：复用工作台的 `ArtifactCard`、`ArtifactViewer` 和 `useArtifactDownload`，抽屉传入自己的 `fetchContent`，经管理端内容接口读字节。管理端客户端对 blob 响应只拿到 HTTP 状态码，抽屉把失败转成工作台的 `WorkbenchError`：服务端给了字符串错误码就沿用，404 记为 `artifact_not_found`，连接失败记为 `network`，其余记为 `unknown`，提示文字与工作台相同。文件列表读取失败只提示一次，对话照常显示。
+- 前端：`/home/employees` 的员工表和用量的“按员工”表每行有“查看任务”，打开右侧抽屉 `EmployeeTasksSheet.tsx`：先列任务（标题、数字员工、最近更新、状态），点开后只读显示对话：员工的消息和附件名、回复（复用工作台的 assistant-ui 运行时 `turnsToMessages` 和回复部件 `ReplyParts`：思考、工具调用和正文按运行顺序显示，Markdown 不加载图片）、评价，“加载更早的消息”按 `next_before` 翻页。十期起每轮回复下列出这次运行保存的文件（`runArtifacts`，与工作台相同），卡片可预览和下载：复用工作台的 `ArtifactCard`、`ArtifactViewer` 和 `useArtifactDownload`，抽屉传入自己的 `fetchContent`，经管理端内容接口读字节。管理端客户端对 blob 响应只拿到 HTTP 状态码，抽屉把失败转成工作台的 `WorkbenchError`：服务端给了字符串错误码就沿用，404 记为 `artifact_not_found`，连接失败记为 `network`，其余记为 `unknown`，提示文字与工作台相同。文件列表读取失败只提示一次，对话照常显示。
 
 ### S13 使用记录（九期）
 

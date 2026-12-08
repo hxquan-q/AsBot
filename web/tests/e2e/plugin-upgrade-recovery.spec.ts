@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { installLangBotApiMocks } from './fixtures/langbot-api';
 
-for (const entry of ['list', 'sidebar'] as const) {
-  test(`plugin upgrade from ${entry} recovers its operation and progress after reload`, async ({
+// The sidebar no longer lists plugins, so the upgrade starts from the list;
+// both outcomes are checked from there.
+for (const outcome of ['done', 'failed'] as const) {
+  test(`plugin upgrade from list recovers its operation and progress after reload (${outcome})`, async ({
     page,
   }) => {
     await installLangBotApiMocks(page, { authenticated: true });
@@ -77,18 +79,10 @@ for (const entry of ['list', 'sidebar'] as const) {
       route.fulfill({ json: { code: 0, data: task() } }),
     );
     await page.goto('/home/extensions');
-    if (entry === 'list') {
-      const card = page
-        .locator('[data-slot="card"]')
-        .filter({ has: page.getByText('Upgrade Fixture', { exact: true }) });
-      await card.getByRole('button').last().click();
-    } else {
-      const item = page
-        .locator('[data-slot="sidebar-menu-sub-item"]')
-        .filter({ has: page.getByRole('link', { name: /Upgrade Fixture/ }) });
-      await item.hover();
-      await item.getByRole('button').click();
-    }
+    const card = page
+      .locator('[data-slot="extension-card"]')
+      .filter({ has: page.getByText('Upgrade Fixture', { exact: true }) });
+    await card.getByRole('button').last().click();
     await page
       .getByRole('menuitem', { name: 'Update Plugin', exact: true })
       .click();
@@ -131,7 +125,7 @@ for (const entry of ['list', 'sidebar'] as const) {
         ),
       )
       .toBeGreaterThanOrEqual(88);
-    phase = entry === 'list' ? 'done' : 'failed';
+    phase = outcome;
     if (phase === 'done') {
       await expect(
         dialog.getByText('Plugin updated successfully', { exact: true }),

@@ -7,15 +7,25 @@
 // attach), so the chips have no upload status but a remove button, pasted
 // files are attached too, and a message may be files without text; the file
 // count, total size and names are checked before files are added; tones, translucent
-// surface, single-line mode and list editing are dropped; labels are
-// translated.
+// surface and list editing are dropped; labels are translated. Two layouts
+// after the approved cobalt drafts (dev-docs/digital-employee/
+// frontend-baseline.md, wb4): the home page's card with a cobalt focus frame
+// and a toolbar (employee, attach, knowledge, labelled send), and the task
+// page's single row.
+// The shell's drag and focus handling, the input and the file tiles are the
+// assistant-ui registry thread's `Composer`, `ComposerAction` and attachment
+// tile (https://github.com/assistant-ui/assistant-ui, MIT License, see
+// ../../../components/assistant-ui/LICENSE), on plain React state instead of
+// the composer runtime.
 import {
   forwardRef,
+  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
+  type CSSProperties,
   type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent,
@@ -23,12 +33,40 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { PaperclipIcon, SendIcon, XIcon } from 'lucide-react';
+import {
+  ArrowUpRightIcon,
+  FileTextIcon,
+  PaperclipIcon,
+  XIcon,
+} from 'lucide-react';
+import { TooltipIconButton } from '@/components/assistant-ui/elements/tooltip-icon-button';
+import { Button } from '@/components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { formatBytes } from '../artifacts';
 import { errorText } from '../errors';
+import { PRIMARY_ACTION_CLASS } from './workbench-page';
 
-const MAX_TEXTAREA_HEIGHT_PX = 200;
+// `max-h-48` of the registry input.
+const MAX_TEXTAREA_HEIGHT_PX = 192;
+
+/**
+ * The registry composer's variables, which its thread root sets. The surface
+ * is the page's own white, the radius 22px and the padding 10px, as on the
+ * WorkBuddy composers (dev-docs/digital-employee/frontend-baseline.md),
+ * instead of the registry's tinted muted and 8px padding; the input is 56px
+ * instead of 40px for the same reason.
+ */
+export const COMPOSER_VARS = {
+  '--composer-bg': 'var(--color-card)',
+  '--composer-radius': '1.375rem',
+  '--composer-padding': '10px',
+} as CSSProperties;
+
 // The server's limits for the files of one message (workbench_task.py).
 const MAX_FILES = 5;
 const MAX_FILES_BYTES = 10 * 1024 * 1024 - 64 * 1024;
@@ -63,15 +101,82 @@ interface ChatComposerProps {
   files?: File[];
   /** Given, files can be attached, dropped, pasted and removed. */
   onFilesChange?: (files: File[]) => void;
-  /** Left of the footer, e.g. the employee picker. */
+  /**
+   * `hero`: the home page's card, the input over a toolbar; `inline`: the
+   * task page's one row of attach, input and send.
+   */
+  variant?: 'hero' | 'inline';
+  /** Start of the toolbar (hero) or under the input (inline), e.g. the employee picker. */
   leadingTools?: ReactNode;
-  /** Just left of the send button, e.g. the stop button. */
+  /** Right of the attach button in the hero toolbar, e.g. the knowledge base chip. */
+  afterAttach?: ReactNode;
+  /** Just left of the send button, e.g. the stop button; in its place while there is nothing to send. */
   trailingTools?: ReactNode;
   className?: string;
 }
 
 function dragHasFiles(event: DragEvent<HTMLDivElement>): boolean {
   return Array.from(event.dataTransfer?.types ?? []).includes('Files');
+}
+
+/** An image file's object URL while the tile shows it. */
+function usePreviewUrl(file: File): string | undefined {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!file.type.startsWith('image/')) return;
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => {
+      URL.revokeObjectURL(next);
+      setUrl(undefined);
+    };
+  }, [file]);
+  return url;
+}
+
+/** The registry's composer attachment tile: a thumbnail, the name on hover. */
+function FileTile({
+  file,
+  removeLabel,
+  onRemove,
+}: {
+  file: File;
+  removeLabel: string;
+  onRemove?: () => void;
+}) {
+  const src = usePreviewUrl(file);
+  const label = `${file.name} · ${formatBytes(file.size)}`;
+  return (
+    <div className="aui-attachment-root animate-in fade-in-0 zoom-in-95 relative duration-200 motion-reduce:animate-none">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div
+            role="group"
+            tabIndex={0}
+            aria-label={label}
+            className="aui-attachment-tile bg-muted hover:after:bg-foreground/10 focus-visible:ring-ring/50 relative flex size-14 cursor-default items-center justify-center overflow-hidden rounded-[calc(var(--composer-radius,1rem)-var(--composer-padding,8px))] transition-transform outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-black/10 after:transition-colors after:ring-inset focus-visible:ring-1 motion-reduce:transition-none dark:after:ring-white/10"
+          >
+            {src ? (
+              <img src={src} alt="" className="size-full object-cover" />
+            ) : (
+              <FileTextIcon className="text-muted-foreground/80 size-6 stroke-[1.5]" />
+            )}
+          </div>
+        </TooltipTrigger>
+        <TooltipContent side="top">{label}</TooltipContent>
+      </Tooltip>
+      {onRemove ? (
+        <TooltipIconButton
+          tooltip={removeLabel}
+          side="top"
+          onClick={onRemove}
+          className="aui-attachment-tile-remove absolute end-1 top-1 size-5 rounded-full bg-black/50! text-white after:absolute after:-inset-1.5 hover:bg-black/70! hover:text-white! transition-[background-color,scale] duration-150 ease-standard motion-safe:active:scale-[0.96] motion-reduce:transition-none"
+        >
+          <XIcon className="size-3 stroke-[2.5]" />
+        </TooltipIconButton>
+      ) : null}
+    </div>
+  );
 }
 
 export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
@@ -87,7 +192,9 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
       autoFocus = false,
       files = [],
       onFilesChange,
+      variant = 'hero',
       leadingTools,
+      afterAttach,
       trailingTools,
       className,
     },
@@ -186,122 +293,152 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
       addFiles(Array.from(event.dataTransfer.files));
     }
 
+    const attach = onFilesChange ? (
+      <>
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={handleFileInputChange}
+        />
+        <TooltipIconButton
+          tooltip={t('workbench.thread.attach')}
+          side="bottom"
+          variant="outline"
+          data-testid="workbench-attach"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={!canAttach}
+          className="aui-composer-add-attachment text-muted-foreground hover:text-primary hover:border-primary/40 hover:bg-accent size-9 shrink-0 rounded-xl p-0 shadow-none transition-[color,background-color,border-color,scale] duration-150 ease-standard motion-safe:active:scale-[0.96] motion-reduce:transition-none [&_svg]:size-4"
+        >
+          <PaperclipIcon />
+        </TooltipIconButton>
+      </>
+    ) : null;
+    // A trailing control (the stop button) stands in for an empty send.
+    const send =
+      trailingTools && !canSend ? null : (
+        <Button
+          type="button"
+          data-testid="workbench-send"
+          aria-label={sendLabel}
+          onClick={() => {
+            if (canSend) onSubmit();
+          }}
+          disabled={!canSend}
+          className={cn(
+            'aui-composer-send h-9 shrink-0 gap-1 px-4 text-sm font-medium',
+            PRIMARY_ACTION_CLASS,
+          )}
+        >
+          {sendLabel}
+          <ArrowUpRightIcon className="size-4" aria-hidden="true" />
+        </Button>
+      );
+    const input = (
+      <textarea
+        ref={textareaRef}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={handleKeyDown}
+        onPaste={handlePaste}
+        placeholder={placeholder}
+        aria-label={inputLabel}
+        disabled={disabled}
+        autoFocus={autoFocus}
+        enterKeyHint="send"
+        rows={1}
+        className={cn(
+          'aui-composer-input caret-primary placeholder:text-muted-foreground/70 max-h-48 w-full resize-none bg-transparent text-lead leading-6 outline-none',
+          variant === 'hero' ? 'min-h-16 px-2 pt-1' : 'min-h-9 px-1 py-1.5',
+        )}
+      />
+    );
+
     return (
       <div
         data-testid="workbench-composer"
+        data-slot="aui_composer-shell"
+        data-variant={variant}
+        data-dragging={isDragOver}
+        style={COMPOSER_VARS}
         className={cn(
-          'border-border bg-card focus-within:border-muted-foreground/40 relative rounded-xl border px-3 pt-2.5 pb-2 transition-colors duration-150',
-          isDragOver && 'border-muted-foreground/50 bg-accent/20',
+          'data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) transition-[border-color,box-shadow] duration-200 ease-standard motion-reduce:transition-none data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]',
+          variant === 'hero'
+            ? 'border-primary focus-within:ring-ring/15 border-2 p-3 shadow-raised focus-within:ring-[3px]'
+            : 'border-border focus-within:border-primary focus-within:ring-ring/12 p-2 shadow-raised focus-within:ring-[3px]',
           disabled && 'opacity-60',
           className,
         )}
+        onMouseDown={(event) => {
+          // A press on the shell itself puts the caret in the input.
+          if (event.target === event.currentTarget) {
+            event.preventDefault();
+            textareaRef.current?.focus();
+          }
+        }}
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        {isDragOver ? (
-          <div className="border-muted-foreground/50 bg-background/80 text-muted-foreground pointer-events-none absolute inset-1.5 z-20 flex items-center justify-center rounded-lg border border-dashed text-xs">
-            <span className="inline-flex items-center gap-2">
-              <PaperclipIcon className="h-3.5 w-3.5" />
-              {t('workbench.thread.dropFiles')}
-            </span>
-          </div>
-        ) : null}
-        <textarea
-          ref={textareaRef}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={handleKeyDown}
-          onPaste={handlePaste}
-          placeholder={placeholder}
-          aria-label={inputLabel}
-          disabled={disabled}
-          autoFocus={autoFocus}
-          rows={1}
-          className="text-foreground placeholder:text-muted-foreground block max-h-[200px] min-h-[22px] w-full resize-none overflow-y-auto border-0 bg-transparent p-0 text-sm leading-6 outline-none focus:ring-0 focus:outline-none"
-        />
         {files.length > 0 ? (
           <div
             data-testid="workbench-composer-files"
-            className="border-border/80 bg-muted/20 mt-2 space-y-1 rounded-md border border-dashed p-1.5"
+            className="aui-composer-attachments flex w-full flex-row items-center gap-2 overflow-x-auto px-0.5 pt-0.5 empty:hidden"
           >
             {files.map((file, index) => (
-              <div
+              <FileTile
                 key={`${index}:${file.name}`}
-                className="bg-background/70 text-muted-foreground flex min-w-0 items-center gap-2 rounded-sm px-2 py-1 text-xs"
-              >
-                <PaperclipIcon className="h-3.5 w-3.5 shrink-0" />
-                <span className="text-foreground min-w-0 flex-1 truncate">
-                  {file.name}
-                </span>
-                <span className="shrink-0">{formatBytes(file.size)}</span>
-                {onFilesChange ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onFilesChange(files.filter((_, at) => at !== index))
-                    }
-                    disabled={disabled}
-                    aria-label={t('workbench.thread.removeFile', {
-                      name: file.name,
-                    })}
-                    title={t('workbench.thread.removeFile', {
-                      name: file.name,
-                    })}
-                    className="hover:bg-accent hover:text-foreground grid h-5 w-5 shrink-0 place-items-center rounded-sm transition-colors disabled:cursor-not-allowed"
-                  >
-                    <XIcon className="h-3 w-3" />
-                  </button>
-                ) : null}
-              </div>
+                file={file}
+                removeLabel={t('workbench.thread.removeFile', {
+                  name: file.name,
+                })}
+                onRemove={
+                  onFilesChange && !disabled
+                    ? () => onFilesChange(files.filter((_, at) => at !== index))
+                    : undefined
+                }
+              />
             ))}
           </div>
         ) : null}
-        <div className="mt-2 flex min-w-0 items-center gap-2">
-          {onFilesChange ? (
-            <>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                className="hidden"
-                onChange={handleFileInputChange}
-              />
-              <button
-                type="button"
-                data-testid="workbench-attach"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={!canAttach}
-                aria-label={t('workbench.thread.attach')}
-                title={t('workbench.thread.attach')}
-                className="text-muted-foreground hover:bg-accent hover:text-foreground grid h-7 w-7 shrink-0 place-items-center rounded-md transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <PaperclipIcon className="h-4 w-4" />
-              </button>
-            </>
-          ) : null}
-          {leadingTools}
-          <span className="flex-1" />
-          {trailingTools}
-          <button
-            type="button"
-            onClick={() => {
-              if (canSend) onSubmit();
-            }}
-            disabled={!canSend}
-            aria-label={sendLabel}
-            title={sendLabel}
-            className={cn(
-              'grid h-7 w-7 shrink-0 place-items-center rounded-md transition-colors duration-150 disabled:cursor-not-allowed',
-              canSend
-                ? 'bg-foreground text-background hover:opacity-90'
-                : 'bg-accent text-muted-foreground',
-            )}
-          >
-            <SendIcon className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        {variant === 'hero' ? (
+          <>
+            {input}
+            <div className="aui-composer-action-wrapper relative flex items-center justify-between gap-2">
+              <div className="aui-composer-action-start flex min-w-0 items-center gap-2">
+                {leadingTools}
+                {leadingTools && attach ? (
+                  <span
+                    aria-hidden="true"
+                    className="bg-border mx-0.5 h-6 w-px shrink-0"
+                  />
+                ) : null}
+                {attach}
+                {afterAttach}
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {trailingTools}
+                {send}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="aui-composer-action-wrapper flex items-end gap-2">
+            {attach}
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              {input}
+              {leadingTools ? (
+                <div className="flex min-w-0 items-center gap-2 px-1">
+                  {leadingTools}
+                </div>
+              ) : null}
+            </div>
+            {trailingTools}
+            {send}
+          </div>
+        )}
       </div>
     );
   },

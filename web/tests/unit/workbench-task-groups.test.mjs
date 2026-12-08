@@ -5,7 +5,6 @@ import { loadTs } from './load-ts.mjs';
 
 const source = (path) => new URL(`../../src/app/${path}.ts`, import.meta.url);
 const { groupTasks, taskBadge } = loadTs(source('workbench/task-groups'));
-const { toolAction } = loadTs(source('workbench/tool-taxonomy'));
 const { summarizeTurn, elapsedLabel, formatValue, stepError } = loadTs(
   source('workbench/turn-summary'),
 );
@@ -60,17 +59,6 @@ test('a row badge follows the latest run, or this tab following a run', () => {
   assert.equal(taskBadge(undefined, false), null);
 });
 
-test('a tool name maps to the action its first word names', () => {
-  assert.equal(toolAction('get_receipt_notice'), 'read');
-  assert.equal(toolAction('getDemoOrder'), 'read');
-  assert.equal(toolAction('create_iqc_draft'), 'create');
-  assert.equal(toolAction('query_demo_orders'), 'search');
-  assert.equal(toolAction('mcp__demo_mes__list_orders'), 'list');
-  assert.equal(toolAction('mcp.demo_mes.update_order'), 'update');
-  assert.equal(toolAction('export_box_files'), 'other');
-  assert.equal(toolAction(''), 'other');
-});
-
 const RUN = 'run-demo-0001';
 const result = (sequence, type, data, at) => ({
   kind: 'result',
@@ -116,7 +104,6 @@ test('the status line phase and time come from the merged turn', () => {
   );
   assert.equal(summary.phase, 'working');
   assert.equal(summary.elapsed, 12_000);
-  assert.equal(summary.current.name, 'get_receipt_notice');
 
   const done = turn([
     started(1, sentAt + 500),
@@ -126,7 +113,6 @@ test('the status line phase and time come from the merged turn', () => {
   summary = summarizeTurn(done, true, sentAt + 99_000);
   assert.equal(summary.phase, 'completed');
   assert.equal(summary.elapsed, 41_000);
-  assert.equal(summary.current, undefined);
   assert.deepEqual(
     [done.tools[0].startedAt, done.tools[0].endedAt],
     [sentAt + 500, sentAt + 1_500],

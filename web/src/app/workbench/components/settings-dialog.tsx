@@ -292,7 +292,7 @@ function PasswordForm() {
         <div
           role="alert"
           data-testid="workbench-settings-error"
-          className="border-destructive/40 bg-destructive/5 text-destructive rounded-md border px-3 py-2 text-sm"
+          className="border-destructive/30 bg-destructive/5 text-destructive rounded-xl border px-3.5 py-2.5 text-sm"
         >
           {message}
         </div>
@@ -314,7 +314,10 @@ function PasswordForm() {
           data-testid="workbench-settings-save"
         >
           {saving ? (
-            <Loader2Icon className="animate-spin" aria-hidden="true" />
+            <Loader2Icon
+              className="animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
           ) : null}
           {t('workbench.settings.changePassword')}
         </Button>
@@ -336,7 +339,7 @@ export function SettingsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         data-testid="workbench-settings"
-        className="max-h-[calc(100dvh-4rem)] overflow-y-auto sm:max-w-md"
+        className="max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-2xl sm:max-w-md"
       >
         <DialogHeader>
           <DialogTitle>{t('workbench.settings.title')}</DialogTitle>

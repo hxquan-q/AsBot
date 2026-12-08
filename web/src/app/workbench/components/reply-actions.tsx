@@ -3,21 +3,33 @@
 // ui/src/components/CopyText.tsx and ui/src/lib/use-copy-action.ts
 // @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
 // (see ../third_party/paperclip/LICENSE).
-// Modified for AsBot: the row under a finished reply holds copy, like, dislike
+// The bar, its buttons, icons and animations are the assistant-ui registry
+// thread's `AssistantActionBar` (https://github.com/assistant-ui/assistant-ui,
+// MIT License, see ../../../components/assistant-ui/LICENSE).
+// The button size, radius and hover and active fills are the StaffDeck chat
+// feedback buttons (https://github.com/OpenBMB/StaffDeck,
+// frontend-enterprise/src/pages/chat/chatPageStyles.ts CHAT_FEEDBACK_*
+// @ 8d8293284082dba7eb76181391dc2f9ee6de55f6, Apache License 2.0, see
+// ../third_party/staffdeck/LICENSE), in theme colours.
+// Modified for AsBot: the bar under a finished reply holds copy, like, dislike
 // and retry; a second click on the active vote takes it back; the vote is
 // saved by the caller and the buttons wait for it; the downvote reason,
 // data-sharing prompt, timestamp, overflow menu and copy toasts are dropped;
-// the copy uses the app's clipboard helper; labels are translated.
+// the copy uses the app's clipboard helper; labels are translated; the
+// entrances take the WebUI's `ease-standard` curve and stop under reduced
+// motion.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionBarPrimitive } from '@assistant-ui/react';
 import {
   CheckIcon,
   CopyIcon,
-  RotateCcwIcon,
+  RefreshCwIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
   XIcon,
 } from 'lucide-react';
+import { TooltipIconButton } from '@/components/assistant-ui/elements/tooltip-icon-button';
 import { copyToClipboard } from '@/app/utils/clipboard';
 import { cn } from '@/lib/utils';
 import type { WorkbenchFeedback } from '../turns';
@@ -27,10 +39,17 @@ type CopyStatus = 'idle' | 'copied' | 'failed';
 /** How long "Copied" or "Couldn't copy" stays before the button rests. */
 const RESET_MS = 1500;
 
+/** StaffDeck's 28px feedback button: a quiet icon that fills on hover. */
 const BUTTON_CLASS =
-  'inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:cursor-wait';
-const IDLE_CLASS =
-  'text-muted-foreground hover:bg-accent hover:text-foreground';
+  'text-muted-foreground/80 hover:bg-muted hover:text-foreground size-7 rounded-lg p-0 [&_svg]:size-4';
+const SUBMITTED_CLASS = cn(
+  BUTTON_CLASS,
+  'data-[submitted=true]:bg-muted data-[submitted=true]:text-foreground',
+);
+const DISLIKED_CLASS = cn(
+  BUTTON_CLASS,
+  'data-[submitted=true]:bg-destructive/10 data-[submitted=true]:text-destructive',
+);
 
 /**
  * The status of a copy button. It turns `copied` only once the clipboard took
@@ -56,7 +75,10 @@ function useCopyAction() {
   return { status, copy };
 }
 
-/** Copy · like · dislike · retry, under a reply whose run has ended. */
+/**
+ * Copy · like · dislike · retry, under every reply whose run has ended, also
+ * while a newer run goes, so earlier answers can be copied and rated.
+ */
 export function ReplyActions({
   text,
   feedback,
@@ -93,78 +115,62 @@ export function ReplyActions({
 
   if (!text && !onFeedback && !onRetry) return null;
   return (
-    <div
+    <ActionBarPrimitive.Root
       data-testid="workbench-reply-actions"
-      className="-ml-1.5 flex items-center gap-0.5"
+      className="aui-assistant-action-bar-root animate-in fade-in ease-standard -ms-1.5 flex gap-0.5 duration-200 motion-reduce:animate-none"
     >
       {text ? (
-        <button
-          type="button"
+        <TooltipIconButton
+          tooltip={copyLabel}
           data-testid="workbench-reply-copy"
           onClick={() => void copy(text)}
-          aria-label={copyLabel}
-          title={copyLabel}
-          className={cn(BUTTON_CLASS, IDLE_CLASS)}
+          className={BUTTON_CLASS}
         >
           {status === 'copied' ? (
-            <CheckIcon className="h-3.5 w-3.5" />
+            <CheckIcon className="animate-in zoom-in-50 fade-in ease-standard duration-200 motion-reduce:animate-none" />
           ) : status === 'failed' ? (
-            <XIcon className="text-destructive h-3.5 w-3.5" />
+            <XIcon className="text-destructive animate-in zoom-in-50 fade-in ease-standard duration-200 motion-reduce:animate-none" />
           ) : (
-            <CopyIcon className="h-3.5 w-3.5" />
+            <CopyIcon className="animate-in zoom-in-75 fade-in ease-standard duration-150 motion-reduce:animate-none" />
           )}
-        </button>
+        </TooltipIconButton>
       ) : null}
       {onFeedback ? (
         <>
-          <button
-            type="button"
+          <TooltipIconButton
+            tooltip={t('workbench.reply.like')}
             data-testid="workbench-reply-like"
-            onClick={() => vote('like')}
-            disabled={saving}
+            data-submitted={feedback === 'like'}
             aria-pressed={feedback === 'like'}
-            aria-label={t('workbench.reply.like')}
-            title={t('workbench.reply.like')}
-            className={cn(
-              BUTTON_CLASS,
-              feedback === 'like'
-                ? 'text-green-600 dark:text-green-400'
-                : IDLE_CLASS,
-            )}
-          >
-            <ThumbsUpIcon className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            data-testid="workbench-reply-dislike"
-            onClick={() => vote('dislike')}
             disabled={saving}
-            aria-pressed={feedback === 'dislike'}
-            aria-label={t('workbench.reply.dislike')}
-            title={t('workbench.reply.dislike')}
-            className={cn(
-              BUTTON_CLASS,
-              feedback === 'dislike'
-                ? 'text-amber-600 dark:text-amber-400'
-                : IDLE_CLASS,
-            )}
+            onClick={() => vote('like')}
+            className={SUBMITTED_CLASS}
           >
-            <ThumbsDownIcon className="h-3.5 w-3.5" />
-          </button>
+            <ThumbsUpIcon />
+          </TooltipIconButton>
+          <TooltipIconButton
+            tooltip={t('workbench.reply.dislike')}
+            data-testid="workbench-reply-dislike"
+            data-submitted={feedback === 'dislike'}
+            aria-pressed={feedback === 'dislike'}
+            disabled={saving}
+            onClick={() => vote('dislike')}
+            className={DISLIKED_CLASS}
+          >
+            <ThumbsDownIcon />
+          </TooltipIconButton>
         </>
       ) : null}
       {onRetry ? (
-        <button
-          type="button"
+        <TooltipIconButton
+          tooltip={t('workbench.reply.retry')}
           data-testid="workbench-reply-retry"
           onClick={onRetry}
-          aria-label={t('workbench.reply.retry')}
-          title={t('workbench.reply.retry')}
-          className={cn(BUTTON_CLASS, IDLE_CLASS)}
+          className={BUTTON_CLASS}
         >
-          <RotateCcwIcon className="h-3.5 w-3.5" />
-        </button>
+          <RefreshCwIcon />
+        </TooltipIconButton>
       ) : null}
-    </div>
+    </ActionBarPrimitive.Root>
   );
 }

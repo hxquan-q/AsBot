@@ -218,39 +218,33 @@ export default function TokenMonitoring({
           hint={t('monitoring.tokens.acrossCalls', {
             count: summary.total_calls,
           })}
-          accent="#8b5cf6"
         />
         <MetricCard
           icon={<ArrowDownToLine className="h-4 w-4" />}
           label={t('monitoring.tokens.inputTokens')}
           value={formatNumber(summary.total_input_tokens)}
-          accent="#3b82f6"
         />
         <MetricCard
           icon={<ArrowUpFromLine className="h-4 w-4" />}
           label={t('monitoring.tokens.outputTokens')}
           value={formatNumber(summary.total_output_tokens)}
-          accent="#10b981"
         />
         <MetricCard
           icon={<TrendingUp className="h-4 w-4" />}
           label={t('monitoring.tokens.avgPerCall')}
           value={formatNumber(summary.avg_tokens_per_call)}
-          accent="#f59e0b"
         />
         <MetricCard
           icon={<Gauge className="h-4 w-4" />}
           label={t('monitoring.tokens.throughput')}
           value={`${summary.avg_tokens_per_second}`}
           hint={t('monitoring.tokens.tokensPerSec')}
-          accent="#06b6d4"
         />
         <MetricCard
           icon={<AlertTriangle className="h-4 w-4" />}
           label={t('monitoring.tokens.errorCalls')}
           value={`${summary.error_calls}`}
           hint={t('monitoring.tokens.ofTotal', { count: summary.total_calls })}
-          accent="#ef4444"
         />
       </div>
 

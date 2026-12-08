@@ -58,6 +58,22 @@ export function getTourPosition(
   return { left, top, width };
 }
 
+/** Where the card goes, using its height at the width it gets there. */
+export function placeTourCard(
+  rect: TargetRect,
+  card: HTMLElement | null,
+): PopoverPosition {
+  const position = getTourPosition(rect, card?.offsetHeight);
+  const width = `${position.width}px`;
+  if (!card || card.style.width === width) return position;
+  // Text wraps differently at another width, so the card's height changes.
+  const previous = card.style.width;
+  card.style.width = width;
+  const height = card.offsetHeight;
+  card.style.width = previous;
+  return getTourPosition(rect, height);
+}
+
 interface TourOverlayProps {
   testId: string;
   stepId: string;
@@ -154,7 +170,9 @@ export default function TourOverlay({
         'aria-describedby': descriptionId,
       })}
       className={cn(
-        'pointer-events-auto fixed flex max-h-[calc(100dvh-24px)] flex-col rounded-lg border bg-popover p-4 text-popover-foreground shadow-xl dark:border-white/20 dark:bg-zinc-900 dark:shadow-[0_12px_40px_rgb(0_0_0_/_0.6)] animate-in fade-in-0 slide-in-from-bottom-1 duration-150 ease-out motion-reduce:animate-none',
+        // `duration-150` times the entrance; `transition-none` keeps it from
+        // also easing every move and resize while the card is placed.
+        'pointer-events-auto fixed flex max-h-[calc(100dvh-24px)] flex-col rounded-lg border bg-popover p-4 text-popover-foreground shadow-xl dark:border-white/20 dark:bg-zinc-900 dark:shadow-[0_12px_40px_rgb(0_0_0_/_0.6)] animate-in fade-in-0 slide-in-from-bottom-1 duration-150 ease-out transition-none motion-reduce:animate-none',
         modal ? 'z-[92]' : 'z-[80]',
       )}
       style={position}

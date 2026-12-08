@@ -14,7 +14,7 @@
 // download; line numbers, workspace paths,
 // markdown, video and syntax highlighting are dropped; texts are translated.
 // An admin page passes its own fetcher to read an employee's file through the
-// admin route.
+// admin route. The task page also shows the same preview in its side panel.
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -45,7 +45,8 @@ import {
 } from '../artifacts';
 import { failureText } from '../errors';
 import type { WorkbenchArtifact } from '../turns';
-import { artifactIcon, artifactMeta } from './artifact-card';
+import { cn } from '@/lib/utils';
+import { ArtifactTypeIcon, artifactIcon, artifactMeta } from './artifact-card';
 
 type Content =
   | { status: 'loading' }
@@ -140,12 +141,12 @@ function StateView({ text, busy }: { text: string; busy?: boolean }) {
       className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm"
     >
       {busy ? (
-        <Loader2Icon className="size-5 animate-spin" aria-hidden="true" />
-      ) : (
-        <AlertTriangleIcon
-          className="size-5 text-amber-500"
+        <Loader2Icon
+          className="size-5 animate-spin motion-reduce:animate-none"
           aria-hidden="true"
         />
+      ) : (
+        <AlertTriangleIcon className="text-chart-4 size-5" aria-hidden="true" />
       )}
       {text}
     </div>
@@ -364,7 +365,7 @@ export function ArtifactViewer({
       <DialogContent
         hideCloseButton
         data-testid="workbench-artifact-viewer"
-        className="flex h-[min(80vh,760px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
+        className="flex h-[min(80vh,760px)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-4xl"
       >
         {shown && Icon ? (
           <>
@@ -391,7 +392,10 @@ export function ArtifactViewer({
                 onClick={() => onDownload(shown)}
               >
                 {downloading ? (
-                  <Loader2Icon className="animate-spin" aria-hidden="true" />
+                  <Loader2Icon
+                    className="animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
                 ) : (
                   <DownloadIcon aria-hidden="true" />
                 )}
@@ -434,5 +438,137 @@ export function ArtifactViewer({
         ) : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * One of a task's files previewed inside the task page's side panel, after
+ * the approved cobalt task draft (dev-docs/digital-employee/
+ * frontend-baseline.md, wb4): a segmented "preview / source" switch, the
+ * download button and a close button over the same preview as the dialog.
+ */
+export function ArtifactPane({
+  taskUuid,
+  artifact,
+  onClose,
+  downloading,
+  onDownload,
+}: {
+  taskUuid: string;
+  artifact: WorkbenchArtifact;
+  onClose: () => void;
+  downloading: boolean;
+  onDownload: (artifact: WorkbenchArtifact) => void;
+}) {
+  const { t } = useTranslation();
+  const [mode, setMode] = useState<PreviewMode>('rendered');
+  const kind = artifactKind(artifact);
+  const tooLarge = previewTooLarge(artifact, kind);
+  const switchable = (kind === 'csv' || kind === 'html') && !tooLarge;
+
+  return (
+    <section
+      data-testid="workbench-artifact-pane"
+      aria-label={artifact.name}
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      {/* As tall as the task header beside it. */}
+      <div className="border-border flex h-16 shrink-0 items-center gap-2 border-b px-3">
+        {switchable ? (
+          <div
+            role="tablist"
+            aria-label={t('workbench.artifact.mode')}
+            className="bg-muted flex shrink-0 rounded-xl p-1"
+          >
+            {(['rendered', 'raw'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={mode === value}
+                onClick={() => setMode(value)}
+                className={cn(
+                  'focus-visible:ring-ring/50 h-7 rounded-lg px-3 text-note transition-[background-color,color,box-shadow] outline-none focus-visible:ring-2',
+                  mode === value
+                    ? 'bg-background text-primary font-medium shadow-card'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {t(
+                  value === 'rendered'
+                    ? 'workbench.artifact.viewPreview'
+                    : 'workbench.artifact.viewSource',
+                )}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <span className="min-w-0 flex-1" />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={downloading}
+          onClick={() => onDownload(artifact)}
+          className="border-primary/30 text-primary hover:bg-accent hover:text-accent-foreground rounded-lg"
+        >
+          {downloading ? (
+            <Loader2Icon
+              className="animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+          ) : (
+            <DownloadIcon aria-hidden="true" />
+          )}
+          {t(
+            downloading
+              ? 'workbench.artifact.downloadingShort'
+              : 'workbench.artifact.downloadShort',
+          )}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          data-testid="workbench-artifact-pane-close"
+          aria-label={t('workbench.artifact.close')}
+          title={t('workbench.artifact.close')}
+          className="text-muted-foreground size-8"
+        >
+          <XIcon aria-hidden="true" />
+        </Button>
+      </div>
+      <div className="flex shrink-0 items-center gap-3 px-4 py-3">
+        <ArtifactTypeIcon artifact={artifact} className="size-10 rounded-xl" />
+        <div className="grid min-w-0 gap-0.5">
+          <h2
+            className="truncate text-lead font-semibold"
+            title={artifact.name}
+          >
+            {artifact.name}
+          </h2>
+          <p className="text-muted-foreground truncate text-xs">
+            {artifactMeta(artifact)}
+          </p>
+        </div>
+      </div>
+      <div className="border-border mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
+        {kind === 'other' ? (
+          <StateView text={t('workbench.artifact.previewUnavailable')} />
+        ) : tooLarge ? (
+          <StateView text={t('workbench.artifact.previewTooLarge')} />
+        ) : (
+          <PreviewBody
+            key={artifact.artifact_id}
+            taskUuid={taskUuid}
+            artifact={artifact}
+            kind={kind}
+            mode={mode}
+            fetchContent={undefined}
+          />
+        )}
+      </div>
+    </section>
   );
 }

@@ -20,7 +20,7 @@ export function DraftCard({ draft }: { draft: DraftLink }) {
         <FileCheck2Icon className="size-4" aria-hidden="true" />
       </span>
       <span className="grid min-w-0 gap-1">
-        <span className="text-muted-foreground text-[11px] leading-none">
+        <span className="text-muted-foreground text-caption leading-none">
           {t('workbench.draft.title')}
         </span>
         <span className="flex min-w-0 items-center gap-1.5">

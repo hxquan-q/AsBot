@@ -245,7 +245,7 @@ export default function DepartmentsTab() {
           {t('employeesAdmin.departments.empty')}
         </p>
       ) : (
-        <Table>
+        <Table containerClassName="rounded-xl border">
           <TableHeader>
             <TableRow>
               <TableHead>{t('employeesAdmin.departments.name')}</TableHead>

@@ -4,8 +4,8 @@
 // (see ../third_party/paperclip/LICENSE).
 // Modified for AsBot: read-only rows for the skills, knowledge bases and tool
 // groups a digital employee's runs can use, each with a theme icon, the name,
-// a source chip and a one-line description; a tool group shows its tool count
-// and expands to its tools; the skill card icons, links, toggles, release
+// a source chip and its whole description; a tool group shows its tool count
+// and expands to its tools with theirs; the skill card icons, links, toggles, release
 // pickers, lock icon and origin lines are dropped; the tab loads the list and
 // this month's tokens when it opens, with a usage bar when there is a monthly
 // limit; texts are translated.
@@ -18,6 +18,7 @@ import {
   PlugIcon,
   PuzzleIcon,
   SparklesIcon,
+  TriangleAlertIcon,
   WrenchIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ import {
   type WorkbenchTool,
 } from '../api';
 import { errorText, failureText } from '../errors';
+import { EmptyState } from './empty-state';
 import { QuotaBar } from './quota-bar';
 
 type Capabilities =
@@ -91,7 +93,7 @@ function groupTools(tools: WorkbenchTool[]): ToolGroup[] {
   );
 }
 
-/** Icon, name, an optional chip and a one-line description; spans only, as it also sits in a button. */
+/** Icon, name, an optional chip and the description; spans only, as it also sits in a button. */
 function RowLeading({
   icon: Icon,
   name,
@@ -104,7 +106,7 @@ function RowLeading({
   summary?: string;
 }) {
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-3">
+    <span className="flex min-w-0 flex-1 items-start gap-3">
       <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
         <Icon className="size-4" aria-hidden="true" />
       </span>
@@ -112,16 +114,13 @@ function RowLeading({
         <span className="flex items-center gap-2">
           <span className="truncate text-sm font-medium">{name}</span>
           {chip ? (
-            <span className="border-border bg-muted/40 text-muted-foreground inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] leading-none">
+            <span className="border-border bg-muted/40 text-muted-foreground inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-caption leading-none">
               {chip}
             </span>
           ) : null}
         </span>
         {summary ? (
-          <span
-            title={summary}
-            className="text-muted-foreground mt-0.5 block truncate text-xs"
-          >
+          <span className="text-muted-foreground mt-0.5 block text-xs leading-5 [overflow-wrap:anywhere]">
             {summary}
           </span>
         ) : null}
@@ -151,13 +150,13 @@ function ToolGroupRow({ group }: { group: ToolGroup }) {
           name={group.name || sourceLabel}
           chip={group.name ? sourceLabel : null}
         />
-        <span className="bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-0.5 text-[11px] tabular-nums">
+        <span className="bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-0.5 text-caption tabular-nums">
           {group.tools.length}
         </span>
         <ChevronRightIcon
           aria-hidden="true"
           className={cn(
-            'text-muted-foreground size-4 shrink-0 transition-transform',
+            'text-muted-foreground size-4 shrink-0 transition-transform motion-reduce:transition-none',
             open && 'rotate-90',
           )}
         />
@@ -166,14 +165,11 @@ function ToolGroupRow({ group }: { group: ToolGroup }) {
         <ul className="border-border mb-2 ml-7 flex flex-col gap-1.5 border-l-2 py-1 pr-3 pl-4">
           {group.tools.map((tool) => (
             <li key={tool.name} className="min-w-0 text-xs">
-              <span className="font-mono text-[11px] [overflow-wrap:anywhere]">
+              <span className="font-mono text-caption [overflow-wrap:anywhere]">
                 {tool.name}
               </span>
               {tool.description ? (
-                <p
-                  title={tool.description}
-                  className="text-muted-foreground truncate"
-                >
+                <p className="text-muted-foreground leading-5 [overflow-wrap:anywhere]">
                   {tool.description}
                 </p>
               ) : null}
@@ -295,23 +291,25 @@ export function BotCapabilities({
 
   if (state.status === 'failed')
     return (
-      <div
-        role="alert"
-        className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center text-sm"
-      >
-        <span className="text-destructive">{failureText(t, state.error)}</span>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setState({ status: 'loading' });
-            setAttempt((value) => value + 1);
-          }}
-        >
-          {t('workbench.capabilities.retry')}
-        </Button>
-      </div>
+      <EmptyState
+        failed
+        compact
+        icon={TriangleAlertIcon}
+        title={failureText(t, state.error)}
+        action={
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-xl"
+            onClick={() => {
+              setState({ status: 'loading' });
+              setAttempt((value) => value + 1);
+            }}
+          >
+            {t('workbench.capabilities.retry')}
+          </Button>
+        }
+      />
     );
 
   const { skills, knowledge_bases, tools, month_tokens } = state.capabilities;

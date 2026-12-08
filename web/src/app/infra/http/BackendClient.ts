@@ -964,6 +964,13 @@ export class BackendClient extends BaseHttpClient {
     return this.postFile(`/api/v1/files/images`, formData);
   }
 
+  /** Upload an image (png/jpg/jpeg/gif/webp, at most 10MB) for later reads via `/api/v1/files/image/<file_key>`. */
+  public uploadImage(file: File): Promise<{ file_key: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.postFile(`/api/v1/files/images`, formData);
+  }
+
   public resetWebSocketSession(
     pipelineId: string,
     sessionType: string,

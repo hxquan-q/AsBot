@@ -18,11 +18,14 @@ export interface MetricCardProps {
   description?: string;
   /** The card's headline value; a node so it can carry a badge. */
   value?: React.ReactNode;
-  /** Icon of the tinted tile on the leading edge. */
+  /** Glyph before the label. */
   icon?: React.ReactNode;
   /** Muted line under the value. */
   hint?: React.ReactNode;
-  /** Tile colour as a hex value; defaults to the muted token. */
+  /**
+   * Glyph colour as a hex value, only where the colour is a verdict (good or
+   * bad); defaults to the muted token.
+   */
   accent?: string;
   /** Rendered at the card's top-right (tooltip trigger, help dialog, badge). */
   action?: React.ReactNode;
@@ -33,8 +36,10 @@ export interface MetricCardProps {
 }
 
 /**
- * The dashboard's one metric card: tinted icon tile and label on the leading
- * edge, value, then a muted hint. Token, execution, feedback and runtime
+ * The dashboard's one metric card, as the stat cards of the reference
+ * administration pages (dev-docs/digital-employee/frontend-baseline.md, R3):
+ * a flat bordered card with a small glyph and label, the value, then a muted
+ * hint, and no tinted icon tile. Token, execution, feedback and runtime
  * counters all render through it, so their rows and internal spacing match
  * instead of each surface inventing its own card.
  */
@@ -56,11 +61,8 @@ export function MetricCard({
         <div className="flex min-w-0 items-center gap-2">
           {icon ? (
             <span
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
-              style={{
-                backgroundColor: accent ? `${accent}1a` : 'var(--muted)',
-                color: accent || 'var(--muted-foreground)',
-              }}
+              className="flex shrink-0 [&_svg]:size-4"
+              style={{ color: accent || 'var(--muted-foreground)' }}
             >
               {icon}
             </span>

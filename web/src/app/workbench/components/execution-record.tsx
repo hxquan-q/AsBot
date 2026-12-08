@@ -4,9 +4,10 @@
 // (see ../third_party/staffdeck/LICENSE).
 // Modified for AsBot: shows the newest reply's steps in the task page's
 // "Progress" panel, always expanded; the SVG trace icons are replaced by lucide
-// status icons, each line carries the tool name and duration, failed lines show
-// their error, the code-block details and MCP app views are dropped, and
-// colours come from the theme tokens.
+// status icons, each line carries the tool's name (an MCP tool's own name,
+// without the server prefix) and duration, failed lines show their error, the
+// code-block details and MCP app views are dropped, and colours come from the
+// theme tokens.
 import { useTranslation } from 'react-i18next';
 import {
   BanIcon,
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorText } from '../errors';
-import { mcpToolName, toolAction } from '../tool-taxonomy';
+import { mcpToolName } from '../tool-taxonomy';
 import {
   elapsedLabel,
   stepDuration,
@@ -27,10 +28,13 @@ import {
   type TurnPhase,
 } from '../turn-summary';
 import type { TurnView } from '../turns';
-import { useNow } from './task-turn';
+import { useNow } from './reply-parts';
 
 const LINE_ICON = {
-  running: { Icon: Loader2Icon, tone: 'text-muted-foreground animate-spin' },
+  running: {
+    Icon: Loader2Icon,
+    tone: 'text-muted-foreground animate-spin motion-reduce:animate-none',
+  },
   completed: { Icon: CheckIcon, tone: 'text-muted-foreground' },
   failed: { Icon: XIcon, tone: 'text-destructive' },
 } as const;
@@ -74,12 +78,15 @@ export function ExecutionRecord({
     <div data-testid="workbench-progress" className="min-w-0 px-4 py-3">
       <div
         className={cn(
-          'inline-flex items-center gap-[7px] text-[13px] font-semibold',
+          'inline-flex items-center gap-[7px] text-note font-semibold',
           summary.phase === 'failed' ? 'text-destructive' : 'text-foreground',
         )}
       >
         <SummaryIcon
-          className={cn('size-4 shrink-0', running && 'animate-spin')}
+          className={cn(
+            'size-4 shrink-0',
+            running && 'animate-spin motion-reduce:animate-none',
+          )}
           aria-hidden="true"
         />
         <span>{t(`workbench.turn.${summary.phase}`)}</span>
@@ -106,20 +113,17 @@ export function ExecutionRecord({
                 <span className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                   <span
                     className={cn(
-                      'text-[13px] leading-[1.5] [overflow-wrap:anywhere]',
+                      'text-note flex min-w-0 items-baseline gap-2',
                       tool.status === 'failed'
                         ? 'text-destructive'
                         : 'text-foreground/90',
                     )}
                   >
-                    {t(`workbench.step.${toolAction(tool.name)}`)}
-                  </span>
-                  <span className="text-muted-foreground flex min-w-0 gap-2 text-xs leading-[1.5]">
-                    <span className="min-w-0 truncate font-mono">
+                    <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
                       {mcpToolName(tool.name)}
                     </span>
                     {duration !== undefined && (
-                      <span className="shrink-0 tabular-nums">
+                      <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
                         {elapsedLabel(duration)}
                       </span>
                     )}

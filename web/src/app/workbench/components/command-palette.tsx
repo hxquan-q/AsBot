@@ -197,7 +197,7 @@ export function CommandPalette({
       <DialogContent
         hideCloseButton
         data-testid="workbench-palette"
-        className="top-[20%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl"
+        className="top-[20%] translate-y-0 gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-xl"
       >
         <DialogTitle className="sr-only">
           {t('workbench.palette.title')}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import TourOverlay, {
-  getTourPosition,
+  placeTourCard,
   type TargetRect,
   type PopoverPosition,
 } from './TourOverlay';
@@ -120,9 +120,7 @@ export default function GuidedTour({
     };
     setTargetRect(nextRect);
 
-    setPopoverPosition(
-      getTourPosition(nextRect, popoverRef.current?.offsetHeight),
-    );
+    setPopoverPosition(placeTourCard(nextRect, popoverRef.current));
   }, [activeStep]);
 
   useEffect(() => {
@@ -147,7 +145,14 @@ export default function GuidedTour({
   }, [activeStep, enabled, measure]);
 
   useEffect(() => {
-    if (isPopoverPositioned) measure();
+    if (!isPopoverPositioned) return;
+    measure();
+    // The card changes height when the web font swaps in after it was placed.
+    const popover = popoverRef.current;
+    if (!popover) return;
+    const resizeObserver = new ResizeObserver(measure);
+    resizeObserver.observe(popover);
+    return () => resizeObserver.disconnect();
   }, [activeStep?.id, isPopoverPositioned, measure]);
 
   const finishTour = useCallback(() => {

@@ -325,16 +325,23 @@ test('switching bots resets the form and ignores an old response', async ({
     await route.fallback();
     responded = true;
   });
+  // The global search navigates in the page, as the sidebar list used to.
+  async function openBot(name: string) {
+    await page.keyboard.press('ControlOrMeta+k');
+    const search = page.getByTestId('global-search-dialog');
+    await search.getByRole('combobox').fill(name);
+    await search.getByRole('option', { name, exact: true }).click();
+  }
   await page.goto('/home/bots?id=bot-first');
   await expect(page.locator('#bot-form')).toBeVisible();
   try {
-    await page.locator('a[href="/home/bots?id=bot-second"]').click();
+    await openBot('bot-second');
     await expect.poll(() => requested).toBe(true);
     await expect(page.locator('#bot-form')).toHaveCount(0);
     await expect(
       page.getByRole('status').filter({ hasText: 'Loading...' }),
     ).toBeVisible();
-    await page.locator('a[href="/home/bots?id=bot-first"]').click();
+    await openBot('bot-first');
     await expect(page.locator('#bot-form')).toBeVisible();
   } finally {
     release();

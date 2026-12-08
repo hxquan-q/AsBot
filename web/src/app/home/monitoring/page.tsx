@@ -16,6 +16,7 @@ import {
   SelectTrigger,
 } from '@/components/ui/select';
 import LoadErrorState from '@/components/LoadErrorState';
+import { PageHeader } from '@/components/page/page-header';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -224,6 +225,11 @@ function MonitoringPageContent() {
 
   return (
     <div className="@container/monitoring h-full w-full overflow-x-hidden overflow-y-auto">
+      <PageHeader
+        className="pb-4"
+        title={t('monitoring.title')}
+        description={t('monitoring.description')}
+      />
       {/* One row: what is shown comes first, how to narrow it down stays small. */}
       {!error && (
         <div className="sticky top-0 z-10 flex flex-wrap items-start gap-2 bg-background pb-3">

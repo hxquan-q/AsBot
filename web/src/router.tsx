@@ -42,12 +42,10 @@ const SkillsPage = React.lazy(() => import('@/app/home/skills/page'));
 const PluginPagesPage = React.lazy(
   () => import('@/app/home/plugin-pages/page'),
 );
+const SettingsPage = React.lazy(() => import('@/app/home/settings/page'));
 const EmbedChatPage = React.lazy(() => import('@/app/embed/chat/page'));
 const EmbedAssistantPage = React.lazy(
   () => import('@/app/embed/assistant/page'),
-);
-const WorkbenchLoginPage = React.lazy(
-  () => import('@/app/workbench/login/page'),
 );
 const WorkbenchLayout = React.lazy(() => import('@/app/workbench/layout'));
 const WorkbenchHomePage = React.lazy(() => import('@/app/workbench/page'));
@@ -92,13 +90,13 @@ export const router = createBrowserRouter([
     errorElement: <ErrorPage />,
   },
   {
-    // Employee workbench. MES employees sign in with their own workbench
-    // accounts, so it sits outside the LangBot layout and login.
+    // Employees sign in on the shared login page with their employee ID; the
+    // old address keeps working.
     path: '/workbench/login',
-    element: lazyPage(<WorkbenchLoginPage />),
-    errorElement: <ErrorPage />,
+    element: <Navigate to="/login" replace />,
   },
   {
+    // Employee workbench, the home of every employee account.
     path: '/workbench',
     element: lazyPage(<WorkbenchLayout />),
     errorElement: <ErrorPage />,
@@ -325,6 +323,17 @@ export const router = createBrowserRouter([
           <Suspense fallback={<PageLoading />}>
             <HomeLayout>
               <PluginPagesPage />
+            </HomeLayout>
+          </Suspense>
+        ),
+      },
+      {
+        // Settings sections, each a page; without one, the first allowed.
+        path: '/home/settings/:section?',
+        element: (
+          <Suspense fallback={<PageLoading />}>
+            <HomeLayout>
+              <SettingsPage />
             </HomeLayout>
           </Suspense>
         ),

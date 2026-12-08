@@ -1,6 +1,6 @@
 // Adapted from paperclip (https://github.com/paperclipai/paperclip)
-// ui/src/components/SidebarRecentTasks.tsx, ui/src/components/ToolbarSearch.tsx
-// and ui/src/components/RecentTaskNavItem.tsx
+// ui/src/components/SidebarRecentTasks.tsx and
+// ui/src/components/RecentTaskNavItem.tsx
 // @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
 // (see ../third_party/paperclip/LICENSE).
 // Modified for AsBot: tasks come from the workbench context and are grouped by
@@ -8,20 +8,19 @@
 // RecentTaskNavItem, a bold title with a dot for an unread reply; the row menu
 // pins, renames and deletes (archive and pause/restart are dropped), delete
 // asks first, and react-query mutations are replaced by the workbench fetch
-// client. A search field on top, from ToolbarSearch with its clear button,
-// filters the tasks by title in the browser; its design-token CSS is replaced
-// by theme classes.
+// client. The menu button shows on hover and focus, and always on a touch
+// screen, which has no hover. Tasks are searched in the command palette (Ctrl/Cmd+K), as the
+// reference sidebar has no search field of its own.
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  MessagesSquareIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
-  SearchIcon,
   Trash2Icon,
-  XIcon,
 } from 'lucide-react';
 import {
   AlertDialog,
@@ -54,10 +53,11 @@ import { deleteTask, pinTask, renameTask, type WorkbenchTask } from '../api';
 import { useWorkbench } from '../context';
 import { getSnapshot, subscribe } from '../store';
 import { groupTasks, taskBadge } from '../task-groups';
+import { EmptyState } from './empty-state';
 import { SidebarNavItem } from './sidebar-nav-item';
 import { SidebarSection } from './sidebar-section';
 
-const MENU_ITEM_CLASS = 'gap-2 rounded-lg px-2 py-1.5 text-[13px]';
+const MENU_ITEM_CLASS = 'gap-2 rounded-lg px-2 py-1.5';
 
 /** The uuids of the tasks whose run this tab follows, comma-joined to be a stable snapshot. */
 export function followedTasks(): string {
@@ -78,7 +78,6 @@ export function TaskList() {
   const [renameValue, setRenameValue] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<WorkbenchTask | null>(null);
-  const [query, setQuery] = useState('');
 
   const title = (task: WorkbenchTask) =>
     task.title || t('workbench.tasks.untitled');
@@ -138,55 +137,18 @@ export function TaskList() {
 
   if (!tasks.length)
     return (
-      <p className="text-muted-foreground px-5 py-2 text-xs">
-        {t('workbench.tasks.empty')}
-      </p>
+      <EmptyState
+        compact
+        icon={MessagesSquareIcon}
+        title={t('workbench.tasks.empty')}
+        className="mx-3 p-4 md:p-4"
+      />
     );
 
   const following = new Set(followed.split(','));
-  const term = query.trim().toLowerCase();
-  const shown = term
-    ? tasks.filter((task) => title(task).toLowerCase().includes(term))
-    : tasks;
   return (
     <>
-      <div className="bg-sidebar sticky top-0 z-10 px-2 pb-1">
-        <div className="bg-background border-border text-muted-foreground focus-within:border-ring flex h-8 items-center gap-2 rounded-lg border pr-1 pl-2.5 transition-colors">
-          <SearchIcon className="size-3.5 shrink-0" aria-hidden="true" />
-          <input
-            type="search"
-            autoComplete="off"
-            data-testid="workbench-task-search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') setQuery('');
-            }}
-            placeholder={t('workbench.tasks.search')}
-            aria-label={t('workbench.tasks.search')}
-            className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-none [&::-webkit-search-cancel-button]:hidden"
-          />
-          {query ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setQuery('')}
-              aria-label={t('workbench.picker.clear')}
-              title={t('workbench.picker.clear')}
-              className="size-6 shrink-0"
-            >
-              <XIcon className="size-3.5" aria-hidden="true" />
-            </Button>
-          ) : null}
-        </div>
-      </div>
-      {term && !shown.length ? (
-        <p className="text-muted-foreground px-5 py-2 text-xs">
-          {t('workbench.tasks.noResults')}
-        </p>
-      ) : null}
-      {groupTasks(shown).map((group) => (
+      {groupTasks(tasks).map((group) => (
         <SidebarSection
           key={group.key}
           label={t(`workbench.tasks.${group.key}`)}
@@ -205,7 +167,7 @@ export function TaskList() {
                   to={`/workbench/tasks/${task.uuid}`}
                   label={title(task)}
                   className={cn(
-                    'group-focus-within/recent-task:pr-8 group-hover/recent-task:pr-8',
+                    'pointer-coarse:pr-8 group-focus-within/recent-task:pr-8 group-hover/recent-task:pr-8',
                     unread && 'font-semibold',
                   )}
                   trailing={
@@ -221,17 +183,14 @@ export function TaskList() {
                       </span>
                     ) : undefined
                   }
-                  liveLabel={
-                    badge === 'running'
-                      ? t('workbench.tasks.status.running')
+                  status={
+                    badge
+                      ? {
+                          kind: badge,
+                          label: t(`workbench.tasks.status.${badge}`),
+                        }
                       : undefined
                   }
-                  textBadge={
-                    badge && badge !== 'running'
-                      ? t(`workbench.tasks.status.${badge}`)
-                      : undefined
-                  }
-                  textBadgeTone={badge === 'failed' ? 'danger' : 'default'}
                 />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -242,7 +201,7 @@ export function TaskList() {
                       aria-label={t('workbench.tasks.moreOptions', {
                         title: title(task),
                       })}
-                      className="text-muted-foreground hover:bg-sidebar-accent pointer-events-none absolute top-1/2 right-3 z-10 size-6 -translate-y-1/2 opacity-0 transition-opacity group-focus-within/recent-task:pointer-events-auto group-focus-within/recent-task:opacity-100 group-hover/recent-task:pointer-events-auto group-hover/recent-task:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 data-[state=open]:pointer-events-auto data-[state=open]:opacity-100"
+                      className="text-muted-foreground hover:bg-sidebar-accent pointer-events-none absolute top-1/2 right-3 z-10 size-6 -translate-y-1/2 opacity-0 transition-opacity duration-150 ease-standard group-focus-within/recent-task:pointer-events-auto group-focus-within/recent-task:opacity-100 group-hover/recent-task:pointer-events-auto group-hover/recent-task:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 data-[state=open]:pointer-events-auto data-[state=open]:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100"
                     >
                       <MoreHorizontalIcon aria-hidden="true" />
                     </Button>
@@ -296,7 +255,7 @@ export function TaskList() {
           if (!open && !saving) setRenaming(null);
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="rounded-2xl sm:max-w-md">
           <form className="grid gap-4" onSubmit={submitRename}>
             <DialogHeader>
               <DialogTitle>{t('workbench.tasks.renameTitle')}</DialogTitle>
@@ -332,7 +291,7 @@ export function TaskList() {
           if (!open) setDeleting(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-2xl sm:rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t('workbench.tasks.deleteTitle', {

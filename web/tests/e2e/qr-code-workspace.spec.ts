@@ -36,7 +36,7 @@ for (const cleanup of ['close', 'expiry'] as const) {
     });
     await page.goto('/home/bots');
     await expect(
-      page.getByRole('button', { name: 'Models', exact: true }),
+      page.getByRole('link', { name: 'Models', exact: true }),
     ).toBeVisible();
     const modules = await page.evaluate(() => {
       const resources = performance

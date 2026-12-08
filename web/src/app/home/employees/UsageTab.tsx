@@ -208,7 +208,7 @@ export default function UsageTab({
                 {t('employeesAdmin.usage.empty')}
               </p>
             ) : grouping === 'department' ? (
-              <Table>
+              <Table containerClassName="rounded-xl border">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t('employeesAdmin.department')}</TableHead>
@@ -272,7 +272,7 @@ export default function UsageTab({
                 </TableBody>
               </Table>
             ) : (
-              <Table>
+              <Table containerClassName="rounded-xl border">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t('employeesAdmin.usage.employee')}</TableHead>
@@ -346,7 +346,7 @@ export default function UsageTab({
                 {t('employeesAdmin.usage.empty')}
               </p>
             ) : (
-              <Table>
+              <Table containerClassName="rounded-xl border">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t('employeesAdmin.usage.bot')}</TableHead>

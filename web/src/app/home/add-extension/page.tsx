@@ -30,8 +30,10 @@ import {
   Search,
   Tag,
   Globe,
+  Store,
   Zap,
 } from 'lucide-react';
+import { EmptyState } from '@/components/page/empty-state';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -177,9 +179,11 @@ export default function AddExtensionPage() {
 
   if (!systemInfo?.enable_marketplace) {
     return (
-      <div className="flex flex-col items-center justify-center h-[60vh] text-center">
-        <p className="text-muted-foreground">{t('plugins.marketplace')}</p>
-      </div>
+      <EmptyState
+        icon={Store}
+        title={t('plugins.marketplace')}
+        message={t('plugins.marketplaceDisabled')}
+      />
     );
   }
 

@@ -184,7 +184,8 @@ async function setup(
 }
 
 async function open(page: Page, detail = false) {
-  await page.goto(`/home/pipelines${detail ? '?id=one' : ''}`);
+  // Chats are listed with the other processors.
+  await page.goto(detail ? '/home/pipelines?id=one' : '/home/agents');
   await page
     .getByRole('button', { name: 'Review migration', exact: true })
     .click();
@@ -459,7 +460,7 @@ for (const [language, title, review, action] of [
       (locale) => localStorage.setItem('langbot_language', locale),
       language,
     );
-    await page.goto('/home/pipelines');
+    await page.goto('/home/agents');
     await page.getByRole('button', { name: review, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: title });
     await expect(
@@ -488,13 +489,17 @@ async function actualAgentRoute(page: Page) {
   return { state, listReads: () => listReads };
 }
 
+// Opens the processor in the app: the sidebar leads to the processors list,
+// whose card leads to the processor.
 async function clickSidebarPipeline(page: Page) {
-  const sidebar = page.locator('[data-slot="sidebar"]');
-  const entry = sidebar.getByText('Legacy one', { exact: true });
-  if (!(await entry.isVisible())) {
-    await sidebar.getByText('Processors', { exact: true }).click();
-  }
-  await entry.click();
+  await page
+    .locator('[data-slot="sidebar"]')
+    .getByRole('link', { name: 'Processors', exact: true })
+    .click();
+  await page
+    .locator('[data-slot="entity-card"]')
+    .getByRole('link', { name: /Legacy one/ })
+    .click();
   await expect(page).toHaveURL(/\/home\/agents\?id=one$/);
 }
 

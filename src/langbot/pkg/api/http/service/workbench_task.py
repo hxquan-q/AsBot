@@ -55,11 +55,15 @@ MAX_FILES_BYTES = 10 * 1024 * 1024 - 64 * 1024
 # What an employee may say of a reply, as the monitoring feedback types; ``none`` takes it back.
 FEEDBACK_TYPES = {'like': 1, 'dislike': 2, 'none': 3}
 FEEDBACK_VALUES = {1: 'like', 2: 'dislike'}
+# The types of the extensions an uploaded picture may have; mimetypes knows no .webp without a
+# system mime.types that lists it.
+AVATAR_TYPES = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'gif': 'image/gif', 'webp': 'image/webp'}
 
 TASK_NOT_FOUND = (404, 'task_not_found', 'no task with this uuid')
 ARTIFACT_NOT_FOUND = (404, 'artifact_not_found', 'the task holds no file with this id')
 RUN_NOT_FOUND = (404, 'run_not_found', 'the task has no run with this id')
 NOT_ASSIGNED = (403, 'not_assigned', 'this bot is not assigned to the employee')
+AVATAR_NOT_FOUND = (404, 'avatar_not_found', 'the bot has no uploaded picture')
 TOO_MANY_FILES = (400, 'too_many_files', f'at most {MAX_FILES} files go with one message')
 FILE_TOO_LARGE = (413, 'file_too_large', f'the files of one message take at most {MAX_FILES_BYTES} bytes')
 
@@ -472,6 +476,24 @@ class WorkbenchTaskService:
             **await self.runs.capabilities(employee, bot_uuid),
             'month_tokens': await self.ap.workbench_usage_service.month_tokens(employee, bot_uuid),
         }
+
+    async def avatar(self, employee: WorkbenchEmployee, bot_uuid: str) -> dict:
+        """The uploaded picture of a bot the employee may use: ``content`` bytes and ``mime_type``.
+
+        Employees cannot read /api/v1/files/image, so this is how the workbench shows it.
+        """
+        bots = await self.ap.workbench_account_service.usable_bots(employee)
+        bot = next((bot for bot in bots if bot['uuid'] == bot_uuid), None)
+        if bot is None:
+            raise WorkbenchError(*NOT_ASSIGNED)
+        avatar = bot['avatar'] or ''
+        if not avatar.startswith('image:'):
+            raise WorkbenchError(*AVATAR_NOT_FOUND)
+        key = avatar.removeprefix('image:')
+        content = await self.ap.storage_mgr.resolve_public_object(key, expected_owner_type='upload_image')
+        if content is None:
+            raise WorkbenchError(*AVATAR_NOT_FOUND)
+        return {'content': content, 'mime_type': AVATAR_TYPES[key.rsplit('.', 1)[1]]}
 
     async def feedback(self, employee: WorkbenchEmployee, task_uuid: str, payload: typing.Any) -> dict:
         """Like or dislike the reply of one of the task's runs, or take that back.

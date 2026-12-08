@@ -7,7 +7,7 @@ const source = (path) => new URL(`../../src/app/${path}.ts`, import.meta.url);
 
 // A fresh browser storage and fresh modules for each test.
 function load() {
-  const storage = new Map([['workbench_token', 'demo-token']]);
+  const storage = new Map([['token', 'demo-token']]);
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {

@@ -12,11 +12,15 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 import {
   getMe,
   getToken,
+  hasWorkspace,
   listBots,
   listTasks,
+  logout,
+  WorkbenchError,
   type WorkbenchBot,
   type WorkbenchEmployee,
   type WorkbenchTask,
@@ -27,6 +31,12 @@ import { getSnapshot, getTaskState, isDraft, subscribe } from './store';
 
 interface WorkbenchData {
   me: WorkbenchEmployee | null;
+  /**
+   * Whether the employee is also a member of a Workspace, so the pages offer
+   * its administration actions (new digital employee, change avatar); the
+   * administration pages check the member's permissions themselves.
+   */
+  canManage: boolean;
   /** null until the first load finishes. */
   bots: WorkbenchBot[] | null;
   tasks: WorkbenchTask[] | null;
@@ -68,11 +78,15 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<WorkbenchEmployee | null>(null);
   const [bots, setBots] = useState<WorkbenchBot[] | null>(null);
   const [tasks, setTasks] = useState<WorkbenchTask[] | null>(null);
+  const [noAccess, setNoAccess] = useState(false);
+  const [canManage, setCanManage] = useState(false);
 
   const showError = useCallback(
     (error: unknown) => {
-      // A 401 has already cleared the token and the layout goes to the login page.
-      if (getToken()) toast.error(failureText(t, error));
+      // A 401 has already cleared the token and the layout goes to the login
+      // page; an account that is not an employee is sent on below.
+      if (getToken() && !isNotEmployee(error))
+        toast.error(failureText(t, error));
     },
     [t],
   );
@@ -108,17 +122,40 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    getMe().then(setMe, showError);
+    getMe().then(
+      (employee) => {
+        setMe(employee);
+        // Only shows or hides the administration links.
+        hasWorkspace().then(setCanManage, () => {});
+      },
+      (error) => {
+        if (!isNotEmployee(error)) return showError(error);
+        // An administrator signed in: the administration pages are its home.
+        hasWorkspace().then((member) => {
+          if (member) navigate('/home', { replace: true });
+          else setNoAccess(true);
+        }, showError);
+      },
+    );
     listBots().then(setBots, showError);
     void refreshTasks();
-  }, [showError, refreshTasks]);
+  }, [showError, refreshTasks, navigate]);
 
   // Runs this tab did not start, in another tab or by a schedule, reach the list
-  // this way. A hidden tab reloads too, so its title count stays current. A
-  // failed reload is left for the next one instead of a toast.
+  // this way, and so do an admin's changes to the digital employees (a new
+  // avatar, name or description). A hidden tab reloads too, so its title count
+  // stays current. A failed reload is left for the next one instead of a toast.
   useEffect(() => {
     const reload = () => {
       listTasks().then(setTasks, () => {});
+      // An unchanged list keeps its objects, so nothing re-renders for it.
+      listBots().then(
+        (next) =>
+          setBots((current) =>
+            JSON.stringify(current) === JSON.stringify(next) ? current : next,
+          ),
+        () => {},
+      );
     };
     const reloadWhenShown = () => {
       if (document.visibilityState === 'visible') reload();
@@ -174,6 +211,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       me,
+      canManage,
       bots,
       tasks,
       refreshTasks,
@@ -184,6 +222,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     }),
     [
       me,
+      canManage,
       bots,
       tasks,
       refreshTasks,
@@ -193,10 +232,30 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
       showError,
     ],
   );
+  if (noAccess) {
+    return (
+      <div className="flex min-h-svh flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-muted-foreground max-w-sm text-sm">
+          {t('workbench.login.noAccess')}
+        </p>
+        <Button variant="outline" onClick={logout}>
+          {t('workbench.account.logout')}
+        </Button>
+      </div>
+    );
+  }
   return (
     <WorkbenchContext.Provider value={value}>
       {children}
     </WorkbenchContext.Provider>
+  );
+}
+
+/** The account has no employee record here, or this deployment has no employees (cloud mode). */
+function isNotEmployee(error: unknown) {
+  return (
+    error instanceof WorkbenchError &&
+    (error.code === 'not_employee' || error.code === 'not_supported')
   );
 }
 
