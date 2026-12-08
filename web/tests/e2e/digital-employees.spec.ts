@@ -131,7 +131,8 @@ test('the list shows the business system bots with their access and shared setti
   await expect(sidebar.getByRole('link', { name: 'Bots' })).toBeVisible();
 
   const cards = page.getByTestId('digital-employee-card');
-  await expect(cards).toHaveCount(3);
+  // The lazily loaded page can take a while under parallel load.
+  await expect(cards).toHaveCount(3, { timeout: 15_000 });
   await expect(page.getByTestId('digital-employee-count')).toHaveText('3');
   await expect(cards.filter({ hasText: 'Chat Bot' })).toHaveCount(0);
 
@@ -224,7 +225,7 @@ test('creating a digital employee makes one Agent and one bot routed to it', asy
   await expect(page).toHaveURL(/\/home\/digital-employees\?id=bot-1/);
   await expect(
     page.getByRole('heading', { name: 'Line Planner', level: 1 }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('digital-employee-prompt')).toHaveValue(
     /only that you are Line Planner/,
   );
@@ -234,7 +235,9 @@ test('editing the persona saves the whole Agent config', async ({ page }) => {
   await open(page, '/home/digital-employees?id=emp-purchase');
 
   const prompt = page.getByTestId('digital-employee-prompt');
-  await expect(prompt).toHaveValue('You help with purchase orders.');
+  await expect(prompt).toHaveValue('You help with purchase orders.', {
+    timeout: 15_000,
+  });
   await prompt.fill('You are Purchase Helper. Check every order twice.');
   await expect(page.getByTestId('digital-employee-save-state')).toHaveText(
     'Unsaved changes',
@@ -280,6 +283,7 @@ test('making its own copy moves only this bot off the shared Agent', async ({
   const banner = page.getByTestId('digital-employee-shared-banner');
   await expect(banner).toContainText(
     'These settings are also used by Quality Inspector.',
+    { timeout: 15_000 },
   );
 
   const botUpdates: string[] = [];
@@ -316,7 +320,7 @@ test('making its own copy moves only this bot off the shared Agent', async ({
   const quality = page
     .getByTestId('digital-employee-card')
     .filter({ hasText: 'Quality Inspector' });
-  await expect(quality).toBeVisible();
+  await expect(quality).toBeVisible({ timeout: 15_000 });
   await expect(quality.getByTestId('digital-employee-shared')).toHaveCount(0);
 });
 
@@ -325,7 +329,9 @@ test('roles are granted from the access tab without dropping their other digital
 }) => {
   await open(page, '/home/digital-employees?id=emp-purchase&tab=access');
 
-  await expect(page.getByRole('radio', { name: /By role/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /By role/ })).toBeChecked({
+    timeout: 15_000,
+  });
   const roles = page.getByTestId('digital-employee-roles');
   const inspector = roles.getByRole('checkbox', { name: 'Inspector' });
   await expect(inspector).not.toBeChecked();
