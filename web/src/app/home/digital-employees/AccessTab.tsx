@@ -24,8 +24,8 @@ export default function AccessTab({
   onAccessChange,
 }: {
   botUuid: string;
-  /** The `employee_access` setting as saved. */
-  access: string;
+  /** The `employee_access` setting as saved; unknown without manage rights. */
+  access: string | undefined;
   canManage: boolean;
   onAccessChange: (access: 'all' | 'assigned') => Promise<void>;
 }) {
@@ -104,7 +104,7 @@ export default function AccessTab({
           </p>
         </div>
         <RadioGroup
-          value={access === 'assigned' ? 'assigned' : 'all'}
+          value={access === 'assigned' ? 'assigned' : access ? 'all' : ''}
           onValueChange={(next) => void changeAccess(next)}
           disabled={!canManage || changingAccess}
           className="grid gap-2 sm:grid-cols-2"

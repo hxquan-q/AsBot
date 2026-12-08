@@ -371,16 +371,25 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     setBusy(true);
     let created: string | null = null;
     try {
-      created = await createIdentityAgent(
+      const agentUuid = await createIdentityAgent(
         bot.name,
         bot.description ?? '',
         identityTemplate(t, bot.name),
       );
-      const missing = primaryProcessor(bot);
+      created = agentUuid;
+      // Routes to a deleted processor are pointed at the new Agent.
+      const missing = primaryProcessor(bot)?.uuid;
       await httpClient.updateBot(id, {
         event_bindings: missing
-          ? retargetRoutes(bot.event_bindings ?? [], missing.uuid, created)
-          : [...(bot.event_bindings ?? []), ...messageRoutes('agent', created)],
+          ? (bot.event_bindings ?? []).map((binding) =>
+              binding.target_uuid === missing
+                ? { ...binding, target_type: 'agent', target_uuid: agentUuid }
+                : binding,
+            )
+          : [
+              ...(bot.event_bindings ?? []),
+              ...messageRoutes('agent', agentUuid),
+            ],
       });
       toast.success(t('asbot.digitalEmployees.createdDedicated'));
       reload();
@@ -564,10 +573,15 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
           >
             <AccessTab
               botUuid={id}
-              access={String(
-                (JSON.parse(adapterSaved || '{}') as Values).employee_access ??
-                  'all',
-              )}
+              access={
+                // Members without manage rights do not get the settings.
+                bot.adapter_config
+                  ? String(
+                      (JSON.parse(adapterSaved || '{}') as Values)
+                        .employee_access ?? 'all',
+                    )
+                  : undefined
+              }
               canManage={canManage}
               onAccessChange={changeAccess}
             />
