@@ -61,8 +61,11 @@ export default function EmployeesPage() {
         description={t('employeesAdmin.description')}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Tabs value={view} onValueChange={setView}>
-          <TabsList variant="line">
+        <Tabs value={view} onValueChange={setView} className="max-w-full">
+          <TabsList
+            variant="line"
+            className="max-w-full justify-start overflow-x-auto"
+          >
             {VIEWS.map((tab) => (
               <TabsTrigger key={tab} value={tab}>
                 {t(`employeesAdmin.tabs.${tab}`)}
