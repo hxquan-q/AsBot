@@ -48,6 +48,24 @@ from ....platform.command_registration import (
 )
 
 
+def _require_secure_adapter_config(adapter: str, adapter_config: typing.Any) -> None:
+    """Reject adapter configurations whose inbound auth would be forgeable.
+
+    http_bot signs inbound requests with HMAC; an empty secret makes every
+    signature computable by anyone, so it must never be stored silently.
+    ``signature_required: false`` remains an explicit opt-out and mirrors the
+    adapter's own truthiness check.
+    """
+    if adapter != 'http_bot':
+        return
+    config = adapter_config if isinstance(adapter_config, dict) else {}
+    if not config.get('signature_required', True):
+        return
+    secret = config.get('inbound_secret')
+    if not isinstance(secret, str) or not secret:
+        raise ValueError('HTTP Bot inbound signing secret is required')
+
+
 class BotService:
     """Bot service"""
 
@@ -1324,6 +1342,10 @@ class BotService:
 
         bot_data = await self._prepare_bot_data(context, bot_data, include_uuid=True)
         await require_workspace_platform(self.ap, workspace_uuid, bot_data['adapter'])
+        # Disabled drafts may be created before their signing secret exists;
+        # enabling later re-validates through update_bot.
+        if bot_data.get('enable'):
+            _require_secure_adapter_config(bot_data['adapter'], bot_data.get('adapter_config'))
         bot_data['uuid'] = str(uuid.uuid4())
         bot_data['workspace_uuid'] = workspace_uuid
         if not bot_data.get('event_bindings'):
@@ -1391,6 +1413,14 @@ class BotService:
             if 'adapter' in update_data or update_data.get('enable'):
                 adapter = update_data['adapter'] if 'adapter' in update_data else current['adapter']
                 await require_workspace_platform(self.ap, workspace_uuid, adapter)
+            # Mirror create_bot: only an enabled bot must carry a secure inbound
+            # config. Disabled drafts may be completed later; enabling re-checks
+            # the merged config here.
+            if update_data.get('enable', current.get('enable')):
+                _require_secure_adapter_config(
+                    update_data['adapter'] if 'adapter' in update_data else current.get('adapter'),
+                    update_data.get('adapter_config', current.get('adapter_config')),
+                )
 
         result = await self.ap.persistence_mgr.execute_async(
             scope_statement(

@@ -76,12 +76,18 @@ def assert_safe_outbound_url(
     url: str,
     *,
     allowed_domains: tuple[str, ...] | None = None,
+    allow_private: bool = False,
 ) -> str:
     """Validate an outbound URL, returning it unchanged when it is safe.
 
     ``allowed_domains`` restricts the destination to those domain suffixes (used
     where the legitimate destination is a fixed platform domain). When omitted,
     any public destination is allowed but internal addresses are still refused.
+
+    ``allow_private`` is an explicit escape hatch for deployments whose webhook
+    receivers legitimately live on private networks (LAN, Docker service names,
+    customer MES intranets). It skips the literal-IP and DNS-resolution checks
+    entirely; the scheme, host and ``allowed_domains`` checks still apply.
     """
     if not isinstance(url, str) or not url.strip():
         raise UnsafeOutboundUrlError('URL is empty')
@@ -91,6 +97,9 @@ def assert_safe_outbound_url(
 
     if not _host_allowed(host, allowed_domains):
         raise UnsafeOutboundUrlError(f'host is not an allowed destination: {host}')
+
+    if allow_private:
+        return url
 
     try:
         literal = ipaddress.ip_address(host)

@@ -47,6 +47,53 @@ def _admit_reset_attempt(now: float) -> bool:
     return True
 
 
+# Fixed-window failure quota for the unauthenticated /auth login endpoint.
+# Counts credential failures per (normalized email, client IP); a successful
+# login clears the counter and a correct password awaiting its TOTP code does
+# not count, so throttling cannot be triggered without knowing the password.
+# The client IP prefers the first X-Forwarded-For hop, which is spoofable when
+# no trusted proxy sanitizes it — best-effort throttling, matching
+# pkg/operation_trace. State is process-local like the reset-password quota.
+_LOGIN_MAX_FAILURES = 5
+_LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60
+_LOGIN_MAX_TRACKED_KEYS = 8192
+
+# key -> (window_started_at, failures)
+_login_failures: dict[tuple[str, str], tuple[float, int]] = {}
+
+
+def _client_ip() -> str:
+    forwarded = quart.request.headers.get('X-Forwarded-For', '')
+    first = forwarded.split(',')[0].strip()
+    return first or quart.request.remote_addr or 'unknown'
+
+
+def _login_failures_exceeded(key: tuple[str, str], now: float) -> bool:
+    entry = _login_failures.get(key)
+    if entry is None:
+        return False
+    window_started_at, failures = entry
+    if now - window_started_at >= _LOGIN_FAILURE_WINDOW_SECONDS:
+        _login_failures.pop(key, None)
+        return False
+    return failures >= _LOGIN_MAX_FAILURES
+
+
+def _record_login_failure(key: tuple[str, str], now: float) -> None:
+    window_started_at, failures = _login_failures.get(key, (now, 0))
+    if now - window_started_at >= _LOGIN_FAILURE_WINDOW_SECONDS:
+        window_started_at, failures = now, 0
+    _login_failures[key] = (window_started_at, failures + 1)
+    if len(_login_failures) > _LOGIN_MAX_TRACKED_KEYS:
+        # Bound memory by evicting the entry whose window started earliest.
+        oldest_key = min(_login_failures, key=lambda k: _login_failures[k][0])
+        _login_failures.pop(oldest_key, None)
+
+
+def _clear_login_failures(key: tuple[str, str]) -> None:
+    _login_failures.pop(key, None)
+
+
 @group.group_class('user', '/api/v1/user')
 class UserRouterGroup(group.RouterGroup):
     def _validate_space_redirect_uri(self, redirect_uri: str, *, bind: bool) -> str:
@@ -151,9 +198,15 @@ class UserRouterGroup(group.RouterGroup):
             password = json_data['password']
             totp_code = json_data.get('totp_code') or json_data.get('code')
 
+            login_key = (user_email.strip().casefold(), _client_ip())
+            now = time.monotonic()
+            if _login_failures_exceeded(login_key, now):
+                return self.http_status(429, -1, 'Too many attempts, try again later')
+
             try:
                 token = await self.ap.user_service.authenticate(user_email, password, totp_code)
             except argon2.exceptions.VerifyMismatchError:
+                _record_login_failure(login_key, now)
                 return self.fail(1, 'Invalid username or password')
             except totp_module.TotpRequiredError:
                 # Primary factors passed, but the second factor is still missing.
@@ -172,10 +225,13 @@ class UserRouterGroup(group.RouterGroup):
                     401,
                 )
             except totp_module.TotpInvalidCodeError:
+                _record_login_failure(login_key, now)
                 return self.http_status(401, 'totp_invalid_code', 'Invalid TOTP or recovery code')
             except ValueError as e:
+                _record_login_failure(login_key, now)
                 return self.fail(1, str(e))
 
+            _clear_login_failures(login_key)
             return self.success(data={'token': token})
 
         # ---- TOTP second factor (login challenge) ----

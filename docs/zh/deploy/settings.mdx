@@ -72,6 +72,7 @@ concurrency:
 webhooks:
     max_per_workspace: 16
     max_inflight_requests: 16
+    allow_private_destinations: false
 # Cloud 单个逻辑实例的运行安全上限，不代表套餐权益。
 cloud:
     # 超过目录上限的权威更新会整体拒绝，不会静默截断。
@@ -361,6 +362,7 @@ space:
 - `concurrency.pending_queries` 与 `pending_queries_per_workspace`：限制“排队中 + 执行中”的请求总量，防止突发流量形成无限队列。
 - `webhooks.max_per_workspace`：每个 Workspace 最多调度的启用 Webhook 数量，硬上限为 `64`。
 - `webhooks.max_inflight_requests`：全实例同时发送的 Webhook 请求数，硬上限为 `128`；槽位占满时会快速失败，不会无限积压任务。
+- `webhooks.allow_private_destinations`：投递时拒绝解析到内网、回环或链路本地地址的 Webhook 目标（SSRF 防护）；仅当接收端确实位于内网（如局域网服务、Docker 服务名）时设为 `true`。
 
 ### Cloud 目录安全上限
 
