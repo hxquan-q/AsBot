@@ -51,6 +51,7 @@ import {
 import { backendClient, systemInfo } from '@/app/infra/http';
 import { getAdapterDocUrl } from '@/app/infra/entities/adapter-docs';
 import { parseDynamicFormItemType } from './DynamicFormItemConfig';
+import { NAME } from '@/brand';
 import {
   resolveDisabledState,
   resolveShowIfValue,
@@ -913,7 +914,7 @@ function DynamicFormFieldList({
             import.meta.env.VITE_API_BASE_URL || window.location.origin;
           const widgetTitle =
             ((systemContext?.adapter_config as Record<string, unknown>)
-              ?.title as string) || 'LangBot';
+              ?.title as string) || NAME;
           const safeTitle = widgetTitle
             .replace(/&/g, '&amp;')
             .replace(/"/g, '&quot;')

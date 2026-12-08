@@ -718,7 +718,7 @@ class UserRouterGroup(group.RouterGroup):
                     account_uuid=account.uuid,
                     rp_id=rp_id,
                     origin=origin,
-                    rp_name='LangBot',
+                    rp_name=brand.NAME,
                 )
                 return self.success(data={'options': options, 'challenge_token': challenge_token})
             except Exception as e:

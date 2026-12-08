@@ -127,6 +127,7 @@ import {
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { cn } from '@/lib/utils';
 import { LanguageSelector } from '@/components/ui/language-selector';
+import { NAME } from '@/brand';
 import {
   Dialog,
   DialogContent,
@@ -917,9 +918,9 @@ export default function WizardPage() {
         ...configs[LOCAL_AGENT_RUNNER_ID],
       };
       const model = localConfig.model as { primary?: string } | undefined;
-      const modelUuid =
       // AsBot: without the Space models service there is no recommended
       // model; the member picks one in the next step.
+      const modelUuid =
         model?.primary ||
         (systemInfo.disable_models_service
           ? ''
@@ -1578,7 +1579,7 @@ function PageBotFloatingWidget({
     const script = document.createElement('script');
     const backendUrl = httpClient.getBaseUrl().replace(/\/$/, '');
     script.src = `${backendUrl}/api/v1/embed/${botUuid}/widget.js?preview=wizard&v=${Date.now()}`;
-    script.dataset.title = title || 'LangBot';
+    script.dataset.title = title || NAME;
     script.dataset.testNotice = testNotice;
     script.dataset.autoOpen = 'true';
     script.onerror = () =>

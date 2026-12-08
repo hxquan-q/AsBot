@@ -123,11 +123,6 @@ seekdb = [
     "pylibseekdb==1.4.1.post2; sys_platform == 'linux' or (sys_platform == 'darwin' and platform_machine == 'arm64')",
 ]
 
-[project.urls]
-Homepage = "https://langbot.app"
-Documentation = "https://langbot.app/docs"
-Repository = "https://github.com/langbot-app/LangBot"
-
 [project.scripts]
 langbot = "langbot.__main__:main"
 

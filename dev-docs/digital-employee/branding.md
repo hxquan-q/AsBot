@@ -100,7 +100,7 @@
   - 发给 OpenRouter 的署名：标题改为 AsBot，删除 `HTTP-Referer: https://langbot.app`。
   - 启动横幅（`src/langbot/__main__.py`）：改为 AsBot，删除 GitHub 和文档链接。
   - `pyproject.toml` 的 `[project.urls]` 删除。
-- 组件清单：按 D10 在 `to_plain_dict()` 里处理。
+- 组件清单：按 D10 在 `to_plain_dict()` 里处理。范围只限内置组件清单（适配器等）的标签、说明和 spec 里的展示文本：把 “LangBot” 换成 AsBot，并去掉 `spec.help_links`。后端消息仍不做子串替换，ARCHITECTURE.md 的 Platform Layer 一节写明了这条例外。
 
 ### A4 工作区助手
 

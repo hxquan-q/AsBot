@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Building2, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import langbotIcon from '@/app/assets/langbot-logo.webp';
+import { LOGO_URL, NAME } from '@/brand';
 import {
   bootstrapWorkspaceSession,
   clearUserInfo,
@@ -99,11 +99,7 @@ export default function WorkspaceSelectPage() {
             <ThemeToggle />
             <LanguageSelector />
           </div>
-          <img
-            src={langbotIcon}
-            alt="LangBot"
-            className="mx-auto mb-4 size-16"
-          />
+          <img src={LOGO_URL} alt={NAME} className="mx-auto mb-4 size-16" />
           <CardTitle
             className="text-center text-2xl"
             role="heading"

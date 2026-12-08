@@ -10,13 +10,15 @@ from __future__ import annotations
 import html
 import typing
 
+from ..utils.brand import NAME
+
 _TEXT = {
     'en': {
         'subject': {
-            'fired': '[LangBot] {count} alert(s) in {workspace}',
-            'reminder': '[LangBot] Still failing: {count} alert(s) in {workspace}',
-            'resolved': '[LangBot] Resolved: {count} alert(s) in {workspace}',
-            'test': '[LangBot] Test alert from {workspace}',
+            'fired': f'[{NAME}] {{count}} alert(s) in {{workspace}}',
+            'reminder': f'[{NAME}] Still failing: {{count}} alert(s) in {{workspace}}',
+            'resolved': f'[{NAME}] Resolved: {{count}} alert(s) in {{workspace}}',
+            'test': f'[{NAME}] Test alert from {{workspace}}',
         },
         'heading': {
             'fired': 'Repeated failures detected',
@@ -25,7 +27,7 @@ _TEXT = {
             'test': 'Alert email test',
         },
         'intro': {
-            'fired': 'LangBot detected repeated failures in Workspace “{workspace}”.',
+            'fired': f'{NAME} detected repeated failures in Workspace “{{workspace}}”.',
             'reminder': 'The following alerts in Workspace “{workspace}” have not recovered yet.',
             'resolved': 'The following alerts in Workspace “{workspace}” stopped failing.',
             'test': 'Alert emails from Workspace “{workspace}” reach this mailbox. No action is needed.',
@@ -38,15 +40,15 @@ _TEXT = {
             'bot_offline': 'Bot stopped with an error',
         },
         'events': '{count} failure(s), first at {opened_at} UTC',
-        'open': 'Open LangBot',
-        'footer': 'Sent by LangBot. Change alert rules and recipients in Settings → Alerts.',
+        'open': f'Open {NAME}',
+        'footer': f'Sent by {NAME}. Change alert rules and recipients in Settings → Alerts.',
     },
     'zh': {
         'subject': {
-            'fired': '[LangBot] {workspace} 有 {count} 条告警',
-            'reminder': '[LangBot] 仍未恢复：{workspace} 的 {count} 条告警',
-            'resolved': '[LangBot] 已恢复：{workspace} 的 {count} 条告警',
-            'test': '[LangBot] 来自 {workspace} 的测试告警',
+            'fired': f'[{NAME}] {{workspace}} 有 {{count}} 条告警',
+            'reminder': f'[{NAME}] 仍未恢复：{{workspace}} 的 {{count}} 条告警',
+            'resolved': f'[{NAME}] 已恢复：{{workspace}} 的 {{count}} 条告警',
+            'test': f'[{NAME}] 来自 {{workspace}} 的测试告警',
         },
         'heading': {
             'fired': '检测到连续失败',
@@ -55,7 +57,7 @@ _TEXT = {
             'test': '告警邮件测试',
         },
         'intro': {
-            'fired': 'LangBot 在工作区「{workspace}」中检测到连续失败。',
+            'fired': f'{NAME} 在工作区「{{workspace}}」中检测到连续失败。',
             'reminder': '工作区「{workspace}」中的以下告警尚未恢复。',
             'resolved': '工作区「{workspace}」中的以下告警已停止失败。',
             'test': '工作区「{workspace}」的告警邮件可以送达此邮箱，无需任何操作。',
@@ -68,8 +70,8 @@ _TEXT = {
             'bot_offline': '机器人异常退出',
         },
         'events': '{count} 次失败，首次发生于 {opened_at} UTC',
-        'open': '打开 LangBot',
-        'footer': '由 LangBot 发送。可在「设置 → 告警」中调整告警规则和收件人。',
+        'open': f'打开 {NAME}',
+        'footer': f'由 {NAME} 发送。可在「设置 → 告警」中调整告警规则和收件人。',
     },
 }
 
@@ -165,7 +167,7 @@ def render_layout(
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f4f7fb;">
 <tr><td align="center" style="padding:40px 16px;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;">
-<tr><td style="padding:0 4px 18px;font-size:18px;font-weight:700;">LangBot</td></tr>
+<tr><td style="padding:0 4px 18px;font-size:18px;font-weight:700;">{NAME}</td></tr>
 <tr><td style="background:#ffffff;border-radius:10px;padding:32px 32px 28px;">
 <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#111827;">{html.escape(heading)}</h1>
 <p style="margin:0 0 20px;font-size:14px;line-height:1.7;color:#526173;">{html.escape(intro)}</p>

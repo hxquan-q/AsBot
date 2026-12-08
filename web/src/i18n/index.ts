@@ -2,6 +2,7 @@ import i18n, { type BackendModule } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 
+import { applyBrandCopy } from '@/brand/i18n';
 import botSetup from './locales/bot-setup';
 
 // Each language is a chunk of its own: a page downloads only its language and
@@ -25,10 +26,11 @@ const localeBackend: BackendModule = {
   async read(language: string) {
     const load = locales[language];
     if (!load) return {};
-    return {
+    // AsBot: the product name and copy overlay go on top of upstream text.
+    return applyBrandCopy(language, {
       ...(await load()).default,
       botSetup: botSetup[language as keyof typeof botSetup],
-    };
+    });
   },
 };
 

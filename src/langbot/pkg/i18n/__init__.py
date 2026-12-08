@@ -11,6 +11,8 @@ import contextvars
 import json
 from pathlib import Path
 
+from . import brand
+
 DEFAULT_LANGUAGE = 'en_US'
 SUPPORTED_LANGUAGES = ('en_US', 'zh_Hans', 'zh_Hant', 'ja_JP', 'es_ES', 'ru_RU', 'th_TH', 'vi_VN')
 language = contextvars.ContextVar('langbot_message_language', default=DEFAULT_LANGUAGE)
@@ -150,13 +152,15 @@ def t(message: str, *, locale: str | None = None, **params) -> str:
     # Aliases only share translations; they do not rewrite the source language.
     key = _ALIASES.get(message, message)
     text = message if selected == DEFAULT_LANGUAGE else _catalogs[selected].get(key, message)
+    # AsBot: product name and platform-version wording (i18n/brand.py).
+    text = brand.apply(key, selected, text)
     return text.format(**params) if params else text
 
 
 def error_text(code: int | str, message: str) -> str:
     """Stable business codes take precedence over variable diagnostic wording."""
     if language.get() == DEFAULT_LANGUAGE:
-        return message
+        return brand.apply(message, DEFAULT_LANGUAGE, message)
     messages = {
         'artifact_principal_not_supported': 'Artifact operations require an account or API key',
         'artifact_expired': 'Artifact has expired',

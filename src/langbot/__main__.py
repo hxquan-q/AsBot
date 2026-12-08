@@ -9,19 +9,15 @@ from langbot.pkg.utils import paths
 
 # ASCII art banner
 asciiart = r"""
- _                   ___      _   
-| |   __ _ _ _  __ _| _ ) ___| |_ 
-| |__/ _` | ' \/ _` | _ \/ _ \  _|
-|____\__,_|_||_\__, |___/\___/\__|
-               |___/              
-
-⭐️ Open Source 开源地址: https://github.com/langbot-app/LangBot
-📖 Documentation 文档地址: https://langbot.app/docs
+   _       ___      _   
+  /_\  ___| _ ) ___| |_ 
+ / _ \(_-<| _ \/ _ \  _|
+/_/ \_\__/|___/\___/\__|
 """
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description='LangBot')
+    parser = argparse.ArgumentParser(description='AsBot')
     parser.add_argument(
         '--standalone-runtime',
         action='store_true',

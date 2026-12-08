@@ -12,7 +12,7 @@ from ..entity.persistence.monitoring import MonitoringLLMCall, MonitoringSession
 from ..i18n import language, t
 from ..persistence.session_summary_contract import conversation_scope
 from ..platform.command_registration import descriptions
-from ..utils import constants
+from ..utils import brand, constants
 from .catalog import DESCRIPTIONS
 from .permissions import builtin_settings, can_run
 
@@ -106,7 +106,7 @@ async def execute_builtin(bot, event, adapter, name, text, query, session, is_ad
     if name == 'help':
         return await _help(bot, event, settings, is_admin)
     if name == 'version':
-        return f'LangBot {constants.semantic_version}'
+        return f'{brand.NAME} {constants.semantic_version}'
     launcher = f'{query.launcher_type.value}_{query.launcher_id}'
     if name == 'whoami':
         return t(

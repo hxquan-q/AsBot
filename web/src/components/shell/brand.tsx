@@ -1,7 +1,8 @@
 import { BriefcaseBusinessIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { NAME } from '@/brand';
 
-export const PRODUCT_NAME = 'AsBot';
+export const PRODUCT_NAME = NAME;
 
 /** The product mark: a lucide icon on the primary color. */
 export function BrandMark({

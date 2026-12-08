@@ -317,8 +317,8 @@ def test_openrouter_budget_cache_and_explicit_attribution(chain):
     assert wire['body']['reasoning']['max_tokens'] == 2048
     assert wire['body']['messages'][0]['content'][0]['cache_control']['type'] == 'ephemeral'
     headers = {k.lower(): v for k, v in wire['headers'].items()}
-    assert headers['http-referer'] == 'https://langbot.app'
-    assert headers['x-openrouter-title'] == 'LangBot'
+    assert 'http-referer' not in headers
+    assert headers['x-openrouter-title'] == 'AsBot'
     assert headers['x-langbot-conversation-id'].startswith('lb-')
     assert 'prompt_caching' not in wire['body'] and 'reasoning_config' not in wire['body']
 

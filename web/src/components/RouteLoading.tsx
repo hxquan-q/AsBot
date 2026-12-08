@@ -1,6 +1,6 @@
 import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import langbotIcon from '@/app/assets/langbot-logo.webp';
+import { LOGO_URL } from '@/brand';
 import { cn } from '@/lib/utils';
 
 /**
@@ -19,7 +19,7 @@ export function PageLoading() {
     >
       <div className="route-loading-delayed flex flex-col items-center gap-5">
         <img
-          src={langbotIcon}
+          src={LOGO_URL}
           alt=""
           draggable={false}
           className="route-loading-breathe size-12 select-none rounded-xl"

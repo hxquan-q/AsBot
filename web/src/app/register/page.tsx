@@ -29,7 +29,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import langbotIcon from '@/app/assets/langbot-logo.webp';
+import { LOGO_URL, NAME } from '@/brand';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
@@ -126,11 +126,7 @@ export default function Register() {
             <ThemeToggle />
             <LanguageSelector />
           </div>
-          <img
-            src={langbotIcon}
-            alt="LangBot"
-            className="w-16 h-16 mb-4 mx-auto"
-          />
+          <img src={LOGO_URL} alt={NAME} className="w-16 h-16 mb-4 mx-auto" />
           <CardTitle className="text-2xl text-center">
             {t('register.title')}
           </CardTitle>
