@@ -42,6 +42,7 @@ import {
   detailRoute,
   errorMessage,
   primaryProcessor,
+  quoteNames,
   sharingBots,
 } from './model';
 
@@ -242,9 +243,10 @@ function DeleteDigitalEmployeeDialog({
           (shared ? (
             <p className="text-sm text-muted-foreground">
               {t('asbot.digitalEmployees.deleteKeepsShared', {
-                names: sharers
-                  .map((other) => other.name)
-                  .join(t('asbot.digitalEmployees.nameSeparator')),
+                names: quoteNames(
+                  t,
+                  sharers.map((other) => other.name),
+                ),
               })}
             </p>
           ) : (

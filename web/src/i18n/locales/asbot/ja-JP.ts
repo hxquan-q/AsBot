@@ -30,6 +30,7 @@ export default {
     accessRoles: 'ロール：{{roles}}',
     accessNoRole: 'どのロールにも許可されていません',
     nameSeparator: '、',
+    quotedName: '「{{name}}」',
     sharedWithEmployees: '他のデジタル社員 {{count}} 件と設定を共有',
     sharedWithBots: '他のボット {{count}} 件と設定を共有',
     more: 'その他の操作',
@@ -44,7 +45,7 @@ export default {
     deleteTitle: '「{{name}}」を削除しますか？',
     deleteDescription:
       '削除すると従業員は利用できなくなります。この操作は元に戻せません。',
-    deleteKeepsShared: '{{names}} がまだ使っているため、設定は削除されません。',
+    deleteKeepsShared: '{{names}}がまだ使っているため、設定は削除されません。',
     deleteProcessor: '専用の設定も削除する',
     deleteProcessorHint:
       '役割設定、モデル、ツールを保持するプロセッサーです。他のボットは使っていません。',
@@ -94,6 +95,7 @@ export default {
     model: 'モデル',
     modelChosen: 'モデル選択済み',
     modelMissing: 'モデル未選択',
+    modelWithFallbacks: '{{model}} +予備 {{count}}',
     knowledge: 'ナレッジと検索',
     knowledgeCount: 'ナレッジベース {{count}} 件',
     knowledgeNone: 'ナレッジベースなし',
@@ -114,7 +116,7 @@ export default {
     previewUnavailable: '設定を用意するとプレビューできます。',
     previewNoPermission: 'プレビューを実行する権限がありません。',
     sharedBanner:
-      'この設定は {{names}} でも使われています。ここでの変更はすべてに反映されます。',
+      'この設定は{{names}}でも使われています。ここでの変更はすべてに反映されます。',
     makeDedicated: '専用にコピー',
     madeDedicated: 'このデジタル社員に専用の設定をコピーしました',
     makeDedicatedFailed: '設定をコピーできませんでした',
@@ -145,7 +147,11 @@ export default {
     roleGranted: '「{{role}}」が利用できるようになりました',
     roleRevoked: '「{{role}}」は利用できなくなりました',
     roleUpdateFailed: 'ロールを更新できませんでした',
-    employeesTitle: '従業員',
+    employeesTitle: '登録済みの従業員',
+    employeesHint:
+      '最後の列には、各従業員がどのロールでこのデジタル社員を利用できるかが表示されます。',
+    employeesEmpty:
+      '従業員はまだいません。業務システムからデジタル社員を初めて開くと、ここに表示されます。',
     connectionTitle: '会話アドレスとトークン',
     connectionHint:
       '業務システムがこのデジタル社員にアクセスし、ユーザーを確認する方法です。ページと一緒に保存されます。',
@@ -159,5 +165,15 @@ export default {
     routeMentioned: 'メンション時',
     routeDiscard: '破棄',
     routeOff: '無効',
+  },
+  chatPreview: {
+    empty: 'メッセージを送って、どう応答するか確かめましょう。',
+    starters: '依頼の例',
+    message: 'メッセージ',
+    placeholder: 'メッセージを入力（Enter で送信、Shift+Enter で改行）',
+    send: '送信',
+    stop: '停止',
+    clear: '会話をクリア',
+    thinking: '応答中',
   },
 };

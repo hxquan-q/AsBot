@@ -182,6 +182,13 @@ export function latestDigitalEmployee(bots: Bot[]): Bot | undefined {
     )[0];
 }
 
+/** Names in the locale's quotation marks, joined into one phrase. */
+export function quoteNames(t: TFunction, names: string[]) {
+  return names
+    .map((name) => t('asbot.digitalEmployees.quotedName', { name }))
+    .join(t('asbot.digitalEmployees.nameSeparator'));
+}
+
 export function identityTemplate(t: TFunction, name: string) {
   return t('asbot.digitalEmployees.identityTemplate', {
     name: name.trim() || t('asbot.digitalEmployees.identityNamePlaceholder'),

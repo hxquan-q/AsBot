@@ -30,6 +30,7 @@ export default {
     accessRoles: 'Roles: {{roles}}',
     accessNoRole: 'No concedido a ningún rol',
     nameSeparator: ', ',
+    quotedName: '«{{name}}»',
     sharedWithEmployees:
       'Configuración compartida con otros empleados digitales: {{count}}',
     sharedWithBots: 'Configuración compartida con otros bots: {{count}}',
@@ -96,6 +97,7 @@ export default {
     model: 'Modelo',
     modelChosen: 'Modelo seleccionado',
     modelMissing: 'Ningún modelo seleccionado',
+    modelWithFallbacks: '{{model}} +{{count}} de respaldo',
     knowledge: 'Conocimiento y recuperación',
     knowledgeCount: 'Bases de conocimiento: {{count}}',
     knowledgeNone: 'Sin base de conocimiento',
@@ -149,7 +151,11 @@ export default {
     roleGranted: '«{{role}}» ya puede usarlo',
     roleRevoked: '«{{role}}» ya no puede usarlo',
     roleUpdateFailed: 'No se pudo actualizar el rol',
-    employeesTitle: 'Empleados',
+    employeesTitle: 'Empleados registrados',
+    employeesHint:
+      'La última columna muestra los roles con los que cada empleado puede usar este empleado digital.',
+    employeesEmpty:
+      'Aún no hay empleados. Aparecen aquí después de abrir por primera vez un empleado digital desde el sistema de negocio.',
     connectionTitle: 'Dirección de chat y tokens',
     connectionHint:
       'Cómo llega el sistema de negocio a este empleado digital e identifica a sus usuarios. Se guarda con la página.',
@@ -163,5 +169,15 @@ export default {
     routeMentioned: 'Al ser mencionado',
     routeDiscard: 'Descartado',
     routeOff: 'Desactivada',
+  },
+  chatPreview: {
+    empty: 'Envíe un mensaje para ver cómo responde.',
+    starters: 'Sugerencias iniciales',
+    message: 'Mensaje',
+    placeholder: 'Mensaje (Enter para enviar, Shift+Enter para nueva línea)',
+    send: 'Enviar',
+    stop: 'Detener',
+    clear: 'Borrar conversación',
+    thinking: 'Respondiendo',
   },
 };

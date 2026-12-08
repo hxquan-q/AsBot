@@ -29,6 +29,13 @@ interface BotEmployeesPanelProps {
   botId: string;
   /** The bot's ``employee_access`` setting; undefined when the config is not visible. */
   employeeAccess?: string;
+  /**
+   * Shows only the employee table, for pages that explain access and edit the
+   * granting roles themselves.
+   */
+  tableOnly?: boolean;
+  /** Replaces the text shown when no employee is registered yet. */
+  emptyText?: string;
 }
 
 /**
@@ -38,6 +45,8 @@ interface BotEmployeesPanelProps {
 export default function BotEmployeesPanel({
   botId,
   employeeAccess,
+  tableOnly = false,
+  emptyText,
 }: BotEmployeesPanelProps) {
   const { t } = useTranslation();
   const workspace = useCurrentWorkspace();
@@ -94,49 +103,55 @@ export default function BotEmployeesPanel({
 
   return (
     <div className="flex flex-col gap-3 pb-4">
-      <p className="text-sm text-muted-foreground">
-        {t('bots.employees.description')}
-      </p>
-      {employeeAccess !== undefined && employeeAccess !== 'assigned' && (
-        <div className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
-          <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <span>{t('bots.employees.openToAll')}</span>
-        </div>
+      {!tableOnly && (
+        <p className="text-sm text-muted-foreground">
+          {t('bots.employees.description')}
+        </p>
       )}
-      <section className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-sm font-medium">
-            {t('bots.employees.grantingRoles')}
-          </h3>
-          {canManageRoles && (
-            <Button variant="outline" size="sm" className="ml-auto" asChild>
-              <Link to="/home/employees?tab=roles">
-                <ShieldCheck />
-                {t('bots.employees.manageRoles')}
-              </Link>
-            </Button>
-          )}
-        </div>
-        {roles.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t('bots.employees.noRoles')}
-          </p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {roles.map((role) => (
-              <li
-                key={role.id}
-                className="flex items-center gap-3 rounded-md border px-3 py-2 text-sm"
-              >
-                <span className="font-medium">{role.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {t('bots.employees.roleMembers', { count: role.members })}
-                </span>
-              </li>
-            ))}
-          </ul>
+      {!tableOnly &&
+        employeeAccess !== undefined &&
+        employeeAccess !== 'assigned' && (
+          <div className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+            <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <span>{t('bots.employees.openToAll')}</span>
+          </div>
         )}
-      </section>
+      {!tableOnly && (
+        <section className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-medium">
+              {t('bots.employees.grantingRoles')}
+            </h3>
+            {canManageRoles && (
+              <Button variant="outline" size="sm" className="ml-auto" asChild>
+                <Link to="/home/employees?tab=roles">
+                  <ShieldCheck />
+                  {t('bots.employees.manageRoles')}
+                </Link>
+              </Button>
+            )}
+          </div>
+          {roles.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t('bots.employees.noRoles')}
+            </p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {roles.map((role) => (
+                <li
+                  key={role.id}
+                  className="flex items-center gap-3 rounded-md border px-3 py-2 text-sm"
+                >
+                  <span className="font-medium">{role.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t('bots.employees.roleMembers', { count: role.members })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       <ClearableInput
         className="max-w-sm"
         value={query}
@@ -146,11 +161,9 @@ export default function BotEmployeesPanel({
       />
       {shown.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">
-          {t(
-            employees.length === 0
-              ? 'bots.employees.empty'
-              : 'bots.employees.noMatch',
-          )}
+          {employees.length === 0
+            ? (emptyText ?? t('bots.employees.empty'))
+            : t('bots.employees.noMatch')}
         </p>
       ) : (
         <Table>

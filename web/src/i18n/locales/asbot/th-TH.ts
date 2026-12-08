@@ -30,6 +30,7 @@ export default {
     accessRoles: 'บทบาท: {{roles}}',
     accessNoRole: 'ยังไม่ได้อนุญาตให้บทบาทใด',
     nameSeparator: ', ',
+    quotedName: '"{{name}}"',
     sharedWithEmployees: 'ใช้การตั้งค่าร่วมกับพนักงานดิจิทัลอื่น: {{count}}',
     sharedWithBots: 'ใช้การตั้งค่าร่วมกับบอตอื่น: {{count}}',
     more: 'การดำเนินการเพิ่มเติม',
@@ -92,6 +93,7 @@ export default {
     model: 'โมเดล',
     modelChosen: 'เลือกโมเดลแล้ว',
     modelMissing: 'ยังไม่ได้เลือกโมเดล',
+    modelWithFallbacks: '{{model}} +สำรอง {{count}}',
     knowledge: 'ความรู้และการค้นคืน',
     knowledgeCount: 'ฐานความรู้: {{count}}',
     knowledgeNone: 'ไม่มีฐานความรู้',
@@ -142,7 +144,11 @@ export default {
     roleGranted: '"{{role}}" ใช้งานได้แล้ว',
     roleRevoked: '"{{role}}" ใช้งานไม่ได้อีกต่อไป',
     roleUpdateFailed: 'อัปเดตบทบาทไม่สำเร็จ',
-    employeesTitle: 'พนักงาน',
+    employeesTitle: 'พนักงานที่ลงทะเบียนแล้ว',
+    employeesHint:
+      'คอลัมน์สุดท้ายแสดงบทบาทที่ทำให้พนักงานแต่ละคนใช้พนักงานดิจิทัลนี้ได้',
+    employeesEmpty:
+      'ยังไม่มีพนักงาน พนักงานจะปรากฏที่นี่หลังจากเปิดพนักงานดิจิทัลจากระบบธุรกิจเป็นครั้งแรก',
     connectionTitle: 'ที่อยู่แชตและโทเค็น',
     connectionHint:
       'วิธีที่ระบบธุรกิจเข้าถึงพนักงานดิจิทัลนี้และยืนยันตัวผู้ใช้ บันทึกพร้อมกับหน้านี้',
@@ -156,5 +162,15 @@ export default {
     routeMentioned: 'เมื่อถูกกล่าวถึง',
     routeDiscard: 'ทิ้ง',
     routeOff: 'ปิดอยู่',
+  },
+  chatPreview: {
+    empty: 'ส่งข้อความเพื่อดูว่ามันตอบอย่างไร',
+    starters: 'คำแนะนำเริ่มต้น',
+    message: 'ข้อความ',
+    placeholder: 'พิมพ์ข้อความ (Enter เพื่อส่ง, Shift+Enter ขึ้นบรรทัดใหม่)',
+    send: 'ส่ง',
+    stop: 'หยุด',
+    clear: 'ล้างบทสนทนา',
+    thinking: 'กำลังตอบ',
   },
 };

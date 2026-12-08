@@ -158,8 +158,9 @@ export default function CreateDigitalEmployeeDialog({
         if (!submitting) onOpenChange(next);
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
+      {/* Only the form scrolls, so the actions stay in view. */}
+      <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-2xl">
+        <DialogHeader className="shrink-0 pr-5">
           <DialogTitle>{t('asbot.digitalEmployees.create')}</DialogTitle>
           <DialogDescription>
             {t('asbot.digitalEmployees.createDescription')}
@@ -167,7 +168,7 @@ export default function CreateDigitalEmployeeDialog({
         </DialogHeader>
         <form
           id="create-digital-employee"
-          className="space-y-5"
+          className="-mx-6 min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-1"
           onSubmit={(event) => void submit(event)}
           noValidate
         >
@@ -331,7 +332,7 @@ export default function CreateDigitalEmployeeDialog({
             </div>
           </Collapsible>
         </form>
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           <Button
             type="button"
             variant="outline"

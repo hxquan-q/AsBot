@@ -13,6 +13,7 @@ export function SettingRow({
   warning,
   defaultOpen = false,
   guide,
+  titleClassName,
   children,
 }: {
   id: string;
@@ -22,6 +23,8 @@ export function SettingRow({
   warning?: boolean;
   defaultOpen?: boolean;
   guide?: string;
+  /** Overrides the fixed title width that aligns rows in a long list. */
+  titleClassName?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -39,7 +42,12 @@ export function SettingRow({
           className="h-auto w-full justify-start gap-3 rounded-none px-4 py-3 text-left font-normal hover:bg-muted/40"
         >
           <Icon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="w-32 shrink-0 text-sm font-medium sm:w-40">
+          <span
+            className={cn(
+              'w-32 shrink-0 text-sm font-medium sm:w-40',
+              titleClassName,
+            )}
+          >
             {title}
           </span>
           <span
@@ -47,6 +55,7 @@ export function SettingRow({
               'min-w-0 flex-1 truncate text-sm text-muted-foreground',
               warning && 'text-amber-700 dark:text-amber-400',
             )}
+            title={summary}
             data-policy-summary
           >
             {warning && (

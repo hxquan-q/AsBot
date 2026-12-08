@@ -6,6 +6,7 @@ import {
   Activity,
   KeyRound,
   Loader2,
+  MessageSquareText,
   MessagesSquare,
   Sparkles,
   Users,
@@ -36,6 +37,7 @@ import ConnectionTab from './ConnectionTab';
 import DigitalEmployeeMenu from './DigitalEmployeeMenu';
 import EmployeeAvatar from './EmployeeAvatar';
 import OrchestrationTab from './OrchestrationTab';
+import { useWideScreen } from './hooks';
 import { copyProcessor, createIdentityAgent } from './actions';
 import {
   ACCESS_SETTINGS_FIELDS,
@@ -100,6 +102,8 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [togglingEnable, setTogglingEnable] = useState(false);
   const [basicInfoOpen, setBasicInfoOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const wide = useWideScreen();
 
   const requestedTab = searchParams.get('tab') || '';
   const visibleTabs = TABS.filter(
@@ -509,61 +513,74 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
         onValueChange={setActiveTab}
         className="flex min-h-0 min-w-0 flex-1 flex-col"
       >
-        <TabsList className="shrink-0">
-          <TabsTrigger value="orchestration" className="gap-1.5">
-            <Sparkles className="size-3.5" />
-            {t('asbot.digitalEmployees.tabOrchestration')}
-          </TabsTrigger>
-          {canView && (
-            <TabsTrigger value="access" className="gap-1.5">
-              <Users className="size-3.5" />
-              {t('asbot.digitalEmployees.tabAccess')}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+          <TabsList>
+            <TabsTrigger value="orchestration" className="gap-1.5">
+              <Sparkles className="size-3.5" />
+              {t('asbot.digitalEmployees.tabOrchestration')}
             </TabsTrigger>
-          )}
-          {canView && (
-            <TabsTrigger value="runs" className="gap-1.5">
-              <Activity className="size-3.5" />
-              {t('asbot.digitalEmployees.tabRuns')}
+            {canView && (
+              <TabsTrigger value="access" className="gap-1.5">
+                <Users className="size-3.5" />
+                {t('asbot.digitalEmployees.tabAccess')}
+              </TabsTrigger>
+            )}
+            {canView && (
+              <TabsTrigger value="runs" className="gap-1.5">
+                <Activity className="size-3.5" />
+                {t('asbot.digitalEmployees.tabRuns')}
+              </TabsTrigger>
+            )}
+            {canView && (
+              <TabsTrigger value="sessions" className="gap-1.5">
+                <MessagesSquare className="size-3.5" />
+                {t('asbot.digitalEmployees.tabSessions')}
+              </TabsTrigger>
+            )}
+            <TabsTrigger value="connection" className="gap-1.5">
+              <KeyRound className="size-3.5" />
+              {t('asbot.digitalEmployees.tabConnection')}
             </TabsTrigger>
+          </TabsList>
+          {activeTab === 'orchestration' && !wide && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPreviewOpen(true)}
+              data-testid="digital-employee-preview-toggle"
+            >
+              <MessageSquareText />
+              {t('asbot.digitalEmployees.preview')}
+            </Button>
           )}
-          {canView && (
-            <TabsTrigger value="sessions" className="gap-1.5">
-              <MessagesSquare className="size-3.5" />
-              {t('asbot.digitalEmployees.tabSessions')}
-            </TabsTrigger>
-          )}
-          <TabsTrigger value="connection" className="gap-1.5">
-            <KeyRound className="size-3.5" />
-            {t('asbot.digitalEmployees.tabConnection')}
-          </TabsTrigger>
-        </TabsList>
+        </div>
 
         <TabsContent
           value="orchestration"
           className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto lg:overflow-hidden"
         >
-          <fieldset className="contents" disabled={!canManage}>
-            <OrchestrationTab
-              bot={bot}
-              adapterSchema={adapterSchema}
-              adapterDraft={adapterDraft}
-              readAdapter={readAdapter}
-              writeAdapter={writeAdapter}
-              processor={processor}
-              missingProcessor={missingProcessor}
-              processorDraft={processorDraft}
-              readRunner={readRunner}
-              writeRunner={writeRunner}
-              sharers={sharers}
-              processorDirty={processorDirty}
-              save={save}
-              canManage={canManage}
-              canOperate={canOperate}
-              busy={busy}
-              onMakeDedicated={() => void makeDedicated()}
-              onCreateDedicated={() => void createDedicated()}
-            />
-          </fieldset>
+          <OrchestrationTab
+            bot={bot}
+            adapterSchema={adapterSchema}
+            adapterDraft={adapterDraft}
+            readAdapter={readAdapter}
+            writeAdapter={writeAdapter}
+            processor={processor}
+            missingProcessor={missingProcessor}
+            processorDraft={processorDraft}
+            readRunner={readRunner}
+            writeRunner={writeRunner}
+            sharers={sharers}
+            processorDirty={processorDirty}
+            save={save}
+            canManage={canManage}
+            canOperate={canOperate}
+            busy={busy}
+            onMakeDedicated={() => void makeDedicated()}
+            onCreateDedicated={() => void createDedicated()}
+            previewOpen={previewOpen}
+            onPreviewOpenChange={setPreviewOpen}
+          />
         </TabsContent>
 
         {canView && (

@@ -218,13 +218,20 @@ export default function AccessTab({
       )}
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold">
-          {t('asbot.digitalEmployees.employeesTitle')}
-        </h2>
+        <div>
+          <h2 className="text-sm font-semibold">
+            {t('asbot.digitalEmployees.employeesTitle')}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {t('asbot.digitalEmployees.employeesHint')}
+          </p>
+        </div>
         <BotEmployeesPanel
           key={revision}
           botId={botUuid}
           employeeAccess={access}
+          tableOnly
+          emptyText={t('asbot.digitalEmployees.employeesEmpty')}
         />
       </section>
     </div>

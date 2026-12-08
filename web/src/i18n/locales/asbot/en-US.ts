@@ -30,6 +30,7 @@ export default {
     accessRoles: 'Roles: {{roles}}',
     accessNoRole: 'Not granted to any role',
     nameSeparator: ', ',
+    quotedName: '"{{name}}"',
     sharedWithEmployees:
       'Settings shared with other digital employees: {{count}}',
     sharedWithBots: 'Settings shared with other bots: {{count}}',
@@ -94,6 +95,7 @@ export default {
     model: 'Model',
     modelChosen: 'Model selected',
     modelMissing: 'No model selected',
+    modelWithFallbacks: '{{model}} +{{count}} fallback',
     knowledge: 'Knowledge and retrieval',
     knowledgeCount: 'Knowledge bases: {{count}}',
     knowledgeNone: 'No knowledge base',
@@ -145,7 +147,11 @@ export default {
     roleGranted: '"{{role}}" can now use it',
     roleRevoked: '"{{role}}" can no longer use it',
     roleUpdateFailed: 'Could not update the role',
-    employeesTitle: 'Employees',
+    employeesTitle: 'Registered employees',
+    employeesHint:
+      'The last column shows the roles through which each employee may use this digital employee.',
+    employeesEmpty:
+      'No employees yet. Employees appear here after they first open a digital employee from the business system.',
     connectionTitle: 'Chat address and tokens',
     connectionHint:
       'How the business system reaches this digital employee and signs its users in. Saved with the page.',
@@ -159,5 +165,15 @@ export default {
     routeMentioned: 'When mentioned',
     routeDiscard: 'Discarded',
     routeOff: 'Off',
+  },
+  chatPreview: {
+    empty: 'Send a message to see how it replies.',
+    starters: 'Starter prompts',
+    message: 'Message',
+    placeholder: 'Message (Enter to send, Shift+Enter for a new line)',
+    send: 'Send',
+    stop: 'Stop',
+    clear: 'Clear conversation',
+    thinking: 'Replying',
   },
 };

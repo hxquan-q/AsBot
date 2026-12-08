@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -11,12 +11,12 @@ import {
   Info,
   LayoutGrid,
   Loader2,
-  MessageSquareText,
   Plus,
   Sparkles,
   Wrench,
 } from 'lucide-react';
-import type { Bot } from '@/app/infra/entities/api';
+import { httpClient } from '@/app/infra/http/HttpClient';
+import type { Bot, LLMModel } from '@/app/infra/entities/api';
 import {
   DynamicFormItemType,
   type IDynamicFormItemSchema,
@@ -44,6 +44,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import EmployeeAvatar from './EmployeeAvatar';
+import { useWideScreen } from './hooks';
 import {
   DISPLAY_FIELDS,
   LIMIT_FIELDS,
@@ -51,27 +52,14 @@ import {
   type Values,
   identityTemplate,
   pickFields,
+  quoteNames,
   runnerIdOf,
   starterPromptsOf,
   withIdentity,
 } from './model';
 
-// Three columns from this width; below it the preview opens in a sheet.
-const WIDE_QUERY = '(min-width: 1281px)';
-
-function subscribeWide(callback: () => void) {
-  const query = window.matchMedia(WIDE_QUERY);
-  query.addEventListener('change', callback);
-  return () => query.removeEventListener('change', callback);
-}
-
-function useWideScreen() {
-  return useSyncExternalStore(
-    subscribeWide,
-    () => window.matchMedia(WIDE_QUERY).matches,
-    () => true,
-  );
-}
+// Short titles leave the summaries room in the narrow middle column.
+const ROW_TITLE = 'w-24 sm:w-28';
 
 type RenderItem = NonNullable<Parameters<typeof SubsetForm>[0]['renderItem']>;
 
@@ -114,6 +102,9 @@ export interface OrchestrationProps {
   busy: boolean;
   onMakeDedicated: () => void;
   onCreateDedicated: () => void;
+  /** Below the wide layout the preview is a sheet opened from the tabs row. */
+  previewOpen: boolean;
+  onPreviewOpenChange: (open: boolean) => void;
 }
 
 /**
@@ -124,7 +115,6 @@ export interface OrchestrationProps {
 export default function OrchestrationTab(props: OrchestrationProps) {
   const { t } = useTranslation();
   const wide = useWideScreen();
-  const [previewOpen, setPreviewOpen] = useState(false);
   const {
     bot,
     processor,
@@ -134,6 +124,8 @@ export default function OrchestrationTab(props: OrchestrationProps) {
     sharers,
     canManage,
     busy,
+    previewOpen,
+    onPreviewOpenChange,
   } = props;
 
   const kind = processor?.ref.kind ?? 'agent';
@@ -189,9 +181,10 @@ export default function OrchestrationTab(props: OrchestrationProps) {
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-inherit">
             <span>
               {t('asbot.digitalEmployees.sharedBanner', {
-                names: sharers
-                  .map((other) => other.name)
-                  .join(t('asbot.digitalEmployees.nameSeparator')),
+                names: quoteNames(
+                  t,
+                  sharers.map((other) => other.name),
+                ),
               })}
             </span>
             {canManage && (
@@ -275,19 +268,6 @@ export default function OrchestrationTab(props: OrchestrationProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {banners}
-      {!wide && (
-        <div className="flex justify-end">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPreviewOpen(true)}
-            data-testid="digital-employee-preview-toggle"
-          >
-            <MessageSquareText />
-            {t('asbot.digitalEmployees.preview')}
-          </Button>
-        </div>
-      )}
       <div
         className={cn(
           'grid min-h-0 flex-1 gap-4',
@@ -297,48 +277,51 @@ export default function OrchestrationTab(props: OrchestrationProps) {
             : 'lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]',
         )}
       >
-        <section
-          aria-label={t('asbot.digitalEmployees.persona')}
-          className="flex min-h-0 flex-col gap-3 rounded-lg border bg-card p-4 lg:overflow-y-auto"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">
-              {t('asbot.digitalEmployees.persona')}
-            </h2>
-            {editable && canManage && groups.prompt.length > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 text-xs"
-                onClick={insertIdentity}
-              >
-                <Sparkles />
-                {t('asbot.digitalEmployees.insertIdentity')}
-              </Button>
+        {/* The settings are read-only without manage rights; the preview is not. */}
+        <fieldset className="contents" disabled={!canManage}>
+          <section
+            aria-label={t('asbot.digitalEmployees.persona')}
+            className="flex min-h-0 flex-col gap-3 rounded-lg border bg-card p-4 lg:overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">
+                {t('asbot.digitalEmployees.persona')}
+              </h2>
+              {editable && canManage && groups.prompt.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={insertIdentity}
+                >
+                  <Sparkles />
+                  {t('asbot.digitalEmployees.insertIdentity')}
+                </Button>
+              )}
+            </div>
+            {editable && groups.prompt.length > 0 ? (
+              runnerForm(groups.prompt, renderPrompt)
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {t('asbot.digitalEmployees.noPromptField')}
+              </p>
             )}
-          </div>
-          {editable && groups.prompt.length > 0 ? (
-            runnerForm(groups.prompt, renderPrompt)
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {t('asbot.digitalEmployees.noPromptField')}
-            </p>
-          )}
-        </section>
+          </section>
 
-        <section
-          aria-label={t('asbot.digitalEmployees.capabilities')}
-          className="flex min-h-0 flex-col gap-4 lg:overflow-y-auto"
-        >
-          <Capabilities
-            {...props}
-            groups={groups}
-            editable={editable}
-            runnerForm={runnerForm}
-            processorLink={processorLink}
-          />
-        </section>
+          <section
+            aria-label={t('asbot.digitalEmployees.capabilities')}
+            className="flex min-h-0 flex-col gap-4 lg:overflow-y-auto"
+          >
+            <Capabilities
+              {...props}
+              groups={groups}
+              editable={editable}
+              runnerForm={runnerForm}
+              processorLink={processorLink}
+            />
+          </section>
+        </fieldset>
 
         {wide && (
           <section
@@ -350,7 +333,7 @@ export default function OrchestrationTab(props: OrchestrationProps) {
         )}
       </div>
       {!wide && (
-        <Sheet open={previewOpen} onOpenChange={setPreviewOpen}>
+        <Sheet open={previewOpen} onOpenChange={onPreviewOpenChange}>
           <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
             <SheetHeader className="sr-only">
               <SheetTitle>{t('asbot.digitalEmployees.preview')}</SheetTitle>
@@ -400,11 +383,45 @@ function Capabilities({
   })();
 
   const modelField = groups.model[0];
+  const [llmModels, setLlmModels] = useState<LLMModel[] | null>(null);
+  useEffect(() => {
+    if (!modelField) return;
+    let cancelled = false;
+    httpClient
+      .getProviderLLMModels()
+      .then((response) => {
+        if (!cancelled) setLlmModels(response.models);
+      })
+      .catch(() => {
+        // The summary then only says that a model is chosen.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [modelField]);
   const model = modelField ? runnerValues[modelField.name] : undefined;
-  const modelChosen =
+  // A model selector stores a uuid; one with fallbacks stores both.
+  const primaryModel =
     typeof model === 'string'
-      ? Boolean(model)
-      : Boolean((model as Values | undefined)?.primary);
+      ? model
+      : String((model as Values | undefined)?.primary ?? '');
+  const fallbackModels = (model as Values | undefined)?.fallbacks;
+  const fallbackCount = Array.isArray(fallbackModels)
+    ? fallbackModels.length
+    : 0;
+  const primaryName = llmModels?.find(
+    (item) => item.uuid === primaryModel,
+  )?.name;
+  const modelSummary = !primaryModel
+    ? t('asbot.digitalEmployees.modelMissing')
+    : !primaryName
+      ? t('asbot.digitalEmployees.modelChosen')
+      : fallbackCount
+        ? t('asbot.digitalEmployees.modelWithFallbacks', {
+            model: primaryName,
+            count: fallbackCount,
+          })
+        : primaryName;
   const knowledgeField = groups.knowledge[0];
   const knowledge = knowledgeField ? runnerValues[knowledgeField.name] : [];
   const knowledgeCount = Array.isArray(knowledge)
@@ -450,14 +467,11 @@ function Capabilities({
           {groups.model.length > 0 && (
             <SettingRow
               id="model"
+              titleClassName={ROW_TITLE}
               icon={Cpu}
               title={t('asbot.digitalEmployees.model')}
-              summary={t(
-                modelChosen
-                  ? 'asbot.digitalEmployees.modelChosen'
-                  : 'asbot.digitalEmployees.modelMissing',
-              )}
-              warning={!modelChosen}
+              summary={modelSummary}
+              warning={!primaryModel}
               defaultOpen
             >
               {runnerForm(groups.model)}
@@ -466,6 +480,7 @@ function Capabilities({
           {groups.knowledge.length > 0 && (
             <SettingRow
               id="knowledge"
+              titleClassName={ROW_TITLE}
               icon={BookOpen}
               title={t('asbot.digitalEmployees.knowledge')}
               summary={
@@ -486,6 +501,7 @@ function Capabilities({
           )}
           <SettingRow
             id="tools"
+            titleClassName={ROW_TITLE}
             icon={Wrench}
             title={t('asbot.digitalEmployees.tools')}
             summary={
@@ -525,6 +541,7 @@ function Capabilities({
         <SettingGroup title={t('asbot.digitalEmployees.experience')}>
           <SettingRow
             id="workbench"
+            titleClassName={ROW_TITLE}
             icon={LayoutGrid}
             title={t('asbot.digitalEmployees.workbench')}
             summary={[
@@ -543,6 +560,7 @@ function Capabilities({
           </SettingRow>
           <SettingRow
             id="limits"
+            titleClassName={ROW_TITLE}
             icon={Gauge}
             title={t('asbot.digitalEmployees.limits')}
             summary={
@@ -585,6 +603,10 @@ function PreviewPanel({
 }: OrchestrationProps) {
   const { t } = useTranslation();
   const starters = starterPromptsOf(adapterDraft);
+  // An Agent preview is a chat whose starters are sent when clicked; the
+  // Chat debugger cannot take a message from outside, so they only show.
+  const chat =
+    processor?.ref.kind === 'agent' && !processor.legacy && canOperate;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="space-y-3 border-b p-4">
@@ -604,7 +626,7 @@ function PreviewPanel({
             </p>
           </div>
         </div>
-        {starters.length > 0 && (
+        {!chat && starters.length > 0 && (
           <ul
             className="flex flex-wrap gap-1.5"
             aria-label={t('asbot.digitalEmployees.starters')}
@@ -621,37 +643,43 @@ function PreviewPanel({
           </ul>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {!processor || processor.legacy ? (
-          <p className="text-sm text-muted-foreground">
-            {t('asbot.digitalEmployees.previewUnavailable')}
-          </p>
-        ) : !canOperate ? (
-          <p className="text-sm text-muted-foreground">
-            {t('asbot.digitalEmployees.previewNoPermission')}
-          </p>
-        ) : processor.ref.kind === 'agent' ? (
+      {chat && processor ? (
+        <div className="flex min-h-0 flex-1 flex-col">
           <AgentDebugPanel
             key={processor.ref.uuid}
+            variant="chat"
             agentId={processor.ref.uuid}
             availableEventTypes={['message.received']}
             supportedEventPatterns={['message.received']}
             platformTools={processor.platformTools}
+            starterPrompts={starters}
             hasUnsavedChanges={processorDirty}
             beforeRun={async () => (processorDirty ? save() : true)}
           />
-        ) : (
-          <DebugDialog
-            key={processor.ref.uuid}
-            open
-            pipelineId={processor.ref.uuid}
-            isEmbedded
-            compact
-            hasUnsavedChanges={processorDirty}
-            beforeSend={async () => (processorDirty ? save() : true)}
-          />
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          {!processor || processor.legacy ? (
+            <p className="text-sm text-muted-foreground">
+              {t('asbot.digitalEmployees.previewUnavailable')}
+            </p>
+          ) : !canOperate ? (
+            <p className="text-sm text-muted-foreground">
+              {t('asbot.digitalEmployees.previewNoPermission')}
+            </p>
+          ) : (
+            <DebugDialog
+              key={processor.ref.uuid}
+              open
+              pipelineId={processor.ref.uuid}
+              isEmbedded
+              compact
+              hasUnsavedChanges={processorDirty}
+              beforeSend={async () => (processorDirty ? save() : true)}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

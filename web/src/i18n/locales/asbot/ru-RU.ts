@@ -30,6 +30,7 @@ export default {
     accessRoles: 'Роли: {{roles}}',
     accessNoRole: 'Не выдан ни одной роли',
     nameSeparator: ', ',
+    quotedName: '«{{name}}»',
     sharedWithEmployees:
       'Общие настройки с другими цифровыми сотрудниками: {{count}}',
     sharedWithBots: 'Общие настройки с другими ботами: {{count}}',
@@ -96,6 +97,7 @@ export default {
     model: 'Модель',
     modelChosen: 'Модель выбрана',
     modelMissing: 'Модель не выбрана',
+    modelWithFallbacks: '{{model}} + резервные: {{count}}',
     knowledge: 'Знания и поиск',
     knowledgeCount: 'Баз знаний: {{count}}',
     knowledgeNone: 'Нет базы знаний',
@@ -147,7 +149,11 @@ export default {
     roleGranted: 'Роль «{{role}}» теперь может им пользоваться',
     roleRevoked: 'Роль «{{role}}» больше не может им пользоваться',
     roleUpdateFailed: 'Не удалось обновить роль',
-    employeesTitle: 'Сотрудники',
+    employeesTitle: 'Зарегистрированные сотрудники',
+    employeesHint:
+      'В последнем столбце указаны роли, через которые сотрудник может пользоваться этим цифровым сотрудником.',
+    employeesEmpty:
+      'Сотрудников пока нет. Они появятся здесь, когда впервые откроют цифрового сотрудника из бизнес-системы.',
     connectionTitle: 'Адрес чата и токены',
     connectionHint:
       'Как бизнес-система обращается к этому цифровому сотруднику и подтверждает пользователей. Сохраняется вместе со страницей.',
@@ -161,5 +167,15 @@ export default {
     routeMentioned: 'При упоминании',
     routeDiscard: 'Отбрасывается',
     routeOff: 'Выключен',
+  },
+  chatPreview: {
+    empty: 'Отправьте сообщение, чтобы увидеть ответ.',
+    starters: 'Подсказки для начала',
+    message: 'Сообщение',
+    placeholder: 'Сообщение (Enter — отправить, Shift+Enter — новая строка)',
+    send: 'Отправить',
+    stop: 'Остановить',
+    clear: 'Очистить диалог',
+    thinking: 'Отвечает',
   },
 };

@@ -30,6 +30,7 @@ export default {
     accessRoles: 'Vai trò: {{roles}}',
     accessNoRole: 'Chưa cấp cho vai trò nào',
     nameSeparator: ', ',
+    quotedName: '"{{name}}"',
     sharedWithEmployees: 'Dùng chung cài đặt với nhân viên số khác: {{count}}',
     sharedWithBots: 'Dùng chung cài đặt với bot khác: {{count}}',
     more: 'Thao tác khác',
@@ -94,6 +95,7 @@ export default {
     model: 'Mô hình',
     modelChosen: 'Đã chọn mô hình',
     modelMissing: 'Chưa chọn mô hình',
+    modelWithFallbacks: '{{model}} +{{count}} dự phòng',
     knowledge: 'Tri thức và truy xuất',
     knowledgeCount: 'Cơ sở tri thức: {{count}}',
     knowledgeNone: 'Không có cơ sở tri thức',
@@ -145,7 +147,11 @@ export default {
     roleGranted: '"{{role}}" giờ có thể dùng nó',
     roleRevoked: '"{{role}}" không còn dùng được nó',
     roleUpdateFailed: 'Không thể cập nhật vai trò',
-    employeesTitle: 'Nhân viên',
+    employeesTitle: 'Nhân viên đã đăng ký',
+    employeesHint:
+      'Cột cuối cho biết mỗi nhân viên dùng nhân viên số này qua những vai trò nào.',
+    employeesEmpty:
+      'Chưa có nhân viên. Nhân viên sẽ xuất hiện ở đây sau lần đầu mở nhân viên số từ hệ thống nghiệp vụ.',
     connectionTitle: 'Địa chỉ trò chuyện và token',
     connectionHint:
       'Cách hệ thống nghiệp vụ truy cập nhân viên số này và xác nhận người dùng. Được lưu cùng trang.',
@@ -159,5 +165,15 @@ export default {
     routeMentioned: 'Khi được nhắc đến',
     routeDiscard: 'Bỏ qua',
     routeOff: 'Đang tắt',
+  },
+  chatPreview: {
+    empty: 'Gửi một tin nhắn để xem nó trả lời thế nào.',
+    starters: 'Gợi ý mở đầu',
+    message: 'Tin nhắn',
+    placeholder: 'Nhập tin nhắn (Enter để gửi, Shift+Enter để xuống dòng)',
+    send: 'Gửi',
+    stop: 'Dừng',
+    clear: 'Xóa cuộc trò chuyện',
+    thinking: 'Đang trả lời',
   },
 };
