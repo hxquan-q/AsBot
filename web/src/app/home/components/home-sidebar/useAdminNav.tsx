@@ -141,8 +141,10 @@ export function useAdminNav({
     },
     {
       // The bots and processors a digital employee is made of, and every
-      // other channel, for setups the digital employee page does not cover.
+      // other channel, for setups the digital employee page does not cover;
+      // folded until opened or one of its pages is open.
       title: t('adminNav.groups.advanced'),
+      collapsibleKey: 'advanced',
       items: [page('bots', <Bot />), page('pipelines', <Workflow />)],
     },
     {

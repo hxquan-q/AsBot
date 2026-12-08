@@ -7,7 +7,7 @@ test('sidebar introduction takes priority without losing the page guide step', a
   await installLangBotApiMocks(page, {
     authenticated: true,
     storage: {
-      langbot_sidebar_guide_v2: '0',
+      langbot_sidebar_guide_v3: '0',
       langbot_pipeline_setup_guide_v1: 'trigger',
     },
   });
@@ -35,7 +35,7 @@ for (const theme of ['light', 'dark']) {
         storage: {
           'langbot-theme': theme,
           ...(sidebar
-            ? { langbot_sidebar_guide_v2: '0' }
+            ? { langbot_sidebar_guide_v3: '0' }
             : { langbot_pipeline_setup_guide_v1: 'trigger' }),
         },
       });
@@ -90,7 +90,7 @@ for (const [language, label] of [
     await installLangBotApiMocks(page, {
       authenticated: true,
       language,
-      storage: { langbot_sidebar_guide_v2: '1', 'langbot-theme': 'dark' },
+      storage: { langbot_sidebar_guide_v3: '1', 'langbot-theme': 'dark' },
     });
     await page.goto('/home/monitoring');
     const guide = page.getByTestId('sidebar-guide');

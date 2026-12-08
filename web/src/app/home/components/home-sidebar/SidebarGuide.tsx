@@ -8,7 +8,9 @@ import { useTranslation } from 'react-i18next';
 import { useSidebar } from '@/components/ui/sidebar';
 
 // v2: the steps were reordered, and progress is saved as a step index.
-const SIDEBAR_GUIDE_STORAGE_KEY = 'langbot_sidebar_guide_v2';
+// v3: the bots and processors steps left (the digital employees step covers
+// them, and their group starts folded), so saved indices moved.
+const SIDEBAR_GUIDE_STORAGE_KEY = 'langbot_sidebar_guide_v3';
 
 // In the order the sidebar shows them, so the guide only moves down.
 const GUIDE_STEP_IDS = [
@@ -18,8 +20,6 @@ const GUIDE_STEP_IDS = [
   'knowledge',
   'plugins',
   'add-extension',
-  'bots',
-  'pipelines',
   'api-integration',
 ] as const;
 

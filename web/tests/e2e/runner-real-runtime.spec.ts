@@ -20,7 +20,7 @@ test('real backend and SDK: save, copy and execute with extensions off', async (
       localStorage.setItem('userEmail', 'admin@langbot.test');
       localStorage.setItem('langbot_language', 'en-US');
       for (const key of [
-        'langbot_sidebar_guide_v2',
+        'langbot_sidebar_guide_v3',
         'langbot_pipeline_setup_guide_v1',
       ]) {
         localStorage.setItem(key, 'completed');

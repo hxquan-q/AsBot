@@ -490,12 +490,11 @@ async function actualAgentRoute(page: Page) {
 }
 
 // Opens the processor in the app: the sidebar leads to the processors list,
-// whose card leads to the processor.
+// whose card leads to the processor. The Advanced group starts folded.
 async function clickSidebarPipeline(page: Page) {
-  await page
-    .locator('[data-slot="sidebar"]')
-    .getByRole('link', { name: 'Processors', exact: true })
-    .click();
+  const sidebar = page.locator('[data-slot="sidebar"]');
+  await sidebar.getByRole('button', { name: 'Advanced', exact: true }).click();
+  await sidebar.getByRole('link', { name: 'Processors', exact: true }).click();
   await page
     .locator('[data-slot="entity-card"]')
     .getByRole('link', { name: /Legacy one/ })
