@@ -96,10 +96,25 @@ export interface WorkspaceEntryMock {
   placement_generation: number;
 }
 
+/** A business system employee as the workbench admin routes keep it. */
+export interface WorkbenchEmployeeMock {
+  user_id: string;
+  user_name: string;
+  role_ids?: number[];
+}
+
+export interface WorkbenchRoleMock {
+  id: number;
+  name: string;
+  bot_uuids: string[];
+}
+
 interface LangBotApiMockState {
   authenticated: boolean;
   withAssistant: boolean;
   bots: BotMock[];
+  workbenchEmployees: Required<WorkbenchEmployeeMock>[];
+  workbenchRoles: WorkbenchRoleMock[];
   counters: Record<string, number>;
   knowledgeBases: KnowledgeBaseMock[];
   mcpServers: MCPServerMock[];
@@ -675,11 +690,190 @@ function mockAdapters(withAdapterEvents = false) {
   ];
 }
 
+async function fulfillError(
+  route: Route,
+  status: number,
+  code: string,
+  msg: string,
+) {
+  await route.fulfill({ status, json: { code, msg } });
+}
+
+/** Whether a bizsystem bot is limited to the employees its roles grant. */
+function restricted(bot: BotMock) {
+  return bot.adapter_config.employee_access === 'assigned';
+}
+
+function workbenchRole(state: LangBotApiMockState, role: WorkbenchRoleMock) {
+  return {
+    id: role.id,
+    name: role.name,
+    bots: state.bots
+      .filter((bot) => role.bot_uuids.includes(bot.uuid))
+      .map((bot) => ({ uuid: bot.uuid, name: bot.name })),
+    members: state.workbenchEmployees.filter((employee) =>
+      employee.role_ids.includes(role.id),
+    ).length,
+  };
+}
+
+function rolesOf(
+  state: LangBotApiMockState,
+  employee: Required<WorkbenchEmployeeMock>,
+) {
+  return state.workbenchRoles.filter((role) =>
+    employee.role_ids.includes(role.id),
+  );
+}
+
+/** The employee workbench admin routes and the bizsystem bot employee list. */
+async function handleWorkbenchAdmin(
+  route: Route,
+  state: LangBotApiMockState,
+  path: string,
+  method: string,
+): Promise<boolean> {
+  const seenAt = '2026-01-05T08:00:00';
+  const admin = '/api/v1/workbench/admin';
+
+  if (path === `${admin}/employees`) {
+    await fulfillJson(route, {
+      employees: state.workbenchEmployees.map((employee) => {
+        const roles = rolesOf(state, employee);
+        return {
+          user_id: employee.user_id,
+          user_name: employee.user_name,
+          last_seen_at: seenAt,
+          account: null,
+          department: null,
+          roles: roles.map(({ id, name }) => ({ id, name })),
+          bots: state.bots
+            .filter(
+              (bot) =>
+                restricted(bot) &&
+                roles.some((role) => role.bot_uuids.includes(bot.uuid)),
+            )
+            .map((bot) => ({ uuid: bot.uuid, name: bot.name })),
+        };
+      }),
+    });
+    return true;
+  }
+
+  if (path === `${admin}/departments`) {
+    await fulfillJson(route, { departments: [] });
+    return true;
+  }
+
+  if (path === `${admin}/roles`) {
+    if (method === 'POST') {
+      const name = String(parseJsonBody(route).name || '').trim();
+      if (state.workbenchRoles.some((role) => role.name === name)) {
+        await fulfillError(route, 409, 'role_exists', 'role exists');
+        return true;
+      }
+      const id = Number(nextId(state, 'role').split('-')[1]);
+      const role = { id, name, bot_uuids: [] };
+      state.workbenchRoles.push(role);
+      await fulfillJson(route, { role: workbenchRole(state, role) });
+      return true;
+    }
+    await fulfillJson(route, {
+      roles: [...state.workbenchRoles]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((role) => workbenchRole(state, role)),
+    });
+    return true;
+  }
+
+  const roleMatch = path.match(new RegExp(`^${admin}/roles/(\\d+)(/bots)?$`));
+  if (roleMatch) {
+    const role = state.workbenchRoles.find(
+      (item) => item.id === Number(roleMatch[1]),
+    );
+    if (!role) {
+      await fulfillError(route, 404, 'role_not_found', 'role not found');
+      return true;
+    }
+    const body = method === 'DELETE' ? {} : parseJsonBody(route);
+    if (roleMatch[2]) {
+      role.bot_uuids = body.bot_uuids as string[];
+    } else if (method === 'PUT') {
+      role.name = String(body.name);
+    } else if (method === 'DELETE') {
+      state.workbenchRoles = state.workbenchRoles.filter(
+        (item) => item !== role,
+      );
+      for (const employee of state.workbenchEmployees)
+        employee.role_ids = employee.role_ids.filter((id) => id !== role.id);
+      await fulfillJson(route, {});
+      return true;
+    }
+    await fulfillJson(route, { role: workbenchRole(state, role) });
+    return true;
+  }
+
+  const employeeRolesMatch = path.match(
+    new RegExp(`^${admin}/employees/([^/]+)/roles$`),
+  );
+  if (employeeRolesMatch) {
+    const employee = state.workbenchEmployees.find(
+      (item) => item.user_id === decodeURIComponent(employeeRolesMatch[1]),
+    );
+    if (!employee) {
+      await fulfillError(route, 404, 'employee_not_found', 'not found');
+      return true;
+    }
+    employee.role_ids = parseJsonBody(route).role_ids as number[];
+    await fulfillJson(route, {
+      roles: rolesOf(state, employee).map(({ id, name }) => ({ id, name })),
+    });
+    return true;
+  }
+
+  const botEmployeesMatch = path.match(
+    /^\/api\/v1\/platform\/bots\/([^/]+)\/employees$/,
+  );
+  if (botEmployeesMatch) {
+    const botId = decodeURIComponent(botEmployeesMatch[1]);
+    const granting = state.workbenchRoles.filter((role) =>
+      role.bot_uuids.includes(botId),
+    );
+    await fulfillJson(route, {
+      employees: state.workbenchEmployees.map((employee) => {
+        const roles = rolesOf(state, employee).filter((role) =>
+          granting.includes(role),
+        );
+        return {
+          user_id: employee.user_id,
+          user_name: employee.user_name,
+          first_seen_at: seenAt,
+          last_seen_at: seenAt,
+          assigned: roles.length > 0,
+          assistant: null,
+          department: null,
+          roles: roles.map(({ id, name }) => ({ id, name })),
+        };
+      }),
+      roles: granting.map((role) => ({
+        id: role.id,
+        name: role.name,
+        members: workbenchRole(state, role).members,
+      })),
+    });
+    return true;
+  }
+
+  return false;
+}
+
 async function handleBackendApi(route: Route, state: LangBotApiMockState) {
   const request = route.request();
   const url = new URL(request.url());
   const path = url.pathname;
   const method = request.method();
+
+  if (await handleWorkbenchAdmin(route, state, path, method)) return;
 
   if (path === '/api/v1/workflows') {
     return fulfillJson(route, { workflows: [] });
@@ -1496,6 +1690,10 @@ export async function installLangBotApiMocks(
   options: {
     authenticated?: boolean;
     withAssistant?: boolean;
+    /** Bots that exist from the start, each with its `uuid`. */
+    bots?: (JsonRecord & { uuid: string })[];
+    workbenchEmployees?: WorkbenchEmployeeMock[];
+    workbenchRoles?: WorkbenchRoleMock[];
     language?: string;
     monitoringData?: unknown;
     monitoringSessions?: unknown[];
@@ -1510,6 +1708,9 @@ export async function installLangBotApiMocks(
   const {
     authenticated = false,
     withAssistant = false,
+    bots = [],
+    workbenchEmployees = [],
+    workbenchRoles = [],
     language = 'en-US',
     monitoringData,
     monitoringSessions,
@@ -1524,7 +1725,15 @@ export async function installLangBotApiMocks(
     authenticated,
     withAssistant,
     bots: [],
-    counters: {},
+    workbenchEmployees: workbenchEmployees.map((employee) => ({
+      ...employee,
+      role_ids: employee.role_ids ?? [],
+    })),
+    workbenchRoles: workbenchRoles.map((role) => ({ ...role })),
+    // Role IDs created by the page continue after the seeded ones.
+    counters: {
+      role: Math.max(0, ...workbenchRoles.map((role) => role.id)),
+    },
     knowledgeBases: [],
     mcpServers: [],
     monitoringData: monitoringData || emptyMonitoringData(),
@@ -1537,6 +1746,7 @@ export async function installLangBotApiMocks(
     withRunnerToolSelector,
     workspaces,
   };
+  state.bots = bots.map((bot) => makeBot(state, bot, bot.uuid));
 
   await page.addInitScript(
     ({ authenticated, language, storage, withAssistant }) => {

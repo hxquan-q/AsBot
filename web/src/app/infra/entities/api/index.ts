@@ -495,6 +495,7 @@ export interface BizSystemEmployee {
   user_name: string;
   first_seen_at: string;
   last_seen_at: string;
+  /** Whether one of the employee's roles grants this bot. */
   assigned: boolean;
   /** The employee's personal assistant under this bot, if they set one up. */
   assistant: {
@@ -503,14 +504,15 @@ export interface BizSystemEmployee {
     month_tokens: number;
   } | null;
   department: { id: number; name: string } | null;
+  /** The employee's roles that grant this bot. */
+  roles: { id: number; name: string }[];
 }
 
-/** A workbench department as seen from a bot, and whether the bot is assigned to it. */
-export interface BizSystemDepartment {
+/** An employee role that grants a Business System bot, with its member count. */
+export interface BizSystemGrantingRole {
   id: number;
   name: string;
-  employee_count: number;
-  assigned: boolean;
+  members: number;
 }
 
 export interface BotCommandProcessorBinding {

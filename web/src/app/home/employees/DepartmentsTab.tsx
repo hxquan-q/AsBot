@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
@@ -155,7 +154,7 @@ function NameDialog({
   );
 }
 
-/** The Workspace's departments, the employees in each and the digital employees assigned to it. */
+/** The Workspace's departments and how many employees each has; they group employees only. */
 export default function DepartmentsTab() {
   const { t } = useTranslation();
   const [departments, setDepartments] = useState<WorkbenchDepartment[] | null>(
@@ -252,7 +251,6 @@ export default function DepartmentsTab() {
               <TableHead className="text-right">
                 {t('employeesAdmin.departments.employees')}
               </TableHead>
-              <TableHead>{t('employeesAdmin.bots')}</TableHead>
               <TableHead className="text-right">
                 {t('employeesAdmin.actions')}
               </TableHead>
@@ -264,25 +262,6 @@ export default function DepartmentsTab() {
                 <TableCell className="font-medium">{department.name}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {department.employee_count.toLocaleString()}
-                </TableCell>
-                <TableCell className="max-w-72 whitespace-normal">
-                  {department.bots.length === 0 ? (
-                    <span className="text-muted-foreground">
-                      {t('employeesAdmin.noBots')}
-                    </span>
-                  ) : (
-                    <div className="flex flex-wrap gap-x-3 gap-y-1">
-                      {department.bots.map((bot) => (
-                        <Link
-                          key={bot.uuid}
-                          to={`/home/bots?id=${encodeURIComponent(bot.uuid)}&tab=employees`}
-                          className="text-primary hover:underline"
-                        >
-                          {bot.name}
-                        </Link>
-                      ))}
-                    </div>
-                  )}
                 </TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">

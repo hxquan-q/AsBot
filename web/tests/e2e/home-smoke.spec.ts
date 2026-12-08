@@ -7,7 +7,7 @@ const appRoutes = [
     path: '/home/bots',
     heading: 'Bots',
     bodyText:
-      'Create and manage bots, which are the entry points for LangBot to connect with various platforms',
+      'Create and manage bots, which are the entry points for AsBot to connect with various platforms',
   },
   {
     path: '/home/agents',

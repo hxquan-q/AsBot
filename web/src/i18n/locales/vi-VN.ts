@@ -2626,20 +2626,17 @@ const viVN = {
     employees: {
       tab: 'Nhân viên',
       description:
-        'Người dùng của hệ thống nghiệp vụ được đăng ký tại đây khi lần đầu mở bất kỳ bot nào của hệ thống. Bật công tắc cho những nhân viên được dùng bot này.',
+        'Người dùng của hệ thống nghiệp vụ được đăng ký tại đây khi lần đầu mở bất kỳ bot nào của hệ thống. Nhân viên dùng bot này thông qua các vai trò nhân viên cấp quyền cho nó: các vai trò được liệt kê bên dưới, và bảng cho biết mỗi nhân viên có những vai trò nào trong số đó. Quản lý vai trò nhân viên trên trang Nhân viên.',
       openToAll:
-        'Bot này hiện trả lời mọi người dùng đã đăng nhập. Việc giao chỉ có hiệu lực sau khi bạn đặt "Who Can Use This Bot" thành "Assigned employees only" trong cấu hình.',
+        'Bot này hiện trả lời mọi người dùng đã đăng nhập. Vai trò nhân viên chỉ có hiệu lực sau khi bạn giới hạn "Who Can Use This Bot" trong cấu hình.',
       search: 'Tìm theo tên hoặc ID người dùng',
       name: 'Tên',
       userId: 'ID người dùng',
       lastSeen: 'Truy cập gần nhất',
-      assigned: 'Đã giao',
-      assignTo: 'Giao bot này cho {{name}}',
       empty:
         'Chưa có nhân viên. Nhân viên sẽ xuất hiện ở đây sau lần đầu mở bot từ hệ thống nghiệp vụ.',
       noMatch: 'Không có nhân viên phù hợp.',
       loadError: 'Không tải được danh sách nhân viên',
-      assignError: 'Không cập nhật được việc giao',
       assistant: 'Trợ lý cá nhân',
       noAssistant: 'Chưa thiết lập',
       assistantEnabled: 'Đang bật',
@@ -2647,14 +2644,12 @@ const viVN = {
       monthTokens: 'Tháng này: {{tokens}} token',
       department: 'Phòng ban',
       noDepartment: 'Chưa có phòng ban',
-      viaDepartment: 'Qua phòng ban',
-      byDepartment: 'Phân công theo phòng ban',
-      byDepartmentHint:
-        'Bật công tắc để phân công bot này cho mọi nhân viên trong phòng ban, kể cả nhân viên gia nhập sau.',
-      noDepartments:
-        'Chưa có phòng ban nào. Hãy tạo trong thẻ Phòng ban của trang Nhân viên.',
-      departmentMembers: '{{count}} người',
-      departmentsLoadError: 'Không tải được phòng ban',
+      grantingRoles: 'Vai trò nhân viên cấp quyền bot này',
+      manageRoles: 'Quản lý vai trò nhân viên',
+      noRoles: 'Chưa có vai trò nhân viên nào cấp quyền bot này.',
+      roleMembers: '{{count}} người',
+      viaRoles: 'Qua vai trò',
+      notGranted: 'Chưa cấp quyền',
     },
   },
   agents: {
@@ -7296,19 +7291,20 @@ const viVN = {
       'Tài khoản bàn làm việc nhân viên chỉ khả dụng trong triển khai cục bộ.',
     tabs: {
       employees: 'Nhân viên',
+      roles: 'Vai trò nhân viên',
       usage: 'Mức sử dụng',
       departments: 'Phòng ban',
       activity: 'Lịch sử sử dụng',
     },
     intro:
-      'Người dùng hệ thống nghiệp vụ được tự động đăng ký tại đây khi lần đầu mở một nhân viên số. Việc phân công nhân viên số thực hiện trong thẻ Nhân viên của từng bot.',
+      'Người dùng hệ thống nghiệp vụ được tự động đăng ký tại đây khi lần đầu mở một nhân viên số. Vai trò nhân viên của họ quyết định họ được dùng những nhân viên số nào; hãy tạo vai trò trong thẻ Vai trò nhân viên.',
     openToAllNote:
       'Nhân viên số mở cho mọi người dùng đã đăng nhập phục vụ tất cả mọi người, nên không được liệt kê dưới từng nhân viên.',
     search: 'Tìm theo tên hoặc mã nhân viên',
     name: 'Tên',
     userId: 'Mã nhân viên',
     account: 'Tài khoản',
-    bots: 'Nhân viên số được phân công',
+    bots: 'Nhân viên số qua vai trò',
     lastActive: 'Hoạt động gần nhất',
     actions: 'Thao tác',
     noAccount: 'Chưa có tài khoản',
@@ -7359,9 +7355,15 @@ const viVN = {
     departmentFilter: 'Lọc theo phòng ban',
     departmentOf: 'Phòng ban của {{name}}',
     departmentError: 'Không đổi được phòng ban',
+    employeeRoles: 'Vai trò nhân viên',
+    employeeRolesOf: 'Vai trò nhân viên của {{name}}',
+    noRoles: 'Không có vai trò',
+    noRolesYet:
+      'Chưa có vai trò nhân viên nào. Hãy tạo trong thẻ Vai trò nhân viên.',
+    employeeRolesError: 'Không đổi được vai trò nhân viên',
     departments: {
       intro:
-        'Mỗi nhân viên thuộc tối đa một phòng ban. Khi phân công một nhân viên số cho phòng ban trong thẻ Nhân viên của bot đó, mọi nhân viên trong phòng ban đều dùng được nhân viên số này.',
+        'Mỗi nhân viên thuộc tối đa một phòng ban. Phòng ban dùng để nhóm nhân viên khi lọc và xem báo cáo mức sử dụng; phòng ban không quyết định nhân viên được dùng những nhân viên số nào.',
       name: 'Tên phòng ban',
       employees: 'Số người',
       namePlaceholder: 'Ví dụ: Phòng chất lượng',
@@ -7374,7 +7376,7 @@ const viVN = {
       deleted: 'Đã xóa phòng ban.',
       deleteTitle: 'Xóa phòng ban “{{name}}”?',
       deleteDescription:
-        'Nhân viên trong phòng ban sẽ chuyển thành “Chưa có phòng ban”, và các nhân viên số được phân công cho phòng ban này cũng bị hủy phân công. Nhân viên số được phân công riêng cho từng nhân viên không bị ảnh hưởng.',
+        'Nhân viên trong phòng ban sẽ chuyển thành “Chưa có phòng ban”. Những nhân viên số họ được dùng không thay đổi.',
       empty: 'Chưa có phòng ban nào.',
       loadError: 'Không tải được phòng ban',
       createError: 'Không tạo được phòng ban',
@@ -7383,6 +7385,40 @@ const viVN = {
       exists: 'Đã có phòng ban trùng tên.',
       badName: 'Tên phòng ban phải dài từ 1 đến 100 ký tự.',
       notFound: 'Phòng ban này không còn tồn tại.',
+    },
+    roles: {
+      intro:
+        'Vai trò nhân viên quyết định những người có vai trò đó được dùng những nhân viên số nào. Một nhân viên có thể có nhiều vai trò và được dùng nhân viên số của tất cả các vai trò đó. Nhân viên số mở cho mọi người dùng đã đăng nhập không cần vai trò.',
+      name: 'Tên vai trò',
+      namePlaceholder: 'Ví dụ: Kiểm tra chất lượng',
+      bots: 'Nhân viên số',
+      botsOf: 'Chọn nhân viên số của {{name}}',
+      editBots: 'Chọn',
+      members: 'Số người',
+      noBizBots: 'Chưa có nhân viên số nào của hệ thống nghiệp vụ.',
+      botsLoadError: 'Không tải được nhân viên số',
+      botsError: 'Không đổi được nhân viên số của vai trò',
+      create: 'Vai trò mới',
+      createTitle: 'Vai trò nhân viên mới',
+      renameTitle: 'Đổi tên vai trò nhân viên',
+      rename: 'Đổi tên',
+      created: 'Đã tạo vai trò nhân viên.',
+      renamed: 'Đã đổi tên vai trò nhân viên.',
+      deleted: 'Đã xóa vai trò nhân viên.',
+      deleteTitle: 'Xóa vai trò nhân viên “{{name}}”?',
+      deleteDescription:
+        'Những nhân viên có vai trò này sẽ không dùng được các nhân viên số mà nó cấp quyền nữa, trừ khi một vai trò khác của họ cũng cấp quyền.',
+      empty:
+        'Chưa có vai trò nhân viên nào. Hãy tạo một vai trò, chọn nhân viên số cho nó, rồi gán cho nhân viên trong thẻ Nhân viên.',
+      loadError: 'Không tải được vai trò nhân viên',
+      createError: 'Không tạo được vai trò nhân viên',
+      renameError: 'Không đổi tên được vai trò nhân viên',
+      deleteError: 'Không xóa được vai trò nhân viên',
+      exists: 'Đã có vai trò nhân viên trùng tên.',
+      badName: 'Tên vai trò phải dài từ 1 đến 100 ký tự.',
+      notFound: 'Vai trò nhân viên này không còn tồn tại.',
+      invalidBot:
+        'Một nhân viên số đã chọn không còn tồn tại hoặc không phải nhân viên số của hệ thống nghiệp vụ.',
     },
     bulk: {
       title: 'Tạo tài khoản hàng loạt',

@@ -20,14 +20,37 @@ const DEPARTMENT_ERRORS: Record<string, string> = {
   employee_not_found: 'employeesAdmin.tasks.employeeNotFound',
 };
 
-/** The text of a rejected department request: the known error code's, else the server's message. */
-export function departmentError(
+// The codes the employee role routes answer with, as text keys.
+const ROLE_ERRORS: Record<string, string> = {
+  bad_request: 'employeesAdmin.roles.badName',
+  role_exists: 'employeesAdmin.roles.exists',
+  role_not_found: 'employeesAdmin.roles.notFound',
+  invalid_bot: 'employeesAdmin.roles.invalidBot',
+  employee_not_found: 'employeesAdmin.tasks.employeeNotFound',
+};
+
+/** The text of a rejected request: the known error code's, else the server's message. */
+function codedError(
+  errors: Record<string, string>,
   error: unknown,
   t: TFunction,
 ): string | undefined {
   const code = (error as { code?: unknown } | null)?.code;
-  const key = typeof code === 'string' ? DEPARTMENT_ERRORS[code] : undefined;
+  const key = typeof code === 'string' ? errors[code] : undefined;
   return key ? t(key) : errorMessage(error);
+}
+
+/** The text of a rejected department request. */
+export function departmentError(
+  error: unknown,
+  t: TFunction,
+): string | undefined {
+  return codedError(DEPARTMENT_ERRORS, error, t);
+}
+
+/** The text of a rejected employee role request. */
+export function roleError(error: unknown, t: TFunction): string | undefined {
+  return codedError(ROLE_ERRORS, error, t);
 }
 
 export function formatTime(value: string | null): string {

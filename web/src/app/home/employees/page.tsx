@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
 import { PageHeader } from '@/components/page/page-header';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -7,16 +8,38 @@ import ActivityTab from './ActivityTab';
 import DepartmentsTab from './DepartmentsTab';
 import EmployeeTasksSheet, { type EmployeeRef } from './EmployeeTasksSheet';
 import EmployeesTab from './EmployeesTab';
+import RolesTab from './RolesTab';
 import UsageTab from './UsageTab';
 
-type View = 'employees' | 'departments' | 'usage' | 'activity';
+const VIEWS = [
+  'employees',
+  'roles',
+  'departments',
+  'usage',
+  'activity',
+] as const;
+type View = (typeof VIEWS)[number];
 
-/** Employee workbench administration: accounts, departments, usage and runs, one tab each. */
+/** Employee workbench administration: accounts, roles, departments, usage and runs, one tab each. */
 export default function EmployeesPage() {
   const { t } = useTranslation();
   const workspace = useCurrentWorkspace();
   const canManage = workspace?.permissions.includes('member.invite') ?? false;
-  const [view, setView] = useState<View>('employees');
+  // The tab lives in `?tab=` so other pages can link to it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requested = searchParams.get('tab');
+  const view: View = VIEWS.includes(requested as View)
+    ? (requested as View)
+    : 'employees';
+  const setView = (tab: string) =>
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set('tab', tab);
+        return next;
+      },
+      { replace: true },
+    );
   const [viewing, setViewing] = useState<EmployeeRef | null>(null);
 
   if (!canManage || systemInfo.deployment_mode === 'cloud') {
@@ -38,26 +61,24 @@ export default function EmployeesPage() {
         description={t('employeesAdmin.description')}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Tabs value={view} onValueChange={(value) => setView(value as View)}>
-          <TabsList variant="line">
-            <TabsTrigger value="employees">
-              {t('employeesAdmin.tabs.employees')}
-            </TabsTrigger>
-            <TabsTrigger value="departments">
-              {t('employeesAdmin.tabs.departments')}
-            </TabsTrigger>
-            <TabsTrigger value="usage">
-              {t('employeesAdmin.tabs.usage')}
-            </TabsTrigger>
-            <TabsTrigger value="activity">
-              {t('employeesAdmin.tabs.activity')}
-            </TabsTrigger>
+        <Tabs value={view} onValueChange={setView} className="max-w-full">
+          <TabsList
+            variant="line"
+            className="max-w-full justify-start overflow-x-auto"
+          >
+            {VIEWS.map((tab) => (
+              <TabsTrigger key={tab} value={tab}>
+                {t(`employeesAdmin.tabs.${tab}`)}
+              </TabsTrigger>
+            ))}
           </TabsList>
         </Tabs>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {view === 'employees' ? (
           <EmployeesTab onViewTasks={setViewing} />
+        ) : view === 'roles' ? (
+          <RolesTab />
         ) : view === 'departments' ? (
           <DepartmentsTab />
         ) : view === 'usage' ? (
