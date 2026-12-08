@@ -22,13 +22,13 @@ The private key never leaves your system. AsBot holds only the public key.
 
 ## Digital employees page
 
-The **Digital employees** page in the left bar manages a `Business System` bot together with its processor, and is the recommended way to create and configure digital employees. The **Bots** and **Processors** pages, now in the **Advanced** group, are unchanged; use them for bots on other channels and for settings this page does not cover.
+The **Digital employees** page in the left bar manages a `Business System` bot together with its processor, the other channels that reach it and what triggers it, and is the recommended way to create and configure digital employees. The **Bots** and **Processors** pages are in the **Advanced** group of the left bar, which is folded until you open it; use them for settings this page does not cover.
 
-The list shows the workspace's `Business System` bots as cards: avatar, name, one-line description, workbench category, who may use it (`All employees`, the granting roles, or `Not granted to any role`) and whether it is enabled. When several bots share one processor, the card says so. The card's more menu enables or disables it, duplicates or deletes it, and opens its bot or processor in Advanced. Duplicating also copies the processor; role grants are not copied. Deleting also deletes its own Agent by default; an Agent other bots still use, or a Chat, is kept.
+The list shows the workspace's `Business System` bots as cards: avatar, name, one-line description, workbench category, who may use it (`All employees`, the granting roles, or `Not granted to any role`), the icons of its other channels, the number of its active triggers, and `Shared settings` when another digital employee uses the same processor. A disabled one is dimmed. The buttons above the cards filter by category.
 
 ### Create a digital employee
 
-Click **New digital employee** and fill in:
+Click **New Digital employees** above the list and fill in:
 
 - **Avatar**, **Name** and **One-line description**.
 - **Identity**: prefilled with a template that uses the name and tells the model to introduce itself only by that name, without mentioning the underlying model or its provider. Edit it as needed; it becomes the processor's system prompt.
@@ -38,17 +38,44 @@ Creating it first makes a dedicated Agent (the workspace's first runner, the def
 
 ### Its page
 
-The header shows the avatar, the name (the pencil edits the name and description), the enable switch and whether there are unsaved changes. Changes on **Design** and **Connection** are written to the processor and the bot together with **Save**; changes on **Access** apply immediately.
+The page is laid out like a processor's page. The header shows the avatar, the name (the pencil edits the name and description), the enable switch, **Save** and the more menu. **Preview and debug** on the left lets you chat with it as an employee would: type a message, or click a starter prompt to send it; unsaved changes are saved first. A digital employee that uses a Chat gets the Chat debugger instead. The configuration on the right has five tabs, chosen with `section` in the address. Changes on **Design** and **Workbench connection** are written to the processor and the bot together with **Save**; changes on the other tabs apply immediately.
 
 | Tab | Contents |
 |-----|----------|
-| Design | Left, **Persona and reply logic** is the system prompt; **Insert identity template** puts the template at its start. Middle: **Model**, **Knowledge and retrieval**, **Tools** (counts only; manage them on the processor page), **Display** (category, starter prompts, avatar) and **Usage limits** (monthly tokens per employee, personal assistants). Right, **Preview and debug** lets you chat with it as an employee would: type a message, or click a starter prompt to send it. Unsaved changes are saved first. In a narrow window it opens from the **Preview and debug** button. |
-| Access | `All employees` or `By role`; with roles, check the granting roles directly. The employees below show through which roles they may use it. See [Employees and roles](#employees-and-roles). |
-| Runs | Status, duration and tokens of each run of the processor. |
-| Sessions | Session monitoring, as on the bot page. |
-| Connection | The chat API address and token settings, and a read-only summary of the event routes; **Edit routes** opens the bot in Advanced. |
+| Design | **Model**; **Persona and reply logic**, the system prompt, where **Insert identity template** puts the template at its start; **Knowledge** with its retrieval settings; and under **Tools and workbench**, **Tools** (counts only; manage them on the processor page), **Display** (category, starter prompts, avatar) and **Usage limits** (monthly tokens per employee, personal assistants). |
+| Channels | Where employees reach it. See [Channels](#channels). |
+| Triggers | Scheduled tasks and event triggers. See [Triggers](#triggers). |
+| Access | `All employees` or `By role`; with roles, check the granting roles directly. The employees below show through which roles they may use it. See [Employees and roles](#employees-and-roles). Applies to the business system and the employee workbench only. |
+| Workbench connection | The chat API address and token settings, and a read-only summary of the event routes; **Edit routes** opens the bot in Advanced. |
 
-When other bots use the same processor, **Design** says "These settings are also used by …". After you save your changes, **Make its own copy** copies the processor for this digital employee and changes only this bot's routes; the other bots keep the original processor. When its messages are not routed to any Agent or Chat, **Create its own settings** makes one.
+**Run logs** in the header switches to the runs of its processor (status, duration and tokens of each run) and the sessions of each channel; choose the channel above the sessions.
+
+The more menu duplicates or deletes it, and opens its bot or processor in Advanced. Duplicating copies the processor and the bot; its channels, triggers and role grants are not copied. When it is deleted:
+
+- Its channels are deleted with it by default (**Also delete its channels (N)**). Unchecked, they stay and keep answering with its settings.
+- **Also delete its own settings** deletes its Agent too. It is offered only when no other bot sends anything to the Agent, which requires deleting its channels as well. A Chat is always kept.
+
+When another digital employee uses the same processor, the page says "These settings are also used by …". After you save your changes, **Make its own copy** copies the processor for this digital employee and moves this bot's routes to the copy; when it has channels, choose which of them move along (none by default). The other digital employees keep the original processor. When its messages are not routed to any Agent or Chat, **Create its own settings** makes one.
+
+### Channels
+
+The **Channels** tab lists the business system workbench first, which every digital employee has and which cannot be removed, then the bots of other platforms (WeCom, Feishu, DingTalk, Telegram and so on) whose messages go to its processor. Every channel answers with the same identity, model, knowledge and tools. **Access** does not apply on other platforms: there it answers the members of that platform's chats.
+
+**Add channel** connects a new platform in three steps:
+
+1. Choose the platform.
+2. Enter the bot name, the connection mode and the platform's credentials, then click **Create (switched off)**. The bot is created switched off, with its private messages and the group messages that mention it routed to this digital employee.
+3. Finish the platform's setup with what is shown, such as the callback address or a QR code login, then click **Enable**, or **Enable later**.
+
+**Use an existing bot** routes the messages of a bot the workspace already has to this digital employee; its routes for other events stay. When its messages went to another digital employee, the dialog says they will move here.
+
+Each channel can be switched on or off, and **Settings** opens its bot page. In its more menu, **Remove** deletes only its routes to this digital employee, event triggers included, and keeps the bot; **Delete channel** deletes the bot.
+
+### Triggers
+
+**Scheduled tasks** lists the scheduled tasks that run its Agent or speak in one of its channels. **New scheduled task** starts with its name and its Agent filled in: **Run in the background** runs the Agent, and **Speak in a chat** has one of its channels say something in a chat. The business system workbench is never offered, because nothing can be sent to it first. A digital employee that uses a Chat can only speak in a channel, so it needs a channel first. The tasks are also listed on the **Schedules** page.
+
+**Event triggers** hand events of its channels other than messages, such as a member joining a group, to its Agent. **Add event trigger** chooses a channel and one of the events its platform sends. Describe how to handle the event in the persona on **Design**. Each trigger can be switched on or off or removed. Only an Agent takes events; a digital employee that uses a Chat has no event triggers.
 
 ## Create the bot
 
