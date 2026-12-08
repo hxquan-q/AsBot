@@ -129,6 +129,8 @@ export default {
     rollbackFailed:
       'No se pudo eliminar el procesador recién creado. Elimínelo en las páginas de procesadores, en Configuración avanzada.',
     unsupportedProcessor: 'Solo se puede copiar un Agent o un Chat.',
+    notRouted:
+      'No hay ninguna ruta de mensajes que pueda dirigirse a él. Cambie las rutas del bot en Configuración avanzada.',
     otherTargetBanner:
       'Sus mensajes van a un flujo de trabajo o a un procesador de plugin; ese tipo se gestiona en Configuración avanzada.',
     needsManage: 'Para ver esto se necesita el permiso de gestión.',

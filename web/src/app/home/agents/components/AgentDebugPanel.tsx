@@ -148,8 +148,16 @@ export default function AgentDebugPanel({
   const transcriptRef = useRef<HTMLDivElement>(null);
   const sessionIdRef = useRef(createDebugSessionId(agentId));
   const requestRef = useRef<AbortController | null>(null);
+  // Set by Stop while unsaved changes are still being saved before a run.
+  const stoppedBeforeRunRef = useRef(false);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => () => requestRef.current?.abort(), [agentId]);
+
+  function stop() {
+    if (requestRef.current) requestRef.current.abort('user');
+    else stoppedBeforeRunRef.current = true;
+  }
 
   useLayoutEffect(() => {
     const transcript = transcriptRef.current;
@@ -255,6 +263,8 @@ export default function AgentDebugPanel({
   async function sendChatMessage(raw: string) {
     const text = raw.trim();
     if (!text || running) return;
+    // Typing goes on in the composer, also after a starter or Send click.
+    composerRef.current?.focus();
     const eventData = createDebugEventData('message.received', {
       user: t('agents.debugData.sampleUser'),
       message: text,
@@ -278,8 +288,13 @@ export default function AgentDebugPanel({
     mockOptions: Record<string, unknown>,
     onStarted?: () => void,
   ) {
+    stoppedBeforeRunRef.current = false;
     setRunning(true);
     if (hasUnsavedChanges && beforeRun && !(await beforeRun())) {
+      setRunning(false);
+      return;
+    }
+    if (stoppedBeforeRunRef.current) {
       setRunning(false);
       return;
     }
@@ -579,16 +594,20 @@ export default function AgentDebugPanel({
               </Button>
             )}
             <Textarea
+              ref={composerRef}
               value={chatDraft}
               rows={1}
-              disabled={running}
+              // Read-only rather than disabled while running, so it keeps focus.
+              readOnly={running}
+              aria-disabled={running}
               onChange={(event) => setChatDraft(event.target.value)}
               onKeyDown={(event) => {
                 // Enter sends; Shift+Enter and IME composition keep typing.
                 if (
                   event.key === 'Enter' &&
                   !event.shiftKey &&
-                  !event.nativeEvent.isComposing
+                  !event.nativeEvent.isComposing &&
+                  event.keyCode !== 229
                 ) {
                   event.preventDefault();
                   void sendChatMessage(chatDraft);
@@ -604,7 +623,7 @@ export default function AgentDebugPanel({
                 variant="outline"
                 size="icon"
                 className="size-8 shrink-0"
-                onClick={() => requestRef.current?.abort('user')}
+                onClick={stop}
                 aria-label={t('asbot.chatPreview.stop')}
                 title={t('asbot.chatPreview.stop')}
               >
@@ -819,9 +838,7 @@ export default function AgentDebugPanel({
               type="button"
               className="w-full"
               disabled={!running && !eventDataValid}
-              onClick={() =>
-                running ? requestRef.current?.abort('user') : runDebugEvent()
-              }
+              onClick={() => (running ? stop() : runDebugEvent())}
             >
               {running ? (
                 <LoaderCircle className="size-4 animate-spin" />

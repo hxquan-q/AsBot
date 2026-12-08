@@ -141,6 +141,16 @@ export function sharingBots(bots: Bot[], bot: Bot): Bot[] {
   );
 }
 
+function sameRoute(a: EventBinding, b: EventBinding) {
+  const filters = (binding: EventBinding) =>
+    JSON.stringify(
+      (binding.filters ?? [])
+        .map((filter) => [filter.field, filter.operator, filter.value])
+        .sort(),
+    );
+  return a.event_pattern === b.event_pattern && filters(a) === filters(b);
+}
+
 /**
  * The bot's routes plus a private-chat route and an @-mention group route to
  * the Agent, through the bot form's routing template and its route notes.
@@ -150,14 +160,20 @@ export function withMessageRoutes(
   bindings: EventBinding[],
   agentUuid: string,
 ): EventBinding[] {
-  return appendMessageRoutingTemplate(
-    bindings,
-    { target_type: 'agent', target_uuid: agentUuid },
-    {
-      person: t('bots.routeNote.templatePerson'),
-      group: t('bots.routeNote.templateGroup'),
-    },
+  const target = { target_type: 'agent' as const, target_uuid: agentUuid };
+  const template = appendMessageRoutingTemplate([], target);
+  // The template skips a route the bot already has, also a discarded one;
+  // a discarded one is pointed at the Agent instead, keeping its id and policy.
+  const retargeted = bindings.map((binding) =>
+    binding.target_type === 'discard' &&
+    template.some((route) => sameRoute(route, binding))
+      ? { ...binding, ...target }
+      : binding,
   );
+  return appendMessageRoutingTemplate(retargeted, target, {
+    person: t('bots.routeNote.templatePerson'),
+    group: t('bots.routeNote.templateGroup'),
+  });
 }
 
 /** The routes with every target `from` pointed at `to`; ids and policies stay. */

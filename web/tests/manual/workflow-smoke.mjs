@@ -19,7 +19,7 @@ try {
     localStorage.setItem('token', token);
     localStorage.setItem('userEmail', 'workflow-smoke@example.com');
     localStorage.setItem('langbot_language', 'en-US');
-    localStorage.setItem('langbot_sidebar_guide_v1', 'completed');
+    localStorage.setItem('langbot_sidebar_guide_v2', 'completed');
   }, process.env.WORKFLOW_SMOKE_TOKEN);
   await page.goto(
     `http://127.0.0.1:15345/home/workflows?id=${process.env.WORKFLOW_SMOKE_UUID}`,

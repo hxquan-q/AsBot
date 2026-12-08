@@ -1887,8 +1887,8 @@ export async function installLangBotApiMocks(
       if (withAssistant && !localStorage.getItem('langbot-assistant-open'))
         localStorage.setItem('langbot-assistant-open', 'true');
       localStorage.setItem('extensions_group_by_type', 'false');
-      if (!Object.hasOwn(storage, 'langbot_sidebar_guide_v1')) {
-        localStorage.setItem('langbot_sidebar_guide_v1', 'completed');
+      if (!Object.hasOwn(storage, 'langbot_sidebar_guide_v2')) {
+        localStorage.setItem('langbot_sidebar_guide_v2', 'completed');
       }
       const contextualGuides = [
         'langbot_bot_detail_guide_v1',

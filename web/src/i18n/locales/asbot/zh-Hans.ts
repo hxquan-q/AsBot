@@ -119,6 +119,7 @@ export default {
     rollbackFailed:
       '刚创建的处理器未能删除，请在高级配置的处理器页面中手动删除。',
     unsupportedProcessor: '只能复制 Agent 或聊天。',
+    notRouted: '没有能交给它处理的消息路由，请在高级配置中修改机器人的路由。',
     otherTargetBanner:
       '这个数字员工的消息交给工作流或插件处理器处理，这类设定在高级配置中管理。',
     needsManage: '需要管理权限才能查看。',

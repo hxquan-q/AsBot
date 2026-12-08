@@ -127,6 +127,8 @@ export default {
     rollbackFailed:
       'The processor just created could not be removed. Delete it on the processor pages in Advanced.',
     unsupportedProcessor: 'Only an Agent or a Chat can be copied.',
+    notRouted:
+      'No message route could be pointed at it. Change the bot routes in Advanced.',
     otherTargetBanner:
       'Its messages go to a workflow or a plugin processor; that kind is managed in Advanced.',
     needsManage: 'Viewing this needs the manage permission.',

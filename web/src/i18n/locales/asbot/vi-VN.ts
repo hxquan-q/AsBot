@@ -127,6 +127,8 @@ export default {
     rollbackFailed:
       'Không xóa được bộ xử lý vừa tạo. Hãy tự xóa trên trang bộ xử lý trong Cấu hình nâng cao.',
     unsupportedProcessor: 'Chỉ có thể sao chép Agent hoặc Chat.',
+    notRouted:
+      'Không có tuyến tin nhắn nào có thể chuyển đến nó. Hãy sửa tuyến của bot trong Cấu hình nâng cao.',
     otherTargetBanner:
       'Tin nhắn của nhân viên số này do quy trình hoặc bộ xử lý plugin xử lý; loại này được quản lý trong Cấu hình nâng cao.',
     needsManage: 'Cần quyền quản lý để xem mục này.',

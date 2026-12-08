@@ -20,7 +20,7 @@ test('sidebar guide blocks background navigation until completed', async ({
 }) => {
   await installLangBotApiMocks(page, {
     authenticated: true,
-    storage: { langbot_sidebar_guide_v1: '0' },
+    storage: { langbot_sidebar_guide_v2: '0' },
   });
 
   await page.goto('/home/monitoring');
@@ -57,7 +57,7 @@ test('sidebar guide blocks background navigation until completed', async ({
   await expect(guide.getByText('Step 1 of 9')).toBeVisible();
   await expect
     .poll(() =>
-      page.evaluate(() => localStorage.getItem('langbot_sidebar_guide_v1')),
+      page.evaluate(() => localStorage.getItem('langbot_sidebar_guide_v2')),
     )
     .toBe('0');
 
@@ -102,7 +102,7 @@ test('sidebar guide blocks background navigation until completed', async ({
   await expect(guide).toHaveCount(0);
   await expect
     .poll(() =>
-      page.evaluate(() => localStorage.getItem('langbot_sidebar_guide_v1')),
+      page.evaluate(() => localStorage.getItem('langbot_sidebar_guide_v2')),
     )
     .toBe('completed');
 
@@ -119,7 +119,7 @@ test('sidebar guide popover stays inside a narrow viewport', async ({
   await page.setViewportSize({ width: 390, height: 760 });
   await installLangBotApiMocks(page, {
     authenticated: true,
-    storage: { langbot_sidebar_guide_v1: '0' },
+    storage: { langbot_sidebar_guide_v2: '0' },
   });
 
   await page.goto('/home/monitoring');
@@ -139,7 +139,7 @@ test('sidebar guide supports the shared skip and Escape controls', async ({
 }) => {
   await installLangBotApiMocks(page, {
     authenticated: true,
-    storage: { langbot_sidebar_guide_v1: '0' },
+    storage: { langbot_sidebar_guide_v2: '0' },
   });
   await page.goto('/home/monitoring');
   const guide = page.getByTestId('sidebar-guide');
@@ -152,7 +152,7 @@ test('sidebar guide supports the shared skip and Escape controls', async ({
     .not.toBe('hidden');
   await expect
     .poll(() =>
-      page.evaluate(() => localStorage.getItem('langbot_sidebar_guide_v1')),
+      page.evaluate(() => localStorage.getItem('langbot_sidebar_guide_v2')),
     )
     .toBe('completed');
 });

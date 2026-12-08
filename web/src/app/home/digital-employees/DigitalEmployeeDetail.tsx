@@ -352,6 +352,9 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     created: string,
     success: string,
   ) {
+    // Routes that do not lead to it would leave the new processor unused.
+    if (!eventBindings.some((binding) => binding.target_uuid === created))
+      await rollBack(created, new Error('not_routed'));
     try {
       await httpClient.updateBot(id, { event_bindings: eventBindings });
       toast.success(success);

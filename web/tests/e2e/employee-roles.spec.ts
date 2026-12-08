@@ -50,11 +50,15 @@ test('an employee role grants its digital employees to the employees who have it
   await expect(choices.getByRole('checkbox')).toHaveCount(2);
   await expect(choices.getByText('Chat Bot')).toHaveCount(0);
   await choices.getByText('Quality Assistant').click();
+  // A granted digital employee links to its access tab.
   await expect(
     page.getByRole('row', { name: /Inspector/ }).getByRole('link', {
       name: 'Quality Assistant',
     }),
-  ).toBeVisible();
+  ).toHaveAttribute(
+    'href',
+    '/home/digital-employees?id=bot-quality&tab=access',
+  );
   await page.keyboard.press('Escape');
 
   await page.getByRole('tab', { name: 'Employees', exact: true }).click();
@@ -72,7 +76,10 @@ test('an employee role grants its digital employees to the employees who have it
     .click();
   await expect(
     row.getByRole('link', { name: 'Quality Assistant' }),
-  ).toBeVisible();
+  ).toHaveAttribute(
+    'href',
+    '/home/digital-employees?id=bot-quality&tab=access',
+  );
   await expect(
     row.getByRole('button', { name: 'Employee roles of Demo Employee A' }),
   ).toHaveText('Inspector');

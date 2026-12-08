@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { detailRoute } from '@/app/home/digital-employees/model';
 import { ListChecks, Loader2, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
@@ -375,7 +376,7 @@ export default function UsageTab({
                     <TableRow key={bot.bot_uuid}>
                       <TableCell>
                         <Link
-                          to={`/home/bots?id=${encodeURIComponent(bot.bot_uuid)}`}
+                          to={detailRoute(bot.bot_uuid)}
                           className="font-medium text-primary hover:underline"
                         >
                           {bot.name}

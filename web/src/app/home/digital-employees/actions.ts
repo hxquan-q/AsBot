@@ -46,22 +46,24 @@ export class RollbackError extends Error {
   }
 }
 
+/** Explanations of the failures raised here rather than by the backend. */
+const FAILURE_REASONS: Record<string, string | undefined> = {
+  unsupported_processor: 'asbot.digitalEmployees.unsupportedProcessor',
+  not_routed: 'asbot.digitalEmployees.notRouted',
+};
+
 /** Reports a failed step, and a processor that is left over from it. */
 export function showFailure(error: unknown, message: string, t: TFunction) {
+  const original = error instanceof RollbackError ? error.original : error;
+  const reason =
+    original instanceof Error ? FAILURE_REASONS[original.message] : undefined;
+  if (reason) toast.error(message, { description: t(reason) });
+  else showBotError(original, message, t);
   if (error instanceof RollbackError) {
-    showBotError(error.original, message, t);
     toast.error(t('asbot.digitalEmployees.rollbackFailed'), {
       description: errorMessage(error.deleteError),
     });
-    return;
   }
-  if (error instanceof Error && error.message === 'unsupported_processor') {
-    toast.error(message, {
-      description: t('asbot.digitalEmployees.unsupportedProcessor'),
-    });
-    return;
-  }
-  showBotError(error, message, t);
 }
 
 /**

@@ -538,6 +538,8 @@ test('the preview chats with the Agent and sends a starter prompt when clicked',
   await expect(preview.getByTestId('chat-preview-reply')).toHaveText(
     'Mock Agent response',
   );
+  // Typing goes on in the composer after a starter is sent.
+  await expect(composer).toBeFocused();
 
   // Shift+Enter starts a new line; Enter sends in the same conversation.
   await composer.fill('Which orders are late?');
@@ -552,6 +554,7 @@ test('the preview chats with the Agent and sends a starter prompt when clicked',
   expect(typed.conversation_id).toBe(starter.conversation_id);
   await expect(messages).toHaveCount(2);
   await expect(composer).toHaveValue('');
+  await expect(composer).toBeFocused();
 
   await preview.getByRole('button', { name: 'Clear conversation' }).click();
   await expect(messages).toHaveCount(0);
@@ -925,4 +928,53 @@ test('saving the connection sends the whole adapter config', async ({
   await expect(page.getByTestId('digital-employee-save-state')).toHaveText(
     'All changes saved',
   );
+});
+
+test('creating its own settings points discarded message routes at the new Agent', async ({
+  page,
+}) => {
+  const discarded = [
+    {
+      ...routes('unused')[0],
+      id: 'route-off-person',
+      target_type: 'discard',
+      target_uuid: '',
+      policy: { trigger: { prefixes: ['!'] } },
+    },
+    {
+      id: 'route-off-group',
+      event_pattern: 'message.received',
+      target_type: 'discard',
+      target_uuid: '',
+      filters: [
+        { field: 'chat_type', operator: 'eq', value: 'group' },
+        { field: 'is_at_bot', operator: 'eq', value: true },
+      ],
+      priority: 0,
+      enabled: true,
+    },
+  ];
+  await open(page, '/home/digital-employees?id=emp-off', {
+    bots: [
+      {
+        ...bizBot('emp-off', 'Paused Helper', []),
+        event_bindings: discarded,
+      },
+    ],
+    agents: [],
+  });
+  const banner = page.getByTestId('digital-employee-no-processor');
+  await expect(banner).toBeVisible({ timeout: 15_000 });
+
+  const bindRequest = nextRequest(page, 'PUT', '/api/v1/platform/bots/emp-off');
+  await banner.getByRole('button', { name: 'Create its own settings' }).click();
+  // The same two routes, ids and policies kept, now lead to the new Agent.
+  expect(body(await bindRequest).event_bindings).toEqual(
+    discarded.map((route) => ({
+      ...route,
+      target_type: 'agent',
+      target_uuid: 'pipeline-1',
+    })),
+  );
+  await expect(banner).toHaveCount(0);
 });

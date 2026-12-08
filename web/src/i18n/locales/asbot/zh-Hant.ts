@@ -119,6 +119,7 @@ export default {
     rollbackFailed:
       '剛建立的處理器未能刪除，請在進階設定的處理器頁面中手動刪除。',
     unsupportedProcessor: '只能複製 Agent 或聊天。',
+    notRouted: '沒有能交給它處理的訊息路由，請在進階設定中修改機器人的路由。',
     otherTargetBanner:
       '這個數位員工的訊息交給工作流或外掛處理器處理，這類設定在進階設定中管理。',
     needsManage: '需要管理權限才能檢視。',

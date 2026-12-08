@@ -7,7 +7,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSidebar } from '@/components/ui/sidebar';
 
-const SIDEBAR_GUIDE_STORAGE_KEY = 'langbot_sidebar_guide_v1';
+// v2: the steps were reordered, and progress is saved as a step index.
+const SIDEBAR_GUIDE_STORAGE_KEY = 'langbot_sidebar_guide_v2';
 
 // In the order the sidebar shows them, so the guide only moves down.
 const GUIDE_STEP_IDS = [
