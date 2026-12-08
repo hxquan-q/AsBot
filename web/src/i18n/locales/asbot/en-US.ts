@@ -258,6 +258,7 @@ export default {
   },
   chatPreview: {
     empty: 'Send a message to see how it replies.',
+    starters: 'Starter prompts',
     message: 'Message',
     placeholder: 'Message (Enter to send, Shift+Enter for a new line)',
     send: 'Send',

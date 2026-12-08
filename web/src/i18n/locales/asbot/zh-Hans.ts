@@ -236,6 +236,7 @@ export default {
   },
   chatPreview: {
     empty: '发一条消息，看看它怎么回复。',
+    starters: '开场建议',
     message: '消息',
     placeholder: '输入消息，Enter 发送，Shift+Enter 换行',
     send: '发送',

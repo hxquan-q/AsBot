@@ -236,6 +236,7 @@ export default {
   },
   chatPreview: {
     empty: '傳一則訊息，看看它怎麼回覆。',
+    starters: '開場建議',
     message: '訊息',
     placeholder: '輸入訊息，Enter 傳送，Shift+Enter 換行',
     send: '傳送',

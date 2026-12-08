@@ -252,6 +252,7 @@ export default {
   },
   chatPreview: {
     empty: 'ส่งข้อความเพื่อดูว่ามันตอบอย่างไร',
+    starters: 'คำแนะนำเริ่มต้น',
     message: 'ข้อความ',
     placeholder: 'พิมพ์ข้อความ (Enter เพื่อส่ง, Shift+Enter ขึ้นบรรทัดใหม่)',
     send: 'ส่ง',

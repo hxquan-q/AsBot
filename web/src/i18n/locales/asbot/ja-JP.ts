@@ -261,6 +261,7 @@ export default {
   },
   chatPreview: {
     empty: 'メッセージを送って、どう応答するか確かめましょう。',
+    starters: '依頼の例',
     message: 'メッセージ',
     placeholder: 'メッセージを入力（Enter で送信、Shift+Enter で改行）',
     send: '送信',

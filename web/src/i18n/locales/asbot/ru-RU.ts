@@ -262,6 +262,7 @@ export default {
   },
   chatPreview: {
     empty: 'Отправьте сообщение, чтобы увидеть ответ.',
+    starters: 'Подсказки для начала',
     message: 'Сообщение',
     placeholder: 'Сообщение (Enter — отправить, Shift+Enter — новая строка)',
     send: 'Отправить',

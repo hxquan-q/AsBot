@@ -258,6 +258,7 @@ export default {
   },
   chatPreview: {
     empty: 'Gửi một tin nhắn để xem nó trả lời thế nào.',
+    starters: 'Gợi ý mở đầu',
     message: 'Tin nhắn',
     placeholder: 'Nhập tin nhắn (Enter để gửi, Shift+Enter để xuống dòng)',
     send: 'Gửi',

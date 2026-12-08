@@ -262,6 +262,7 @@ export default {
   },
   chatPreview: {
     empty: 'Envíe un mensaje para ver cómo responde.',
+    starters: 'Sugerencias iniciales',
     message: 'Mensaje',
     placeholder: 'Mensaje (Enter para enviar, Shift+Enter para nueva línea)',
     send: 'Enviar',
