@@ -27,16 +27,11 @@ import {
   GripVertical,
   Info,
   ListChecks,
-  MessageSquare,
   Plus,
   Play,
   RefreshCw,
-  Shield,
   Settings2,
   Trash2,
-  UserCheck,
-  UserMinus,
-  UserPlus,
   Workflow,
   XCircle,
 } from 'lucide-react';
@@ -125,6 +120,7 @@ import {
   groupEventPatterns,
 } from '@/app/home/components/event-patterns/event-pattern-groups';
 import EventSelectOptionContent from '@/app/home/components/event-patterns/EventSelectOptionContent';
+import { BEHAVIOR_PRESETS } from '@/app/home/components/event-patterns/behavior-presets';
 
 export const PIPELINE_DISCARD = '__discard__';
 
@@ -192,39 +188,6 @@ const ELEMENTS = [
 // Adapters that don't declare `supported_events` (e.g. legacy adapters)
 // only emit message.received, so that's the sole fallback option.
 const DEFAULT_EVENTS = ['message.received'];
-
-const BEHAVIOR_PRESETS = [
-  {
-    eventType: 'message.received',
-    labelKey: 'bots.behaviorReplyMessages',
-    descriptionKey: 'bots.behaviorReplyMessagesDescription',
-    icon: MessageSquare,
-  },
-  {
-    eventType: 'group.member_joined',
-    labelKey: 'bots.behaviorWelcomeMembers',
-    descriptionKey: 'bots.behaviorWelcomeMembersDescription',
-    icon: UserPlus,
-  },
-  {
-    eventType: 'group.member_left',
-    labelKey: 'bots.behaviorHandleDepartures',
-    descriptionKey: 'bots.behaviorHandleDeparturesDescription',
-    icon: UserMinus,
-  },
-  {
-    eventType: 'friend.request_received',
-    labelKey: 'bots.behaviorReviewFriendRequests',
-    descriptionKey: 'bots.behaviorReviewFriendRequestsDescription',
-    icon: UserCheck,
-  },
-  {
-    eventType: 'group.member_banned',
-    labelKey: 'bots.behaviorHandleModeration',
-    descriptionKey: 'bots.behaviorHandleModerationDescription',
-    icon: Shield,
-  },
-];
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 

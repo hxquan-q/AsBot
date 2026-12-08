@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ExternalLink, Loader2 } from 'lucide-react';
@@ -29,6 +29,7 @@ import {
   buildSchedulePayload,
   draftFromTask,
   draftProblem,
+  emptyDraft,
   type ScheduleDraft,
 } from './helpers';
 import { Choice, Field } from './parts';
@@ -53,31 +54,49 @@ function Section({
   );
 }
 
+/** What a new task may do, when the editor is opened for one subject. */
+export interface ScheduleEditorLimits {
+  actionTypes?: readonly ScheduleDraft['action_type'][];
+  bots?: (bot: Bot) => boolean;
+  agents?: (agent: Agent) => boolean;
+}
+
 export default function ScheduleEditor({
   open,
   onOpenChange,
   task,
   onSaved,
+  initialDraft,
+  limits,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The task being edited; null creates a new one. */
   task: ScheduledTask | null;
   onSaved: (task: ScheduledTask) => void;
+  /** Values a new task starts with. */
+  initialDraft?: Partial<ScheduleDraft>;
+  limits?: ScheduleEditorLimits;
 }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState<ScheduleDraft>(() => draftFromTask(task));
+  const [draft, setDraft] = useState<ScheduleDraft>(() =>
+    task ? draftFromTask(task) : { ...emptyDraft(), ...initialDraft },
+  );
   const [agents, setAgents] = useState<Agent[]>([]);
   const [bots, setBots] = useState<Bot[]>([]);
   const [saving, setSaving] = useState(false);
   const [showProblem, setShowProblem] = useState(false);
+  // Read when the editor opens; the caller may pass new objects each render.
+  const setup = useRef({ initialDraft, limits });
+  setup.current = { initialDraft, limits };
 
   const workflowOwned = task?.owner_type === 'workflow';
   const preserved = !!task && keepsAction(task);
 
   useEffect(() => {
     if (!open) return;
-    setDraft(draftFromTask(task));
+    const { initialDraft, limits } = setup.current;
+    setDraft(task ? draftFromTask(task) : { ...emptyDraft(), ...initialDraft });
     setShowProblem(false);
     let cancelled = false;
     // New schedules follow the Workspace time zone once it is set.
@@ -92,8 +111,10 @@ export default function ScheduleEditor({
     Promise.all([backendClient.getAgents(), backendClient.getBots()])
       .then(([agentResponse, botResponse]) => {
         if (cancelled) return;
-        setAgents(agentResponse.agents || []);
-        setBots(botResponse.bots || []);
+        setAgents(
+          (agentResponse.agents || []).filter(limits?.agents ?? (() => true)),
+        );
+        setBots((botResponse.bots || []).filter(limits?.bots ?? (() => true)));
       })
       .catch(() => undefined);
     return () => {
@@ -194,6 +215,7 @@ export default function ScheduleEditor({
                     set={set}
                     agents={agents}
                     bots={bots}
+                    kinds={limits?.actionTypes}
                   />
                 )}
               </Section>

@@ -12,19 +12,10 @@ import React, {
 } from 'react';
 import i18n from 'i18next';
 import { IChooseAdapterEntity } from '@/app/home/bots/components/bot-form/ChooseEntity';
-import {
-  DynamicFormItemConfig,
-  getDefaultValues,
-  parseDynamicFormItemType,
-} from '@/app/home/components/dynamic-form/DynamicFormItemConfig';
-import {
-  DynamicFormItemType,
-  IDynamicFormItemSchema,
-} from '@/app/infra/entities/form/dynamic';
-import { UUID } from 'uuidjs';
+import { getDefaultValues } from '@/app/home/components/dynamic-form/DynamicFormItemConfig';
+import { IDynamicFormItemSchema } from '@/app/infra/entities/form/dynamic';
 import DynamicFormComponent from '@/app/home/components/dynamic-form/DynamicFormComponent';
 import { httpClient } from '@/app/infra/http/HttpClient';
-import { systemInfo } from '@/app/infra/http';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 import {
   Agent,
@@ -34,14 +25,10 @@ import {
 } from '@/app/infra/entities/api';
 import { getAdapterDocUrl } from '@/app/infra/entities/adapter-docs';
 import {
-  Cable,
   TriangleAlert,
-  Check,
   ExternalLink,
   ChevronDown,
   ChevronRight,
-  Webhook,
-  Search,
   Route,
   Puzzle,
   Waypoints,
@@ -52,7 +39,6 @@ import { MENU_CONFIG_KEY } from '@/app/home/bots/components/bot-menu/wxoa-menu-m
 import EventBindingsEditor, { type RouteDraft } from './EventBindingsEditor';
 import { useSearchParams } from 'react-router-dom';
 import EventRoutingHelp from './EventRoutingHelp';
-import LegacyAdapterHelp from './LegacyAdapterHelp';
 import CommunityMaintainedBadge from './CommunityMaintainedBadge';
 import PluginProcessorBindings from './PluginProcessorBindings';
 import WorkflowListeners, { isListener } from './WorkflowListeners';
@@ -102,89 +88,22 @@ import {
   groupByCategory,
   getCategoryLabel,
 } from '@/app/infra/entities/adapter-categories';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import {
+  type ConnectionMode,
+  adapterEntity,
+  adapterFormItems,
+  adapterSystemContext,
+  applyConnectionMode,
+  connectionModeControllers,
+  detectConnectionMode,
+  getSupportedConnectionModes,
+  supportsConnectionMode,
+} from './adapter-connection';
+import AdapterGallery from './AdapterGallery';
+import ConnectionModePicker from './ConnectionModePicker';
 import GuidedTour, {
   GuidedTourStep,
 } from '@/app/home/components/guided-tour/GuidedTour';
-
-type ConnectionMode = 'webhook' | 'persistent';
-
-function supportsConnectionMode(
-  config: IDynamicFormItemSchema[],
-  mode: ConnectionMode,
-) {
-  const webhookField = config.find(
-    (item) =>
-      item.name === 'webhook_url' ||
-      item.name === '__system.webhook_url' ||
-      item.type === DynamicFormItemType.WEBHOOK_URL,
-  );
-  if (!webhookField) return mode === 'persistent';
-  if (webhookField.show_if) return true;
-  return mode === 'webhook';
-}
-
-function getSupportedConnectionModes(config: IDynamicFormItemSchema[]) {
-  return (['webhook', 'persistent'] as const).filter((mode) =>
-    supportsConnectionMode(config, mode),
-  );
-}
-
-function conditionMatches(
-  condition: NonNullable<IDynamicFormItemSchema['show_if']>,
-  value: unknown,
-) {
-  if (condition.operator === 'eq') return value === condition.value;
-  if (condition.operator === 'neq') return value !== condition.value;
-  return Array.isArray(condition.value) && condition.value.includes(value);
-}
-
-function applyConnectionMode(
-  config: IDynamicFormItemSchema[],
-  values: Record<string, unknown>,
-  mode: ConnectionMode,
-) {
-  const webhookField = config.find(
-    (item) => item.type === DynamicFormItemType.WEBHOOK_URL,
-  );
-  const condition = webhookField?.show_if;
-  if (!condition) return values;
-
-  const controller = config.find((item) => item.name === condition.field);
-  const candidates: unknown[] = [
-    controller?.default,
-    ...(controller?.options?.map((option) => option.name) ?? []),
-    true,
-    false,
-    '',
-  ];
-  const shouldMatch = mode === 'webhook';
-  const nextValue = candidates.find(
-    (candidate) =>
-      candidate !== undefined &&
-      conditionMatches(condition, candidate) === shouldMatch,
-  );
-  if (nextValue === undefined) return values;
-  return { ...values, [condition.field]: nextValue };
-}
-
-function detectConnectionMode(
-  config: IDynamicFormItemSchema[],
-  values: Record<string, unknown>,
-): ConnectionMode {
-  const webhookField = config.find(
-    (item) => item.type === DynamicFormItemType.WEBHOOK_URL,
-  );
-  if (!webhookField) return 'persistent';
-  if (!webhookField.show_if) return 'webhook';
-  return conditionMatches(
-    webhookField.show_if,
-    values[webhookField.show_if.field] ??
-      config.find((item) => item.name === webhookField.show_if?.field)?.default,
-  )
-    ? 'webhook'
-    : 'persistent';
-}
 
 const getFormSchema = (t: (key: string) => string) =>
   z.object({
@@ -392,17 +311,13 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
     compute: (config) => config?.title,
   });
   const dynamicFormSystemContext = useMemo(
-    () => ({
-      bot_uuid: initBotId,
-      webhook_url: webhookUrl,
-      onebot_ws_url: webhookUrl
-        ? webhookUrl.replace(/^http/, 'ws').replace(/\/$/, '') +
-          '/onebot/v11/ws'
-        : '',
-      extra_webhook_url: extraWebhookUrl,
-      adapter_config: { title: embedTitle },
-      outbound_ips: systemInfo.outbound_ips,
-    }),
+    () =>
+      adapterSystemContext({
+        botUuid: initBotId,
+        webhookUrl,
+        extraWebhookUrl,
+        title: embedTitle,
+      }),
     [initBotId, webhookUrl, extraWebhookUrl, embedTitle],
   );
 
@@ -421,22 +336,12 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
     () => groupByCategory(activeAdapters),
     [activeAdapters],
   );
-  const [adapterSearch, setAdapterSearch] = useState('');
   const [commandCapabilities, setCommandCapabilities] = useState<
     Record<
       string,
       import('@/app/infra/entities/api').PlatformCommandCapability | undefined
     >
   >({});
-  const adapterQuery = adapterSearch.trim().toLocaleLowerCase();
-  const matchesAdapterSearch = (adapter: IChooseAdapterEntity) =>
-    `${adapter.label} ${adapter.value} ${adapterDescriptionList[adapter.value] ?? ''}`
-      .toLocaleLowerCase()
-      .includes(adapterQuery);
-  const galleryGroups = groupByCategory(
-    activeAdapters.filter(matchesAdapterSearch),
-  );
-  const galleryLegacyAdapters = legacyAdapters.filter(matchesAdapterSearch);
 
   // Whether the collapsed legacy adapter group is expanded in the Select.
   const [showLegacyAdapters, setShowLegacyAdapters] = useState(false);
@@ -556,17 +461,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
         ]),
       ),
     );
-    setAdapterNameList(
-      adaptersRes.adapters.map((item) => {
-        return {
-          label: extractI18nObject(item.label),
-          value: item.name,
-          categories: item.spec.categories,
-          legacy: item.spec.legacy,
-          communityMaintained: item.spec.community_maintained,
-        };
-      }),
-    );
+    setAdapterNameList(adaptersRes.adapters.map(adapterEntity));
 
     setAdapterDescriptionList(
       adaptersRes.adapters.reduce(
@@ -603,25 +498,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
     adaptersRes.adapters.forEach((rawAdapter) => {
       adapterNameToDynamicConfigMap.set(
         rawAdapter.name,
-        rawAdapter.spec.config.map(
-          (item) =>
-            new DynamicFormItemConfig({
-              default: item.default,
-              id: UUID.generate(),
-              label: item.label,
-              description: item.description,
-              name: item.name,
-              required: item.required,
-              type: parseDynamicFormItemType(item.type),
-              options: item.options,
-              show_if: item.show_if,
-              login_platform: item.login_platform,
-              url: item.url,
-              download_filename: item.download_filename,
-              help_links: item.help_links,
-              help_label: item.help_label,
-            }),
-        ),
+        adapterFormItems(rawAdapter.spec.config),
       );
     });
     setAdapterNameToDynamicConfigMap(adapterNameToDynamicConfigMap);
@@ -737,13 +614,10 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
     [adapterNameToDynamicConfigMap, currentAdapter],
   );
 
-  const connectionModeControllerNames = useMemo(() => {
-    if (supportedConnectionModes.length <= 1) return [];
-    const webhookField = dynamicFormConfigList.find(
-      (item) => item.type === DynamicFormItemType.WEBHOOK_URL,
-    );
-    return webhookField?.show_if?.field ? [webhookField.show_if.field] : [];
-  }, [dynamicFormConfigList, supportedConnectionModes.length]);
+  const connectionModeControllerNames = useMemo(
+    () => connectionModeControllers(dynamicFormConfigList),
+    [dynamicFormConfigList],
+  );
 
   const botGuideSteps = useMemo<GuidedTourStep[]>(() => {
     const steps: GuidedTourStep[] = [];
@@ -985,180 +859,12 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
                 </CardContent>
               </Card>
 
-              <section
-                data-guide="bot-adapter"
-                data-testid="adapter-gallery"
-                className="min-w-0 space-y-8 py-2"
-              >
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="text-xl font-semibold">
-                      {t('guidedTour.bot.adapter.title')}
-                    </h2>
-                    <div className="relative w-full sm:w-64">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        type="search"
-                        value={adapterSearch}
-                        onChange={(event) =>
-                          setAdapterSearch(event.target.value)
-                        }
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') event.preventDefault();
-                        }}
-                        placeholder={t('bots.searchAdapters')}
-                        aria-label={t('bots.searchAdapters')}
-                        className="pl-9"
-                      />
-                    </div>
-                  </div>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {t('guidedTour.bot.adapter.description')}
-                  </p>
-                </div>
-
-                <div className="space-y-8">
-                  {galleryGroups.length === 0 &&
-                    galleryLegacyAdapters.length === 0 && (
-                      <p
-                        className="py-8 text-center text-sm text-muted-foreground"
-                        role="status"
-                      >
-                        {t('bots.noMatchingAdapters')}
-                      </p>
-                    )}
-                  {galleryGroups.map((group) => (
-                    <section
-                      key={group.categoryId ?? 'uncategorized'}
-                      data-adapter-category={
-                        group.categoryId ?? 'uncategorized'
-                      }
-                      className="space-y-3"
-                    >
-                      <div className="flex items-center gap-3">
-                        <h3 className="text-sm font-semibold">
-                          {group.categoryId
-                            ? getCategoryLabel(t, group.categoryId)
-                            : t('bots.selectAdapter')}
-                        </h3>
-                        <span className="text-xs tabular-nums text-muted-foreground">
-                          {group.items.length}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {group.items.map((item) => (
-                          <button
-                            key={`${group.categoryId ?? 'uncategorized'}:${item.value}`}
-                            type="button"
-                            onClick={() => selectAdapter(item.value)}
-                            aria-pressed={currentAdapter === item.value}
-                            className={cn(
-                              'group flex min-h-28 min-w-0 items-center gap-4 rounded-lg border bg-background p-4 text-left shadow-xs transition-colors hover:border-primary/50 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                              currentAdapter === item.value &&
-                                'border-primary bg-primary/5 ring-1 ring-primary',
-                            )}
-                          >
-                            <img
-                              src={httpClient.getAdapterIconURL(item.value)}
-                              alt=""
-                              className="size-11 shrink-0 rounded-md border bg-background object-contain p-1"
-                            />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-medium">
-                                {item.label}
-                              </span>
-                              {item.communityMaintained && (
-                                <CommunityMaintainedBadge className="mt-1" />
-                              )}
-                              <span className="mt-1 line-clamp-2 block text-xs leading-5 text-muted-foreground">
-                                {adapterDescriptionList[item.value]}
-                              </span>
-                            </span>
-                            {currentAdapter === item.value ? (
-                              <Check className="size-4 shrink-0 text-primary" />
-                            ) : (
-                              <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    </section>
-                  ))}
-
-                  {galleryLegacyAdapters.length > 0 && (
-                    <section
-                      className="border-t pt-5"
-                      data-adapter-category="legacy"
-                    >
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setShowLegacyAdapters((value) => !value)
-                          }
-                          className="flex items-center gap-2 py-2 text-left text-sm font-medium text-muted-foreground hover:text-foreground"
-                          aria-expanded={showLegacyAdapters || !!adapterQuery}
-                        >
-                          {showLegacyAdapters || adapterQuery ? (
-                            <ChevronDown className="size-4" />
-                          ) : (
-                            <ChevronRight className="size-4" />
-                          )}
-                          {t('bots.legacyAdapters')}
-                          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px]">
-                            {galleryLegacyAdapters.length}
-                          </span>
-                        </button>
-                        <LegacyAdapterHelp />
-                      </div>
-                      {(showLegacyAdapters || !!adapterQuery) && (
-                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                          {galleryLegacyAdapters.map((item) => (
-                            <button
-                              key={`legacy:${item.value}`}
-                              type="button"
-                              onClick={() => selectAdapter(item.value)}
-                              aria-pressed={currentAdapter === item.value}
-                              className={cn(
-                                'group flex min-h-28 min-w-0 items-center gap-4 rounded-lg border bg-background p-4 text-left opacity-75 transition-colors hover:border-primary/50 hover:bg-accent/40 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                currentAdapter === item.value &&
-                                  'border-primary bg-primary/5 opacity-100 ring-1 ring-primary',
-                              )}
-                            >
-                              <img
-                                src={httpClient.getAdapterIconURL(item.value)}
-                                alt=""
-                                className="size-11 shrink-0 rounded-md border bg-background object-contain p-1 grayscale"
-                              />
-                              <span className="min-w-0 flex-1">
-                                <span className="flex min-w-0 items-center gap-2">
-                                  <span className="truncate text-sm font-medium">
-                                    {item.label}
-                                  </span>
-                                  <span className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
-                                    {t('bots.legacyAdapterBadge')}
-                                  </span>
-                                </span>
-                                {item.communityMaintained && (
-                                  <CommunityMaintainedBadge className="mt-1" />
-                                )}
-                                <span className="mt-1 line-clamp-2 block text-xs leading-5 text-muted-foreground">
-                                  {adapterDescriptionList[item.value]}
-                                </span>
-                              </span>
-                              {currentAdapter === item.value ? (
-                                <Check className="size-4 shrink-0 text-primary" />
-                              ) : (
-                                <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </section>
-                  )}
-                </div>
-              </section>
+              <AdapterGallery
+                adapters={adapterNameList}
+                descriptions={adapterDescriptionList}
+                value={currentAdapter}
+                onSelect={selectAdapter}
+              />
             </>
           ) : (
             <Card
@@ -1374,64 +1080,11 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
                 </div>
 
                 {currentAdapter && supportedConnectionModes.length > 1 && (
-                  <div
-                    data-guide="bot-connection-mode"
-                    className="space-y-3 rounded-md border bg-muted/20 p-4"
-                  >
-                    <div>
-                      <h3 className="text-sm font-medium">
-                        {t('bots.connectionMode')}
-                      </h3>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {t('bots.connectionModeDescription')}
-                      </p>
-                    </div>
-                    <ToggleGroup
-                      type="single"
-                      value={connectionMode ?? ''}
-                      onValueChange={(value) => {
-                        if (value) {
-                          handleConnectionModeChange(value as ConnectionMode);
-                        }
-                      }}
-                      variant="outline"
-                      className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2"
-                      spacing={3}
-                    >
-                      <ToggleGroupItem
-                        value="webhook"
-                        disabled={!supportedConnectionModes.includes('webhook')}
-                        className="h-auto min-h-20 justify-start gap-3 whitespace-normal px-4 py-3 text-left data-[state=on]:border-blue-500/50 data-[state=on]:bg-blue-50 dark:data-[state=on]:bg-blue-500/10"
-                      >
-                        <Webhook className="size-5 shrink-0 text-primary" />
-                        <span>
-                          <span className="block font-medium">
-                            {t('bots.connectionWebhook')}
-                          </span>
-                          <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                            {t('bots.connectionWebhookDescription')}
-                          </span>
-                        </span>
-                      </ToggleGroupItem>
-                      <ToggleGroupItem
-                        value="persistent"
-                        disabled={
-                          !supportedConnectionModes.includes('persistent')
-                        }
-                        className="h-auto min-h-20 justify-start gap-3 whitespace-normal px-4 py-3 text-left data-[state=on]:border-blue-500/50 data-[state=on]:bg-blue-50 dark:data-[state=on]:bg-blue-500/10"
-                      >
-                        <Cable className="size-5 shrink-0 text-primary" />
-                        <span>
-                          <span className="block font-medium">
-                            {t('bots.connectionPersistent')}
-                          </span>
-                          <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                            {t('bots.connectionPersistentDescription')}
-                          </span>
-                        </span>
-                      </ToggleGroupItem>
-                    </ToggleGroup>
-                  </div>
+                  <ConnectionModePicker
+                    value={connectionMode}
+                    supported={supportedConnectionModes}
+                    onChange={handleConnectionModeChange}
+                  />
                 )}
 
                 {showDynamicForm && dynamicFormConfigList.length > 0 && (

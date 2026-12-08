@@ -9,18 +9,6 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react';
-import { toast } from 'sonner';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -29,18 +17,13 @@ import { backendClient, useCurrentWorkspace } from '@/app/infra/http';
 import type {
   ScheduleOwnerType,
   ScheduledTask,
-  ScheduledTaskRun,
 } from '@/app/infra/entities/schedule';
-import {
-  formatDateTime,
-  relativeTime,
-  scheduleDescription,
-  serverDate,
-} from './helpers';
-import { ActionTile, Choice, RunDots, StateBadge, taskState } from './parts';
+import { serverDate } from './helpers';
+import { Choice, taskState } from './parts';
 import ScheduleEditor from './ScheduleEditor';
+import ScheduleRow from './ScheduleRow';
 import ScheduleSheet from './ScheduleSheet';
-import TaskActions, { type TaskOperations } from './TaskActions';
+import { useScheduleOperations } from './useScheduleOperations';
 import { PageHeader } from '@/components/page/page-header';
 
 type View =
@@ -70,12 +53,8 @@ function inView(task: ScheduledTask, view: View): boolean {
   return state === view;
 }
 
-type Confirm =
-  | { kind: 'remove' | 'archive'; task: ScheduledTask }
-  | { kind: 'resume'; task: ScheduledTask; runAt: string };
-
 export default function SchedulesPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const workspace = useCurrentWorkspace();
@@ -91,8 +70,6 @@ export default function SchedulesPage() {
   const [sheetTab, setSheetTab] = useState<'overview' | 'runs'>('overview');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<ScheduledTask | null>(null);
-  const [confirm, setConfirm] = useState<Confirm | null>(null);
-  const [version, setVersion] = useState(0);
 
   const load = useCallback(async () => {
     if (!canView) return;
@@ -173,102 +150,30 @@ export default function SchedulesPage() {
 
   const openTask = tasks.find((task) => task.uuid === openId) || null;
 
-  const run = useCallback(
-    async (action: () => Promise<unknown>, message: string) => {
-      try {
-        await action();
-        toast.success(message);
-      } catch (cause) {
-        toast.error(
-          (cause as { msg?: string }).msg || t('schedules.operationFailed'),
-        );
-      } finally {
-        await load();
-        setVersion((value) => value + 1);
-      }
-    },
-    [load, t],
-  );
-
-  const operations: TaskOperations = useMemo(
-    () => ({
-      trigger: (task) =>
-        run(
-          () => backendClient.triggerSchedule(task.uuid),
-          t('schedules.triggered'),
-        ),
-      pause: (task) =>
-        run(
-          () => backendClient.pauseSchedule(task.uuid),
-          t('schedules.paused'),
-        ),
-      resume: async (task) => {
-        const expiredOnce =
-          task.schedule_type === 'once' &&
-          (serverDate(task.run_at) ?? new Date(0)) <= new Date();
-        if (expiredOnce) {
-          setConfirm({ kind: 'resume', task, runAt: '' });
-          return;
-        }
-        await run(
-          () => backendClient.resumeSchedule(task.uuid),
-          t('schedules.resumed'),
-        );
-      },
-      edit: (task) => {
-        // A workflow's start step owns its schedule and action.
-        if (task.owner_type === 'workflow' && task.owner_ref) {
-          navigate(`/home/workflows?id=${task.owner_ref}`);
-          return;
-        }
-        setEditing(task);
-        setEditorOpen(true);
-      },
-      runs: (task) => {
-        setSheetTab('runs');
-        setOpenId(task.uuid);
-      },
-      archive: (task) => setConfirm({ kind: 'archive', task }),
-      remove: (task) => setConfirm({ kind: 'remove', task }),
-      cancelRun: (task: ScheduledTask, item: ScheduledTaskRun) =>
-        run(
-          () => backendClient.cancelScheduleRun(task.uuid, item.uuid),
-          t('schedules.cancelled'),
-        ),
-    }),
-    [navigate, run, t],
-  );
-
-  async function confirmAction() {
-    if (!confirm) return;
-    const { task } = confirm;
-    if (confirm.kind === 'resume') {
-      const date = new Date(confirm.runAt);
-      if (Number.isNaN(date.valueOf()) || date <= new Date()) {
-        toast.error(t('schedules.invalidRunAt'));
+  const edit = useCallback(
+    (task: ScheduledTask) => {
+      // A workflow's start step owns its schedule and action.
+      if (task.owner_type === 'workflow' && task.owner_ref) {
+        navigate(`/home/workflows?id=${task.owner_ref}`);
         return;
       }
-      setConfirm(null);
-      await run(
-        () => backendClient.resumeSchedule(task.uuid, date.toISOString()),
-        t('schedules.resumed'),
-      );
-      return;
-    }
-    setConfirm(null);
-    if (confirm.kind === 'archive')
-      await run(
-        () => backendClient.archiveSchedule(task.uuid),
-        t('schedules.archived'),
-      );
-    else {
+      setEditing(task);
+      setEditorOpen(true);
+    },
+    [navigate],
+  );
+  const showRuns = useCallback((task: ScheduledTask) => {
+    setSheetTab('runs');
+    setOpenId(task.uuid);
+  }, []);
+  const { operations, version, bump, dialog } = useScheduleOperations({
+    load,
+    edit,
+    runs: showRuns,
+    onRemoved: (task) => {
       if (openId === task.uuid) setOpenId(null);
-      await run(
-        () => backendClient.deleteSchedule(task.uuid),
-        t('schedules.deleted'),
-      );
-    }
-  }
+    },
+  });
 
   if (!canView) {
     return (
@@ -404,64 +309,16 @@ export default function SchedulesPage() {
       ) : (
         <ul className="min-h-0 flex-1 divide-y overflow-y-auto rounded-xl border bg-card">
           {visible.map((task) => (
-            <li
+            <ScheduleRow
               key={task.uuid}
-              data-testid="schedule-row"
-              className="group flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-muted/40"
-              onClick={() => {
+              task={task}
+              canManage={canManage}
+              operations={operations}
+              onOpen={(item) => {
                 setSheetTab('overview');
-                setOpenId(task.uuid);
+                setOpenId(item.uuid);
               }}
-            >
-              <ActionTile type={task.action_type} />
-              <div className="min-w-0 flex-1 basis-56">
-                <button
-                  type="button"
-                  className="flex max-w-full items-center gap-2 text-left font-medium"
-                >
-                  <span className="truncate">{task.name}</span>
-                  {task.owner_type !== 'user' && (
-                    <Badge variant="secondary" className="font-normal">
-                      {t(`schedules.owners.${task.owner_type}`)}
-                    </Badge>
-                  )}
-                </button>
-                <p className="truncate text-xs text-muted-foreground">
-                  {scheduleDescription(task, t)}
-                  <span className="mx-1.5">·</span>
-                  {t(`schedules.actions.${task.action_type}`)}
-                </p>
-              </div>
-              <div className="flex w-full items-center gap-3 pl-13 sm:w-auto sm:gap-4 sm:pl-0">
-                <div
-                  className="text-xs sm:w-32"
-                  title={formatDateTime(task.next_run_at)}
-                >
-                  <div className="hidden text-muted-foreground sm:block">
-                    {t('schedules.nextRun')}
-                  </div>
-                  <div className="tabular-nums">
-                    {task.status === 'active' && task.next_run_at
-                      ? relativeTime(task.next_run_at, i18n.language)
-                      : '—'}
-                  </div>
-                </div>
-                <div className="hidden sm:block">
-                  <RunDots task={task} />
-                </div>
-                <div className="sm:w-24">
-                  <StateBadge task={task} />
-                </div>
-                <div className="ml-auto">
-                  <TaskActions
-                    task={task}
-                    canManage={canManage}
-                    operations={operations}
-                    variant="row"
-                  />
-                </div>
-              </div>
-            </li>
+            />
           ))}
         </ul>
       )}
@@ -483,53 +340,11 @@ export default function SchedulesPage() {
         task={editing}
         onSaved={() => {
           void load();
-          setVersion((value) => value + 1);
+          bump();
         }}
       />
 
-      <AlertDialog
-        open={!!confirm}
-        onOpenChange={(open) => !open && setConfirm(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirm &&
-                t(`schedules.confirm.${confirm.kind}.title`, {
-                  name: confirm.task.name,
-                })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirm && t(`schedules.confirm.${confirm.kind}.description`)}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {confirm?.kind === 'resume' && (
-            <Input
-              type="datetime-local"
-              aria-label={t('schedules.runAt')}
-              value={confirm.runAt}
-              onChange={(event) =>
-                setConfirm({ ...confirm, runAt: event.target.value })
-              }
-            />
-          )}
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              className={cn(
-                confirm?.kind === 'remove' &&
-                  'bg-destructive text-white hover:bg-destructive/90',
-              )}
-              onClick={(event) => {
-                event.preventDefault();
-                void confirmAction();
-              }}
-            >
-              {confirm && t(`schedules.confirm.${confirm.kind}.action`)}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {dialog}
     </div>
   );
 }

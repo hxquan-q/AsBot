@@ -149,11 +149,14 @@ export default function ActionFields({
   set,
   agents,
   bots,
+  kinds = KINDS,
 }: {
   draft: ScheduleDraft;
   set: Set;
   agents: Agent[];
   bots: Bot[];
+  /** The kinds of action offered; all of them by default. */
+  kinds?: readonly ScheduleDraft['action_type'][];
 }) {
   const { t } = useTranslation();
   const inChat = draft.action_type !== 'agent';
@@ -188,9 +191,12 @@ export default function ActionFields({
       <div
         role="radiogroup"
         aria-label={t('schedules.action')}
-        className="grid gap-2 sm:grid-cols-3"
+        className={cn(
+          'grid gap-2',
+          kinds.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2',
+        )}
       >
-        {KINDS.map((type) => {
+        {kinds.map((type) => {
           const Icon = ACTION_ICONS[type];
           const active = draft.action_type === type;
           return (
