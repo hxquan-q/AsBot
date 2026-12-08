@@ -3,6 +3,7 @@ import wxoaMenu from './wxoa-menu/ja-JP';
 import pipelineMigration from './pipeline-migration/ja-JP';
 import workbench from './workbench/ja-JP';
 import adminNav from './admin-nav/ja-JP';
+import asbot from './asbot/ja-JP';
 import pluginPermissions from './plugin-permissions/ja-JP';
 import pluginCompat from './plugin-compat/ja-JP';
 import pluginWebhooks from './plugin-webhooks/ja-JP';
@@ -865,6 +866,7 @@ const jaJP = {
   pipelineMigration,
   workbench,
   adminNav,
+  asbot,
   schedules: {
     title: 'スケジュール',
     description:

@@ -198,6 +198,8 @@ export interface PluginV4 {
   type?: 'plugin' | 'mcp' | 'skill';
   created_at: string;
   updated_at: string;
+  /** AsBot: shipped with this instance; installs locally, `icon` is a data URL. */
+  bundled?: boolean;
 }
 
 export type RunnerUsage = 'agent' | 'event';
@@ -253,4 +255,41 @@ export function supportsRunnerUsage(
     Array.isArray(plugin.runner_usages) &&
     plugin.runner_usages.includes(usage),
   );
+}
+
+/** AsBot: an official plugin shipped with this instance (`GET /api/v1/plugins/bundled`). */
+export interface BundledPlugin {
+  author: string;
+  name: string;
+  version: string;
+  label: I18nObject;
+  description: I18nObject;
+  icon: string;
+  components: Record<string, number>;
+  runner_usages: RunnerUsage[];
+}
+
+/** Present a bundled plugin through the catalog shape the install pickers use. */
+export function bundledPluginAsCatalogEntry(plugin: BundledPlugin): PluginV4 {
+  return {
+    id: 0,
+    plugin_id: `${plugin.author}/${plugin.name}`,
+    author: plugin.author,
+    name: plugin.name,
+    label: plugin.label,
+    description: plugin.description,
+    icon: plugin.icon,
+    repository: '',
+    tags: [],
+    install_count: 0,
+    latest_version: plugin.version,
+    compatible_version: plugin.version,
+    components: plugin.components,
+    runner_usages: plugin.runner_usages,
+    status: PluginV4Status.Live,
+    type: 'plugin',
+    created_at: '',
+    updated_at: '',
+    bundled: true,
+  };
 }

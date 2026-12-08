@@ -1,0 +1,4 @@
+# AsBot bundled official plugins: one directory under plugins/ per line.
+# Installed from the in-tree source; see src/langbot/pkg/plugin/bundled.py.
+Runner/LocalAgent
+KnowledgeEngine/LangRAG

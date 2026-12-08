@@ -1565,6 +1565,22 @@ OPERATION_DOCS: dict[str, OperationDoc] = {
         risk='read',
         exposure='none',
     ),
+    'plugin.bundled.list': OperationDoc(
+        domain='plugin',
+        label={'zh_Hans': '内置插件列表', 'en_US': 'List Bundled Plugins'},
+        summary='List the official plugins shipped with this instance.',
+        description='Return author, name, version, label, description, icon and component counts of each plugin bundled with the instance, installable with plugin.install.bundled. Not callable by agents.',
+        risk='read',
+        exposure='none',
+    ),
+    'plugin.install.bundled': OperationDoc(
+        domain='plugin',
+        label={'zh_Hans': '安装内置插件', 'en_US': 'Install Bundled Plugin'},
+        summary='Install an official plugin shipped with this instance.',
+        description='Build the bundled plugin from the instance and install it like a local package. Returns task_id; poll task.get. With auto_confirm_permissions the member confirms the declared permissions. Not callable by agents. Side effect: Installs executable code.',
+        risk='write',
+        exposure='none',
+    ),
     'plugin.install.marketplace': OperationDoc(
         domain='plugin',
         label={'zh_Hans': '从市场安装插件', 'en_US': 'Install Plugin from Marketplace'},

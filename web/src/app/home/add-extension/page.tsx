@@ -62,6 +62,7 @@ import type {
 } from '@/app/home/mcp/components/mcp-form/MCPForm';
 import SkillZipPreviewPanel from '@/app/home/skills/components/SkillZipPreviewPanel';
 import PluginLocalPreviewPanel from '@/app/home/plugins/components/PluginLocalPreviewPanel';
+import BundledPluginList from '@/app/home/plugins/components/bundled/BundledPluginList';
 import { useWorkspaceQuotaStatus } from '@/app/home/components/workspace-quota/useWorkspaceQuotaStatus';
 import { WorkspaceQuotaTooltip } from '@/app/home/components/workspace-quota/WorkspaceQuotaTooltip';
 
@@ -221,6 +222,7 @@ function AddExtensionContent() {
 
   // Marketplace icon URL for the extension being installed, by type.
   const installIconURL = (() => {
+    if (installInfo.plugin_bundled) return installInfo.plugin_icon;
     if (!systemInfo.enable_marketplace) return undefined;
     const cloud = getCloudServiceClientSync();
     const a = installInfo.plugin_author || '';
@@ -463,6 +465,7 @@ function AddExtensionContent() {
         plugin_label: extractI18nObject(plugin.label) || plugin.name,
         plugin_description: extractI18nObject(plugin.description) || '',
         plugin_icon: plugin.icon || '',
+        plugin_bundled: plugin.bundled ? 'true' : '',
       });
       setInstallExtensionType(plugin.type || 'plugin');
       setInstallVersionNotice(null);
@@ -490,19 +493,26 @@ function AddExtensionContent() {
     if (extensionsReached) return;
     setPluginInstallStatus(PluginInstallStatus.INSTALLING);
     const pluginDisplayName = `${installInfo.plugin_author}/${installInfo.plugin_name}`;
-    httpClient
-      .installPluginFromMarketplace(
-        installInfo.plugin_author,
-        installInfo.plugin_name,
-        installInfo.plugin_version,
-      )
+    const install = installInfo.plugin_bundled
+      ? httpClient.installBundledPlugin(
+          installInfo.plugin_author,
+          installInfo.plugin_name,
+        )
+      : httpClient.installPluginFromMarketplace(
+          installInfo.plugin_author,
+          installInfo.plugin_name,
+          installInfo.plugin_version,
+        );
+    install
       .then((resp: { task_id: number }) => {
         const taskId = resp.task_id;
-        const taskKey = `marketplace-${taskId}`;
+        // Bundled installs run as local-package tasks on the backend.
+        const source = installInfo.plugin_bundled ? 'local' : 'marketplace';
+        const taskKey = `${source}-${taskId}`;
         addTask({
           taskId,
           pluginName: pluginDisplayName,
-          source: 'marketplace',
+          source,
           extensionType: installExtensionType,
         });
         setSelectedTaskId(taskKey);
@@ -1777,6 +1787,10 @@ function AddExtensionContent() {
           ) : (
             <div className="container mx-auto space-y-4 px-3 py-2 sm:px-4 sm:py-4">
               <div className="flex justify-end">{extensionActions}</div>
+              <BundledPluginList
+                onInstall={handleInstallPlugin}
+                installDisabled={extensionsReached}
+              />
             </div>
           )}
         </div>

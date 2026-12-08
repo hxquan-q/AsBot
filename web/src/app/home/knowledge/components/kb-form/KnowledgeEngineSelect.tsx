@@ -121,12 +121,14 @@ function MarketplaceEngineContent({
   installLabel: string;
   onInstall: () => void;
 }) {
-  const iconURL = getCloudServiceClientSync().resolveMarketplaceIconURL(
-    plugin.type,
-    plugin.author,
-    plugin.name,
-    plugin.icon,
-  );
+  const iconURL = plugin.bundled
+    ? plugin.icon
+    : getCloudServiceClientSync().resolveMarketplaceIconURL(
+        plugin.type,
+        plugin.author,
+        plugin.name,
+        plugin.icon,
+      );
   const description =
     extractI18nObject(plugin.description) || `${plugin.author}/${plugin.name}`;
 
@@ -309,7 +311,7 @@ export default function KnowledgeEngineSelect({
             addTask({
               taskId,
               pluginName: knowledgeEnginePluginId(plugin),
-              source: 'marketplace',
+              source: plugin.bundled ? 'local' : 'marketplace',
               extensionType: 'plugin',
             }),
         });
@@ -411,7 +413,11 @@ export default function KnowledgeEngineSelect({
                 <SelectLabel className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] font-medium">
                   <span className="inline-flex min-w-0 items-center gap-1.5">
                     <Store className="size-3.5" />
-                    {t('knowledge.marketplaceEngines')}
+                    {t(
+                      systemInfo.enable_marketplace
+                        ? 'knowledge.marketplaceEngines'
+                        : 'asbot.bundledPlugins.title',
+                    )}
                   </span>
                   {systemInfo.enable_marketplace && (
                     <a

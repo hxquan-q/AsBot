@@ -3,6 +3,7 @@ import slackSetup from './slack-setup/es-ES';
 import pipelineMigration from './pipeline-migration/es-ES';
 import workbench from './workbench/es-ES';
 import adminNav from './admin-nav/es-ES';
+import asbot from './asbot/es-ES';
 import pluginPermissions from './plugin-permissions/es-ES';
 import pluginCompat from './plugin-compat/es-ES';
 import pluginWebhooks from './plugin-webhooks/es-ES';
@@ -868,6 +869,7 @@ const esES = {
   pipelineMigration,
   workbench,
   adminNav,
+  asbot,
   schedules: {
     title: 'Tareas programadas',
     description:
