@@ -42,6 +42,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 import EmployeeAvatar from './EmployeeAvatar';
 import {
   DISPLAY_FIELDS,
@@ -287,7 +288,15 @@ export default function OrchestrationTab(props: OrchestrationProps) {
           </Button>
         </div>
       )}
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-2 min-[1281px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(340px,0.85fr)]">
+      <div
+        className={cn(
+          'grid min-h-0 flex-1 gap-4',
+          // One row the height of the page; each column scrolls itself.
+          wide
+            ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(340px,0.85fr)] grid-rows-[minmax(0,1fr)]'
+            : 'lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]',
+        )}
+      >
         <section
           aria-label={t('asbot.digitalEmployees.persona')}
           className="flex min-h-0 flex-col gap-3 rounded-lg border bg-card p-4 lg:overflow-y-auto"
