@@ -255,7 +255,7 @@
 ]}
 ```
 
-- `digital_employee`：启用中的业务系统机器人，并且全员开放或已分配给这位员工。
+- `digital_employee`：启用中的业务系统机器人，并且全员开放或这位员工的角色授权了它。
 - `assistant`：这位员工自己的个人助手（`bizsystem_assistants` 里本人的记录），并且宿主机器人还启用着、个人助手功能还开着、宿主机器人仍接纳本人。
 - 数字员工排在前，个人助手在后，各自按名称排序。
 - `category` 和 `starter_prompts`（三期 W5）取自业务系统机器人适配器配置的 `workbench_category` 和 `starter_prompts`，管理员在机器人配置里填：
@@ -296,7 +296,7 @@
 
 ### S2 任务（B）
 
-- 新表 `workbench_tasks`：`uuid`、`workspace_uuid`、`user_id`、`bot_uuid`、`title`、`created_at`、`updated_at`，索引 `(workspace_uuid, user_id, updated_at)`。它是租户表，PostgreSQL 上有 RLS。外键照 `bizsystem_employee_bots`：员工记录或机器人删除时，任务级联删除。迁移 0072 加了两列可空的 `pinned_at`（置顶时间）和 `read_at`（员工上次打开任务的时间），见下文的置顶和未读。
+- 新表 `workbench_tasks`：`uuid`、`workspace_uuid`、`user_id`、`bot_uuid`、`title`、`created_at`、`updated_at`，索引 `(workspace_uuid, user_id, updated_at)`。它是租户表，PostgreSQL 上有 RLS。两条复合外键 `(workspace_uuid, user_id)` 指向员工、`(workspace_uuid, bot_uuid)` 指向机器人（写法同当时的 `bizsystem_employee_bots`，那张表已在 0074 删除），员工记录或机器人删除时，任务级联删除；任务表不引用任何授权表。迁移 0072 加了两列可空的 `pinned_at`（置顶时间）和 `read_at`（员工上次打开任务的时间），见下文的置顶和未读。
 - 任务对象：`{"uuid": "...", "bot_uuid": "...", "title": "", "created_at": "...", "updated_at": "..."}`。
 
 | 方法和路径 | 请求 | 响应 | 说明 |
@@ -549,7 +549,7 @@ class WorkbenchAccountService:
   - 409 `schedule_limit`：每位员工最多 10 个。
 - 新建时同时新建一个任务（S2），标题取指令前 30 个字。每次触发，把 `instruction` 当作一条普通消息发进这个任务（S3），所以历史里是普通的一轮对话。
 - 触发时依次检查员工、任务、机器人分配和任务是否在跑。不通过就不发起运行，这次运行记为失败，`status_reason` 是：
-  - `not_assigned`：员工已不在，或机器人不再分配给这位员工；
+  - `not_assigned`：员工已不在，或这位员工已不能使用这个机器人（全员开放已关闭，且他的角色都不授权它）；
   - `task_not_found`：任务已被删除；
   - `task_busy`：任务还在跑上一次。
 
@@ -575,13 +575,14 @@ class WorkbenchAccountService:
 | `POST /admin/employees/<user_id>/account/password` | `{"password": "<可选>"}`，也可以没有请求体 | `{"password": "..."}` 只在自动生成时出现，否则 `{}`；`Cache-Control: no-store` | `workbench.accounts.reset_password` |
 | `PUT /admin/employees/<user_id>/account/status` | `{"status": "active" \| "disabled"}` | `{"status": ...}` | `workbench.accounts.set_status` |
 
-- 员工对象：`{"user_id", "user_name", "last_seen_at", "department": null | {"id", "name"}, "account": null | {"status": "active" | "disabled"}, "bots": [{"uuid", "name"}]}`。`bots` 是这位员工可用的数字员工，即单独分配和通过部门分配的并集；设为“所有登录用户”的机器人不分配给具体的人，不列出。整个列表两条查询。
-- 部门（八期，契约见 `workbench-phase8.md`）：`GET`/`POST /admin/departments`、`PUT`/`DELETE /admin/departments/<id>`、`PUT /admin/employees/<user_id>/department`，操作 `workbench.departments.*` 和 `workbench.employees.set_department`。“仅已分配的员工”的机器人对单独分配或所在部门分配了它的员工开放，三处判断共用 `bizsystem_assistant.employee_assignments`。
+- 员工对象：`{"user_id", "user_name", "last_seen_at", "department": null | {"id", "name"}, "roles": [{"id", "name"}], "account": null | {"status": "active" | "disabled"}, "bots": [{"uuid", "name"}]}`。`bots` 是这位员工的角色授权的数字员工；设为“所有登录用户”的机器人不需要授权，不列出。整个列表三条查询。
+- 部门（八期，契约见 `workbench-phase8.md`）：`GET`/`POST /admin/departments`、`PUT`/`DELETE /admin/departments/<id>`、`PUT /admin/employees/<user_id>/department`，操作 `workbench.departments.*` 和 `workbench.employees.set_department`。部门只用于分组、筛选和用量统计，不授权数字员工。
+- 员工角色（契约见 `employee-roles.md`）：`GET`/`POST /admin/roles`、`PUT`/`DELETE /admin/roles/<id>`、`PUT /admin/roles/<id>/bots`、`PUT /admin/employees/<user_id>/roles`，操作 `workbench.roles.*` 和 `workbench.employees.set_roles`。`employee_access` 为 `assigned` 的机器人只对所持角色授权了它的员工开放，三处判断共用 `bizsystem_assistant.employee_assignments`。
 - 重置密码：给了就用（8 到 128 位），没给就随机生成（同 S1 的开账号，不以 `-` 开头），用上游 argon2 哈希写回账号。已经登录的会话仍然有效，同上游的重置密码。明文密码只在响应里出现一次：操作记录只记以 `_id`、`_uuid` 结尾的字段。
 - 停用写 `users.status = disabled`，从下一次请求起上游鉴权返回 401，已经打开的流不中断；启用写回 `active`。
 - 员工不存在返回 404 `employee_not_found`；员工没有账号返回 404 `account_not_found`；密码少于 8 位或多于 128 位、状态不是两者之一返回 400 `bad_request`。
 - 通用的 `POST /api/v1/operations/<operation_id>` 也能执行这两条开号和重置操作，响应不带 `no-store`。那里的响应也没有显式的缓存时间，按 HTTP 缓存规则 POST 响应不会被浏览器或代理缓存，所以没有为此改上游路由；界面只走上面的专用路由。
-- 管理端页面 `/home/employees` 的“员工”标签用这三个接口和 S1 的开账号。没有 `member.invite` 权限或云模式下左栏不显示入口。分配仍在机器人的“员工”标签里做。
+- 管理端页面 `/home/employees` 的“员工”标签用这三个接口和 S1 的开账号。没有 `member.invite` 权限或云模式下左栏不显示入口。谁能用哪个数字员工由员工角色决定，机器人的“员工”标签只读。
 - 批量开号（六期 M4）：同一页的“批量开号”对话框，每行“工号,姓名”或从表格复制的制表符分隔行，一次最多 200 行，重复工号只算一次；输入框下方逐行预览解析结果，提醒删掉表头行。前端逐行串行调 S1 的开账号，不加后端接口，所以没登记的员工要写姓名、开号时一并登记，已登记的不改姓名：`account_exists` 记为“已有账号”，其他错误记为失败并显示原因；自动生成的密码只在结果表里出现一次，可一次复制全部工号和密码，结果页只能用“完成”按钮关闭，关闭即丢弃；进行中或结果里还有密码时离开页面先询问（刷新和关标签页用浏览器的 `beforeunload`，后退和站内跳转用 React Router 的 `useBlocker` 和确认框），确认离开后不再发下一行，补救办法是到员工列表逐个重置密码。
 
 ### S11 工作台用量（三期 M2）

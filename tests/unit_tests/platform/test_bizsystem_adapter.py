@@ -41,7 +41,9 @@ from langbot.pkg.entity.persistence.bizsystem import (
     BizSystemAssistantMCPServer,
     BizSystemAssistantUsage,
     BizSystemEmployee,
-    BizSystemEmployeeBot,
+    BizSystemEmployeeRole,
+    BizSystemRole,
+    BizSystemRoleBot,
 )
 from langbot.pkg.entity.persistence.bot import Bot
 from langbot.pkg.entity.persistence.mcp import MCPServer
@@ -945,6 +947,22 @@ async def employees(tmp_path):
     await engine.dispose()
 
 
+async def grant_through_role(persistence, user_id: str, bot_uuid: str, name: str = '车间组') -> int:
+    """Give an employee a new role that grants the bot, as the admin's role settings do."""
+    role_id = (
+        await persistence.execute_async(
+            sa.insert(BizSystemRole).values(workspace_uuid=WORKSPACE, name=name).returning(BizSystemRole.id)
+        )
+    ).scalar_one()
+    await persistence.execute_async(
+        sa.insert(BizSystemRoleBot).values(workspace_uuid=WORKSPACE, role_id=role_id, bot_uuid=bot_uuid)
+    )
+    await persistence.execute_async(
+        sa.insert(BizSystemEmployeeRole).values(workspace_uuid=WORKSPACE, user_id=user_id, role_id=role_id)
+    )
+    return role_id
+
+
 async def available_bots(adapter, headers: dict | None = None) -> list[str]:
     response = await client_for(adapter).get(f'/bots/{BOT_UUID}/available-bots', headers=headers or bearer())
     assert response.status_code == 200
@@ -960,16 +978,17 @@ async def test_every_signed_in_user_is_registered_as_an_employee(employees):
     await client.get(f'/bots/{BOT_UUID}/session', headers=bearer(token(sub='1002', name='李四')))
 
     listed = await service.get_bot_employees(WORKSPACE, BOT_UUID)
-    # The latest visit names the user and comes first.
-    assert [(e['user_id'], e['user_name'], e['assigned']) for e in listed] == [
-        ('1002', '李四', False),
-        ('1001', '张三丰', False),
+    # The latest visit names the user and comes first; a registered employee holds no role.
+    assert [(e['user_id'], e['user_name'], e['assigned'], e['roles']) for e in listed['employees']] == [
+        ('1002', '李四', False, []),
+        ('1001', '张三丰', False, []),
     ]
-    assert listed[1]['first_seen_at'] <= listed[1]['last_seen_at']
+    assert listed['employees'][1]['first_seen_at'] <= listed['employees'][1]['last_seen_at']
+    assert listed['roles'] == []
 
 
 @pytest.mark.asyncio
-async def test_an_assigned_only_bot_answers_assigned_employees(employees):
+async def test_an_assigned_only_bot_answers_the_employees_a_role_grants_it(employees):
     adapter, service = employees
     adapter.register_listener(platform_events.EBAEvent, AsyncMock())
     client = client_for(adapter)
@@ -979,24 +998,33 @@ async def test_an_assigned_only_bot_answers_assigned_employees(employees):
         assert (await response.get_json())['code'] == 'not_assigned'
     adapter.listeners[platform_events.EBAEvent].assert_not_awaited()
 
-    await service.assign_bot_employee(WORKSPACE, BOT_UUID, '1001')
-    await service.assign_bot_employee(WORKSPACE, BOT_UUID, '1001')
+    persistence = service.ap.persistence_mgr
+    first = await grant_through_role(persistence, '1001', BOT_UUID)
+    # A second role granting the same bot lists the bot once and both roles.
+    second = await grant_through_role(persistence, '1001', BOT_UUID, name='班组长')
     assert (await client.get(f'/bots/{BOT_UUID}/session', headers=bearer())).status_code == 200
-    assert [e['assigned'] for e in await service.get_bot_employees(WORKSPACE, BOT_UUID)] == [True]
+    listed = await service.get_bot_employees(WORKSPACE, BOT_UUID)
+    assert [(e['assigned'], e['roles']) for e in listed['employees']] == [
+        (True, [{'id': second, 'name': '班组长'}, {'id': first, 'name': '车间组'}])
+    ]
+    assert listed['roles'] == [
+        {'id': second, 'name': '班组长', 'members': 1},
+        {'id': first, 'name': '车间组', 'members': 1},
+    ]
     # Another employee stays out.
     response = await client.get(f'/bots/{BOT_UUID}/session', headers=bearer(token(sub='1002')))
     assert response.status_code == 403
 
-    await service.unassign_bot_employee(WORKSPACE, BOT_UUID, '1001')
+    await persistence.execute_async(sa.delete(BizSystemEmployeeRole).where(BizSystemEmployeeRole.user_id == '1001'))
     assert (await client.get(f'/bots/{BOT_UUID}/session', headers=bearer())).status_code == 403
 
 
 @pytest.mark.asyncio
 async def test_available_bots_are_the_ones_the_token_opens_for_this_user(employees):
     adapter, service = employees
-    # Listing works before any assignment, so a host page can tell the user what to open.
+    # Listing works before any grant, so a host page can tell the user what to open.
     assert await available_bots(adapter) == [QUALITY_BOT]
-    await service.assign_bot_employee(WORKSPACE, BOT_UUID, '1001')
+    await grant_through_role(service.ap.persistence_mgr, '1001', BOT_UUID)
     assert sorted(await available_bots(adapter)) == sorted([BOT_UUID, QUALITY_BOT])
     assert await available_bots(adapter, bearer(token(sub='1002'))) == [QUALITY_BOT]
 
@@ -1007,13 +1035,10 @@ async def test_available_bots_are_the_ones_the_token_opens_for_this_user(employe
 
 
 @pytest.mark.asyncio
-async def test_only_registered_employees_and_business_system_bots_take_assignments(employees):
+async def test_only_business_system_bots_list_their_employees(employees):
     _, service = employees
-    with pytest.raises(WorkspaceNotFoundError):
-        await service.assign_bot_employee(WORKSPACE, BOT_UUID, 'never-signed-in')
-    await client_for(employees[0]).get(f'/bots/{BOT_UUID}/session', headers=bearer())
     with pytest.raises(ApplicationAPIException) as raised:
-        await service.assign_bot_employee(WORKSPACE, 'web-bot', '1001')
+        await service.get_bot_employees(WORKSPACE, 'web-bot')
     assert raised.value.error.status_code == 400
     with pytest.raises(WorkspaceNotFoundError):
         await service.get_bot_employees(WORKSPACE, 'missing-bot')
@@ -1284,7 +1309,7 @@ async def test_administrators_see_each_employees_assistant(assistant_db):
     ap = assistant_db
     await add_assistant(ap)
     await ap.bizsystem_assistant_service.record_usage(CONTEXT, 'assistant-bot', 30)
-    listed = await ap.bot_service.get_bot_employees(CONTEXT, BOT_UUID)
+    listed = (await ap.bot_service.get_bot_employees(CONTEXT, BOT_UUID))['employees']
     assert [(e['user_id'], e['assistant']) for e in listed] == [
         ('1001', {'bot_uuid': 'assistant-bot', 'bot_enabled': False, 'month_tokens': 30})
     ]
@@ -1497,16 +1522,14 @@ async def test_only_the_employee_with_an_assistant_can_change_it(assistant_db):
 
 
 @pytest.mark.asyncio
-async def test_an_owner_no_longer_assigned_to_the_host_bot_stops_their_assistant(assistant_db):
+async def test_an_owner_no_role_grants_the_host_bot_stops_their_assistant(assistant_db):
     ap = assistant_db
     service = ap.bizsystem_assistant_service
     await add_assistant(ap)
     await set_host_config(ap, employee_access='assigned')
     assert await service.check_quota(CONTEXT, 'assistant-pipeline') == {'reason': 'not_assigned'}
 
-    await ap.persistence_mgr.execute_async(
-        sa.insert(BizSystemEmployeeBot).values(workspace_uuid=WORKSPACE, user_id='1001', bot_uuid=BOT_UUID)
-    )
+    await grant_through_role(ap.persistence_mgr, '1001', BOT_UUID)
     assert await service.check_quota(CONTEXT, 'assistant-pipeline') is None
 
 

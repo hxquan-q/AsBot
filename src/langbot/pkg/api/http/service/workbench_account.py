@@ -25,14 +25,22 @@ from ....entity.persistence import user as persistence_user
 from ....entity.persistence.bizsystem import (
     BizSystemAssistant,
     BizSystemDepartment,
-    BizSystemDepartmentBot,
     BizSystemEmployee,
+    BizSystemEmployeeRole,
+    BizSystemRole,
+    BizSystemRoleBot,
 )
 from ....persistence.dialect import is_unique_violation, upsert_insert
 from ....platform.adapters.bizsystem.types import ADAPTER_NAME
 from ....utils import bounded_executor
 from ....workspace.collaboration import normalize_email
-from .bizsystem_assistant import admits_everyone, assistant_enabled, department_sizes, employee_assignments
+from .bizsystem_assistant import (
+    admits_everyone,
+    assistant_enabled,
+    department_sizes,
+    employee_assignments,
+    role_sizes,
+)
 from .tenant import TenantContext, require_workspace_uuid, scope_statement
 from .totp import TotpRequiredError
 from .workbench_run import WorkbenchError
@@ -43,7 +51,8 @@ FAILURE_WINDOW_SECONDS = 15 * 60
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128
 MAX_TEXT_LENGTH = 255
-MAX_DEPARTMENT_NAME_LENGTH = 100
+# Of a department or a role.
+MAX_NAME_LENGTH = 100
 ACCOUNT_EMAIL_DOMAIN = 'employee.invalid'
 # Starter prompts a digital employee shows, and the length of each.
 MAX_STARTER_PROMPTS = 4
@@ -73,9 +82,10 @@ def _text(value: typing.Any, field: str) -> str:
     return value
 
 
-def _department_name(value: typing.Any) -> str:
-    if not isinstance(value, str) or not 1 <= len(value.strip()) <= MAX_DEPARTMENT_NAME_LENGTH:
-        raise WorkbenchError(400, 'bad_request', f'name must be 1 to {MAX_DEPARTMENT_NAME_LENGTH} characters')
+def _name(value: typing.Any) -> str:
+    """The name of a department or a role, trimmed."""
+    if not isinstance(value, str) or not 1 <= len(value.strip()) <= MAX_NAME_LENGTH:
+        raise WorkbenchError(400, 'bad_request', f'name must be 1 to {MAX_NAME_LENGTH} characters')
     name = value.strip()
     # Line breaks, control and zero-width characters would make two names look the same. Spaces
     # of any width stay: names pasted from a spreadsheet may hold them.
@@ -89,6 +99,21 @@ def _department_conflict(exc: sqlalchemy.exc.IntegrityError) -> Exception:
     if is_unique_violation(exc, constraints=('uq_bizsystem_department',), columns=('workspace_uuid', 'name')):
         return WorkbenchError(409, 'department_exists', 'a department with this name exists')
     return exc
+
+
+def _role_conflict(exc: sqlalchemy.exc.IntegrityError) -> Exception:
+    """The 409 for a role name already taken, or the error itself for any other failure."""
+    if is_unique_violation(exc, constraints=('uq_bizsystem_role',), columns=('workspace_uuid', 'name')):
+        return WorkbenchError(409, 'role_exists', 'a role with this name exists')
+    return exc
+
+
+def _role_not_found() -> WorkbenchError:
+    return WorkbenchError(404, 'role_not_found', 'no role with this ID')
+
+
+def _invalid_bot() -> WorkbenchError:
+    return WorkbenchError(400, 'invalid_bot', 'every bot must be a Business System bot of this Workspace')
 
 
 def is_employee_account(normalized_email: str) -> bool:
@@ -199,10 +224,10 @@ class WorkbenchAccountService:
         return result
 
     async def list_employees(self, context: TenantContext) -> dict:
-        """Every employee of the Workspace, most recently active first, with their account and bots.
+        """Every employee of the Workspace, most recently active first, with their account, roles and bots.
 
-        The bots are the employee's own and their department's. A bot that admits every signed-in
-        employee is assigned to no one, so it is not listed.
+        The bots are those the employee's roles grant. A bot that admits every signed-in employee
+        needs no grant, so it is not listed.
         """
         self.require_local()
         execute = self.ap.persistence_mgr.execute_async
@@ -250,6 +275,9 @@ class WorkbenchAccountService:
         for row in assignments:
             if not admits_everyone(row.adapter_config):
                 bots.setdefault(row.user_id, []).append({'uuid': row.uuid, 'name': row.name})
+        roles: dict[str, list[dict]] = {}
+        for row in await self._held_roles(context):
+            roles.setdefault(row.user_id, []).append({'id': row.id, 'name': row.name})
         return {
             'employees': [
                 {
@@ -260,6 +288,7 @@ class WorkbenchAccountService:
                     'department': None
                     if row.department_id is None
                     else {'id': row.department_id, 'name': row.department_name},
+                    'roles': roles.get(row.user_id, []),
                     'bots': bots.get(row.user_id, []),
                 }
                 for row in employees
@@ -302,13 +331,9 @@ class WorkbenchAccountService:
     # -- departments -----------------------------------------------------------
 
     async def list_departments(self, context: TenantContext) -> dict:
-        """Every department by name, with its employee count and the bots assigned to it.
-
-        As in the employee list, a bot that admits every signed-in employee is not listed.
-        """
+        """Every department by name, with its employee count."""
         self.require_local()
         execute = self.ap.persistence_mgr.execute_async
-        Bot = persistence_bot.Bot
         departments = (
             await execute(
                 scope_statement(
@@ -321,42 +346,15 @@ class WorkbenchAccountService:
             )
         ).all()
         counts = dict((await execute(department_sizes(require_workspace_uuid(context)))).all())
-        assignments = (
-            await execute(
-                scope_statement(
-                    sqlalchemy.select(BizSystemDepartmentBot.department_id, Bot.uuid, Bot.name, Bot.adapter_config)
-                    .join(
-                        Bot,
-                        sqlalchemy.and_(
-                            Bot.workspace_uuid == BizSystemDepartmentBot.workspace_uuid,
-                            Bot.uuid == BizSystemDepartmentBot.bot_uuid,
-                        ),
-                    )
-                    .order_by(Bot.name),
-                    BizSystemDepartmentBot,
-                    context,
-                )
-            )
-        ).all()
-        bots: dict[int, list[dict]] = {}
-        for row in assignments:
-            if not admits_everyone(row.adapter_config):
-                bots.setdefault(row.department_id, []).append({'uuid': row.uuid, 'name': row.name})
         return {
             'departments': [
-                {
-                    'id': row.id,
-                    'name': row.name,
-                    'employee_count': int(counts.get(row.id, 0)),
-                    'bots': bots.get(row.id, []),
-                }
-                for row in departments
+                {'id': row.id, 'name': row.name, 'employee_count': int(counts.get(row.id, 0))} for row in departments
             ]
         }
 
     async def create_department(self, context: TenantContext, name: str) -> dict:
         self.require_local()
-        name = _department_name(name)
+        name = _name(name)
         try:
             department_id = (
                 await self.ap.persistence_mgr.execute_async(
@@ -367,11 +365,11 @@ class WorkbenchAccountService:
             ).scalar_one()
         except sqlalchemy.exc.IntegrityError as exc:
             raise _department_conflict(exc) from exc
-        return {'id': department_id, 'name': name, 'employee_count': 0, 'bots': []}
+        return {'id': department_id, 'name': name, 'employee_count': 0}
 
     async def rename_department(self, context: TenantContext, department_id: int, name: str) -> dict:
         self.require_local()
-        name = _department_name(name)
+        name = _name(name)
         try:
             renamed = await self.ap.persistence_mgr.execute_async(
                 scope_statement(
@@ -394,10 +392,7 @@ class WorkbenchAccountService:
         return department
 
     async def delete_department(self, context: TenantContext, department_id: int) -> dict:
-        """Delete a department: its employees are left without one and its bot assignments go with it.
-
-        An employee's own assignments stay.
-        """
+        """Delete a department: its employees are left without one and keep their roles."""
         self.require_local()
         deleted = await self.ap.persistence_mgr.execute_async(
             scope_statement(
@@ -446,6 +441,238 @@ class WorkbenchAccountService:
         if updated.rowcount == 0:
             raise WorkbenchError(404, 'employee_not_found', 'no employee with this ID')
         return {'department': department}
+
+    # -- roles -----------------------------------------------------------------
+    # A bot whose ``employee_access`` is ``assigned`` answers the employees holding a role that
+    # grants it. Roles decide nothing else.
+
+    async def list_roles(self, context: TenantContext) -> dict:
+        """Every role by name, with the bots it grants and its number of holders."""
+        self.require_local()
+        return {'roles': await self._roles(context)}
+
+    async def create_role(self, context: TenantContext, name: str) -> dict:
+        self.require_local()
+        name = _name(name)
+        try:
+            role_id = (
+                await self.ap.persistence_mgr.execute_async(
+                    sqlalchemy.insert(BizSystemRole)
+                    .values(workspace_uuid=require_workspace_uuid(context), name=name)
+                    .returning(BizSystemRole.id)
+                )
+            ).scalar_one()
+        except sqlalchemy.exc.IntegrityError as exc:
+            raise _role_conflict(exc) from exc
+        return {'role': {'id': role_id, 'name': name, 'bots': [], 'members': 0}}
+
+    async def rename_role(self, context: TenantContext, role_id: int, name: str) -> dict:
+        self.require_local()
+        name = _name(name)
+        try:
+            renamed = await self.ap.persistence_mgr.execute_async(
+                scope_statement(
+                    sqlalchemy.update(BizSystemRole).where(BizSystemRole.id == role_id).values(name=name),
+                    BizSystemRole,
+                    context,
+                )
+            )
+        except sqlalchemy.exc.IntegrityError as exc:
+            raise _role_conflict(exc) from exc
+        if renamed.rowcount == 0:
+            raise _role_not_found()
+        return {'role': await self._role(context, role_id)}
+
+    async def delete_role(self, context: TenantContext, role_id: int) -> dict:
+        """Delete a role: its holders lose the bots no other role of theirs grants."""
+        self.require_local()
+        deleted = await self.ap.persistence_mgr.execute_async(
+            scope_statement(sqlalchemy.delete(BizSystemRole).where(BizSystemRole.id == role_id), BizSystemRole, context)
+        )
+        if deleted.rowcount == 0:
+            raise _role_not_found()
+        return {}
+
+    async def set_role_bots(self, context: TenantContext, role_id: int, bot_uuids: list[str]) -> dict:
+        """Make ``bot_uuids`` the Business System bots the role grants."""
+        self.require_local()
+        persistence = self.ap.persistence_mgr
+        workspace_uuid = require_workspace_uuid(context)
+        wanted = set(bot_uuids)
+        await self._require_role(context, role_id)
+        Bot = persistence_bot.Bot
+        found = set(
+            (
+                await persistence.execute_async(
+                    scope_statement(
+                        sqlalchemy.select(Bot.uuid).where(Bot.uuid.in_(wanted), Bot.adapter == ADAPTER_NAME),
+                        Bot,
+                        context,
+                    )
+                )
+            ).scalars()
+        )
+        if wanted - found:
+            raise _invalid_bot()
+        try:
+            async with persistence.tenant_write_uow(workspace_uuid, operation='workbench.roles.set_bots'):
+                await persistence.execute_async(
+                    sqlalchemy.delete(BizSystemRoleBot).where(
+                        BizSystemRoleBot.workspace_uuid == workspace_uuid,
+                        BizSystemRoleBot.role_id == role_id,
+                        BizSystemRoleBot.bot_uuid.not_in(wanted),
+                    )
+                )
+                if wanted:
+                    await persistence.execute_async(
+                        upsert_insert(persistence, BizSystemRoleBot)
+                        .values(
+                            [
+                                {'workspace_uuid': workspace_uuid, 'role_id': role_id, 'bot_uuid': bot_uuid}
+                                for bot_uuid in sorted(wanted)
+                            ]
+                        )
+                        .on_conflict_do_nothing(
+                            index_elements=[
+                                BizSystemRoleBot.workspace_uuid,
+                                BizSystemRoleBot.role_id,
+                                BizSystemRoleBot.bot_uuid,
+                            ]
+                        )
+                    )
+        except sqlalchemy.exc.IntegrityError as exc:
+            # A key failed: the role or a bot was deleted after the checks above.
+            await self._require_role(context, role_id)
+            raise _invalid_bot() from exc
+        return {'role': await self._role(context, role_id)}
+
+    async def set_employee_roles(self, context: TenantContext, user_id: str, role_ids: list[int]) -> dict:
+        """Make ``role_ids`` the roles an employee holds."""
+        self.require_local()
+        persistence = self.ap.persistence_mgr
+        workspace_uuid = require_workspace_uuid(context)
+        wanted = set(role_ids)
+        await self._require_employee(context, user_id)
+        found = set(
+            (
+                await persistence.execute_async(
+                    scope_statement(
+                        sqlalchemy.select(BizSystemRole.id).where(BizSystemRole.id.in_(wanted)), BizSystemRole, context
+                    )
+                )
+            ).scalars()
+        )
+        if wanted - found:
+            raise _role_not_found()
+        try:
+            async with persistence.tenant_write_uow(workspace_uuid, operation='workbench.employees.set_roles'):
+                await persistence.execute_async(
+                    sqlalchemy.delete(BizSystemEmployeeRole).where(
+                        BizSystemEmployeeRole.workspace_uuid == workspace_uuid,
+                        BizSystemEmployeeRole.user_id == user_id,
+                        BizSystemEmployeeRole.role_id.not_in(wanted),
+                    )
+                )
+                if wanted:
+                    await persistence.execute_async(
+                        upsert_insert(persistence, BizSystemEmployeeRole)
+                        .values(
+                            [
+                                {'workspace_uuid': workspace_uuid, 'user_id': user_id, 'role_id': role_id}
+                                for role_id in sorted(wanted)
+                            ]
+                        )
+                        .on_conflict_do_nothing(
+                            index_elements=[
+                                BizSystemEmployeeRole.workspace_uuid,
+                                BizSystemEmployeeRole.user_id,
+                                BizSystemEmployeeRole.role_id,
+                            ]
+                        )
+                    )
+        except sqlalchemy.exc.IntegrityError as exc:
+            # A key failed: the employee or a role was deleted after the checks above.
+            await self._require_employee(context, user_id)
+            raise _role_not_found() from exc
+        return {'roles': [{'id': row.id, 'name': row.name} for row in await self._held_roles(context, user_id)]}
+
+    async def _roles(self, context: TenantContext, role_id: int | None = None) -> list[dict]:
+        """The roles by name, or the one with ``role_id``, with the bots each grants and its holders.
+
+        A granted bot moved to another adapter is left out, so the next ``set_role_bots`` drops it.
+        """
+        execute = self.ap.persistence_mgr.execute_async
+        Bot = persistence_bot.Bot
+        roles = sqlalchemy.select(BizSystemRole.id, BizSystemRole.name).order_by(BizSystemRole.name)
+        grants = (
+            sqlalchemy.select(BizSystemRoleBot.role_id, Bot.uuid, Bot.name)
+            .join(
+                Bot,
+                sqlalchemy.and_(
+                    Bot.workspace_uuid == BizSystemRoleBot.workspace_uuid, Bot.uuid == BizSystemRoleBot.bot_uuid
+                ),
+            )
+            .where(Bot.adapter == ADAPTER_NAME)
+            .order_by(Bot.name)
+        )
+        if role_id is not None:
+            roles = roles.where(BizSystemRole.id == role_id)
+            grants = grants.where(BizSystemRoleBot.role_id == role_id)
+        rows = (await execute(scope_statement(roles, BizSystemRole, context))).all()
+        bots: dict[int, list[dict]] = {}
+        for row in (await execute(scope_statement(grants, BizSystemRoleBot, context))).all():
+            bots.setdefault(row.role_id, []).append({'uuid': row.uuid, 'name': row.name})
+        sizes = dict((await execute(role_sizes(require_workspace_uuid(context)))).all())
+        return [
+            {'id': row.id, 'name': row.name, 'bots': bots.get(row.id, []), 'members': int(sizes.get(row.id, 0))}
+            for row in rows
+        ]
+
+    async def _role(self, context: TenantContext, role_id: int) -> dict:
+        roles = await self._roles(context, role_id)
+        if not roles:
+            # Deleted meanwhile.
+            raise _role_not_found()
+        return roles[0]
+
+    async def _require_role(self, context: TenantContext, role_id: int) -> None:
+        found = await self.ap.persistence_mgr.execute_async(
+            scope_statement(
+                sqlalchemy.select(BizSystemRole.id).where(BizSystemRole.id == role_id), BizSystemRole, context
+            )
+        )
+        if found.first() is None:
+            raise _role_not_found()
+
+    async def _require_employee(self, context: TenantContext, user_id: str) -> None:
+        found = await self.ap.persistence_mgr.execute_async(
+            scope_statement(
+                sqlalchemy.select(BizSystemEmployee.id).where(BizSystemEmployee.user_id == user_id),
+                BizSystemEmployee,
+                context,
+            )
+        )
+        if found.first() is None:
+            raise WorkbenchError(404, 'employee_not_found', 'no employee with this ID')
+
+    async def _held_roles(self, context: TenantContext, user_id: str | None = None) -> list:
+        """``(user_id, id, name)`` of the roles employees hold, by role name; of one employee or all."""
+        statement = (
+            sqlalchemy.select(BizSystemEmployeeRole.user_id, BizSystemRole.id, BizSystemRole.name)
+            .join(
+                BizSystemRole,
+                sqlalchemy.and_(
+                    BizSystemRole.workspace_uuid == BizSystemEmployeeRole.workspace_uuid,
+                    BizSystemRole.id == BizSystemEmployeeRole.role_id,
+                ),
+            )
+            .order_by(BizSystemRole.name)
+        )
+        if user_id is not None:
+            statement = statement.where(BizSystemEmployeeRole.user_id == user_id)
+        return (
+            await self.ap.persistence_mgr.execute_async(scope_statement(statement, BizSystemEmployeeRole, context))
+        ).all()
 
     async def _account_uuid(self, context: TenantContext, user_id: str) -> str:
         """The account of an employee, or the 404 that says which of the two is missing."""

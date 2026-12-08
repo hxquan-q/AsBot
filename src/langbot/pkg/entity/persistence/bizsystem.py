@@ -7,7 +7,7 @@ class BizSystemEmployee(Base):
     """A business system user who has opened one of the Workspace's embedded bots.
 
     The ``bizsystem`` adapter records the user named by each verified token, so
-    administrators can assign bots to people who have actually signed in.
+    administrators can give roles to people who have actually signed in.
     """
 
     __tablename__ = 'bizsystem_employees'
@@ -46,7 +46,7 @@ class BizSystemEmployee(Base):
 
 
 class BizSystemDepartment(Base):
-    """A department the admin groups employees in; bots can be assigned to a whole department."""
+    """A department the admin groups employees in, for display and usage figures; it grants nothing."""
 
     __tablename__ = 'bizsystem_departments'
 
@@ -62,10 +62,10 @@ class BizSystemDepartment(Base):
     __table_args__ = (sqlalchemy.UniqueConstraint('workspace_uuid', 'name', name='uq_bizsystem_department'),)
 
 
-class BizSystemDepartmentBot(Base):
-    """A bot every employee of a department may use when the bot admits assigned employees only."""
+class BizSystemRole(Base):
+    """An employee role: the digital employees its holders may use when a bot admits granted employees only."""
 
-    __tablename__ = 'bizsystem_department_bots'
+    __tablename__ = 'bizsystem_roles'
 
     id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True, autoincrement=True)
     workspace_uuid = sqlalchemy.Column(
@@ -73,29 +73,22 @@ class BizSystemDepartmentBot(Base):
         sqlalchemy.ForeignKey('workspaces.uuid', ondelete='CASCADE'),
         nullable=False,
     )
-    department_id = sqlalchemy.Column(
-        sqlalchemy.Integer,
-        sqlalchemy.ForeignKey('bizsystem_departments.id', ondelete='CASCADE'),
-        nullable=False,
-    )
-    bot_uuid = sqlalchemy.Column(sqlalchemy.String(255), nullable=False)
+    name = sqlalchemy.Column(sqlalchemy.String(100), nullable=False)
     created_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=False, server_default=sqlalchemy.func.now())
 
     __table_args__ = (
-        sqlalchemy.UniqueConstraint('department_id', 'bot_uuid', name='uq_bizsystem_department_bot'),
-        sqlalchemy.ForeignKeyConstraint(
-            ['workspace_uuid', 'bot_uuid'],
-            ['bots.workspace_uuid', 'bots.uuid'],
-            name='fk_bizsystem_department_bots_bot',
-            ondelete='CASCADE',
-        ),
+        sqlalchemy.UniqueConstraint('workspace_uuid', 'name', name='uq_bizsystem_role'),
+        # The key the grant tables refer to, so a grant never names a role of another Workspace.
+        sqlalchemy.UniqueConstraint('workspace_uuid', 'id', name='uq_bizsystem_role_workspace'),
+        # A deleted role's ID is never handed out again, so a stale ID cannot reach a new role.
+        {'sqlite_autoincrement': True},
     )
 
 
-class BizSystemEmployeeBot(Base):
-    """A bot an employee may use when the bot admits assigned employees only."""
+class BizSystemEmployeeRole(Base):
+    """A role an employee holds."""
 
-    __tablename__ = 'bizsystem_employee_bots'
+    __tablename__ = 'bizsystem_employee_roles'
 
     id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True, autoincrement=True)
     workspace_uuid = sqlalchemy.Column(
@@ -104,21 +97,53 @@ class BizSystemEmployeeBot(Base):
         nullable=False,
     )
     user_id = sqlalchemy.Column(sqlalchemy.String(255), nullable=False)
+    role_id = sqlalchemy.Column(sqlalchemy.Integer, nullable=False)
+    created_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=False, server_default=sqlalchemy.func.now())
+
+    __table_args__ = (
+        sqlalchemy.UniqueConstraint('workspace_uuid', 'user_id', 'role_id', name='uq_bizsystem_employee_role'),
+        sqlalchemy.ForeignKeyConstraint(
+            ['workspace_uuid', 'user_id'],
+            ['bizsystem_employees.workspace_uuid', 'bizsystem_employees.user_id'],
+            name='fk_bizsystem_employee_roles_employee',
+            ondelete='CASCADE',
+        ),
+        sqlalchemy.ForeignKeyConstraint(
+            ['workspace_uuid', 'role_id'],
+            ['bizsystem_roles.workspace_uuid', 'bizsystem_roles.id'],
+            name='fk_bizsystem_employee_roles_role',
+            ondelete='CASCADE',
+        ),
+    )
+
+
+class BizSystemRoleBot(Base):
+    """A Business System bot a role grants."""
+
+    __tablename__ = 'bizsystem_role_bots'
+
+    id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True, autoincrement=True)
+    workspace_uuid = sqlalchemy.Column(
+        sqlalchemy.String(36),
+        sqlalchemy.ForeignKey('workspaces.uuid', ondelete='CASCADE'),
+        nullable=False,
+    )
+    role_id = sqlalchemy.Column(sqlalchemy.Integer, nullable=False)
     bot_uuid = sqlalchemy.Column(sqlalchemy.String(255), nullable=False)
     created_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=False, server_default=sqlalchemy.func.now())
 
     __table_args__ = (
-        sqlalchemy.UniqueConstraint('workspace_uuid', 'user_id', 'bot_uuid', name='uq_bizsystem_employee_bot'),
+        sqlalchemy.UniqueConstraint('workspace_uuid', 'role_id', 'bot_uuid', name='uq_bizsystem_role_bot'),
         sqlalchemy.ForeignKeyConstraint(
-            ['workspace_uuid', 'user_id'],
-            ['bizsystem_employees.workspace_uuid', 'bizsystem_employees.user_id'],
-            name='fk_bizsystem_employee_bots_employee',
+            ['workspace_uuid', 'role_id'],
+            ['bizsystem_roles.workspace_uuid', 'bizsystem_roles.id'],
+            name='fk_bizsystem_role_bots_role',
             ondelete='CASCADE',
         ),
         sqlalchemy.ForeignKeyConstraint(
             ['workspace_uuid', 'bot_uuid'],
             ['bots.workspace_uuid', 'bots.uuid'],
-            name='fk_bizsystem_employee_bots_bot',
+            name='fk_bizsystem_role_bots_bot',
             ondelete='CASCADE',
         ),
     )

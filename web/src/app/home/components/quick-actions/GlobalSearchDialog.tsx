@@ -183,7 +183,7 @@ export default function GlobalSearchDialog({
         t('employeesAdmin.title'),
         <Users className={ICON} />,
         '/home/employees',
-        ['employees', 'accounts', 'departments'],
+        ['employees', 'accounts', 'roles', 'departments'],
       ]);
     for (const [id, title, icon, route, keywords] of pages) {
       list.push({
