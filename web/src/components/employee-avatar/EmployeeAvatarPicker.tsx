@@ -41,7 +41,7 @@ type UploadedImage =
  * the key it was loaded for and is revoked when the key changes or the
  * picker unmounts.
  */
-function useUploadedImage(key: string | null) {
+export function useUploadedImage(key: string | null) {
   const [image, setImage] = useState<UploadedImage | null>(null);
 
   useEffect(() => {

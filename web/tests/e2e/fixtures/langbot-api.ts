@@ -68,6 +68,7 @@ interface BotMock {
   plugin_processors: unknown[];
   pipeline_routing_rules: unknown[];
   adapter_runtime_values: JsonRecord;
+  created_at: string;
   updated_at: string;
 }
 
@@ -125,6 +126,8 @@ interface LangBotApiMockState {
   sessionMessages: Record<string, unknown[]>;
   skills: SkillMock[];
   withAdapterEvents: boolean;
+  withBizSystemAdapter: boolean;
+  withRunnerPrompt: boolean;
   withRunnerToolSelector: boolean;
   workspaces: WorkspaceEntryMock[];
 }
@@ -439,7 +442,10 @@ function makePipeline(
   };
 }
 
-export function pipelineMetadata(withRunnerToolSelector = false) {
+export function pipelineMetadata(
+  withRunnerToolSelector = false,
+  withRunnerPrompt = false,
+) {
   const runnerId = 'plugin:langbot-team/LocalAgent/default';
   return {
     configs: [
@@ -499,6 +505,26 @@ export function pipelineMetadata(withRunnerToolSelector = false) {
                   fallbacks: [],
                 },
               },
+              ...(withRunnerPrompt
+                ? [
+                    {
+                      id: 'plugin:langbot-team/LocalAgent/default.prompt',
+                      name: 'prompt',
+                      label: {
+                        en_US: 'Prompt',
+                        zh_Hans: '提示词',
+                      },
+                      type: 'prompt-editor',
+                      required: true,
+                      default: [
+                        {
+                          role: 'system',
+                          content: 'You are a helpful assistant.',
+                        },
+                      ],
+                    },
+                  ]
+                : []),
               ...(withRunnerToolSelector
                 ? [
                     {
@@ -522,8 +548,11 @@ export function pipelineMetadata(withRunnerToolSelector = false) {
   };
 }
 
-function agentMetadata(withRunnerToolSelector = false) {
-  const metadata = pipelineMetadata(withRunnerToolSelector);
+function agentMetadata(
+  withRunnerToolSelector = false,
+  withRunnerPrompt = false,
+) {
+  const metadata = pipelineMetadata(withRunnerToolSelector, withRunnerPrompt);
   return {
     runner_config: metadata.configs[0],
     kinds: [
@@ -655,11 +684,66 @@ function makeBot(
       webhook_full_url: `https://playwright.test/bots/${uuid}/webhook`,
       extra_webhook_full_url: '',
     },
+    created_at: String(data.created_at || now()),
     updated_at: now(),
   };
 }
 
-function mockAdapters(withAdapterEvents = false) {
+/** The Business System adapter, with the settings the digital employee pages use. */
+function bizSystemAdapter() {
+  const field = (
+    name: string,
+    type: string,
+    defaultValue: unknown,
+    extra: JsonRecord = {},
+  ) => ({
+    name,
+    label: { en_US: name, zh_Hans: name },
+    type,
+    required: false,
+    default: defaultValue,
+    ...extra,
+  });
+  return {
+    name: 'bizsystem',
+    label: { en_US: 'Business System', zh_Hans: '业务系统内嵌' },
+    description: {
+      en_US: 'Embed the bot in your own business system.',
+      zh_Hans: '把机器人嵌入自有业务系统。',
+    },
+    spec: {
+      categories: ['protocol'],
+      supported_events: ['message.received'],
+      config: [
+        field('webhook_url', 'webhook-url', ''),
+        field('jwt_public_key', 'text', '', { required: true }),
+        field('jwt_issuer', 'string', ''),
+        field('jwt_audience', 'string', ''),
+        field('user_id_claim', 'string', 'sub'),
+        field('user_name_claim', 'string', 'name'),
+        field('employee_access', 'select', 'all', {
+          options: [
+            { name: 'all', label: { en_US: 'All signed-in users' } },
+            {
+              name: 'assigned',
+              label: { en_US: 'Employees whose role grants it' },
+            },
+          ],
+        }),
+        field('workbench_category', 'string', ''),
+        field('starter_prompts', 'array[string]', []),
+        field('workbench_avatar', 'employee-avatar', ''),
+        field('workbench_monthly_tokens', 'integer', 0),
+        field('personal_assistant', 'boolean', false),
+        field('assistant_monthly_tokens', 'integer', 1000000, {
+          show_if: { field: 'personal_assistant', operator: 'eq', value: true },
+        }),
+      ],
+    },
+  };
+}
+
+function mockAdapters(withAdapterEvents = false, withBizSystem = false) {
   return [
     {
       name: 'playwright-adapter',
@@ -687,6 +771,7 @@ function mockAdapters(withAdapterEvents = false) {
         config: [],
       },
     },
+    ...(withBizSystem ? [bizSystemAdapter()] : []),
   ];
 }
 
@@ -993,8 +1078,21 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
 
   if (path === '/api/v1/platform/adapters') {
     return fulfillJson(route, {
-      adapters: mockAdapters(state.withAdapterEvents),
+      adapters: mockAdapters(
+        state.withAdapterEvents,
+        state.withBizSystemAdapter,
+      ),
     });
+  }
+
+  const adapterMatch = path.match(/^\/api\/v1\/platform\/adapters\/([^/]+)$/);
+  const adapter =
+    adapterMatch &&
+    mockAdapters(state.withAdapterEvents, state.withBizSystemAdapter).find(
+      (item) => item.name === decodeURIComponent(adapterMatch[1]),
+    );
+  if (adapter) {
+    return fulfillJson(route, { adapter });
   }
 
   if (path === '/api/v1/platform/bots') {
@@ -1068,7 +1166,7 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
   }
 
   if (path === '/api/v1/agents/_/metadata') {
-    return fulfillJson(route, agentMetadata(true));
+    return fulfillJson(route, agentMetadata(true, state.withRunnerPrompt));
   }
 
   if (path === '/api/v1/agents') {
@@ -1151,7 +1249,10 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
   }
 
   if (path === '/api/v1/pipelines/_/metadata') {
-    return fulfillJson(route, pipelineMetadata(state.withRunnerToolSelector));
+    return fulfillJson(
+      route,
+      pipelineMetadata(state.withRunnerToolSelector, state.withRunnerPrompt),
+    );
   }
 
   if (path === '/api/v1/pipelines') {
@@ -1175,6 +1276,23 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
 
   if (/^\/api\/v1\/pipelines\/[^/]+\/ws\/reset\/(person|group)$/.test(path)) {
     return fulfillJson(route, { message: 'reset' });
+  }
+
+  const pipelineCopyMatch = path.match(/^\/api\/v1\/pipelines\/([^/]+)\/copy$/);
+  if (pipelineCopyMatch && method === 'POST') {
+    const source = state.pipelines.find(
+      (item) => item.uuid === decodeURIComponent(pipelineCopyMatch[1]),
+    );
+    if (!source) {
+      return fulfillError(route, 404, 'not_found', 'Pipeline not found');
+    }
+    const copy = makePipeline(state, {
+      ...source,
+      name: `${source.name} (Copy)`,
+      config: structuredClone(source.config),
+    });
+    state.pipelines = [...state.pipelines, copy];
+    return fulfillJson(route, { uuid: copy.uuid });
   }
 
   const pipelineMatch = path.match(/^\/api\/v1\/pipelines\/([^/]+)$/);
@@ -1692,6 +1810,8 @@ export async function installLangBotApiMocks(
     withAssistant?: boolean;
     /** Bots that exist from the start, each with its `uuid`. */
     bots?: (JsonRecord & { uuid: string })[];
+    /** Processors that exist from the start; `kind: 'agent'` makes an Agent. */
+    agents?: (JsonRecord & { uuid: string })[];
     workbenchEmployees?: WorkbenchEmployeeMock[];
     workbenchRoles?: WorkbenchRoleMock[];
     language?: string;
@@ -1701,6 +1821,10 @@ export async function installLangBotApiMocks(
     sessionMessages?: Record<string, unknown[]>;
     storage?: JsonRecord;
     withAdapterEvents?: boolean;
+    /** Adds the Business System adapter used by digital employees. */
+    withBizSystemAdapter?: boolean;
+    /** Adds a prompt-editor field to the runner settings. */
+    withRunnerPrompt?: boolean;
     withRunnerToolSelector?: boolean;
     workspaces?: WorkspaceEntryMock[];
   } = {},
@@ -1709,6 +1833,7 @@ export async function installLangBotApiMocks(
     authenticated = false,
     withAssistant = false,
     bots = [],
+    agents = [],
     workbenchEmployees = [],
     workbenchRoles = [],
     language = 'en-US',
@@ -1718,6 +1843,8 @@ export async function installLangBotApiMocks(
     sessionMessages,
     storage = {},
     withAdapterEvents = false,
+    withBizSystemAdapter = false,
+    withRunnerPrompt = false,
     withRunnerToolSelector = false,
     workspaces = [defaultWorkspaceEntry()],
   } = options;
@@ -1743,10 +1870,15 @@ export async function installLangBotApiMocks(
     sessionMessages: sessionMessages || {},
     skills: [],
     withAdapterEvents,
+    withBizSystemAdapter,
+    withRunnerPrompt,
     withRunnerToolSelector,
     workspaces,
   };
   state.bots = bots.map((bot) => makeBot(state, bot, bot.uuid));
+  state.pipelines = agents.map((agent) =>
+    makePipeline(state, agent, agent.uuid),
+  );
 
   await page.addInitScript(
     ({ authenticated, language, storage, withAssistant }) => {
@@ -1755,8 +1887,8 @@ export async function installLangBotApiMocks(
       if (withAssistant && !localStorage.getItem('langbot-assistant-open'))
         localStorage.setItem('langbot-assistant-open', 'true');
       localStorage.setItem('extensions_group_by_type', 'false');
-      if (!Object.hasOwn(storage, 'langbot_sidebar_guide_v1')) {
-        localStorage.setItem('langbot_sidebar_guide_v1', 'completed');
+      if (!Object.hasOwn(storage, 'langbot_sidebar_guide_v2')) {
+        localStorage.setItem('langbot_sidebar_guide_v2', 'completed');
       }
       const contextualGuides = [
         'langbot_bot_detail_guide_v1',

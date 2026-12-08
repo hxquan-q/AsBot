@@ -72,7 +72,10 @@ export default function WorkbenchBotsPage() {
           />
           {canManage ? (
             <Button asChild className="h-10 rounded-xl px-4">
-              <Link to="/home/bots?id=new" data-testid="workbench-bot-new">
+              <Link
+                to="/home/digital-employees?id=new"
+                data-testid="workbench-bot-new"
+              >
                 <PlusIcon aria-hidden="true" />
                 {t('workbench.bots.newEmployee')}
               </Link>

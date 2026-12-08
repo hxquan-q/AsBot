@@ -22,6 +22,8 @@ const PAGES: Record<string, CurrentPage['page']> = {
   '/home': 'dashboard',
   '/home/monitoring': 'dashboard',
   '/home/bots': 'bot',
+  // AsBot: a digital employee is a Business System bot, named by its uuid.
+  '/home/digital-employees': 'bot',
   '/home/agents': 'processor',
   '/home/pipelines': 'processor',
   '/home/workflows': 'processor',

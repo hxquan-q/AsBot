@@ -2,14 +2,16 @@ import { expect, test } from '@playwright/test';
 
 import { installLangBotApiMocks } from './fixtures/langbot-api';
 
+// In the sidebar's order.
 const guideSteps = [
   'Review activity',
-  'Connect chat platforms',
-  'Configure processors',
+  'Set up digital employees',
+  'Configure models',
   'Manage knowledge bases',
   'Manage installed extensions',
   'Add extensions',
-  'Configure models',
+  'Connect chat platforms',
+  'Configure processors',
   'Configure API access',
 ];
 
@@ -18,7 +20,7 @@ test('sidebar guide blocks background navigation until completed', async ({
 }) => {
   await installLangBotApiMocks(page, {
     authenticated: true,
-    storage: { langbot_sidebar_guide_v1: '0' },
+    storage: { langbot_sidebar_guide_v2: '0' },
   });
 
   await page.goto('/home/monitoring');
@@ -26,13 +28,13 @@ test('sidebar guide blocks background navigation until completed', async ({
   const guide = page.getByTestId('sidebar-guide');
   await expect(guide).toHaveCount(1);
   await expect(guide.getByRole('dialog')).toBeVisible();
-  await expect(guide.getByText('Step 1 of 8')).toBeVisible();
+  await expect(guide.getByText('Step 1 of 9')).toBeVisible();
   await expect(guide.getByRole('button', { name: 'Previous' })).toHaveCount(0);
   const highlight = await page
     .getByTestId('sidebar-guide-highlight')
     .elementHandle();
   await guide.getByRole('button', { name: 'Next' }).click();
-  await expect(guide.getByText('Step 2 of 8')).toBeVisible();
+  await expect(guide.getByText('Step 2 of 9')).toBeVisible();
   expect(await highlight!.evaluate((element) => element.isConnected)).toBe(
     true,
   );
@@ -42,7 +44,7 @@ test('sidebar guide blocks background navigation until completed', async ({
         .getByTestId('sidebar-guide-highlight')
         .boundingBox();
       const target = await page
-        .locator('[data-sidebar-guide="bots"]')
+        .locator('[data-sidebar-guide="digital-employees"]')
         .boundingBox();
       return Math.abs(rect!.y - target!.y);
     })
@@ -52,10 +54,10 @@ test('sidebar guide blocks background navigation until completed', async ({
   await page.keyboard.press('Shift+Tab');
   await expect(guide.getByRole('button', { name: 'Previous' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(guide.getByText('Step 1 of 8')).toBeVisible();
+  await expect(guide.getByText('Step 1 of 9')).toBeVisible();
   await expect
     .poll(() =>
-      page.evaluate(() => localStorage.getItem('langbot_sidebar_guide_v1')),
+      page.evaluate(() => localStorage.getItem('langbot_sidebar_guide_v2')),
     )
     .toBe('0');
 
@@ -83,7 +85,7 @@ test('sidebar guide blocks background navigation until completed', async ({
       await guide.getByRole('button', { name: 'Previous' }).click();
       await expect(
         guide.getByRole('heading', {
-          name: 'Configure models',
+          name: 'Configure processors',
           exact: true,
         }),
       ).toBeVisible();
@@ -100,7 +102,7 @@ test('sidebar guide blocks background navigation until completed', async ({
   await expect(guide).toHaveCount(0);
   await expect
     .poll(() =>
-      page.evaluate(() => localStorage.getItem('langbot_sidebar_guide_v1')),
+      page.evaluate(() => localStorage.getItem('langbot_sidebar_guide_v2')),
     )
     .toBe('completed');
 
@@ -117,7 +119,7 @@ test('sidebar guide popover stays inside a narrow viewport', async ({
   await page.setViewportSize({ width: 390, height: 760 });
   await installLangBotApiMocks(page, {
     authenticated: true,
-    storage: { langbot_sidebar_guide_v1: '0' },
+    storage: { langbot_sidebar_guide_v2: '0' },
   });
 
   await page.goto('/home/monitoring');
@@ -137,7 +139,7 @@ test('sidebar guide supports the shared skip and Escape controls', async ({
 }) => {
   await installLangBotApiMocks(page, {
     authenticated: true,
-    storage: { langbot_sidebar_guide_v1: '0' },
+    storage: { langbot_sidebar_guide_v2: '0' },
   });
   await page.goto('/home/monitoring');
   const guide = page.getByTestId('sidebar-guide');
@@ -150,7 +152,7 @@ test('sidebar guide supports the shared skip and Escape controls', async ({
     .not.toBe('hidden');
   await expect
     .poll(() =>
-      page.evaluate(() => localStorage.getItem('langbot_sidebar_guide_v1')),
+      page.evaluate(() => localStorage.getItem('langbot_sidebar_guide_v2')),
     )
     .toBe('completed');
 });

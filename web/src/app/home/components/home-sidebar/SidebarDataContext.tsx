@@ -98,6 +98,7 @@ export function SidebarDataProvider({
           updatedAt: bot.updated_at,
           enabled: bot.enable ?? true,
           legacyAdapter: legacyAdapterNames.has(bot.adapter),
+          adapter: bot.adapter,
         })),
       );
     } catch (error) {

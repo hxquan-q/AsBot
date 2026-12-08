@@ -339,7 +339,13 @@ export interface Agent {
 
 export type CreateAgentRequest = Pick<
   Agent,
-  'name' | 'description' | 'emoji' | 'kind' | 'component_ref' | 'config'
+  | 'name'
+  | 'description'
+  | 'emoji'
+  | 'kind'
+  | 'component_ref'
+  | 'config'
+  | 'supported_event_patterns'
 > & {
   runner_id?: string;
 };

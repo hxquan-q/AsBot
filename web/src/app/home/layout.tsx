@@ -69,6 +69,10 @@ const EXTENSIONS_ROUTES = [
 const HOME_TITLE_KEYS: { match: (path: string) => boolean; key: string }[] = [
   { match: (p) => p.startsWith('/home/monitoring'), key: 'monitoring.title' },
   { match: (p) => p.startsWith('/home/schedules'), key: 'schedules.title' },
+  {
+    match: (p) => p.startsWith('/home/digital-employees'),
+    key: 'asbot.digitalEmployees.title',
+  },
   { match: (p) => p.startsWith('/home/bots'), key: 'bots.title' },
   { match: (p) => p.startsWith('/home/agents'), key: 'agents.title' },
   { match: (p) => p.startsWith('/home/pipelines'), key: 'pipelines.title' },
@@ -236,6 +240,10 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
   const canvas =
     pathname === '/home/workflows' &&
     new URLSearchParams(location.search).has('id');
+  // A digital employee's page lays its settings and preview side by side.
+  const wide =
+    pathname === '/home/digital-employees' &&
+    new URLSearchParams(location.search).has('id');
   const [pageHeader, setPageHeader] = useState<HTMLElement | null>(null);
   const { t } = useTranslation();
 
@@ -361,7 +369,7 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
           <div
             className={cn(
               'mx-auto h-full w-full min-w-0',
-              !canvas && HOME_CONTENT_MAX_WIDTH,
+              !canvas && !wide && HOME_CONTENT_MAX_WIDTH,
             )}
           >
             {/* Keep the shell (sidebar/header) visible while a lazily loaded

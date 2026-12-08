@@ -13,9 +13,13 @@ import {
   AlertTriangle,
   ChevronDown,
   CircleHelp,
+  Eraser,
   LoaderCircle,
   Play,
+  SendHorizontal,
+  Square,
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import type { AgentPlatformTool } from '@/app/infra/entities/api';
 import { extractI18nObject } from '@/i18n/I18nProvider';
@@ -68,6 +72,13 @@ interface AgentDebugPanelProps {
   onRunFinished?: () => void;
   hasUnsavedChanges?: boolean;
   onOpenRunnerConfig?: () => void;
+  /**
+   * `events` edits any event and its data; `chat` is a plain conversation
+   * that sends each typed message as a private `message.received`.
+   */
+  variant?: 'events' | 'chat';
+  /** Chat variant: suggested first messages, sent when clicked. */
+  starterPrompts?: string[];
 }
 
 interface DebugEntry {
@@ -101,6 +112,8 @@ export default function AgentDebugPanel({
   onRunFinished,
   hasUnsavedChanges = false,
   onOpenRunnerConfig,
+  variant = 'events',
+  starterPrompts = [],
 }: AgentDebugPanelProps) {
   const { t } = useTranslation();
   const toolLabels = Object.fromEntries(
@@ -131,11 +144,20 @@ export default function AgentDebugPanel({
   const [mockOptionsText, setMockOptionsText] = useState('{}');
   const [running, setRunning] = useState(false);
   const [entries, setEntries] = useState<DebugEntry[]>([]);
+  const [chatDraft, setChatDraft] = useState('');
   const transcriptRef = useRef<HTMLDivElement>(null);
   const sessionIdRef = useRef(createDebugSessionId(agentId));
   const requestRef = useRef<AbortController | null>(null);
+  // Set by Stop while unsaved changes are still being saved before a run.
+  const stoppedBeforeRunRef = useRef(false);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => () => requestRef.current?.abort(), [agentId]);
+
+  function stop() {
+    if (requestRef.current) requestRef.current.abort('user');
+    else stoppedBeforeRunRef.current = true;
+  }
 
   useLayoutEffect(() => {
     const transcript = transcriptRef.current;
@@ -234,12 +256,49 @@ export default function AgentDebugPanel({
       toast.error(t('agents.debugInvalidMock'));
       return;
     }
+    await execute(eventType, inputText, eventData, mockOptions);
+  }
 
+  /** The chat variant sends a typed message as a private `message.received`. */
+  async function sendChatMessage(raw: string) {
+    const text = raw.trim();
+    if (!text || running) return;
+    // Typing goes on in the composer, also after a starter or Send click.
+    composerRef.current?.focus();
+    const eventData = createDebugEventData('message.received', {
+      user: t('agents.debugData.sampleUser'),
+      message: text,
+      feedback: '',
+    });
+    await execute('message.received', text, eventData, {}, () =>
+      setChatDraft(''),
+    );
+  }
+
+  /** Starts a new conversation with an empty transcript. */
+  function clearConversation() {
+    sessionIdRef.current = createDebugSessionId(agentId);
+    setEntries([]);
+  }
+
+  async function execute(
+    eventType: string,
+    inputText: string,
+    eventData: Record<string, unknown>,
+    mockOptions: Record<string, unknown>,
+    onStarted?: () => void,
+  ) {
+    stoppedBeforeRunRef.current = false;
     setRunning(true);
     if (hasUnsavedChanges && beforeRun && !(await beforeRun())) {
       setRunning(false);
       return;
     }
+    if (stoppedBeforeRunRef.current) {
+      setRunning(false);
+      return;
+    }
+    onStarted?.();
 
     const requestId = globalThis.crypto?.randomUUID?.() ?? String(Date.now());
     const controller = new AbortController();
@@ -382,6 +441,212 @@ export default function AgentDebugPanel({
     }
   }
 
+  // Outputs without any text or steps yet are not shown.
+  const visibleEntries = entries.filter(
+    (entry) =>
+      entry.direction !== 'output' ||
+      entry.text ||
+      processor ||
+      executionSteps(entry.events ?? []).some(
+        (step) => step.kind === 'tool' || step.text || step.reasoning,
+      ),
+  );
+
+  const entryBody = (entry: DebugEntry) => (
+    <>
+      {entry.events &&
+        (processor ? (
+          <PluginProcessorTrace events={entry.events} toolLabels={toolLabels} />
+        ) : (
+          <AgentExecutionTrace
+            events={entry.events}
+            finished={entry.finished}
+            toolLabels={toolLabels}
+          />
+        ))}
+      {entry.text && (
+        <pre className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-sans text-sm leading-relaxed">
+          {entry.text}
+        </pre>
+      )}
+      {entry.detail && (
+        <Collapsible className="mt-3">
+          <CollapsibleTrigger asChild>
+            <Button type="button" variant="ghost" size="sm">
+              {t('agents.debugErrorDetails')}
+              <ChevronDown className="size-3.5" />
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">
+              {entry.detail}
+            </pre>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+      {(entry.errorCode?.endsWith('.config_invalid') ||
+        entry.errorCode === 'runner_execution_failed' ||
+        entry.errorCode === 'runner.timeout') &&
+        onOpenRunnerConfig && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={onOpenRunnerConfig}
+          >
+            {t('agents.debugReviewRunnerConfig')}
+          </Button>
+        )}
+    </>
+  );
+
+  if (variant === 'chat') {
+    const lastVisible = visibleEntries[visibleEntries.length - 1];
+    return (
+      <div className="flex h-full min-h-0 min-w-0 flex-col">
+        <div
+          ref={transcriptRef}
+          className="min-h-0 flex-1 overflow-y-auto p-4"
+          data-testid="chat-preview-transcript"
+        >
+          {entries.length === 0 ? (
+            <div className="flex flex-col gap-3 py-4">
+              <p className="text-center text-sm text-muted-foreground">
+                {t('asbot.chatPreview.empty')}
+              </p>
+              {starterPrompts.length > 0 && (
+                <ul
+                  className="flex flex-col gap-2"
+                  aria-label={t('asbot.chatPreview.starters')}
+                >
+                  {starterPrompts.map((prompt, index) => (
+                    <li key={index}>
+                      <button
+                        type="button"
+                        disabled={running}
+                        onClick={() => void sendChatMessage(prompt)}
+                        className="w-full rounded-lg border bg-background px-3 py-2 text-left text-sm transition-colors hover:bg-muted disabled:opacity-50"
+                      >
+                        {prompt}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {visibleEntries.map((entry) =>
+                entry.direction === 'input' ? (
+                  <div key={entry.id} className="flex justify-end">
+                    <p
+                      className="max-w-[85%] whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground"
+                      data-testid="chat-preview-message"
+                    >
+                      {entry.text}
+                    </p>
+                  </div>
+                ) : (
+                  <div
+                    key={entry.id}
+                    className={cn(
+                      'min-w-0 rounded-2xl rounded-bl-sm border px-3 py-2',
+                      entry.direction === 'error'
+                        ? 'border-destructive/40 bg-destructive/5 text-destructive'
+                        : 'bg-muted/40',
+                    )}
+                    data-testid="chat-preview-reply"
+                  >
+                    {entryBody(entry)}
+                  </div>
+                ),
+              )}
+              {running && lastVisible?.direction !== 'output' && (
+                <LoaderCircle
+                  className="size-4 animate-spin text-muted-foreground"
+                  aria-label={t('asbot.chatPreview.thinking')}
+                />
+              )}
+            </div>
+          )}
+        </div>
+        <form
+          className="shrink-0 border-t p-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void sendChatMessage(chatDraft);
+          }}
+        >
+          <div className="flex items-end gap-2 rounded-lg border bg-background p-1.5 focus-within:ring-2 focus-within:ring-ring/40">
+            {entries.length > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8 shrink-0"
+                disabled={running}
+                onClick={clearConversation}
+                aria-label={t('asbot.chatPreview.clear')}
+                title={t('asbot.chatPreview.clear')}
+              >
+                <Eraser className="size-4" />
+              </Button>
+            )}
+            <Textarea
+              ref={composerRef}
+              value={chatDraft}
+              rows={1}
+              // Read-only rather than disabled while running, so it keeps focus.
+              readOnly={running}
+              aria-disabled={running}
+              onChange={(event) => setChatDraft(event.target.value)}
+              onKeyDown={(event) => {
+                // Enter sends; Shift+Enter and IME composition keep typing.
+                if (
+                  event.key === 'Enter' &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing &&
+                  event.keyCode !== 229
+                ) {
+                  event.preventDefault();
+                  void sendChatMessage(chatDraft);
+                }
+              }}
+              placeholder={t('asbot.chatPreview.placeholder')}
+              aria-label={t('asbot.chatPreview.message')}
+              className="field-sizing-content max-h-40 min-h-8 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 shadow-none focus-visible:ring-0 dark:bg-transparent"
+            />
+            {running ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-8 shrink-0"
+                onClick={stop}
+                aria-label={t('asbot.chatPreview.stop')}
+                title={t('asbot.chatPreview.stop')}
+              >
+                <Square className="size-3.5 fill-current" />
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                size="icon"
+                className="size-8 shrink-0"
+                disabled={!chatDraft.trim()}
+                aria-label={t('asbot.chatPreview.send')}
+                title={t('asbot.chatPreview.send')}
+              >
+                <SendHorizontal className="size-4" />
+              </Button>
+            )}
+          </div>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div
       data-guide={processor ? undefined : 'agent-event-debug'}
@@ -410,102 +675,45 @@ export default function AgentDebugPanel({
           )
         ) : (
           <div className="space-y-3">
-            {entries
-              .filter(
-                (entry) =>
-                  entry.direction !== 'output' ||
-                  entry.text ||
-                  processor ||
-                  executionSteps(entry.events ?? []).some(
-                    (step) =>
-                      step.kind === 'tool' || step.text || step.reasoning,
-                  ),
-              )
-              .map((entry) => (
-                <Alert
-                  key={entry.id}
-                  variant={
-                    entry.direction === 'error' ? 'destructive' : 'default'
-                  }
-                  className={
-                    entry.direction === 'output'
-                      ? 'border-primary/20 bg-primary/5'
-                      : entry.direction === 'input'
-                        ? 'bg-muted/40'
-                        : undefined
-                  }
-                >
-                  {entry.direction === 'error' && <AlertCircle />}
-                  <div className="col-start-2 min-w-0">
-                    <div className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-2">
-                      <Badge
-                        variant="outline"
-                        className="max-w-full overflow-hidden text-ellipsis"
-                      >
-                        {entry.eventType}
-                      </Badge>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {entry.direction === 'output'
-                          ? t(
-                              processor
-                                ? 'agents.eventProcessor.debugOutput'
-                                : 'agents.debugAgentOutput',
-                            )
-                          : entry.direction === 'error'
-                            ? t('common.error')
-                            : t('agents.debugTestInput')}
-                      </span>
-                    </div>
-                    {entry.events &&
-                      (processor ? (
-                        <PluginProcessorTrace
-                          events={entry.events}
-                          toolLabels={toolLabels}
-                        />
-                      ) : (
-                        <AgentExecutionTrace
-                          events={entry.events}
-                          finished={entry.finished}
-                          toolLabels={toolLabels}
-                        />
-                      ))}
-                    {entry.text && (
-                      <pre className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-sans text-sm leading-relaxed">
-                        {entry.text}
-                      </pre>
-                    )}
-                    {entry.detail && (
-                      <Collapsible className="mt-3">
-                        <CollapsibleTrigger asChild>
-                          <Button type="button" variant="ghost" size="sm">
-                            {t('agents.debugErrorDetails')}
-                            <ChevronDown className="size-3.5" />
-                          </Button>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                          <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-md bg-muted p-2 font-mono text-xs text-muted-foreground">
-                            {entry.detail}
-                          </pre>
-                        </CollapsibleContent>
-                      </Collapsible>
-                    )}
-                    {(entry.errorCode?.endsWith('.config_invalid') ||
-                      entry.errorCode === 'runner_execution_failed' ||
-                      entry.errorCode === 'runner.timeout') &&
-                      onOpenRunnerConfig && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="mt-3"
-                          onClick={onOpenRunnerConfig}
-                        >
-                          {t('agents.debugReviewRunnerConfig')}
-                        </Button>
-                      )}
+            {visibleEntries.map((entry) => (
+              <Alert
+                key={entry.id}
+                variant={
+                  entry.direction === 'error' ? 'destructive' : 'default'
+                }
+                className={
+                  entry.direction === 'output'
+                    ? 'border-primary/20 bg-primary/5'
+                    : entry.direction === 'input'
+                      ? 'bg-muted/40'
+                      : undefined
+                }
+              >
+                {entry.direction === 'error' && <AlertCircle />}
+                <div className="col-start-2 min-w-0">
+                  <div className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-2">
+                    <Badge
+                      variant="outline"
+                      className="max-w-full overflow-hidden text-ellipsis"
+                    >
+                      {entry.eventType}
+                    </Badge>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {entry.direction === 'output'
+                        ? t(
+                            processor
+                              ? 'agents.eventProcessor.debugOutput'
+                              : 'agents.debugAgentOutput',
+                          )
+                        : entry.direction === 'error'
+                          ? t('common.error')
+                          : t('agents.debugTestInput')}
+                    </span>
                   </div>
-                </Alert>
-              ))}
+                  {entryBody(entry)}
+                </div>
+              </Alert>
+            ))}
           </div>
         )}
       </div>
@@ -630,9 +838,7 @@ export default function AgentDebugPanel({
               type="button"
               className="w-full"
               disabled={!running && !eventDataValid}
-              onClick={() =>
-                running ? requestRef.current?.abort('user') : runDebugEvent()
-              }
+              onClick={() => (running ? stop() : runDebugEvent())}
             >
               {running ? (
                 <LoaderCircle className="size-4 animate-spin" />

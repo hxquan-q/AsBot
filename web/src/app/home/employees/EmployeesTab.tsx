@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { detailRoute } from '@/app/home/digital-employees/model';
 import {
   Info,
   KeyRound,
@@ -444,7 +445,7 @@ export default function EmployeesTab({
                       {employee.bots.map((bot) => (
                         <Link
                           key={bot.uuid}
-                          to={`/home/bots?id=${encodeURIComponent(bot.uuid)}&tab=employees`}
+                          to={`${detailRoute(bot.uuid)}&tab=access`}
                           className="text-primary hover:underline"
                         >
                           {bot.name}

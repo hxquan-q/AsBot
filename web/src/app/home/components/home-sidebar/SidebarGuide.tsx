@@ -7,20 +7,30 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSidebar } from '@/components/ui/sidebar';
 
-const SIDEBAR_GUIDE_STORAGE_KEY = 'langbot_sidebar_guide_v1';
+// v2: the steps were reordered, and progress is saved as a step index.
+const SIDEBAR_GUIDE_STORAGE_KEY = 'langbot_sidebar_guide_v2';
 
+// In the order the sidebar shows them, so the guide only moves down.
 const GUIDE_STEP_IDS = [
   'monitoring',
-  'bots',
-  'pipelines',
+  'digital-employees',
+  'models',
   'knowledge',
   'plugins',
   'add-extension',
-  'models',
+  'bots',
+  'pipelines',
   'api-integration',
 ] as const;
 
 type GuideStepId = (typeof GUIDE_STEP_IDS)[number];
+
+/** AsBot's own step keeps its text in the `asbot` namespace. */
+function stepText(stepId: GuideStepId, part: 'title' | 'description') {
+  return stepId === 'digital-employees'
+    ? `asbot.digitalEmployees.guide.${part}`
+    : `sidebarGuide.steps.${stepId}.${part}`;
+}
 
 function loadStoredStep(): number | null {
   if (typeof window === 'undefined') return null;
@@ -241,8 +251,8 @@ export function SidebarGuide() {
       stepId={activeStepId}
       current={visibleStepNumber}
       total={visibleStepCount}
-      title={t(`sidebarGuide.steps.${activeStepId}.title`)}
-      description={t(`sidebarGuide.steps.${activeStepId}.description`)}
+      title={t(stepText(activeStepId, 'title'))}
+      description={t(stepText(activeStepId, 'description'))}
       targetRect={targetRect}
       position={popoverPosition}
       popoverRef={popoverRef}
