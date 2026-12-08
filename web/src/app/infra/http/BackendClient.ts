@@ -144,6 +144,7 @@ import {
   ApiRespLangBotModelAvailability,
 } from '@/app/infra/entities/api';
 import {
+  BundledPlugin,
   Plugin,
   PluginCompatibility,
   PluginWebhook,
@@ -1909,6 +1910,23 @@ export class BackendClient extends BaseHttpClient {
       formData.append('source_paths', sourcePath);
     }
     return this.postFile('/api/v1/skills/install/upload', formData);
+  }
+
+  /** AsBot: official plugins shipped with this instance. */
+  public getBundledPlugins(): Promise<{ plugins: BundledPlugin[] }> {
+    return this.get('/api/v1/plugins/bundled');
+  }
+
+  public installBundledPlugin(
+    author: string,
+    name: string,
+    autoConfirmPermissions = false,
+  ): Promise<AsyncTaskCreatedResp> {
+    return this.post('/api/v1/plugins/install/bundled', {
+      plugin_author: author,
+      plugin_name: name,
+      ...(autoConfirmPermissions ? { auto_confirm_permissions: true } : {}),
+    });
   }
 
   public installPluginFromMarketplace(

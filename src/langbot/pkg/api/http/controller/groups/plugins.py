@@ -1112,6 +1112,29 @@ class PluginsRouterGroup(group.RouterGroup):
 
             return self.success(data={'task_id': wrapper.id})
 
+        # AsBot bundled plugins: listed and installed like a local upload.
+        @self.route(
+            '/bundled',
+            methods=['GET'],
+            auth_type=group.AuthType.USER_TOKEN_OR_API_KEY,
+            permission=Permission.RESOURCE_VIEW,
+        )
+        async def _(request_context: RequestContext) -> str:
+            return self.success(data=await self.ap.application_api.execute('plugin.bundled.list', request_context, {}))
+
+        @self.route(
+            '/install/bundled',
+            methods=['POST'],
+            auth_type=group.AuthType.USER_TOKEN_OR_API_KEY,
+            permission=Permission.RESOURCE_MANAGE,
+        )
+        async def _(request_context: RequestContext) -> str:
+            data = await group.require_json_object()
+            quart.g.operation_log_resource_id = f'{data.get("plugin_author", "")}/{data.get("plugin_name", "")}'
+            return self.success(
+                data=await self.ap.application_api.execute('plugin.install.bundled', request_context, data)
+            )
+
         @self.route(
             '/install/local/preview',
             methods=['POST'],

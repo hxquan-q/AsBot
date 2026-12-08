@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 
-from langbot.pkg.utils import httpclient
+from langbot.pkg.utils import brand, httpclient
 import aiohttp
 import typing
 import datetime
@@ -60,6 +60,8 @@ class SpaceService:
 
     def _get_space_config(self) -> typing.Dict[str, str]:
         """Get Space configuration from config file"""
+        # AsBot: every Space call starts here; refuse them while space.enabled is off.
+        brand.require_space(self.ap.instance_config.data)
         space_config = self.ap.instance_config.data.get('space', {})
         return {
             'url': space_config.get('url', 'https://space.langbot.app'),

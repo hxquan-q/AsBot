@@ -19,8 +19,7 @@ _URL = re.compile(r'https?://[^\s<>"\'`\]）】」，。；、]+', re.I)
 _REPOSITORY = re.compile(r'(?:https?://)?(?:www\.)?github\.com/([\w.-]{1,100})/([\w.-]{1,100})', re.I)
 # `owner/repo` written on its own, not as part of an address or a longer path.
 _BARE_REPOSITORY = re.compile(r'(?<![\w.:/@-])([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9_.-]{1,100})(?![\w/-])')
-# LangBot's own pages and repositories.
-_OWN_HOSTS = {'langbot.app', 'docs.langbot.app'}
+# LangBot's own repositories. AsBot does not trust the upstream site (branding.md A4).
 _OWN_OWNERS = {'langbot-app'}
 _GITHUB = {
     'github.com': re.compile(r'^/([^/]+)/([^/]+)(?:/(?:tree|blob|raw)/.*)?/?$'),
@@ -73,8 +72,6 @@ def may_read(url: str, messages) -> bool:
     host = (parts.hostname or '').lower()
     if parts.scheme != 'https' or parts.port or parts.username:
         return False
-    if host in _OWN_HOSTS:
-        return not parts.query
     pattern = _GITHUB.get(host)
     if pattern is None or parts.query not in _QUERY:
         return False

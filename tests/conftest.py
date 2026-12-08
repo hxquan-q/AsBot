@@ -18,3 +18,11 @@ def event_loop_policy():
         yield policy
     finally:
         asyncio.set_event_loop_policy(previous)
+
+
+@pytest.fixture
+def space_enabled(monkeypatch):
+    """Turn on the upstream Space services that AsBot keeps off by default."""
+    from langbot.pkg.utils import brand
+
+    monkeypatch.setattr(brand, 'space_enabled', lambda config: True)

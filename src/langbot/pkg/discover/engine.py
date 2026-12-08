@@ -7,7 +7,7 @@ import yaml
 import pydantic
 
 from langbot.pkg.core import app
-from langbot.pkg.utils import importutil
+from langbot.pkg.utils import brand, importutil
 
 
 class I18nString(pydantic.BaseModel):
@@ -194,13 +194,26 @@ class Component(pydantic.BaseModel):
 
     def to_plain_dict(self) -> dict:
         """转换为平铺字典"""
+        # AsBot (branding.md D10): display text of built-in manifests names the
+        # product, and upstream documentation links are dropped.
+        spec = {key: value for key, value in self.spec.items() if key != 'help_links'}
         return {
             'name': self.metadata.name,
-            'label': self.metadata.label.to_dict(),
-            'description': self.metadata.description.to_dict(),
+            'label': _brand_display(self.metadata.label.to_dict()),
+            'description': _brand_display(self.metadata.description.to_dict()),
             'icon': self.metadata.icon,
-            'spec': self.spec,
+            'spec': _brand_display(spec),
         }
+
+
+def _brand_display(value: typing.Any) -> typing.Any:
+    if isinstance(value, str):
+        return value.replace('LangBot', brand.NAME)
+    if isinstance(value, dict):
+        return {key: _brand_display(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_brand_display(item) for item in value]
+    return value
 
 
 class ComponentDiscoveryEngine:

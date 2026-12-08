@@ -13,6 +13,7 @@ test('workflow quota does not consume pipeline quota or block unrelated resource
           debug: false,
           version: 'workflow-quota-test',
           edition: 'community',
+          space_enabled: true,
           enable_marketplace: true,
           limitation: {
             max_bots: 1,

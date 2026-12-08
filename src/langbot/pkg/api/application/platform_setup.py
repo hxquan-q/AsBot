@@ -10,6 +10,7 @@ from pydantic import Field
 from ..authz import Permission
 from ..http.service.slack_setup import SlackSetupError, get_slack_setup
 from ...platform.credential_setup import CredentialSetupError, get_credential_setup
+from ...utils.brand import NAME
 from .contracts import Input, Operation
 
 
@@ -26,7 +27,7 @@ class SlackStart(Input):
     access_token: str = Field(min_length=1)
     refresh_token: str = Field(min_length=1)
     webhook_url: str = ''
-    name: str = 'LangBot'
+    name: str = NAME
     socket_mode: bool = False
     redirect_url: str = ''
 

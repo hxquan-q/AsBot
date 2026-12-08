@@ -24,6 +24,10 @@ docs/content/
 docs/public/
 
 plugins/
+# AsBot bundled plugins, built from source at install time. Keep in step
+# with asbot/bundled-plugins.txt.
+!plugins/Runner/LocalAgent/
+!plugins/KnowledgeEngine/LangRAG/
 # Core installs the runtime SDK from the same checkout.
 sdk/tests/
 sdk/examples/

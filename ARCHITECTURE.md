@@ -143,6 +143,8 @@ Platform code lives under `pkg/platform/`.
 
 The platform layer should translate between external platform APIs and LangBot's shared message/event model. It should not contain LLM-provider logic or pipeline business logic.
 
+AsBot fork: `Component.to_plain_dict()` in `pkg/discover/engine.py`, the only serialization path for built-in component manifests, drops `spec.help_links` and replaces "LangBot" with the product name in the label, description and spec display text. This is a product rename limited to built-in component manifests, not translation; backend messages keep the no-substring-replacement rule. See `dev-docs/digital-employee/branding.md` (D10).
+
 ## Pipeline Layer
 
 Pipeline code lives under `pkg/pipeline/`.

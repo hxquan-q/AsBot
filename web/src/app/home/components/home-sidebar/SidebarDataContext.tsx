@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { httpClient, getCloudServiceClientSync } from '@/app/infra/http';
+import {
+  httpClient,
+  getCloudServiceClientSync,
+  systemInfo,
+} from '@/app/infra/http';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import { isNewerVersion } from '@/app/utils/versionCompare';
 
@@ -162,9 +166,12 @@ export function SidebarDataProvider({
     try {
       const [pluginsResp, marketplacePlugins] = await Promise.all([
         httpClient.getPlugins(),
-        getCloudServiceClientSync()
-          .getAllMarketplacePlugins()
-          .catch(() => []),
+        // AsBot: update checks need the upstream marketplace.
+        systemInfo.enable_marketplace
+          ? getCloudServiceClientSync()
+              .getAllMarketplacePlugins()
+              .catch(() => [])
+          : Promise.resolve([]),
       ]);
       if (requestId !== refreshRequestIds.current.plugins) return;
       setQuotaResourceLoaded('plugins', true);

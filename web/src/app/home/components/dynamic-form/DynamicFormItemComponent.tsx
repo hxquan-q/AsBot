@@ -1999,14 +1999,15 @@ export default function DynamicFormItemComponent({
       const promptLibraryKind = systemContext?.prompt_library_kind;
       return (
         <div className="min-w-0 space-y-2">
-          {(promptLibraryKind === 'messaging' ||
-            promptLibraryKind === 'agent') && (
-            <PromptLibraryToolbar
-              kind={promptLibraryKind}
-              value={promptItems}
-              onChange={(messages) => field.onChange(messages)}
-            />
-          )}
+          {systemInfo.space_enabled &&
+            (promptLibraryKind === 'messaging' ||
+              promptLibraryKind === 'agent') && (
+              <PromptLibraryToolbar
+                kind={promptLibraryKind}
+                value={promptItems}
+                onChange={(messages) => field.onChange(messages)}
+              />
+            )}
           {promptItems.map(
             (item: { role: string; content: string }, index: number) => (
               <div

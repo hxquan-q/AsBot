@@ -21,6 +21,7 @@ from ..application import ApplicationAPI, ApplicationAPIException
 from ..application.artifact_operations import MAX_ARTIFACT_BYTES
 from ...i18n import error_text
 from ...telemetry import usage
+from ...utils.brand import NAME
 from .context import get_request_context
 from .declarative import execute_artifact_adapter, register_operation_tools
 
@@ -28,12 +29,12 @@ if typing.TYPE_CHECKING:
     from ...core import app as app_module
 
 
-INSTRUCTIONS = """\
-This MCP server manages a LangBot Workspace. Use the operation tools to inspect
+INSTRUCTIONS = f"""\
+This MCP server manages an {NAME} Workspace. Use the operation tools to inspect
 and manage bots, Chats, Agents, models, knowledge bases, MCP connections,
 skills, monitoring records and sandbox settings.
 
-Authentication uses a LangBot API key passed as X-API-Key or Authorization:
+Authentication uses an {NAME} API key passed as X-API-Key or Authorization:
 Bearer. Workspace identity, permissions, tenant scope, language context,
 validation, redaction and audit records come from ApplicationAPI.
 """
@@ -53,7 +54,7 @@ class LangBotMCPServer:
             self.application_api = ApplicationAPI(ap)
             ap.application_api = self.application_api
         self.mcp = FastMCP(
-            name='LangBot',
+            name=NAME,
             instructions=INSTRUCTIONS,
             stateless_http=True,
             json_response=True,

@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { getBackendBaseUrl } from '@/app/infra/http/backendUrl';
 import { getActiveWorkspaceUuid } from '@/app/infra/http/workspaceContext';
+import { NAME } from '@/brand';
 
 type Config = Record<string, string | boolean>;
 
@@ -34,7 +35,7 @@ export default function SlackSetupDialog({
   const { t } = useTranslation();
   const [access, setAccess] = useState('');
   const [refresh, setRefresh] = useState('');
-  const [name, setName] = useState('LangBot');
+  const [name, setName] = useState(NAME);
   const [url, setUrl] = useState(webhookUrl);
   const [redirect, setRedirect] = useState('');
   const [appToken, setAppToken] = useState('');

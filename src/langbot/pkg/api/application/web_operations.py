@@ -20,7 +20,7 @@ from typing_extensions import TypedDict
 
 from ...cloud.model_catalog import LANGBOT_MODELS_PROVIDER_REQUESTER
 from ...entity.persistence.model import ModelProvider
-from ...utils import httpclient
+from ...utils import brand, httpclient
 from ...utils.web_page import WebPage, WebPageError, read_page
 from ..authz import Permission
 from .contracts import Input, Operation
@@ -95,7 +95,7 @@ def _limit(workspace_uuid: str, kind: str, maximum: int) -> None:
 
 async def _gateway(ap, context) -> tuple[str, str]:
     """Where the Workspace reaches LangBot Models, and its key there."""
-    if ap.instance_config.data.get('space', {}).get('disable_models_service'):
+    if not brand.models_service_enabled(ap.instance_config.data):
         _fail('web_search_disabled', 'Web search is turned off on this instance', 503)
     rows = await ap.persistence_mgr.execute_async(
         sqlalchemy.select(ModelProvider.base_url, ModelProvider.api_keys).where(

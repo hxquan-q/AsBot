@@ -192,6 +192,45 @@ class TestSystemEndpoint:
         assert 'debug' in system_data
         assert 'edition' in system_data
 
+    @pytest.mark.asyncio
+    async def test_system_info_reports_space_services_off_by_default(self, quart_test_client):
+        system_data = (await (await quart_test_client.get('/api/v1/system/info')).get_json())['data']
+
+        assert system_data['space_enabled'] is False
+        assert system_data['enable_marketplace'] is False
+        assert system_data['disable_models_service'] is True
+        assert system_data['cloud_service_url'] == ''
+
+    @pytest.mark.asyncio
+    async def test_system_info_reports_space_services_when_enabled(self, quart_test_client, fake_api_app):
+        fake_api_app.instance_config.data['space']['enabled'] = True
+
+        system_data = (await (await quart_test_client.get('/api/v1/system/info')).get_json())['data']
+
+        assert system_data['space_enabled'] is True
+        assert system_data['enable_marketplace'] is True
+        assert system_data['disable_models_service'] is False
+        assert system_data['cloud_service_url'] == 'https://space.langbot.app'
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        'method, path',
+        [
+            ('GET', '/api/v1/user/space-credits'),
+            ('POST', '/api/v1/plugins/install/marketplace'),
+            ('GET', '/api/v1/space-share/context'),
+        ],
+    )
+    async def test_space_routes_return_404_while_space_is_off(self, quart_test_client, fake_api_app, method, path):
+        response = await quart_test_client.open(path, method=method)
+
+        assert response.status_code == 404
+        assert (await response.get_json())['code'] == 'space_disabled'
+
+        fake_api_app.instance_config.data['space']['enabled'] = True
+        response = await quart_test_client.open(path, method=method)
+        assert 'space_disabled' not in await response.get_data(as_text=True)
+
 
 @pytest.mark.usefixtures('mock_circular_import_chain')
 class TestProtectedEndpoints:
@@ -320,6 +359,7 @@ class TestUserInitEndpoint:
         self, quart_test_client, fake_api_app
     ):
         fake_api_app.deployment = SimpleNamespace(mode='cloud')
+        fake_api_app.instance_config.data['space']['enabled'] = True
         fake_api_app.user_service.is_initialized.return_value = True
         fake_api_app.user_service.get_login_capabilities = AsyncMock(
             return_value={'password_login_enabled': True, 'space_login_enabled': True}
@@ -345,6 +385,7 @@ class TestUserInitEndpoint:
     async def test_account_info_enables_local_invitation_registration_for_oauth_only_oss(
         self, quart_test_client, fake_api_app
     ):
+        fake_api_app.instance_config.data['space']['enabled'] = True
         fake_api_app.user_service.is_initialized.return_value = True
         fake_api_app.user_service.get_login_capabilities = AsyncMock(
             return_value={'password_login_enabled': False, 'space_login_enabled': True}
@@ -363,6 +404,18 @@ class TestUserInitEndpoint:
             'passkey_login_enabled': True,
             'passkey_supported': True,
         }
+
+    @pytest.mark.asyncio
+    async def test_account_info_hides_space_login_while_space_is_off(self, quart_test_client, fake_api_app):
+        fake_api_app.user_service.is_initialized.return_value = True
+        fake_api_app.user_service.get_login_capabilities = AsyncMock(
+            return_value={'password_login_enabled': True, 'space_login_enabled': True}
+        )
+
+        response = await quart_test_client.get('/api/v1/user/account-info')
+
+        assert response.status_code == 200
+        assert (await response.get_json())['data']['space_login_enabled'] is False
 
     @pytest.mark.asyncio
     async def test_recovery_key_resets_any_existing_account(self, quart_test_client, fake_api_app, monkeypatch):

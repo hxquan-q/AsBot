@@ -186,6 +186,7 @@ test('support-admin launch keeps its Workspace scope without Account bootstrap',
         code: 0,
         data: {
           edition: 'cloud',
+          space_enabled: true,
           cloud_service_url: 'https://space.langbot.app',
           wizard_status: 'none',
           limitation: { max_bots: -1, max_pipelines: -1, max_extensions: -1 },

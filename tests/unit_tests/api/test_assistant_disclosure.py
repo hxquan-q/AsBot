@@ -375,6 +375,9 @@ def test_domains_overview_and_system_prompt(mock_app):
     assert len(assistant_disclosure.BASE_SYSTEM_PROMPT) < 10000
     assert 'Built-in Workspace Assistant Skills' in prompt
     assert 'langbot-plugin-dev' in prompt and 'langbot-mcp-ops' not in prompt and 'skill.github.preview' not in prompt
+    # AsBot names itself and does not offer the upstream documentation Skill.
+    assert prompt.startswith("You are AsBot's built-in Workspace management assistant.")
+    assert 'always call it AsBot' in prompt and 'langbot-docs' not in prompt
     assert 'assistant_skill_read' in prompt
     assert 'assistant_todo' in prompt
     # Where the catalog lives is maintainer knowledge (catalog README), not something users ask the assistant.

@@ -28,7 +28,7 @@ from litellm.secret_managers.main import get_secret, get_secret_bool
 
 from .. import errors, reasoning, requester
 from . import minimax
-from ....utils import httpclient, image
+from ....utils import brand, httpclient, image
 import langbot_plugin.api.entities.builtin.resource.tool as resource_tool
 import langbot_plugin.api.entities.builtin.pipeline.query as pipeline_query
 import langbot_plugin.api.entities.builtin.provider.message as provider_message
@@ -1481,10 +1481,8 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
         headers = dict(args.get('extra_headers') or {})
         existing = {key.lower() for key in headers}
         if policy.attribution and is_openrouter:
-            if 'http-referer' not in existing:
-                headers['HTTP-Referer'] = 'https://langbot.app'
             if not {'x-title', 'x-openrouter-title'} & existing:
-                headers['X-OpenRouter-Title'] = 'LangBot'
+                headers['X-OpenRouter-Title'] = brand.NAME
         conversation_header = policy.conversation_header or ('x-session-id' if is_openrouter else None)
         if state and state.conversation_id and conversation_header and conversation_header not in existing:
             headers[conversation_header] = state.conversation_id

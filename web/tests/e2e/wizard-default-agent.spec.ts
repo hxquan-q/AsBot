@@ -291,6 +291,7 @@ test('only labels debugging Runners even when the marketplace is offline', async
         data: {
           version: 'fixture',
           edition: 'community',
+          space_enabled: true,
           cloud_service_url: 'https://space.langbot.app',
           enable_marketplace: true,
           wizard_status: 'none',
@@ -385,6 +386,7 @@ test('shows installation progress inside the matching card button and recovers a
         data: {
           version: 'fixture',
           edition: 'community',
+          space_enabled: true,
           cloud_service_url: 'https://space.langbot.app',
           enable_marketplace: true,
           wizard_status: 'none',

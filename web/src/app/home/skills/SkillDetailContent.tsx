@@ -23,7 +23,7 @@ import { httpClient } from '@/app/infra/http/HttpClient';
 import SkillForm from '@/app/home/skills/components/skill-form/SkillForm';
 import { Share2, Sparkles, Trash2 } from 'lucide-react';
 import ShareSkillDialog from '@/app/home/components/space-share/ShareSkillDialog';
-import { useCurrentWorkspace } from '@/app/infra/http';
+import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
 
 export default function SkillDetailContent({ id }: { id: string }) {
   const isCreateMode = id === 'new';
@@ -164,7 +164,7 @@ export default function SkillDetailContent({ id }: { id: string }) {
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {canManage && (
+            {canManage && systemInfo.space_enabled && (
               <Button
                 type="button"
                 variant="outline"

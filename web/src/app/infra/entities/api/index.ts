@@ -910,6 +910,8 @@ export interface ApiRespSystemInfo {
   cloud_banner?: ApiRespCloudBanner | null;
   /** Independent instance-level gate for local stdio MCP transports. */
   mcp_stdio_enabled: boolean;
+  /** AsBot master switch for the upstream Space services (default off). */
+  space_enabled: boolean;
   cloud_service_url: string;
   enable_marketplace: boolean;
   allow_modify_login_info: boolean;

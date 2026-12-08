@@ -29,10 +29,12 @@ export const systemInfo: ApiRespSystemInfo = {
   deployment_mode: 'oss',
   cloud_banner: null,
   mcp_stdio_enabled: false,
-  enable_marketplace: true,
+  // AsBot: upstream Space entries stay hidden until the backend enables them.
+  space_enabled: false,
+  enable_marketplace: false,
   cloud_service_url: '',
   allow_modify_login_info: true,
-  disable_models_service: false,
+  disable_models_service: true,
   invitation_delivery: {
     enabled: false,
     provider: null,
@@ -89,12 +91,25 @@ if (typeof window !== 'undefined' && systemInfo.cloud_service_url === '') {
     });
 }
 
+/** AsBot: the browser never calls the upstream Space while it is disabled. */
+export class SpaceDisabledError extends Error {
+  constructor() {
+    super('Upstream Space services are disabled on this instance');
+    this.name = 'SpaceDisabledError';
+  }
+}
+
+function assertSpaceEnabled(): void {
+  if (!systemInfo.space_enabled) throw new SpaceDisabledError();
+}
+
 /**
  * 获取云服务客户端
  * 如果 cloud service URL 尚未初始化，会自动从后端获取
  */
 export const getCloudServiceClient = async (): Promise<CloudServiceClient> => {
-  if (systemInfo.cloud_service_url === '') {
+  // A loaded system info (version set) with Space off keeps the URL empty.
+  if (systemInfo.cloud_service_url === '' && !systemInfo.version) {
     try {
       Object.assign(systemInfo, await backendClient.getSystemInfo());
       // 更新 cloud service client 的 baseURL
@@ -104,6 +119,7 @@ export const getCloudServiceClient = async (): Promise<CloudServiceClient> => {
       // 如果获取失败，继续使用默认 URL
     }
   }
+  assertSpaceEnabled();
   return cloudServiceClient;
 };
 
@@ -112,6 +128,7 @@ export const getCloudServiceClient = async (): Promise<CloudServiceClient> => {
  * 注意：如果 cloud service URL 尚未初始化，将使用默认 URL
  */
 export const getCloudServiceClientSync = (): CloudServiceClient => {
+  assertSpaceEnabled();
   return cloudServiceClient;
 };
 

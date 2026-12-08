@@ -563,6 +563,11 @@ box:
         api_url: ''  # Custom API URL for self-hosted deployments.
         template: ''  # Default template ID (e.g. 'base', 'python-3.11').
 space:
+    # AsBot: master switch for the upstream LangBot Space services (account
+    # login and binding, plugin marketplace, models service, sharing, prompt
+    # and workflow libraries, release check, telemetry, surveys). Off by
+    # default; set true (or SPACE__ENABLED=true) to use the settings below.
+    enabled: false
     # Space service URL for OAuth and API
     url: 'https://space.langbot.app'
     # Space API URL for model requests (MaaS)

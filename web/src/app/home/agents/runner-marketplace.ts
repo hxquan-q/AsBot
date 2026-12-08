@@ -1,9 +1,10 @@
 import { httpClient } from '@/app/infra/http/HttpClient';
-import { getCloudServiceClient } from '@/app/infra/http';
+import { getCloudServiceClient, systemInfo } from '@/app/infra/http';
 import { getActiveWorkspaceUuid } from '@/app/infra/http/workspaceContext';
 import type { IDynamicFormItemOption } from '@/app/infra/entities/form/dynamic';
 import type { PipelineConfigTab } from '@/app/infra/entities/pipeline';
 import {
+  bundledPluginAsCatalogEntry,
   installableVersion,
   supportsRunnerUsage,
   type PluginV4,
@@ -159,6 +160,19 @@ export function subscribePendingRunnerInstall(
 export async function loadRunnerCatalog(
   usage: CatalogUsage,
 ): Promise<RunnerCatalog> {
+  // AsBot: without the upstream marketplace the bundled plugins are offered.
+  if (!systemInfo.enable_marketplace) {
+    const [bundledResult, installedResult] = await Promise.all([
+      httpClient.getBundledPlugins(),
+      httpClient.getPlugins().catch(() => ({ plugins: [] })),
+    ]);
+    return installedCatalog(
+      bundledResult.plugins
+        .map(bundledPluginAsCatalogEntry)
+        .filter((plugin) => matchesCatalogUsage(plugin, usage)),
+      installedResult,
+    );
+  }
   const cloudClient = await getCloudServiceClient();
   const componentFilter =
     usage === 'command' ? COMMAND_COMPONENT_FILTER : RUNNER_COMPONENT_FILTER;
@@ -212,11 +226,7 @@ export async function loadRunnerCatalog(
   }
 
   const marketplaceRunners = catalogPlugins
-    .filter((plugin) =>
-      usage === 'command'
-        ? Boolean(plugin.components?.[COMMAND_COMPONENT_FILTER])
-        : supportsRunnerUsage(plugin, usage),
-    )
+    .filter((plugin) => matchesCatalogUsage(plugin, usage))
     .sort((left, right) => {
       const leftOrder = recommendationOrder.get(marketplacePluginId(left));
       const rightOrder = recommendationOrder.get(marketplacePluginId(right));
@@ -228,6 +238,19 @@ export async function loadRunnerCatalog(
       return right.install_count - left.install_count;
     });
 
+  return installedCatalog(marketplaceRunners, installedResult);
+}
+
+function matchesCatalogUsage(plugin: PluginV4, usage: CatalogUsage) {
+  return usage === 'command'
+    ? Boolean(plugin.components?.[COMMAND_COMPONENT_FILTER])
+    : supportsRunnerUsage(plugin, usage);
+}
+
+function installedCatalog(
+  marketplaceRunners: PluginV4[],
+  installedResult: Awaited<ReturnType<typeof httpClient.getPlugins>>,
+): RunnerCatalog {
   const installedPluginDescriptions: Record<string, I18nObject> = {};
   const installedPluginLabels: Record<string, I18nObject> = {};
   const installedPluginIds = installedResult.plugins.map((plugin) => {
@@ -267,12 +290,18 @@ async function startRunnerInstall(
     throw new RunnerMarketplaceError('version-unavailable');
   }
 
-  const { task_id: taskId } = await httpClient.installPluginFromMarketplace(
-    plugin.author,
-    plugin.name,
-    version,
-    options.autoConfirmPermissions,
-  );
+  const { task_id: taskId } = plugin.bundled
+    ? await httpClient.installBundledPlugin(
+        plugin.author,
+        plugin.name,
+        options.autoConfirmPermissions,
+      )
+    : await httpClient.installPluginFromMarketplace(
+        plugin.author,
+        plugin.name,
+        version,
+        options.autoConfirmPermissions,
+      );
   const pending: PendingRunnerInstall = {
     taskId,
     pluginId: marketplacePluginId(plugin),
@@ -461,7 +490,10 @@ async function finishCommandProcessorInstall(
 /** Component kinds a bot enables per plugin: commands and chat event hooks. */
 export const BOT_PLUGIN_COMPONENT_FILTERS = ['Command', 'EventListener'];
 
-async function searchAllMarketplacePlugins(componentFilter: string) {
+async function searchAllMarketplacePlugins(
+  componentFilter: string,
+): Promise<PluginV4[]> {
+  if (!systemInfo.enable_marketplace) return [];
   const cloudClient = await getCloudServiceClient();
   const search = (page: number) =>
     cloudClient.searchMarketplaceExtensions({

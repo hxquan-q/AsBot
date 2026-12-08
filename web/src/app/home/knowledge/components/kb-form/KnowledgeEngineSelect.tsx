@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/select';
 import type { KnowledgeEngine } from '@/app/infra/entities/api';
 import type { PluginV4 } from '@/app/infra/entities/plugin';
-import { getCloudServiceClientSync } from '@/app/infra/http';
+import { getCloudServiceClientSync, systemInfo } from '@/app/infra/http';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import {
   InstallStage,
@@ -121,12 +121,14 @@ function MarketplaceEngineContent({
   installLabel: string;
   onInstall: () => void;
 }) {
-  const iconURL = getCloudServiceClientSync().resolveMarketplaceIconURL(
-    plugin.type,
-    plugin.author,
-    plugin.name,
-    plugin.icon,
-  );
+  const iconURL = plugin.bundled
+    ? plugin.icon
+    : getCloudServiceClientSync().resolveMarketplaceIconURL(
+        plugin.type,
+        plugin.author,
+        plugin.name,
+        plugin.icon,
+      );
   const description =
     extractI18nObject(plugin.description) || `${plugin.author}/${plugin.name}`;
 
@@ -309,7 +311,7 @@ export default function KnowledgeEngineSelect({
             addTask({
               taskId,
               pluginName: knowledgeEnginePluginId(plugin),
-              source: 'marketplace',
+              source: plugin.bundled ? 'local' : 'marketplace',
               extensionType: 'plugin',
             }),
         });
@@ -401,60 +403,72 @@ export default function KnowledgeEngineSelect({
             )}
           </SelectGroup>
 
-          <SelectSeparator />
+          {/* AsBot: without the upstream marketplace the catalog group only
+              appears when there is something to install. */}
+          {(systemInfo.enable_marketplace || marketplaceOptions.length > 0) && (
+            <>
+              <SelectSeparator />
 
-          <SelectGroup>
-            <SelectLabel className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] font-medium">
-              <span className="inline-flex min-w-0 items-center gap-1.5">
-                <Store className="size-3.5" />
-                {t('knowledge.marketplaceEngines')}
-              </span>
-              <a
-                href={KNOWLEDGE_ENGINE_MARKETPLACE_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:bg-accent"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => event.stopPropagation()}
-              >
-                {t('knowledge.viewMarketplace')}
-                <ExternalLink className="size-3" />
-              </a>
-            </SelectLabel>
-            {catalogLoading && marketplaceOptions.length === 0 ? (
-              <div className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin" />
-                {t('knowledge.loadingEngineCatalog')}
-              </div>
-            ) : catalogError ? (
-              <div className="px-2 py-1.5 text-xs text-destructive">
-                {t('knowledge.engineCatalogUnavailable')}
-              </div>
-            ) : marketplaceOptions.length > 0 ? (
-              marketplaceOptions.map((plugin) => {
-                const pluginId = knowledgeEnginePluginId(plugin);
-                const pluginLabel =
-                  extractI18nObject(plugin.label) || plugin.name;
-                return (
-                  <MarketplaceEngineContent
-                    key={pluginId}
-                    plugin={plugin}
-                    installing={activePluginId === pluginId}
-                    progress={installProgress}
-                    installDisabled={
-                      activePluginId !== null && activePluginId !== pluginId
-                    }
-                    installLabel={`${t('plugins.install')} ${pluginLabel}`}
-                    onInstall={() => void handleInstall(plugin)}
-                  />
-                );
-              })
-            ) : (
-              <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                {t('knowledge.noMarketplaceEngines')}
-              </div>
-            )}
-          </SelectGroup>
+              <SelectGroup>
+                <SelectLabel className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] font-medium">
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <Store className="size-3.5" />
+                    {t(
+                      systemInfo.enable_marketplace
+                        ? 'knowledge.marketplaceEngines'
+                        : 'asbot.bundledPlugins.title',
+                    )}
+                  </span>
+                  {systemInfo.enable_marketplace && (
+                    <a
+                      href={KNOWLEDGE_ENGINE_MARKETPLACE_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:bg-accent"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {t('knowledge.viewMarketplace')}
+                      <ExternalLink className="size-3" />
+                    </a>
+                  )}
+                </SelectLabel>
+                {catalogLoading && marketplaceOptions.length === 0 ? (
+                  <div className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
+                    <Loader2 className="size-3.5 animate-spin" />
+                    {t('knowledge.loadingEngineCatalog')}
+                  </div>
+                ) : catalogError ? (
+                  <div className="px-2 py-1.5 text-xs text-destructive">
+                    {t('knowledge.engineCatalogUnavailable')}
+                  </div>
+                ) : marketplaceOptions.length > 0 ? (
+                  marketplaceOptions.map((plugin) => {
+                    const pluginId = knowledgeEnginePluginId(plugin);
+                    const pluginLabel =
+                      extractI18nObject(plugin.label) || plugin.name;
+                    return (
+                      <MarketplaceEngineContent
+                        key={pluginId}
+                        plugin={plugin}
+                        installing={activePluginId === pluginId}
+                        progress={installProgress}
+                        installDisabled={
+                          activePluginId !== null && activePluginId !== pluginId
+                        }
+                        installLabel={`${t('plugins.install')} ${pluginLabel}`}
+                        onInstall={() => void handleInstall(plugin)}
+                      />
+                    );
+                  })
+                ) : (
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                    {t('knowledge.noMarketplaceEngines')}
+                  </div>
+                )}
+              </SelectGroup>
+            </>
+          )}
         </SelectContent>
       </Select>
 

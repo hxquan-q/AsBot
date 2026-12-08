@@ -13,6 +13,7 @@ from urllib.parse import urlencode, urlsplit
 import aiohttp
 
 from langbot.pkg.utils import httpclient
+from langbot.pkg.utils.brand import NAME
 
 
 class SlackSetupError(ValueError):
@@ -161,7 +162,7 @@ class SlackSetupService:
         access_token,
         refresh_token,
         webhook_url='',
-        name='LangBot',
+        name=NAME,
         socket_mode=False,
         redirect_url='',
     ):

@@ -20,6 +20,10 @@ from tests.unit_tests.api.test_assistant_runs import assistant as assistant_fixt
 from tests.unit_tests.api.test_assistant_runs import begin, call, ended, script
 from tests.unit_tests.api.test_management_assistant import context
 
+# These tests cover the upstream Space services, which AsBot keeps off by default.
+pytestmark = pytest.mark.usefixtures('space_enabled')
+
+
 assistant = assistant_fixture
 
 
@@ -314,9 +318,9 @@ def test_what_others_say_names_no_repository():
         # A path in an address the user wrote is no repository name.
         ('https://github.com/docs.example/a', False),
         ('https://github.com/b/c', False),
-        # LangBot's own documentation and repositories.
-        ('https://langbot.app/docs/zh/usage/platforms/qq/official_webhook', True),
-        ('https://docs.langbot.app/zh/', True),
+        # The upstream site is not trusted in AsBot; its repositories still are.
+        ('https://langbot.app/docs/zh/usage/platforms/qq/official_webhook', False),
+        ('https://docs.langbot.app/zh/', False),
         ('https://langbot.app/docs?d=SECRET', False),
         ('http://langbot.app/docs/', False),
         ('https://langbot.app.evil.example/docs/', False),

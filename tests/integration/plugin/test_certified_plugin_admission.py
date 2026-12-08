@@ -152,6 +152,7 @@ async def test_cloud_rejects_unresolvable_declaration_before_storage() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures('space_enabled')
 @pytest.mark.parametrize('requested_version', [None, '1.0.0'])
 @pytest.mark.parametrize('archive_kind', ['signed_shared', 'legacy'])
 async def test_marketplace_version_selection_keeps_certificate_gate_and_single_apply(
@@ -257,7 +258,7 @@ async def test_incompatible_local_archive_requires_confirmation_before_storage()
     assert error.value.error.details['min'] == '99'
     assert (
         error.value.error.message
-        == f'The declared LangBot version range is incompatible with the current version ({error.value.error.details["current"]})'
+        == f'The declared platform version range is incompatible with the current version ({error.value.error.details["current"]})'
     )
     connector._store_artifact_package.assert_not_awaited()
     await connector.install_plugin(PluginInstallSource.LOCAL, {'plugin_file': package, 'allow_incompatible': True})

@@ -103,8 +103,8 @@ async def test_invitation_email_has_generic_langbot_brand_plain_fallback_and_exp
     text = service._plain_text('Research & Development', link)
     html = service._html('Research & Development', link)
 
-    assert 'LangBot' in text
-    assert 'LangBot Cloud' not in text
+    assert 'AsBot' in text
+    assert 'LangBot' not in text
     assert 'Research & Development' in text
     assert '7 days' in text
     assert link in text
@@ -121,8 +121,8 @@ async def test_invitation_email_uses_quiet_brand_lockup_and_compact_fallback_lin
 
     html = service._html("RockChinQ's Workspace", link)
 
-    assert 'https://langbot.app/docs/langbot-logo.png' in html
-    assert '>LangBot<' in html
+    assert '<img' not in html
+    assert '>AsBot<' in html
     assert 'Workspace invitation' in html
     assert 'Open invitation link' in html
     assert 'linear-gradient' not in html

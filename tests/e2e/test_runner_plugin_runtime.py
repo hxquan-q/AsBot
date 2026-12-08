@@ -1246,7 +1246,7 @@ def test_http_bot_builtin_commands(runner_client, runner_e2e_tmpdir):
     no_route = '当前没有处理这条消息的处理器'
     for group in (None, 'qa-group'):
         assert 'Token 数：' in send('!usage', 'admin', group)
-        assert 'LangBot ' in send('!version', 'admin', group)
+        assert 'AsBot ' in send('!version', 'admin', group)
         assert send('!plugins', 'admin', group)
         for command in ('model', 'tools', 'stop', 'retry', 'undo'):
             assert send('!' + command, 'admin', group) == no_route

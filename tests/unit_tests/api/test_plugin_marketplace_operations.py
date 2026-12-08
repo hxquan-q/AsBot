@@ -19,6 +19,10 @@ from langbot.pkg.api.context import ExecutionContext, PrincipalContext, Principa
 from langbot.pkg.core import taskmgr
 
 
+# These tests cover the upstream Space services, which AsBot keeps off by default.
+pytestmark = pytest.mark.usefixtures('space_enabled')
+
+
 def context(principal=PrincipalType.ACCOUNT, role='owner'):
     return RequestContext(
         'instance-a',

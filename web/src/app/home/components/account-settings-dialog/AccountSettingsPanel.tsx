@@ -325,41 +325,43 @@ export default function AccountSettingsPanel({
                   : t('account.setPassword')}
               </Button>
             </SettingRow>
-            <SettingRow
-              label={
-                <span className="flex items-center gap-2">
-                  <Layers className="size-4 text-muted-foreground" />
-                  {t('account.spaceStatus')}
-                </span>
-              }
-              description={
-                accountType === 'space'
-                  ? t('account.spaceBoundDescription')
-                  : t('account.bindSpaceDescription')
-              }
-            >
-              {accountType === 'local' ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleBindSpace}
-                  disabled={
-                    spaceBindLoading || !systemInfo.allow_modify_login_info
-                  }
-                >
-                  {spaceBindLoading ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <ExternalLink className="size-4" />
-                  )}
-                  {t('account.bindSpaceButton')}
-                </Button>
-              ) : (
-                <Badge variant="secondary" className="font-normal">
-                  {t('account.bound')}
-                </Badge>
-              )}
-            </SettingRow>
+            {systemInfo.space_enabled && (
+              <SettingRow
+                label={
+                  <span className="flex items-center gap-2">
+                    <Layers className="size-4 text-muted-foreground" />
+                    {t('account.spaceStatus')}
+                  </span>
+                }
+                description={
+                  accountType === 'space'
+                    ? t('account.spaceBoundDescription')
+                    : t('account.bindSpaceDescription')
+                }
+              >
+                {accountType === 'local' ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleBindSpace}
+                    disabled={
+                      spaceBindLoading || !systemInfo.allow_modify_login_info
+                    }
+                  >
+                    {spaceBindLoading ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <ExternalLink className="size-4" />
+                    )}
+                    {t('account.bindSpaceButton')}
+                  </Button>
+                ) : (
+                  <Badge variant="secondary" className="font-normal">
+                    {t('account.bound')}
+                  </Badge>
+                )}
+              </SettingRow>
+            )}
           </SettingsGroup>
 
           {/* Passkeys are OSS-only, so the group is not rendered on cloud. */}

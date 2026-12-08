@@ -58,6 +58,7 @@ test('catalog filters every page and recommendations cannot reintroduce incompat
       httpClient: { getPlugins: async () => ({ plugins: [] }) },
     },
     '@/app/infra/http': {
+      systemInfo: { enable_marketplace: true },
       getCloudServiceClient: async () => ({
         searchMarketplaceExtensions: async (request) => {
           requests.push(request);

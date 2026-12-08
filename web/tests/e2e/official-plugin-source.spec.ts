@@ -1,11 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { installLangBotApiMocks } from './fixtures/langbot-api';
 
-const requestUrl =
-  'https://github.com/langbot-app/LangBot/issues/new?template=plugin-request.yml';
-
+// AsBot removes the upstream plugin-request issue link (branding.md A1).
 for (const populated of [false, true]) {
-  test(`official plugin request uses Core repository (${populated ? 'populated' : 'empty'} catalog)`, async ({
+  test(`marketplace links to no upstream repository (${populated ? 'populated' : 'empty'} catalog)`, async ({
     page,
   }, testInfo) => {
     await installLangBotApiMocks(page, { authenticated: true });
@@ -41,10 +39,10 @@ for (const populated of [false, true]) {
       route.fulfill({ json: { code: 0, data: { extensions: [] } } }),
     );
     await page.goto('/home/add-extension');
-    const request = page.locator(`a[href="${requestUrl}"]`);
-    await expect(request).toBeVisible();
-    await expect(request).toHaveAttribute('target', '_blank');
-    await expect(request).toHaveAttribute('rel', 'noopener noreferrer');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('a[href*="github.com/langbot-app"]')).toHaveCount(
+      0,
+    );
     await expect(page.locator('a[href*="langbot-plugin-demo"]')).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath('official-plugin-source.png'),

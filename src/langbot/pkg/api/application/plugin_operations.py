@@ -31,7 +31,7 @@ from ...plugin.management import (
     redact_plugin_secrets,
     restore_plugin_secret_placeholders,
 )
-from ...utils import httpclient
+from ...utils import brand, httpclient
 from ...workspace.errors import WorkspaceNotFoundError
 from ..authz import Permission
 from ..context import PrincipalType
@@ -448,9 +448,15 @@ _MARKETPLACE_RESULT_FIELDS = (
 
 def _marketplace_url(ap) -> str:
     data = ap.instance_config.data
-    if not data.get('plugin', {}).get('enable_marketplace', True):
+    if not brand.marketplace_enabled(data):
         _fail('marketplace_disabled', 'The plugin marketplace is disabled on this instance', 503)
     return data.get('space', {}).get('url', 'https://space.langbot.app').rstrip('/')
+
+
+def _require_space(ap) -> None:
+    # AsBot: marketplace installs and upgrades download from upstream Space.
+    if not brand.space_enabled(ap.instance_config.data):
+        _fail('marketplace_disabled', 'The plugin marketplace is disabled on this instance', 503)
 
 
 async def marketplace_search(ap, context, payload):
@@ -564,6 +570,7 @@ async def _queue(ap, context, name, label, task, operation):
 
 
 async def upgrade(ap, context, payload):
+    _require_space(ap)
     task = taskmgr.TaskContext.new()
     task.metadata.update(
         {
@@ -686,6 +693,7 @@ async def _check_agent_marketplace_install(ap, context, payload):
 
 
 async def install_marketplace(ap, context, payload):
+    _require_space(ap)
     await _check_limit(ap, context)
     await _check_agent_marketplace_install(ap, context, payload)
     identity = f'{payload.plugin_author}/{payload.plugin_name}'
@@ -713,6 +721,53 @@ async def install_local(ap, context, payload):
         payload.filename,
         f'Installing plugin from local {payload.filename}',
     )
+
+
+class BundledPluginsResult(TypedDict):
+    plugins: list[dict[str, Any]]
+
+
+class BundledInstallInput(Input):
+    plugin_author: str = Field(min_length=1)
+    plugin_name: str = Field(min_length=1)
+    auto_confirm_permissions: bool = False
+
+
+async def list_bundled(ap, context, payload):
+    """AsBot: official plugins shipped with this instance, see ``plugin.bundled``."""
+    from ...plugin.bundled import list_bundled as describe_bundled
+
+    await ap.plugin_connector.validate_workspace_context(context)
+    return {'plugins': await asyncio.to_thread(describe_bundled)}
+
+
+async def install_bundled(ap, context, payload):
+    """Install a bundled plugin through the local-package install flow."""
+    from ...plugin.bundled import BundledPluginNotFound, build_bundled
+
+    await _check_limit(ap, context)
+    try:
+        content, filename = await asyncio.to_thread(build_bundled, payload.plugin_author, payload.plugin_name)
+    except BundledPluginNotFound:
+        _fail('bundled_plugin_not_found', 'The plugin is not bundled with this instance', 404)
+    identity = f'{payload.plugin_author}/{payload.plugin_name}'
+    task = taskmgr.TaskContext.new()
+    task.metadata.update({'plugin_name': identity, 'install_source': PluginInstallSource.LOCAL.value})
+
+    async def run():
+        from .plugin_permissions import auto_confirm_declared
+
+        await ap.plugin_connector.install_plugin(
+            PluginInstallSource.LOCAL,
+            {'plugin_file': content, 'administrator_force': False, 'allow_incompatible': False},
+            task_context=task,
+        )
+        if payload.auto_confirm_permissions:
+            _, setting = await ap.plugin_connector._setting_for_plugin(payload.plugin_author, payload.plugin_name)
+            await auto_confirm_declared(ap, context, setting)
+            task.metadata['pending_permission_confirmation'] = False
+
+    return await _queue(ap, context, 'plugin-install-bundled', f'Installing bundled plugin {filename}', task, run)
 
 
 async def _artifact_package(ap, context, payload) -> tuple[bytes, str]:
@@ -817,6 +872,9 @@ def operations() -> list[Operation]:
         ),
         Operation('plugin.install.local', manage, install_local, LocalInstallInput, TaskResult, side_effect=True),
         Operation('plugin.install.local.preview', manage, preview_local, FileInput, dict),
+        # AsBot bundled plugins: same permission and principals as a local upload.
+        Operation('plugin.bundled.list', view, list_bundled, Input, BundledPluginsResult),
+        Operation('plugin.install.bundled', manage, install_bundled, BundledInstallInput, TaskResult, side_effect=True),
         # Owned files only, so the same principals as Artifacts; plugins and Agents do not install code.
         Operation(
             'plugin.install.artifact',

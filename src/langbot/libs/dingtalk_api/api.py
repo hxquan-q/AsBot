@@ -817,7 +817,7 @@ class DingTalkClient:
             is_group=is_group,
             a2ui_messages=create_text_card_messages(surface_id),
             flow_status='PROCESSING',
-            summary='LangBot is replying',
+            summary='AsBot is replying',
         )
         return {'surface_id': surface_id}, out_track_id
 

@@ -1,6 +1,10 @@
 import type { KnowledgeEngine } from '@/app/infra/entities/api';
-import { installableVersion, type PluginV4 } from '@/app/infra/entities/plugin';
-import { getCloudServiceClient } from '@/app/infra/http';
+import {
+  bundledPluginAsCatalogEntry,
+  installableVersion,
+  type PluginV4,
+} from '@/app/infra/entities/plugin';
+import { getCloudServiceClient, systemInfo } from '@/app/infra/http';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { getActiveWorkspaceUuid } from '@/app/infra/http/workspaceContext';
 
@@ -133,6 +137,24 @@ export function subscribePendingKnowledgeEngineInstall(
 }
 
 export async function loadKnowledgeEngineCatalog(): Promise<KnowledgeEngineCatalog> {
+  // AsBot: without the upstream marketplace the bundled plugins are offered.
+  if (!systemInfo.enable_marketplace) {
+    const [bundled, installed] = await Promise.all([
+      httpClient.getBundledPlugins(),
+      httpClient.getPlugins().catch(() => ({ plugins: [] })),
+    ]);
+    return {
+      marketplaceEngines: bundled.plugins
+        .map(bundledPluginAsCatalogEntry)
+        .filter(
+          (plugin) => plugin.components?.[KNOWLEDGE_ENGINE_COMPONENT_FILTER],
+        ),
+      installedPluginIds: installed.plugins.map((plugin) => {
+        const metadata = plugin.manifest.manifest.metadata;
+        return `${metadata.author ?? ''}/${metadata.name}`;
+      }),
+    };
+  }
   const cloudClient = await getCloudServiceClient();
   const [firstResult, installedResult] = await Promise.all([
     cloudClient.searchMarketplaceExtensions({
@@ -198,13 +220,15 @@ export async function installMarketplaceKnowledgeEngine(
     throw new KnowledgeEngineMarketplaceError('version-unavailable');
   }
 
-  const { task_id: taskId } = await httpClient.installPluginFromMarketplace(
-    plugin.author,
-    plugin.name,
-    version,
-    // Inline installs confirm the declared permissions for the member.
-    true,
-  );
+  // Inline installs confirm the declared permissions for the member.
+  const { task_id: taskId } = plugin.bundled
+    ? await httpClient.installBundledPlugin(plugin.author, plugin.name, true)
+    : await httpClient.installPluginFromMarketplace(
+        plugin.author,
+        plugin.name,
+        version,
+        true,
+      );
   const pending: PendingKnowledgeEngineInstall = {
     taskId,
     pluginId: knowledgeEnginePluginId(plugin),

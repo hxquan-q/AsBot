@@ -164,6 +164,7 @@ test.describe('wizard and QR platform regressions', () => {
           version: 'frontend-smoke',
           edition: 'community',
           wizard_status: 'none',
+          space_enabled: true,
           cloud_service_url: 'https://space.langbot.app',
           enable_marketplace: true,
           wizard_progress: {
@@ -657,7 +658,7 @@ test.describe('wizard and QR platform regressions', () => {
         page.getByRole('button', { name: 'Next', exact: true }),
       ).toBeEnabled();
       const localWarning = page.getByText(
-        'The bot-side connection is configured correctly and received an IM message. Because you are not signed in with a LangBot Account, model calls may fail; continue to the next step to add your own model.',
+        'The bot-side connection is configured correctly and received an IM message. No model is set up yet, so replies may fail; continue to the next step to add your own model.',
         { exact: true },
       );
       if (accountType === 'local') await expect(localWarning).toBeVisible();

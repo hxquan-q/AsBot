@@ -6,6 +6,7 @@ import aiocqhttp
 
 from langbot.pkg.platform.adapters.aiocqhttp.event_converter import AiocqhttpEventConverter
 from langbot.pkg.platform.adapters.aiocqhttp.message_converter import AiocqhttpMessageConverter
+from langbot.pkg.utils import brand
 from langbot_plugin.api.entities.builtin.platform import entities as platform_entities
 from langbot_plugin.api.entities.builtin.platform import events as platform_events
 from langbot_plugin.api.entities.builtin.platform import message as platform_message
@@ -223,7 +224,7 @@ class AiocqhttpAPIMixin:
                     'type': 'node',
                     'data': {
                         'user_id': str(node.sender_id or self.bot_account_id or '10000'),
-                        'nickname': node.sender_name or 'LangBot',
+                        'nickname': node.sender_name or brand.NAME,
                         'content': list(content),
                     },
                 }

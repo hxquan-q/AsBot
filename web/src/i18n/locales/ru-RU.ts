@@ -3,6 +3,7 @@ import slackSetup from './slack-setup/ru-RU';
 import pipelineMigration from './pipeline-migration/ru-RU';
 import workbench from './workbench/ru-RU';
 import adminNav from './admin-nav/ru-RU';
+import asbot from './asbot/ru-RU';
 import pluginPermissions from './plugin-permissions/ru-RU';
 import pluginCompat from './plugin-compat/ru-RU';
 import pluginWebhooks from './plugin-webhooks/ru-RU';
@@ -864,6 +865,7 @@ const ruRU = {
   pipelineMigration,
   workbench,
   adminNav,
+  asbot,
   schedules: {
     title: 'Расписания',
     description:

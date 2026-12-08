@@ -69,7 +69,11 @@ import {
   onWorkflowSaved,
   stopAssistant,
 } from '@/app/home/components/assistant/assistant-bridge';
-import { backendClient, useCurrentWorkspace } from '@/app/infra/http';
+import {
+  backendClient,
+  systemInfo,
+  useCurrentWorkspace,
+} from '@/app/infra/http';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import type {
   ApiRespWorkflowTest,
@@ -822,7 +826,7 @@ export default function WorkflowDetailContent({ id }: { id: string }) {
                     <Download className="size-4" />
                     {t('workflows.export')}
                   </DropdownMenuItem>
-                  {canManage && (
+                  {canManage && systemInfo.space_enabled && (
                     <DropdownMenuItem
                       data-testid="workflow-share-space"
                       onClick={() => setShareOpen(true)}

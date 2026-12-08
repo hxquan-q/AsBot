@@ -24,13 +24,16 @@ import uuid
 from ..http.context import PrincipalContext, PrincipalType, RequestContext, WorkspaceContext
 from .context import bind_request_context, reset_request_context
 from .server import LangBotMCPServer
+from ...utils.brand import NAME
 
 if typing.TYPE_CHECKING:
     from ...core import app as app_module
 
 
 # JSON-RPC-ish 401 body returned before the MCP app is reached.
-_UNAUTHORIZED_BODY = b'{"error":"unauthorized","message":"A valid LangBot API key is required for MCP access."}'
+_UNAUTHORIZED_BODY = (
+    f'{{"error":"unauthorized","message":"A valid {NAME} API key is required for MCP access."}}'.encode()
+)
 _ENTITLEMENT_UNAVAILABLE_BODY = (
     b'{"error":"entitlement_unavailable","message":"Workspace entitlement is unavailable for MCP access."}'
 )

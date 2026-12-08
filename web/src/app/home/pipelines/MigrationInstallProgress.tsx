@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { MigrationInstallation } from '@/app/infra/entities/api/pipeline-migration';
 import type { PluginV4 } from '@/app/infra/entities/plugin';
-import { getCloudServiceClientSync } from '@/app/infra/http';
+import { getCloudServiceClientSync, systemInfo } from '@/app/infra/http';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -61,6 +61,8 @@ function InstallationPluginIdentity({ item }: { item: MigrationInstallation }) {
   const [plugin, setPlugin] = useState<PluginV4 | null>(null);
 
   useEffect(() => {
+    // AsBot: marketplace metadata only when the upstream marketplace is on.
+    if (!systemInfo.enable_marketplace) return;
     let active = true;
     void getCloudServiceClientSync()
       .getPluginDetail(item.author, item.name)
@@ -79,12 +81,14 @@ function InstallationPluginIdentity({ item }: { item: MigrationInstallation }) {
   const description =
     (plugin?.description && extractI18nObject(plugin.description)) ||
     t('market.noDescription');
-  const iconURL = getCloudServiceClientSync().resolveMarketplaceIconURL(
-    'plugin',
-    item.author,
-    item.name,
-    plugin?.icon,
-  );
+  const iconURL = systemInfo.enable_marketplace
+    ? getCloudServiceClientSync().resolveMarketplaceIconURL(
+        'plugin',
+        item.author,
+        item.name,
+        plugin?.icon,
+      )
+    : undefined;
 
   return (
     <div className="flex items-start gap-3">

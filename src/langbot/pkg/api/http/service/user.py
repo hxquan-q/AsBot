@@ -35,6 +35,7 @@ from ....entity.errors import account as account_errors
 from ....workspace.collaboration import normalize_email
 from ....workspace.errors import WorkspaceNotFoundError
 from ....utils import bounded_executor
+from ....utils import brand
 from ....workspace.space_dedicated import SpaceDedicatedMembers, SpaceMembershipLookupError
 
 if typing.TYPE_CHECKING:
@@ -1170,7 +1171,7 @@ class UserService:
         account_uuid: str,
         rp_id: str,
         origin: str,
-        rp_name: str = 'LangBot',
+        rp_name: str = brand.NAME,
     ) -> tuple[dict[str, typing.Any], str]:
         account = await self.get_user_by_uuid(account_uuid)
         if account is None:

@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ....entity.persistence import totp as totp_entity
 from ....entity.persistence import user
+from ....utils.brand import NAME
 
 if typing.TYPE_CHECKING:
     from ....core.app import Application
@@ -198,7 +199,7 @@ def _generate_recovery_codes() -> list[str]:
     return codes
 
 
-def build_totp_uri(secret: str, account: str, issuer: str = 'LangBot') -> str:
+def build_totp_uri(secret: str, account: str, issuer: str = NAME) -> str:
     """Build an otpauth:// provisioning URI for an authenticator app."""
 
     return (

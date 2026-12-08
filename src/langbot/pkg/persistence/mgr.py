@@ -20,7 +20,7 @@ from ..entity.persistence import base, metadata, model as persistence_model
 from ..entity.persistence import workspace as persistence_workspace
 from ..entity import persistence
 from ..core import app
-from ..utils import constants, importutil
+from ..utils import brand, constants, importutil
 from . import databases
 from .tenant_uow import (
     ActivePersistenceScope,
@@ -1618,6 +1618,10 @@ class PersistenceManager:
             # SaaS Workspace/provider linkage is explicit control-plane state;
             # a process-level compatibility provider must never be projected
             # into an arbitrary cloud Workspace.
+            return
+        if not brand.space_enabled(self.ap.instance_config.data):
+            # AsBot: no new upstream "LangBot Models" row while Space is off. An
+            # existing row is kept; the WebUI hides it via disable_models_service.
             return
 
         space_models_gateway_api_url = self.ap.instance_config.data.get('space', {}).get(

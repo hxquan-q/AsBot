@@ -51,6 +51,7 @@ import {
 import { backendClient, systemInfo } from '@/app/infra/http';
 import { getAdapterDocUrl } from '@/app/infra/entities/adapter-docs';
 import { parseDynamicFormItemType } from './DynamicFormItemConfig';
+import { NAME } from '@/brand';
 import {
   resolveDisabledState,
   resolveShowIfValue,
@@ -272,7 +273,7 @@ function WebhookUrlField({
           {description}
         </p>
       )}
-      {systemInfo.edition === 'community' && (
+      {systemInfo.edition === 'community' && systemInfo.space_enabled && (
         <div className="mt-1 flex max-w-full min-w-0 items-start gap-2.5 rounded-md border border-border/60 bg-muted/40 px-3 py-2.5">
           <Globe className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
           <p className="text-sm leading-relaxed break-words text-muted-foreground">
@@ -913,7 +914,7 @@ function DynamicFormFieldList({
             import.meta.env.VITE_API_BASE_URL || window.location.origin;
           const widgetTitle =
             ((systemContext?.adapter_config as Record<string, unknown>)
-              ?.title as string) || 'LangBot';
+              ?.title as string) || NAME;
           const safeTitle = widgetTitle
             .replace(/&/g, '&amp;')
             .replace(/"/g, '&quot;')

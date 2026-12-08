@@ -3,6 +3,7 @@ import wxoaMenu from './wxoa-menu/zh-Hant';
 import pipelineMigration from './pipeline-migration/zh-Hant';
 import workbench from './workbench/zh-Hant';
 import adminNav from './admin-nav/zh-Hant';
+import asbot from './asbot/zh-Hant';
 import pluginPermissions from './plugin-permissions/zh-Hant';
 import pluginCompat from './plugin-compat/zh-Hant';
 import pluginWebhooks from './plugin-webhooks/zh-Hant';
@@ -804,6 +805,7 @@ const zhHant = {
   pipelineMigration,
   workbench,
   adminNav,
+  asbot,
   schedules: {
     title: '定時任務',
     description: '按時間讓 Agent 執行、發送消息或啟動工作流。',

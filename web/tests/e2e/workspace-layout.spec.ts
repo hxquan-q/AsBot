@@ -7,6 +7,7 @@ import {
 const cloudSystemInfo = {
   edition: 'cloud',
   deployment_mode: 'cloud',
+  space_enabled: true,
   cloud_service_url: 'https://space.langbot.app',
   wizard_status: 'completed',
 };

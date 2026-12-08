@@ -30,7 +30,8 @@ from langbot.pkg.entity.persistence.model import LLMModel, ModelProvider
 from langbot.pkg.utils import constants
 
 
-pytestmark = pytest.mark.asyncio
+# These tests cover the upstream Space services, which AsBot keeps off by default.
+pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures('space_enabled')]
 
 
 def _set_response_body(response: MagicMock, body: dict | str) -> None:

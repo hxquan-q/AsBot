@@ -59,7 +59,10 @@ import {
 } from '@/app/infra/entities/adapter-categories';
 import { getAdapterDocUrl } from '@/app/infra/entities/adapter-docs';
 import i18n from 'i18next';
-import { PluginV4 } from '@/app/infra/entities/plugin';
+import {
+  bundledPluginAsCatalogEntry,
+  PluginV4,
+} from '@/app/infra/entities/plugin';
 import type { I18nObject } from '@/app/infra/entities/common';
 import {
   RunnerMarketplaceError,
@@ -94,6 +97,16 @@ type RunnerPluginStatus = 'installed' | 'debug';
 
 type AIChoice = 'more-features' | 'external' | 'own-model';
 
+/** AsBot: the default Runner comes from the bundled plugins without the marketplace. */
+async function bundledLocalAgent(unavailable: string): Promise<PluginV4> {
+  const { plugins } = await httpClient.getBundledPlugins();
+  const plugin = plugins.find(
+    (item) => item.author === 'langbot-team' && item.name === 'LocalAgent',
+  );
+  if (!plugin) throw new Error(unavailable);
+  return bundledPluginAsCatalogEntry(plugin);
+}
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import CommunityMaintainedBadge from '@/app/home/bots/components/bot-form/CommunityMaintainedBadge';
@@ -114,6 +127,7 @@ import {
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { cn } from '@/lib/utils';
 import { LanguageSelector } from '@/components/ui/language-selector';
+import { NAME } from '@/brand';
 import {
   Dialog,
   DialogContent,
@@ -677,7 +691,10 @@ export default function WizardPage() {
         if (aiChoice === 'own-model') return ownModelSelection !== null;
         if (aiChoice === 'external')
           return selectedRunner !== null && isRunnerConfigComplete;
-        return createdPipelineUuid !== null;
+        // The default keeps the recommended model, which needs the models service.
+        return (
+          createdPipelineUuid !== null && !systemInfo.disable_models_service
+        );
       default:
         return false;
     }
@@ -851,11 +868,15 @@ export default function WizardPage() {
         const installed = pending
           ? await resumePendingRunnerInstall(scope, onDefaultInstallProgress)
           : await installMarketplaceRunner(
-              (
-                await (
-                  await getCloudServiceClient()
-                ).getPluginDetail('langbot-team', 'LocalAgent')
-              ).plugin,
+              systemInfo.enable_marketplace
+                ? (
+                    await (
+                      await getCloudServiceClient()
+                    ).getPluginDetail('langbot-team', 'LocalAgent')
+                  ).plugin
+                : await bundledLocalAgent(
+                    t('wizard.aiEngine.defaultRunnerUnavailable'),
+                  ),
               {
                 scope,
                 autoConfirmPermissions: true,
@@ -897,25 +918,30 @@ export default function WizardPage() {
         ...configs[LOCAL_AGENT_RUNNER_ID],
       };
       const model = localConfig.model as { primary?: string } | undefined;
+      // AsBot: without the Space models service there is no recommended
+      // model; the member picks one in the next step.
       const modelUuid =
-        model?.primary || (await httpClient.getWizardRecommendedModel()).uuid;
-      if (!modelUuid)
+        model?.primary ||
+        (systemInfo.disable_models_service
+          ? ''
+          : (await httpClient.getWizardRecommendedModel()).uuid);
+      if (!modelUuid && !systemInfo.disable_models_service)
         throw new Error(t('wizard.aiEngine.defaultModelUnavailable'));
       setDefaultPreparationProgress(96);
-      await httpClient.updatePipeline(previewPipelineUuid, {
-        config: configureLocalAgentPrimaryModel(
-          {
-            ...config,
-            ai: {
-              ...ai,
-              runner_config: {
-                ...configs,
-                [LOCAL_AGENT_RUNNER_ID]: localConfig,
-              },
-            },
+      const previewConfig = {
+        ...config,
+        ai: {
+          ...ai,
+          runner_config: {
+            ...configs,
+            [LOCAL_AGENT_RUNNER_ID]: localConfig,
           },
-          modelUuid,
-        ),
+        },
+      };
+      await httpClient.updatePipeline(previewPipelineUuid, {
+        config: modelUuid
+          ? configureLocalAgentPrimaryModel(previewConfig, modelUuid)
+          : previewConfig,
       });
       setDefaultPreparationProgress(98);
 
@@ -1553,7 +1579,7 @@ function PageBotFloatingWidget({
     const script = document.createElement('script');
     const backendUrl = httpClient.getBaseUrl().replace(/\/$/, '');
     script.src = `${backendUrl}/api/v1/embed/${botUuid}/widget.js?preview=wizard&v=${Date.now()}`;
-    script.dataset.title = title || 'LangBot';
+    script.dataset.title = title || NAME;
     script.dataset.testNotice = testNotice;
     script.dataset.autoOpen = 'true';
     script.onerror = () =>
@@ -2115,7 +2141,10 @@ function StepAIEngine({
       title: t('wizard.aiEngine.ownModelTitle'),
       description: t('wizard.aiEngine.ownModelDescription'),
     },
-  ];
+    // AsBot: the default relies on the Space models service.
+  ].filter(
+    (item) => item.id !== 'more-features' || !systemInfo.disable_models_service,
+  );
 
   if (choice === 'own-model') {
     return (
@@ -2154,7 +2183,9 @@ function StepAIEngine({
           aria-label={t('wizard.aiEngine.title')}
           variant="outline"
           spacing={3}
-          className="grid w-full grid-cols-1 items-stretch gap-3 md:grid-cols-3"
+          className={`grid w-full grid-cols-1 items-stretch gap-3 ${
+            choices.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'
+          }`}
         >
           {choices.map((item) => {
             const Icon = item.icon;
@@ -2258,13 +2289,14 @@ function StepAIEngine({
             const progressLabel = progress
               ? t(RUNNER_INSTALL_STAGE_LABELS[progress.stage])
               : t('wizard.aiEngine.installing');
-            const iconUrl =
-              getCloudServiceClientSync().resolveMarketplaceIconURL(
-                plugin.type,
-                plugin.author,
-                plugin.name,
-                plugin.icon,
-              );
+            const iconUrl = plugin.bundled
+              ? plugin.icon
+              : getCloudServiceClientSync().resolveMarketplaceIconURL(
+                  plugin.type,
+                  plugin.author,
+                  plugin.name,
+                  plugin.icon,
+                );
 
             return (
               <Card
@@ -2445,18 +2477,20 @@ function StepAIEngine({
           </div>
         )}
 
-      <div className="flex justify-center">
-        <Button variant="outline" size="sm" asChild>
-          <a
-            href="https://space.langbot.app/market?type=plugin&component=Runner"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('wizard.aiEngine.browseRunners')}
-            <ExternalLink className="size-4" />
-          </a>
-        </Button>
-      </div>
+      {systemInfo.enable_marketplace && (
+        <div className="flex justify-center">
+          <Button variant="outline" size="sm" asChild>
+            <a
+              href="https://space.langbot.app/market?type=plugin&component=Runner"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('wizard.aiEngine.browseRunners')}
+              <ExternalLink className="size-4" />
+            </a>
+          </Button>
+        </div>
+      )}
     </div>
   );
 

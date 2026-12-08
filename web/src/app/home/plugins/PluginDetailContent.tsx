@@ -42,7 +42,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { getCloudServiceClient } from '@/app/infra/http';
+import { getCloudServiceClient, systemInfo } from '@/app/infra/http';
 import { isNewerVersion } from '@/app/utils/versionCompare';
 import {
   pluginTaskKey,
@@ -106,6 +106,9 @@ export default function PluginDetailContent({ id }: { id: string }) {
   // Bumped once a freshly confirmed plugin is running, so panels that load
   // their own data (settings form, readme, logs) fetch again.
   const [panelsKey, setPanelsKey] = useState(0);
+  // AsBot: the bundled plugins ship upstream developer READMEs, so their
+  // detail page shows no docs panel. null while the list is loading.
+  const [bundledIds, setBundledIds] = useState<Set<string> | null>(null);
   const {
     addTask,
     setSelectedTaskId,
@@ -118,10 +121,30 @@ export default function PluginDetailContent({ id }: { id: string }) {
   const pluginAuthor = slashIndex >= 0 ? id.substring(0, slashIndex) : '';
   const pluginName = slashIndex >= 0 ? id.substring(slashIndex + 1) : id;
 
+  useEffect(() => {
+    let cancelled = false;
+    httpClient
+      .getBundledPlugins()
+      .then((result) => {
+        if (!cancelled)
+          setBundledIds(
+            new Set(result.plugins.map((p) => `${p.author}/${p.name}`)),
+          );
+      })
+      // Without the list the page behaves as for any other plugin.
+      .catch(() => {
+        if (!cancelled) setBundledIds(new Set());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const plugin = plugins.find((p) => p.id === id);
   // Same rule as the installed-plugin card menu: debug, local and GitHub
   // installs can be uploaded to the marketplace as-is.
   const canUploadToSpace =
+    systemInfo.space_enabled &&
     !!plugin &&
     (plugin.debug ||
       plugin.installSource === 'local' ||
@@ -216,8 +239,11 @@ export default function PluginDetailContent({ id }: { id: string }) {
 
   const installedVersion = pluginInfo?.manifest.manifest.metadata.version ?? '';
   const installSource = pluginInfo?.install_source ?? plugin?.installSource;
+  // AsBot: updates come from the upstream marketplace only when it is enabled.
   const isMarketplaceInstall =
-    !pluginInfo?.debug && installSource === 'marketplace';
+    systemInfo.enable_marketplace &&
+    !pluginInfo?.debug &&
+    installSource === 'marketplace';
   const hasUpdate =
     isMarketplaceInstall &&
     !!latestVersion &&
@@ -402,15 +428,17 @@ export default function PluginDetailContent({ id }: { id: string }) {
   const pluginReady = !awaitingPermission && pluginInfo.status !== 'unmounted';
   const logsSupported = logsSupportedByRuntime ?? !pluginInfo.debug;
 
-  const docsPanel = pluginReady ? (
-    <PluginReadme
-      key={`readme-${panelsKey}`}
-      pluginAuthor={pluginAuthor}
-      pluginName={pluginName}
-    />
-  ) : (
-    <PluginNotReady awaitingPermission={awaitingPermission} />
-  );
+  const isBundled = bundledIds?.has(id) ?? false;
+  const docsPanel =
+    bundledIds === null ? null : pluginReady ? (
+      <PluginReadme
+        key={`readme-${panelsKey}`}
+        pluginAuthor={pluginAuthor}
+        pluginName={pluginName}
+      />
+    ) : (
+      <PluginNotReady awaitingPermission={awaitingPermission} />
+    );
 
   const hasWebhooks = pluginInfo.components.some(
     (component) => component.manifest.manifest.kind === 'Webhook',
@@ -503,7 +531,15 @@ export default function PluginDetailContent({ id }: { id: string }) {
           </div>
           <div className="hidden w-px shrink-0 bg-border md:block" />
           <div className="flex min-w-0 flex-1 flex-col pb-6 md:min-h-0 md:overflow-hidden">
-            {logsSupported ? (
+            {isBundled ? (
+              logsSupported && (
+                <PluginLogs
+                  key={`logs-${panelsKey}`}
+                  pluginAuthor={pluginAuthor}
+                  pluginName={pluginName}
+                />
+              )
+            ) : logsSupported ? (
               <Tabs
                 defaultValue="docs"
                 className="flex min-h-0 flex-1 flex-col"

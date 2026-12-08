@@ -17,6 +17,10 @@ from unittest.mock import Mock, AsyncMock
 from importlib import import_module
 
 
+# These tests cover the upstream Space services, which AsBot keeps off by default.
+pytestmark = pytest.mark.usefixtures('space_enabled')
+
+
 def get_survey_module():
     """Lazy import to avoid circular import issues."""
     return import_module('langbot.pkg.survey.manager')

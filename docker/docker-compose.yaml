@@ -1,11 +1,16 @@
-# Docker Compose configuration for LangBot
-# For Kubernetes deployment, see kubernetes.yaml and the deployment guide at https://langbot.app/docs
+# Docker Compose configuration for AsBot, built from this repository:
+#   cd docker && docker compose --profile all up -d --build
+# Without `--profile all` (or `--profile box`) the Box sandbox is not started.
+# All services share one image built from the repository root Dockerfile.
 name: langbot
 
 services:
 
   langbot_plugin_runtime:
-    image: rockchin/langbot:latest
+    image: asbot:latest
+    build:
+      context: ..
+      dockerfile: Dockerfile
     container_name: langbot_plugin_runtime
     volumes:
       - ./data/plugins:/app/data/plugins
@@ -50,7 +55,10 @@ services:
   # set ``box.enabled: false`` in ``data/config.yaml`` (or
   # ``BOX__ENABLED=false`` in the langbot service env below) to match.
   langbot_box:
-    image: rockchin/langbot:latest
+    image: asbot:latest
+    build:
+      context: ..
+      dockerfile: Dockerfile
     container_name: langbot_box
     profiles: ["box", "all"]
     volumes:
@@ -100,7 +108,10 @@ services:
       - langbot_network
 
   langbot:
-    image: rockchin/langbot:latest
+    image: asbot:latest
+    build:
+      context: ..
+      dockerfile: Dockerfile
     container_name: langbot
     volumes:
       - ./data:/app/data

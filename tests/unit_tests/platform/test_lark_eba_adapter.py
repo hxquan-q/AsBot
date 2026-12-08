@@ -761,10 +761,7 @@ async def test_lark_streaming_card_uses_strictly_increasing_sequences():
     final_card = json.loads(final_request.request_body.card.data)
     assert final_card['body']['elements'][0] == {'tag': 'markdown', 'content': 'answer'}
     assert 'header' not in final_card
-    assert (
-        final_card['body']['elements'][-1]['columns'][1]['elements'][0]['content']
-        == '[LangBot](https://langbot.app?utm_source=feishu&utm_medium=bot_card&utm_campaign=langbot)'
-    )
+    assert final_card['body']['elements'][-1]['columns'][1]['elements'][0]['content'] == 'AsBot'
     assert not final_card['config'].get('streaming_mode', False)
     assert 'response-1' not in adapter.card_id_dict
     assert 'stream-card-1' not in adapter.card_sequence_dict
@@ -1074,7 +1071,7 @@ def test_lark_stream_card_separates_multiple_reasoning_rounds():
     assert panel['elements'][0]['content'] == 'first thought\n\nsecond thought'
     assert answer['content'] == 'first answer\n\nfinal answer'
     assert 'AI' in footer['columns'][0]['elements'][0]['content']
-    assert footer['columns'][1]['elements'][0]['icon']['tag'] == 'custom_icon'
+    assert footer['columns'][1]['elements'][0]['content'] == 'AsBot'
 
 
 def test_lark_live_preview_is_bounded_but_final_reasoning_is_complete():
@@ -1096,10 +1093,7 @@ async def test_lark_stream_card_creation_is_async_and_branded():
     request = adapter.api_client.cardkit.v1.card.acreate.await_args.args[0]
     card = json.loads(request.request_body.data)
     assert 'header' not in card
-    assert (
-        card['body']['elements'][-1]['columns'][1]['elements'][0]['content']
-        == '[LangBot](https://langbot.app?utm_source=feishu&utm_medium=bot_card&utm_campaign=langbot)'
-    )
+    assert card['body']['elements'][-1]['columns'][1]['elements'][0]['content'] == 'AsBot'
     assert card['config']['streaming_mode'] is True
     assert card['body']['elements'][0]['element_id'] == 'streaming_txt'
 

@@ -253,12 +253,8 @@ class TestStartupStages:
             payload = response.json()
             assert payload['code'] == 0
             assert isinstance(payload['data'][key], list)
-            if key == 'providers':
-                assert [(item['name'], item['requester'], item['api_keys']) for item in payload['data'][key]] == [
-                    ('LangBot Models', 'space-chat-completions', [])
-                ]
-            else:
-                assert payload['data'][key] == []
+            # Space is off by default, so no Space model provider is seeded.
+            assert payload['data'][key] == []
 
 
 class TestMinimalStartupNoLLM:
