@@ -75,7 +75,7 @@ export default function BotDetailContent({ id }: { id: string }) {
   // Adapters that can publish a custom menu (WeChat Official Account) get a menu tab.
   const [supportsMenu, setSupportsMenu] = useState(false);
   const [bot, setBot] = useState<Bot | null>(null);
-  // Business System bots are assigned to the employees their host system signs in.
+  // Business System bots are granted to the employees their host system signs in through employee roles.
   const showEmployees = canViewMonitoring && bot?.adapter === 'bizsystem';
   const activeTab =
     !isCreateMode &&
@@ -461,7 +461,6 @@ export default function BotDetailContent({ id }: { id: string }) {
             >
               <BotEmployeesPanel
                 botId={id}
-                canManage={canManage}
                 employeeAccess={
                   bot?.adapter_config && typeof bot.adapter_config === 'object'
                     ? String(

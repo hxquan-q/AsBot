@@ -2676,20 +2676,17 @@ const esES = {
     employees: {
       tab: 'Empleados',
       description:
-        'Los usuarios de tu sistema de negocio se registran aquí la primera vez que abren cualquiera de sus bots. Activa a los empleados que pueden usar este bot.',
+        'Los usuarios de tu sistema de negocio se registran aquí la primera vez que abren cualquiera de sus bots. Los empleados usan este bot a través de los roles de empleado que lo conceden: los roles aparecen abajo y la tabla muestra cuáles tiene cada empleado. Los roles de empleado se gestionan en la página Empleados.',
       openToAll:
-        'Este bot responde ahora a todos los usuarios con sesión iniciada. Las asignaciones se aplican cuando cambias "Who Can Use This Bot" a "Assigned employees only" en la configuración.',
+        'Este bot responde ahora a todos los usuarios con sesión iniciada. Los roles de empleado se aplican cuando restringes "Who Can Use This Bot" en la configuración.',
       search: 'Buscar por nombre o ID de usuario',
       name: 'Nombre',
       userId: 'ID de usuario',
       lastSeen: 'Última visita',
-      assigned: 'Asignado',
-      assignTo: 'Asignar este bot a {{name}}',
       empty:
         'Aún no hay empleados. Aparecen aquí después de abrir un bot por primera vez desde el sistema de negocio.',
       noMatch: 'Ningún empleado coincide con la búsqueda.',
       loadError: 'No se pudieron cargar los empleados',
-      assignError: 'No se pudo actualizar la asignación',
       assistant: 'Asistente personal',
       noAssistant: 'Sin configurar',
       assistantEnabled: 'Activado',
@@ -2697,14 +2694,12 @@ const esES = {
       monthTokens: '{{tokens}} tokens este mes',
       department: 'Departamento',
       noDepartment: 'Sin departamento',
-      viaDepartment: 'Por departamento',
-      byDepartment: 'Asignar por departamento',
-      byDepartmentHint:
-        'Activa un interruptor para asignar este bot a todos los empleados del departamento, incluidos los que se incorporen más tarde.',
-      noDepartments:
-        'Todavía no hay departamentos. Créalos en la pestaña Departamentos de la página Empleados.',
-      departmentMembers: 'Empleados: {{count}}',
-      departmentsLoadError: 'No se pudieron cargar los departamentos',
+      grantingRoles: 'Roles de empleado que conceden este bot',
+      manageRoles: 'Gestionar roles de empleado',
+      noRoles: 'Todavía ningún rol de empleado concede este bot.',
+      roleMembers: 'Empleados: {{count}}',
+      viaRoles: 'Mediante roles',
+      notGranted: 'No concedido',
     },
   },
   agents: {
@@ -7441,19 +7436,20 @@ const esES = {
       'Las cuentas del panel del empleado solo están disponibles en despliegues locales.',
     tabs: {
       employees: 'Empleados',
+      roles: 'Roles de empleado',
       usage: 'Uso',
       departments: 'Departamentos',
       activity: 'Actividad',
     },
     intro:
-      'Los usuarios del sistema de negocio se registran aquí la primera vez que abren un empleado digital. Los empleados digitales se asignan en la pestaña Empleados de cada bot.',
+      'Los usuarios del sistema de negocio se registran aquí la primera vez que abren un empleado digital. Sus roles de empleado deciden qué empleados digitales pueden usar; crea los roles en la pestaña Roles de empleado.',
     openToAllNote:
       'Los empleados digitales abiertos a todos los usuarios con sesión iniciada atienden a todos, por lo que no aparecen en cada empleado.',
     search: 'Buscar por nombre o número de empleado',
     name: 'Nombre',
     userId: 'Número de empleado',
     account: 'Cuenta',
-    bots: 'Empleados digitales asignados',
+    bots: 'Empleados digitales mediante roles',
     lastActive: 'Última actividad',
     actions: 'Acciones',
     noAccount: 'Sin cuenta',
@@ -7505,9 +7501,15 @@ const esES = {
     departmentFilter: 'Filtrar por departamento',
     departmentOf: 'Departamento de {{name}}',
     departmentError: 'No se pudo cambiar el departamento',
+    employeeRoles: 'Roles de empleado',
+    employeeRolesOf: 'Roles de empleado de {{name}}',
+    noRoles: 'Sin roles',
+    noRolesYet:
+      'Todavía no hay roles de empleado. Créalos en la pestaña Roles de empleado.',
+    employeeRolesError: 'No se pudieron cambiar los roles de empleado',
     departments: {
       intro:
-        'Cada empleado pertenece como máximo a un departamento. Si asignas un empleado digital a un departamento en la pestaña Empleados de su bot, todos los empleados del departamento pueden usarlo.',
+        'Cada empleado pertenece como máximo a un departamento. Los departamentos agrupan a los empleados para filtrar y para los informes de uso; no deciden qué empleados digitales puede usar un empleado.',
       name: 'Nombre del departamento',
       employees: 'Empleados',
       namePlaceholder: 'Por ejemplo: Calidad',
@@ -7520,7 +7522,7 @@ const esES = {
       deleted: 'Departamento eliminado.',
       deleteTitle: '¿Eliminar el departamento «{{name}}»?',
       deleteDescription:
-        'Sus empleados pasan a «Sin departamento» y se retiran las asignaciones de empleados digitales al departamento. Los empleados digitales asignados a un empleado de forma individual se mantienen.',
+        'Sus empleados pasan a «Sin departamento». Los empleados digitales que pueden usar no cambian.',
       empty: 'Todavía no hay departamentos.',
       loadError: 'No se pudieron cargar los departamentos',
       createError: 'No se pudo crear el departamento',
@@ -7530,6 +7532,40 @@ const esES = {
       badName:
         'El nombre del departamento debe tener entre 1 y 100 caracteres.',
       notFound: 'Este departamento ya no existe.',
+    },
+    roles: {
+      intro:
+        'Un rol de empleado decide qué empleados digitales pueden usar sus empleados. Un empleado puede tener varios roles y usar los empleados digitales de todos ellos. Los empleados digitales abiertos a todos los usuarios con sesión iniciada no necesitan rol.',
+      name: 'Nombre del rol',
+      namePlaceholder: 'p. ej., Inspector de calidad',
+      bots: 'Empleados digitales',
+      botsOf: 'Elegir los empleados digitales de {{name}}',
+      editBots: 'Elegir',
+      members: 'Empleados',
+      noBizBots: 'Todavía no hay empleados digitales del sistema de negocio.',
+      botsLoadError: 'No se pudieron cargar los empleados digitales',
+      botsError: 'No se pudieron cambiar los empleados digitales del rol',
+      create: 'Nuevo rol',
+      createTitle: 'Nuevo rol de empleado',
+      renameTitle: 'Cambiar el nombre del rol de empleado',
+      rename: 'Cambiar nombre',
+      created: 'Rol de empleado creado.',
+      renamed: 'Nombre del rol de empleado cambiado.',
+      deleted: 'Rol de empleado eliminado.',
+      deleteTitle: '¿Eliminar el rol de empleado «{{name}}»?',
+      deleteDescription:
+        'Sus empleados ya no podrán usar los empleados digitales que concede, salvo que otro de sus roles también los conceda.',
+      empty:
+        'Todavía no hay roles de empleado. Crea uno, elige sus empleados digitales y asígnalo a los empleados en la pestaña Empleados.',
+      loadError: 'No se pudieron cargar los roles de empleado',
+      createError: 'No se pudo crear el rol de empleado',
+      renameError: 'No se pudo cambiar el nombre del rol de empleado',
+      deleteError: 'No se pudo eliminar el rol de empleado',
+      exists: 'Ya existe un rol de empleado con este nombre.',
+      badName: 'El nombre del rol debe tener entre 1 y 100 caracteres.',
+      notFound: 'Este rol de empleado ya no existe.',
+      invalidBot:
+        'Uno de los empleados digitales elegidos ya no existe o no es un empleado digital del sistema de negocio.',
     },
     bulk: {
       title: 'Crear cuentas en bloque',

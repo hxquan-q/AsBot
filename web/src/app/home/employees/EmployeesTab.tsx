@@ -14,6 +14,7 @@ import { httpClient } from '@/app/infra/http/HttpClient';
 import type {
   WorkbenchAdminEmployee,
   WorkbenchDepartment,
+  WorkbenchRoleRef,
 } from '@/app/infra/http/BackendClient';
 import {
   AlertDialog,
@@ -50,8 +51,14 @@ import {
   type RevealedPassword,
 } from './AccountDialogs';
 import { BulkAccountsDialog } from './BulkAccountsDialog';
+import { ChecklistButton, ChecklistPopover } from './ChecklistPopover';
 import type { EmployeeRef } from './EmployeeTasksSheet';
-import { departmentError, errorMessage, formatTime } from './helpers';
+import {
+  departmentError,
+  errorMessage,
+  formatTime,
+  roleError,
+} from './helpers';
 
 // Select values for "no department" and, in the filter, "every department";
 // department IDs are numbers, so neither collides with one.
@@ -74,7 +81,7 @@ function AccountBadge({ employee }: { employee: WorkbenchAdminEmployee }) {
   );
 }
 
-/** Every employee of the Workspace with their workbench account and assigned digital employees. */
+/** Every employee of the Workspace with their workbench account, roles and the digital employees those grant. */
 export default function EmployeesTab({
   onViewTasks,
 }: {
@@ -85,9 +92,13 @@ export default function EmployeesTab({
     null,
   );
   const [departments, setDepartments] = useState<WorkbenchDepartment[]>([]);
+  // The Workspace's roles to choose from; null until they load.
+  const [roles, setRoles] = useState<WorkbenchRoleRef[] | null>(null);
+  const [rolesFailed, setRolesFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState(ALL_DEPARTMENTS);
   const [moving, setMoving] = useState<Set<string>>(new Set());
+  const [settingRoles, setSettingRoles] = useState<Set<string>>(new Set());
   const [action, setAction] = useState<AccountAction | null>(null);
   const [revealed, setRevealed] = useState<RevealedPassword | null>(null);
   const [toggling, setToggling] = useState<WorkbenchAdminEmployee | null>(null);
@@ -124,6 +135,16 @@ export default function EmployeesTab({
           description: errorMessage(error),
         }),
       );
+    setRolesFailed(false);
+    httpClient
+      .listWorkbenchRoles()
+      .then((res) => setRoles(res.roles))
+      .catch((error) => {
+        setRolesFailed(true);
+        toast.error(t('employeesAdmin.roles.loadError'), {
+          description: errorMessage(error),
+        });
+      });
   }, [t]);
 
   useEffect(load, [load]);
@@ -153,14 +174,44 @@ export default function EmployeesTab({
           employee.user_id === userId ? { ...employee, department } : employee,
         ),
       );
-      // The digital employees the department is assigned count among the employee's.
-      load();
     } catch (error) {
       toast.error(t('employeesAdmin.departmentError'), {
         description: departmentError(error, t),
       });
     } finally {
       setMoving((current) => {
+        const next = new Set(current);
+        next.delete(userId);
+        return next;
+      });
+    }
+  }
+
+  async function setEmployeeRoles(userId: string, roleIds: number[]) {
+    setSettingRoles((current) => new Set(current).add(userId));
+    try {
+      const { roles: saved } = await httpClient.setWorkbenchEmployeeRoles(
+        userId,
+        roleIds,
+      );
+      setEmployees((current) =>
+        (current ?? []).map((employee) =>
+          employee.user_id === userId
+            ? { ...employee, roles: saved }
+            : employee,
+        ),
+      );
+      // The roles decide which digital employees the row lists.
+      load();
+    } catch (error) {
+      toast.error(t('employeesAdmin.employeeRolesError'), {
+        description: roleError(error, t),
+      });
+      // A role deleted meanwhile leaves the choices stale.
+      if ((error as { code?: unknown } | null)?.code === 'role_not_found')
+        load();
+    } finally {
+      setSettingRoles((current) => {
         const next = new Set(current);
         next.delete(userId);
         return next;
@@ -283,6 +334,7 @@ export default function EmployeesTab({
               <TableHead>{t('employeesAdmin.name')}</TableHead>
               <TableHead>{t('employeesAdmin.userId')}</TableHead>
               <TableHead>{t('employeesAdmin.department')}</TableHead>
+              <TableHead>{t('employeesAdmin.employeeRoles')}</TableHead>
               <TableHead>{t('employeesAdmin.account')}</TableHead>
               <TableHead>{t('employeesAdmin.bots')}</TableHead>
               <TableHead>{t('employeesAdmin.lastActive')}</TableHead>
@@ -335,6 +387,42 @@ export default function EmployeesTab({
                       ))}
                     </SelectContent>
                   </Select>
+                </TableCell>
+                <TableCell>
+                  <ChecklistPopover
+                    label={t('employeesAdmin.employeeRolesOf', {
+                      name: displayName(employee),
+                    })}
+                    trigger={
+                      // The employee row carries the role names, so they show before the roles load.
+                      <ChecklistButton
+                        label={t('employeesAdmin.employeeRolesOf', {
+                          name: displayName(employee),
+                        })}
+                        summary={
+                          employee.roles.length === 0
+                            ? t('employeesAdmin.noRoles')
+                            : employee.roles.map((role) => role.name).join(', ')
+                        }
+                      />
+                    }
+                    options={(roles ?? []).map((role) => ({
+                      value: String(role.id),
+                      label: role.name,
+                    }))}
+                    selected={employee.roles.map((role) => String(role.id))}
+                    disabled={settingRoles.has(employee.user_id)}
+                    empty={t(
+                      rolesFailed
+                        ? 'employeesAdmin.roles.loadError'
+                        : roles === null
+                          ? 'common.loading'
+                          : 'employeesAdmin.noRolesYet',
+                    )}
+                    onChange={(next) =>
+                      void setEmployeeRoles(employee.user_id, next.map(Number))
+                    }
+                  />
                 </TableCell>
                 <TableCell>
                   <AccountBadge employee={employee} />

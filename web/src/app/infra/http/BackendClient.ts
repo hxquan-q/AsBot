@@ -65,7 +65,7 @@ import {
   ApiRespPlatformBot,
   Bot,
   BizSystemEmployee,
-  BizSystemDepartment,
+  BizSystemGrantingRole,
   ApiRespPlugins,
   ApiRespPlugin,
   ApiRespPluginConfig,
@@ -1149,46 +1149,12 @@ export class BackendClient extends BaseHttpClient {
     return this.delete(`/api/v1/platform/bots/${botId}/admins/${adminId}`);
   }
 
-  public getBotEmployees(
-    botId: string,
-  ): Promise<{ employees: BizSystemEmployee[] }> {
+  /** The bot's employees and the employee roles that grant it; read-only. */
+  public getBotEmployees(botId: string): Promise<{
+    employees: BizSystemEmployee[];
+    roles: BizSystemGrantingRole[];
+  }> {
     return this.get(`/api/v1/platform/bots/${botId}/employees`);
-  }
-
-  public assignBotEmployee(botId: string, userId: string): Promise<object> {
-    return this.put(
-      `/api/v1/platform/bots/${botId}/employees/${encodeURIComponent(userId)}`,
-    );
-  }
-
-  public unassignBotEmployee(botId: string, userId: string): Promise<object> {
-    return this.delete(
-      `/api/v1/platform/bots/${botId}/employees/${encodeURIComponent(userId)}`,
-    );
-  }
-
-  public getBotDepartments(
-    botId: string,
-  ): Promise<{ departments: BizSystemDepartment[] }> {
-    return this.get(`/api/v1/platform/bots/${botId}/departments`);
-  }
-
-  public assignBotDepartment(
-    botId: string,
-    departmentId: number,
-  ): Promise<object> {
-    return this.put(
-      `/api/v1/platform/bots/${botId}/departments/${departmentId}`,
-    );
-  }
-
-  public unassignBotDepartment(
-    botId: string,
-    departmentId: number,
-  ): Promise<object> {
-    return this.delete(
-      `/api/v1/platform/bots/${botId}/departments/${departmentId}`,
-    );
   }
 
   public getWorkbenchEmployees(): Promise<{
@@ -1259,6 +1225,46 @@ export class BackendClient extends BaseHttpClient {
 
   public deleteWorkbenchDepartment(departmentId: number): Promise<object> {
     return this.delete(`/api/v1/workbench/admin/departments/${departmentId}`);
+  }
+
+  /** Replaces the employee's roles with the given ones. */
+  public setWorkbenchEmployeeRoles(
+    userId: string,
+    roleIds: number[],
+  ): Promise<{ roles: WorkbenchRoleRef[] }> {
+    return this.put(
+      `/api/v1/workbench/admin/employees/${encodeURIComponent(userId)}/roles`,
+      { role_ids: roleIds },
+    );
+  }
+
+  public listWorkbenchRoles(): Promise<{ roles: WorkbenchRole[] }> {
+    return this.get('/api/v1/workbench/admin/roles');
+  }
+
+  public createWorkbenchRole(name: string): Promise<{ role: WorkbenchRole }> {
+    return this.post('/api/v1/workbench/admin/roles', { name });
+  }
+
+  public renameWorkbenchRole(
+    roleId: number,
+    name: string,
+  ): Promise<{ role: WorkbenchRole }> {
+    return this.put(`/api/v1/workbench/admin/roles/${roleId}`, { name });
+  }
+
+  public deleteWorkbenchRole(roleId: number): Promise<object> {
+    return this.delete(`/api/v1/workbench/admin/roles/${roleId}`);
+  }
+
+  /** Replaces the digital employees the role grants with the given ones. */
+  public setWorkbenchRoleBots(
+    roleId: number,
+    botUuids: string[],
+  ): Promise<{ role: WorkbenchRole }> {
+    return this.put(`/api/v1/workbench/admin/roles/${roleId}/bots`, {
+      bot_uuids: botUuids,
+    });
   }
 
   public getWorkbenchUsage(days: 7 | 30): Promise<WorkbenchUsage> {
@@ -3631,8 +3637,19 @@ export interface WorkbenchDepartmentRef {
 
 export interface WorkbenchDepartment extends WorkbenchDepartmentRef {
   employee_count: number;
-  /** The digital employees assigned to the department. */
+}
+
+/** An employee role; unrelated to the roles of Workspace members. */
+export interface WorkbenchRoleRef {
+  id: number;
+  name: string;
+}
+
+export interface WorkbenchRole extends WorkbenchRoleRef {
+  /** The digital employees the role grants. */
   bots: { uuid: string; name: string }[];
+  /** How many employees have the role. */
+  members: number;
 }
 
 export interface WorkbenchAdminEmployee {
@@ -3640,8 +3657,10 @@ export interface WorkbenchAdminEmployee {
   user_name: string;
   last_seen_at: string;
   account: { status: WorkbenchAccountStatus } | null;
+  /** The digital employees usable through the employee's roles; open ones excluded. */
   bots: { uuid: string; name: string }[];
   department: WorkbenchDepartmentRef | null;
+  roles: WorkbenchRoleRef[];
 }
 
 export interface WorkbenchUsageTotals {
