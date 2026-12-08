@@ -20,9 +20,39 @@ Your page ◄─(3) replies stream back in the same response── AsBot (verifi
 
 The private key never leaves your system. AsBot holds only the public key.
 
+## Digital employees page
+
+The **Digital employees** page in the left bar manages a `Business System` bot together with its processor, and is the recommended way to create and configure digital employees. The **Bots** and **Processors** pages, now in the **Advanced** group, are unchanged; use them for bots on other channels and for settings this page does not cover.
+
+The list shows the workspace's `Business System` bots as cards: avatar, name, one-line description, workbench category, who may use it (`All employees`, the granting roles, or `Not granted to any role`) and whether it is enabled. When several bots share one processor, the card says so. The card's more menu enables or disables it, duplicates or deletes it, and opens its bot or processor in Advanced. Duplicating also copies the processor; role grants are not copied. Deleting also deletes its own processor by default; a processor other bots still use is kept.
+
+### Create a digital employee
+
+Click **New digital employee** and fill in:
+
+- **Avatar**, **Name** and **One-line description**.
+- **Identity**: prefilled with a template that uses the name and tells the model to introduce itself only by that name, without mentioning the underlying model or its provider. Edit it as needed; it becomes the processor's system prompt.
+- **Business system connection**: by default the token public key, issuer, audience and user claims of the most recently created digital employee; click **Edit** to change them. With no digital employee yet, fill them in; the token public key is required.
+
+Creating it first makes a dedicated Agent (the workspace's first runner, the default model and the identity above), then the bot, routing private messages and group messages that mention it to that Agent. A new digital employee is open only to employees whose role grants it, and its page opens next.
+
+### Its page
+
+The header shows the avatar, the name (the pencil edits the name and description), the enable switch and whether there are unsaved changes. Changes on **Design** and **Connection** are written to the processor and the bot together with **Save**; changes on **Access** apply immediately.
+
+| Tab | Contents |
+|-----|----------|
+| Design | Left, **Persona and reply logic** is the system prompt; **Insert identity template** puts the template at its start. Middle: **Model**, **Knowledge and retrieval**, **Tools** (counts only; manage them on the processor page), **Display** (category, starter prompts, avatar) and **Usage limits** (monthly tokens per employee, personal assistants). Right, **Preview and debug** sends a test message and shows the reply, saving unsaved changes first. In a narrow window it opens from the **Preview and debug** button. |
+| Access | `All employees` or `By role`; with roles, check the granting roles directly. The employees below show through which roles they may use it. See [Employees and roles](#employees-and-roles). |
+| Runs | Status, duration and tokens of each run of the processor. |
+| Sessions | Session monitoring, as on the bot page. |
+| Connection | The chat API address and token settings, and a read-only summary of the event routes; **Edit routes** opens the bot in Advanced. |
+
+When other bots use the same processor, **Design** says "These settings are also used by …". **Make its own copy** copies the processor for this digital employee (unsaved changes go to the copy) and changes only this bot's routes; the other bots keep the original processor. When its messages are not routed to any Agent or Chat, **Create its own settings** makes one.
+
 ## Create the bot
 
-In the AsBot WebUI, open **Bots > Create Bot**, choose `Business System` as the platform/adapter, then route messages to a **Chat** or an **Agent**.
+You can also create one by hand in the **Advanced** group: in the AsBot WebUI, open **Bots > Create Bot**, choose `Business System` as the platform/adapter, then route messages to a **Chat** or an **Agent**.
 
 | Field | Required | Description |
 |-------|----------|-------------|
