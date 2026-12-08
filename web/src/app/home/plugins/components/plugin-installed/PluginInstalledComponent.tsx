@@ -563,7 +563,7 @@ const PluginInstalledComponent = forwardRef<
         normalizedQuery ? (
           <EmptyState
             icon={Search}
-            message={t('plugins.noMatchingExtensions', {
+            description={t('plugins.noMatchingExtensions', {
               query: searchQuery.trim(),
             })}
             action={
@@ -575,7 +575,7 @@ const PluginInstalledComponent = forwardRef<
         ) : (
           <EmptyState
             icon={Puzzle}
-            message={t('plugins.noExtensionInstalled')}
+            description={t('plugins.noExtensionInstalled')}
           />
         )
       ) : showGrouped ? (

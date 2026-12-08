@@ -31,7 +31,7 @@ import {
   type WorkbenchTool,
 } from '../api';
 import { errorText, failureText } from '../errors';
-import { EmptyState } from './empty-state';
+import { EmptyState } from '@/components/page/empty-state';
 import { QuotaBar } from './quota-bar';
 
 type Capabilities =

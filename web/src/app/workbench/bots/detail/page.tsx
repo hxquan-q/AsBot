@@ -30,7 +30,7 @@ import { cn } from '@/lib/utils';
 import { getCapabilities, type WorkbenchCapabilities } from '../../api';
 import { BotCapabilities } from '../../components/bot-capabilities';
 import { EmployeeIcon } from '../../components/employee-icon';
-import { EmptyState } from '../../components/empty-state';
+import { EmptyState } from '@/components/page/empty-state';
 import { ScheduleList } from '../../components/schedule-list';
 import { StarterPrompts } from '../../components/starter-prompts';
 import { StatusBadge } from '../../components/status-badge';

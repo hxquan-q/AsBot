@@ -32,6 +32,8 @@ import type {
   WorkbenchDepartment,
 } from '@/app/infra/http/BackendClient';
 import { saveBlob } from '@/app/workbench/artifacts';
+import EntityLoadState from '@/components/EntityLoadState';
+import { EmptyState } from '@/components/page/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -474,13 +476,9 @@ export default function ActivityTab({
       </div>
 
       {items === null ? (
-        <div className="flex justify-center py-10 text-muted-foreground">
-          <Loader2 className="size-5 animate-spin" />
-        </div>
+        <EntityLoadState />
       ) : items.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">
-          {t('employeesAdmin.activity.empty')}
-        </p>
+        <EmptyState compact description={t('employeesAdmin.activity.empty')} />
       ) : (
         <>
           <Table className={cn(loading && 'opacity-60')}>

@@ -1,48 +1,65 @@
-// Adapted from paperclip (https://github.com/paperclipai/paperclip)
-// ui/src/components/EmptyState.tsx
-// @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
-// (see ../third_party/paperclip/LICENSE).
-// Modified for AsBot: the section icon in a muted tile replaces paperclip's
-// brand artwork, which is not copied; the placement option is dropped; the
-// action is a node, so a page can wrap its button (a quota tooltip, a link).
-import type { ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+// The WebUI's empty, nothing-found and failed states, one look on every page
+// after the approved cobalt drafts (dev-docs/digital-employee/
+// frontend-baseline.md, wb4): an icon tile, a title, a line on what happens
+// next and the action that helps, on the shadcn `empty` component (MIT).
+import type { ComponentType, ReactNode } from 'react';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
+import { cn } from '@/lib/utils';
 
-/** What a list shows in place of its rows when it has none. */
 export function EmptyState({
   icon: Icon,
   title,
-  message,
+  description,
   action,
+  failed = false,
+  compact = false,
+  testId,
+  className,
 }: {
-  icon?: LucideIcon;
-  /** Optional bold heading above the message. */
-  title?: string;
-  message: string;
+  icon?: ComponentType<{ className?: string }>;
+  title?: ReactNode;
+  description?: ReactNode;
   action?: ReactNode;
+  /** A load that failed: a red tile, announced as an alert. */
+  failed?: boolean;
+  /** Inside a dialog or a tab: less padding. */
+  compact?: boolean;
+  testId?: string;
+  className?: string;
 }) {
   return (
-    <div
+    <Empty
       data-slot="empty-state"
-      className="flex w-full flex-1 flex-col items-center justify-center gap-4 px-6 py-12 text-center"
+      data-testid={testId}
+      role={failed ? 'alert' : 'status'}
+      className={cn(compact && 'gap-4 p-6 md:p-6', className)}
     >
-      {Icon ? (
-        <div
-          aria-hidden="true"
-          className="flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground"
-        >
-          <Icon className="size-6" />
-        </div>
-      ) : null}
-      <div className="max-w-md space-y-1.5">
-        {title ? (
-          <p className="text-base font-semibold text-foreground">{title}</p>
+      <EmptyHeader>
+        {Icon ? (
+          <EmptyMedia
+            variant="icon"
+            className={cn(failed && 'bg-destructive/10 text-destructive')}
+          >
+            <Icon aria-hidden="true" />
+          </EmptyMedia>
         ) : null}
-        <p className="text-sm whitespace-pre-line text-muted-foreground">
-          {message}
-        </p>
-      </div>
-      {action}
-    </div>
+        {title ? (
+          <EmptyTitle className={cn(failed && 'text-destructive')}>
+            {title}
+          </EmptyTitle>
+        ) : null}
+        {description ? (
+          <EmptyDescription>{description}</EmptyDescription>
+        ) : null}
+      </EmptyHeader>
+      {action ? <EmptyContent>{action}</EmptyContent> : null}
+    </Empty>
   );
 }

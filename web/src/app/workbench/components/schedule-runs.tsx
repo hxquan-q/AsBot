@@ -26,7 +26,7 @@ import {
 } from '../api';
 import { errorText, failureText } from '../errors';
 import { formatRunTime, runTone } from '../schedule-format';
-import { EmptyState } from './empty-state';
+import { EmptyState } from '@/components/page/empty-state';
 import { StatusBadge } from './status-badge';
 
 type Runs =

@@ -2,14 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { detailRoute } from '@/app/home/digital-employees/model';
-import {
-  Info,
-  KeyRound,
-  ListChecks,
-  Loader2,
-  Power,
-  UserPlus,
-} from 'lucide-react';
+import { Info, KeyRound, ListChecks, Power, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import type {
@@ -27,6 +20,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import EntityLoadState from '@/components/EntityLoadState';
+import { EmptyState } from '@/components/page/empty-state';
 import { PageSearch } from '@/components/page/page-controls';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -324,17 +319,16 @@ export default function EmployeesTab({
         </Button>
       </div>
       {employees === null ? (
-        <div className="flex justify-center py-10 text-muted-foreground">
-          <Loader2 className="size-5 animate-spin" />
-        </div>
+        <EntityLoadState />
       ) : shown.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">
-          {t(
+        <EmptyState
+          compact
+          description={t(
             employees.length === 0
               ? 'employeesAdmin.empty'
               : 'employeesAdmin.noMatch',
           )}
-        </p>
+        />
       ) : (
         <Table containerClassName="rounded-xl border">
           <TableHeader>

@@ -10,6 +10,7 @@ import type {
   WorkbenchEmployeeUsage,
   WorkbenchUsage,
 } from '@/app/infra/http/BackendClient';
+import { EmptyState } from '@/components/page/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -205,9 +206,10 @@ export default function UsageTab({
               </ToggleGroupItem>
             </ToggleGroup>
             {usage.employees.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                {t('employeesAdmin.usage.empty')}
-              </p>
+              <EmptyState
+                compact
+                description={t('employeesAdmin.usage.empty')}
+              />
             ) : grouping === 'department' ? (
               <Table containerClassName="rounded-xl border">
                 <TableHeader>
@@ -343,9 +345,10 @@ export default function UsageTab({
               {t('employeesAdmin.usage.byBot')}
             </h3>
             {usage.bots.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                {t('employeesAdmin.usage.empty')}
-              </p>
+              <EmptyState
+                compact
+                description={t('employeesAdmin.usage.empty')}
+              />
             ) : (
               <Table containerClassName="rounded-xl border">
                 <TableHeader>

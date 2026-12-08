@@ -20,16 +20,6 @@ The employee workbench keeps its own list in
 | the page heading of `features/apps/index.tsx`, `features/settings/components/content-section.tsx` | `page/page-header.tsx`             |
 | the card grid of `features/apps/index.tsx`                                                        | `page/entity-card.tsx`             |
 
-## paperclip
-
-- Repository: https://github.com/paperclipai/paperclip
-- Commit: `8275923605ff9d9d33930a08eb1f2b96dde46027`
-- License: MIT, see [paperclip/LICENSE](paperclip/LICENSE)
-
-| Source (`ui/src/`)          | AsBot file (`web/src/components/`) |
-| --------------------------- | ---------------------------------- |
-| `components/EmptyState.tsx` | `page/empty-state.tsx`             |
-
 ## AsBot's own components on shadcn/ui
 
 These shared files are written for AsBot on the shadcn/ui primitives in
@@ -37,13 +27,14 @@ These shared files are written for AsBot on the shadcn/ui primitives in
 third-party source; their layout follows the reference pages measured in
 `dev-docs/digital-employee/frontend-baseline.md`:
 
-| AsBot file (`web/src/components/`)                    | Built on                                          |
-| ----------------------------------------------------- | ------------------------------------------------- |
-| `shell/app-shell.tsx`, `shell/shell-header.tsx`       | shadcn `sidebar` (provider and trigger)            |
-| `shell/shell-sidebar.tsx`                             | shadcn `sidebar`, `avatar`, `button`               |
-| `shell/brand.tsx`, `shell/shell-bar.ts`               | lucide icons; React context                        |
-| `page/page-controls.tsx`                              | shadcn `input`; the assistant-ui `pressable` press |
-| `employee-avatar/EmployeeAvatarPicker.tsx`            | shadcn `button`; the preset portraits              |
+| AsBot file (`web/src/components/`)              | Built on                                           |
+| ----------------------------------------------- | -------------------------------------------------- |
+| `shell/app-shell.tsx`, `shell/shell-header.tsx` | shadcn `sidebar` (provider and trigger)            |
+| `shell/shell-sidebar.tsx`                       | shadcn `sidebar`, `avatar`, `button`               |
+| `shell/brand.tsx`, `shell/shell-bar.ts`         | lucide icons; React context                        |
+| `page/page-controls.tsx`                        | shadcn `input`; the assistant-ui `pressable` press |
+| `page/empty-state.tsx`                          | shadcn `empty`                                     |
+| `employee-avatar/EmployeeAvatarPicker.tsx`      | shadcn `button`; the preset portraits              |
 
 The preset portraits are AsBot's own generated images, see
 [`../../app/workbench/third_party/README.md`](../../app/workbench/third_party/README.md#preset-avatars).

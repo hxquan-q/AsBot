@@ -187,11 +187,11 @@ export default function EntityListPage<T extends EntityListItem>({
         ) : !loaded ? (
           <EntityLoadState />
         ) : items.length > 0 ? (
-          <EmptyState icon={icon} message={t('sidebar.searchEmpty')} />
+          <EmptyState icon={icon} description={t('sidebar.searchEmpty')} />
         ) : (
           <EmptyState
             icon={icon}
-            message={t('common.noItems')}
+            description={t('common.noItems')}
             action={createButton}
           />
         )}

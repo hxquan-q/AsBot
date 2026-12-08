@@ -118,8 +118,9 @@ files, each naming its registry source in its header:
   and shadows `global.css` adds, so tailwind-merge keeps them.
 - `web/src/components/ui/empty.tsx` is the new-york-v4 `empty` item, taken on
   2026-12-07 and modified as its header states (soft card frame, cobalt icon
-  tile, the lead-size title). `components/empty-state.tsx` composes it into
-  the workbench's empty, nothing-found and failed states.
+  tile, the lead-size title). `web/src/components/page/empty-state.tsx`
+  composes it into the empty, nothing-found and failed states of the
+  workbench and the admin pages.
 
 ## Fonts
 

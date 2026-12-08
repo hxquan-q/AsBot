@@ -39,7 +39,7 @@ import {
   downloadArtifact,
 } from '../components/artifact-card';
 import { ArtifactViewer } from '../components/artifact-viewer';
-import { EmptyState } from '../components/empty-state';
+import { EmptyState } from '@/components/page/empty-state';
 import { TitleSearch, WorkbenchPage } from '../components/workbench-page';
 import { useWorkbench } from '../context';
 import { failureText } from '../errors';

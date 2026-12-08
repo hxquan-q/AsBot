@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { WorkbenchBot } from '../api';
 import { EmployeeCard } from '../components/employee-card';
-import { EmptyState } from '../components/empty-state';
+import { EmptyState } from '@/components/page/empty-state';
 import { PageFilters } from '@/components/page/page-controls';
 import { TitleSearch, WorkbenchPage } from '../components/workbench-page';
 import { useWorkbench } from '../context';

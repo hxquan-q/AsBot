@@ -4,13 +4,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   CalendarClock,
-  Loader2,
   Plus,
   RefreshCw,
   Search,
 } from 'lucide-react';
+import EntityLoadState from '@/components/EntityLoadState';
+import { EmptyState } from '@/components/page/empty-state';
+import { PageSearch } from '@/components/page/page-controls';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { backendClient, useCurrentWorkspace } from '@/app/infra/http';
@@ -216,17 +217,13 @@ export default function SchedulesPage() {
             ))}
           </TabsList>
         </Tabs>
-        <div className="ml-auto flex w-full items-center gap-2 sm:w-auto">
-          <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              className="pl-8"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t('schedules.searchPlaceholder')}
-              aria-label={t('common.search')}
-            />
-          </div>
+        <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <PageSearch
+            className="basis-full sm:w-52 sm:flex-none sm:basis-auto"
+            value={query}
+            onChange={setQuery}
+            label={t('schedules.searchPlaceholder')}
+          />
           <Choice
             className="w-32 shrink-0"
             label={t('schedules.owner')}
@@ -276,36 +273,28 @@ export default function SchedulesPage() {
       )}
 
       {loading ? (
-        <div className="flex flex-1 items-center justify-center">
-          <Loader2 className="size-5 animate-spin text-muted-foreground" />
-        </div>
+        <EntityLoadState />
       ) : tasks.length === 0 && !error ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-10 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400">
-            <CalendarClock className="size-6" />
-          </span>
-          <div>
-            <p className="font-medium">{t('schedules.emptyTitle')}</p>
-            <p className="mt-1 max-w-md text-sm text-muted-foreground">
-              {t('schedules.emptyHint')}
-            </p>
-          </div>
-          {canManage && (
-            <Button
-              onClick={() => {
-                setEditing(null);
-                setEditorOpen(true);
-              }}
-            >
-              <Plus className="size-4" />
-              {t('schedules.create')}
-            </Button>
-          )}
-        </div>
+        <EmptyState
+          icon={CalendarClock}
+          title={t('schedules.emptyTitle')}
+          description={t('schedules.emptyHint')}
+          action={
+            canManage && (
+              <Button
+                onClick={() => {
+                  setEditing(null);
+                  setEditorOpen(true);
+                }}
+              >
+                <Plus className="size-4" />
+                {t('schedules.create')}
+              </Button>
+            )
+          }
+        />
       ) : visible.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-          {t('schedules.empty')}
-        </div>
+        <EmptyState icon={Search} description={t('schedules.empty')} />
       ) : (
         <ul className="min-h-0 flex-1 divide-y overflow-y-auto rounded-xl border bg-card">
           {visible.map((task) => (

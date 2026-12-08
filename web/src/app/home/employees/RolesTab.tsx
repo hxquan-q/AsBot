@@ -17,6 +17,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import EntityLoadState from '@/components/EntityLoadState';
+import { EmptyState } from '@/components/page/empty-state';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -280,13 +282,9 @@ export default function RolesTab() {
           </Button>
         </div>
       ) : roles === null ? (
-        <div className="flex justify-center py-10 text-muted-foreground">
-          <Loader2 className="size-5 animate-spin" />
-        </div>
+        <EntityLoadState />
       ) : roles.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">
-          {t('employeesAdmin.roles.empty')}
-        </p>
+        <EmptyState compact description={t('employeesAdmin.roles.empty')} />
       ) : (
         <Table containerClassName="rounded-xl border">
           <TableHeader>

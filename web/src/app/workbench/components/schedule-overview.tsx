@@ -37,7 +37,7 @@ import { useWorkbench } from '../context';
 import { errorText } from '../errors';
 import { formatRunTime, runTone } from '../schedule-format';
 import { EmployeeIcon } from './employee-icon';
-import { EmptyState } from './empty-state';
+import { EmptyState } from '@/components/page/empty-state';
 import { scheduleMatches, scheduleTitle } from './schedule-list';
 import { StatusBadge } from './status-badge';
 

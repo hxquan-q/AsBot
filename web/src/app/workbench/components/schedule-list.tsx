@@ -75,7 +75,7 @@ import { useWorkbench } from '../context';
 import { frequencyText, formatRunTime, runTone } from '../schedule-format';
 import type { Schedules } from '../schedules/use-schedules';
 import { EmployeeIcon } from './employee-icon';
-import { EmptyState } from './empty-state';
+import { EmptyState } from '@/components/page/empty-state';
 import { ScheduleEditor, type EditorTarget } from './schedule-editor';
 import { ScheduleRuns } from './schedule-runs';
 import { StatusBadge } from './status-badge';

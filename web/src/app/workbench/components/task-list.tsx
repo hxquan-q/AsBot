@@ -53,7 +53,7 @@ import { deleteTask, pinTask, renameTask, type WorkbenchTask } from '../api';
 import { useWorkbench } from '../context';
 import { getSnapshot, subscribe } from '../store';
 import { groupTasks, taskBadge } from '../task-groups';
-import { EmptyState } from './empty-state';
+import { EmptyState } from '@/components/page/empty-state';
 import { SidebarNavItem } from './sidebar-nav-item';
 import { SidebarSection } from './sidebar-section';
 
