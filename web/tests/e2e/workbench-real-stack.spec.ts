@@ -1,0 +1,108 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * A simulated employee on the real dev stack: administrator API setup, then
+ * the browser flow from the shared login to a workbench task whose scripted
+ * digital employee answers with demo work orders.
+ *
+ * Run it from the asbot dev container with playwright.workbench.config.ts; the
+ * runner script outside the repository exports the admin credentials, so the
+ * spec needs no stored password and resets the employee's account each run.
+ */
+const API_URL = process.env.WB_E2E_API_URL ?? 'http://127.0.0.1:5310';
+const ADMIN_USER = process.env.WB_E2E_ADMIN_USER;
+const ADMIN_PASSWORD = process.env.WB_E2E_ADMIN_PASSWORD;
+const EMPLOYEE_ID = process.env.WB_E2E_EMPLOYEE_ID ?? 'e2e-browser';
+const EMPLOYEE_NAME = process.env.WB_E2E_EMPLOYEE_NAME ?? 'E2E 浏览器员工';
+const BOT_NAME = process.env.WB_E2E_BOT_NAME ?? '演示数字员工';
+const QUESTION = process.env.WB_E2E_QUESTION ?? '今天有哪些演示工单？';
+const EXPECTED_REPLY = process.env.WB_E2E_EXPECTED_REPLY ?? 'DEMO-WO-0001';
+const EXPECTED_TOOL =
+  process.env.WB_E2E_EXPECTED_TOOL ?? 'list_demo_work_orders';
+
+test.skip(
+  !ADMIN_USER || !ADMIN_PASSWORD,
+  'Requires the dev stack: WB_E2E_ADMIN_USER and WB_E2E_ADMIN_PASSWORD',
+);
+
+test('an employee signs in and receives a scripted reply from a digital employee', async ({
+  page,
+  request,
+}) => {
+  // -- administrator setup: sign in, find the workspace, give the employee a fresh password
+  const auth = await request.post(`${API_URL}/api/v1/user/auth`, {
+    data: { user: ADMIN_USER, password: ADMIN_PASSWORD },
+  });
+  expect(auth.ok()).toBeTruthy();
+  const adminToken = (await auth.json()).data.token as string;
+  const adminHeaders = { Authorization: `Bearer ${adminToken}` };
+  const bootstrap = await request.get(
+    `${API_URL}/api/v1/workspaces/bootstrap`,
+    {
+      headers: adminHeaders,
+    },
+  );
+  expect(bootstrap.ok()).toBeTruthy();
+  const workspace = (await bootstrap.json()).data.workspaces[0].workspace
+    .uuid as string;
+  const headers = { ...adminHeaders, 'X-Workspace-Id': workspace };
+  const account = await request.post(
+    `${API_URL}/api/v1/workbench/admin/employees/${encodeURIComponent(EMPLOYEE_ID)}/account`,
+    { headers, data: {} },
+  );
+  // 409 means the account was created on an earlier run; either way it exists.
+  expect([200, 409]).toContain(account.status());
+  const reset = await request.post(
+    `${API_URL}/api/v1/workbench/admin/employees/${encodeURIComponent(EMPLOYEE_ID)}/account/password`,
+    { headers, data: {} },
+  );
+  expect(reset.ok()).toBeTruthy();
+  const password = (await reset.json()).data.password as string;
+  expect(password.length).toBeGreaterThanOrEqual(8);
+
+  // -- the employee in the browser: shared login with the employee ID
+  await page.addInitScript(() => {
+    localStorage.setItem('langbot_language', 'en-US');
+  });
+  await page.goto('/login');
+  await page
+    .getByPlaceholder('Enter your email or employee ID')
+    .fill(EMPLOYEE_ID);
+  await page.getByPlaceholder('Enter password').fill(password);
+  await page.getByRole('button', { name: 'Login with password' }).click();
+  await expect(page).toHaveURL(/\/workbench$/);
+  await expect(page.getByTestId('workbench-greeting')).toContainText(
+    EMPLOYEE_NAME,
+  );
+
+  // -- pick the scripted employee, ask, and follow the task it opens
+  await page.getByTestId('workbench-employee-picker').click();
+  await page.getByRole('option', { name: new RegExp(BOT_NAME) }).click();
+  await expect(page.getByTestId('workbench-employee-picker')).toContainText(
+    BOT_NAME,
+  );
+  await page.getByLabel('Message input').fill(QUESTION);
+  await page.getByTestId('workbench-send').click();
+  await expect(page).toHaveURL(
+    /\/workbench\/tasks\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    { timeout: 30_000 },
+  );
+  await expect(page.getByTestId('workbench-user-message')).toContainText(
+    QUESTION,
+  );
+
+  // The scripted model calls its demo tool and answers with the demo table.
+  await expect(
+    page
+      .locator('[data-testid="workbench-step"]')
+      .filter({ hasText: EXPECTED_TOOL })
+      .first(),
+  ).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('workbench-reply')).toContainText(
+    EXPECTED_REPLY,
+    { timeout: 90_000 },
+  );
+  await expect(
+    page.getByText('The digital employee ran into an error'),
+  ).toHaveCount(0);
+});
