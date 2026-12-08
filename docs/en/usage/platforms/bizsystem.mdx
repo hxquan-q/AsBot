@@ -1,6 +1,6 @@
 ---
 title: "Business System"
-description: "Embed a AsBot bot in your own business system (MES, ERP, CRM): signed-in users chat on its pages, identified by a token the system signs."
+description: "Embed an AsBot bot in your own business system (MES, ERP, CRM): signed-in users chat on its pages, identified by a token the system signs."
 icon: "/images/platforms/bizsystem.svg"
 ---
 
@@ -14,8 +14,8 @@ For a chat widget that serves anonymous visitors, use [Page Bot](/en/usage/platf
 
 ```
 Your page ──(1) asks your backend for a token──► Your system (signs with its private key, RS256)
-Your page ──(2) sends the question with the token──► LangBot  /bots/<bot_uuid>/messages
-Your page ◄─(3) replies stream back in the same response── LangBot (verifies the token → Chat or Agent)
+Your page ──(2) sends the question with the token──► AsBot    /bots/<bot_uuid>/messages
+Your page ◄─(3) replies stream back in the same response── AsBot (verifies the token → Chat or Agent)
 ```
 
 The private key never leaves your system. AsBot holds only the public key.
@@ -384,7 +384,7 @@ The **Usage** tab of the **Employees** page reports employee workbench usage ove
 How it counts:
 
 - Only workbench conversations count. Conversations on the embedded chat page and personal assistant chats in WeChat do not, and neither do records of deleted tasks.
-- Tasks are the tasks that had a run in the period. Failed runs include timeouts and runs interrupted by a AsBot restart.
+- Tasks are the tasks that had a run in the period. Failed runs include timeouts and runs interrupted by an AsBot restart.
 - A rating counts at the time it was given; changing it updates that time.
 
 ### Viewing an employee's tasks
@@ -429,4 +429,4 @@ Runs in the employee workbench carry no business system token; see [Limits](#lim
 - Runs in the employee workbench, scheduled ones included, carry no business system token for the employee. MCP servers with **Send caller identity** on receive anonymous calls, and tool steps that need the employee's identity show as failed. Use the embedded chat page to read or write business data as the employee.
 - The employee workbench is available in local deployments only.
 - Personal assistants cannot run code, handle files or set reminders. In WeChat an assistant does not know which employee of your system it talks to, so it cannot read business data as that employee.
-- When the WeChat login expires, the assistant stops answering and the employee connects WeChat again on the assistant page. A AsBot restart interrupts a QR code login in progress; start it again.
+- When the WeChat login expires, the assistant stops answering and the employee connects WeChat again on the assistant page. An AsBot restart interrupts a QR code login in progress; start it again.

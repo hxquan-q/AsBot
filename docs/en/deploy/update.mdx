@@ -10,7 +10,7 @@ Pull the new code in the repository root, then rebuild and start from the `docke
 ```bash
 git pull
 cd docker
-docker compose up -d --build
+docker compose --profile all up -d --build
 ```
 
 Data lives in the `docker/data` mount and survives the rebuild. Back up that directory before upgrading.

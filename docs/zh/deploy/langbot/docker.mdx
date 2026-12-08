@@ -32,7 +32,7 @@ cd AsBot
 
 ```bash
 cd docker
-docker compose up -d --build
+docker compose --profile all up -d --build
 ```
 
 首次启动会构建镜像，需要下载基础镜像和依赖，耗时较长。Windows / macOS 用户请保持 Docker Desktop 运行。

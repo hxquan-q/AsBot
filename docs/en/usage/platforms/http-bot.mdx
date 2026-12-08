@@ -4,7 +4,7 @@ description: "Integrate any backend with AsBot over plain HTTP: push messages in
 icon: "/images/platforms/http-bot.svg"
 ---
 
-The `HTTP Bot` adapter integrates **any backend system** with a AsBot Chat over plain HTTP. Ticketing systems, CRMs, internal tools, custom web apps — all can drive a Chat through it:
+The `HTTP Bot` adapter integrates **any backend system** with an AsBot Chat over plain HTTP. Ticketing systems, CRMs, internal tools, custom web apps — all can drive a Chat through it:
 
 - **Inbound**: your backend POSTs a signed message to a fixed AsBot URL;
 - **Outbound**: AsBot POSTs replies to a callback URL you configure.
@@ -21,9 +21,9 @@ If you want an **in-browser**, real-time chat widget, use the [Web Page Bot](/en
 ## How it works
 
 ```
-Your backend  ──(1) POST signed message──►  LangBot   /bots/<bot_uuid>
+Your backend  ──(1) POST signed message──►  AsBot     /bots/<bot_uuid>
                                             (message policy → Chat or Agent: aggregate → think → reply)
-Your callback ◄─(2) POST signed reply(s)──  LangBot   one POST per reply part
+Your callback ◄─(2) POST signed reply(s)──  AsBot     one POST per reply part
 ```
 
 - **(1) Inbound** is *fire-and-collect*: AsBot returns `202 Accepted` immediately and does **not** carry the processing result on that response;
@@ -102,8 +102,8 @@ Replies will be POSTed to your configured callback URL shortly after.
 }
 ```
 
-- `session_id` (**required**): your stable id, mapped 1:1 to a AsBot session;
-- `message` (**required**): a AsBot message chain. Text uses `{"type":"Plain","text":"..."}`, images use `{"type":"Image","url":"..."}` (or `base64`); other types: `Voice`, `File`, `At`, `Quote`.
+- `session_id` (**required**): your stable id, mapped 1:1 to an AsBot session;
+- `message` (**required**): an AsBot message chain. Text uses `{"type":"Plain","text":"..."}`, images use `{"type":"Image","url":"..."}` (or `base64`); other types: `Voice`, `File`, `At`, `Quote`.
 
 <Warning>
 The callback URL is **not** accepted in the body — it is taken only from bot config. This is deliberate: even if the inbound secret leaks, an attacker cannot redirect replies to an arbitrary host.
@@ -196,7 +196,7 @@ The main repo's `examples/http-bot` ships an **interactive playground** plus Pyt
 `examples/http-bot/playground.py` is a single-file web app: type a message in your browser → it is signed and POSTed to a **running** `http_bot` bot → replies stream back into the page, with a debug panel showing the signature, the `202` ack, and each callback's `sequence` / verification.
 
 ```bash
-# From the LangBot repo root, with the backend running:
+# From the AsBot repo root, with the backend running:
 PUBLIC_IP=<your-host-ip> ./.venv/bin/python examples/http-bot/playground.py
 # then open  http://<your-host-ip>:8920/
 ```

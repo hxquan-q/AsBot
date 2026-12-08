@@ -10,7 +10,7 @@ description: "AsBot を最新版へ更新。セルフホスト型 AI チャッ�
 ```bash
 git pull
 cd docker
-docker compose up -d --build
+docker compose --profile all up -d --build
 ```
 
 データは `docker/data` マウントに保存され、再ビルドしても失われません。アップグレード前にこのディレクトリをバックアップしてください。

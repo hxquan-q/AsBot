@@ -424,7 +424,7 @@ space:
   disable_telemetry: false
 ```
 
-引用符を付けず YAML の真偽値を使用してください。`true` にするかキーを省略すると無効になります。以前のリリースで生成された設定ファイルには `disable_telemetry: false` が既に書かれている場合があり、アップグレード後も送信が続きます。無効にするには `true` に変更し、再起動します。Cloud の Plugin Runtime 運用状態の送信は、別の設定 `plugin.runtime_ops.enabled` で制御します。
+引用符を付けず YAML の真偽値を使用してください。`true` にするかキーを省略すると無効になります。`space.enabled` が無効のとき（AsBot の既定）は、このキーに関係なく送信しません。`space.enabled` を有効にした場合、以前のリリースで生成された設定ファイルに `disable_telemetry: false` があると送信されます。無効にするには `true` に変更し、再起動します。Cloud の Plugin Runtime 運用状態の送信は、別の設定 `plugin.runtime_ops.enabled` で制御します。
 
 環境変数 `SPACE__DISABLE_TELEMETRY` が設定されている場合、起動時にファイルの設定を上書きするため、併せて変更または削除してください。コンテナの環境変数を変更する場合はコンテナを再作成します。Cloud ではインスタンスの運用者が設定し、そのインスタンスの全ワークスペースに適用されます。Bot の動作や、メッセージングプラットフォーム、モデル提供者、プラグイン自体のプライバシー設定は変更しません。
 

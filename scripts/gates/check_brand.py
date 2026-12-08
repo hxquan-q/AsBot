@@ -24,7 +24,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 LOCALES = ('zh', 'en', 'ja')
 
-NAME = re.compile(r'(?<![\w./-])LangBot(?![\w/-])', re.ASCII)
+# Also catches "LangBot-based" and the "Langbot" spelling; "X-LangBot-Language"
+# stays allowed because the name follows a hyphen.
+NAME = re.compile(r'(?<![\w./-])Lang[Bb]ot(?![\w/])', re.ASCII)
 UPSTREAM = re.compile(
     r'langbot\.(?:app|cloud)\b|(?:github\.com|githubusercontent\.com)/langbot-app|discord\.gg|qm\.qq\.com',
     re.IGNORECASE,

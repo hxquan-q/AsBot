@@ -21,9 +21,9 @@ icon: "/images/platforms/http-bot.svg"
 ## 仕組み
 
 ```
-バックエンド  ──(1) 署名付きメッセージを POST──►  LangBot   /bots/<bot_uuid>
+バックエンド  ──(1) 署名付きメッセージを POST──►  AsBot     /bots/<bot_uuid>
                                               （メッセージポリシー → チャットまたは Agent：集約 → 推論 → 返信）
-コールバック  ◄─(2) 署名付き返信を POST──────   LangBot   返信パートごとに 1 回 POST
+コールバック  ◄─(2) 署名付き返信を POST──────   AsBot     返信パートごとに 1 回 POST
 ```
 
 - **(1) 受信**は「まず受け取り、後で処理」：AsBot は即座に `202 Accepted` を返し、そのレスポンスに処理結果は**含めません**；
@@ -196,7 +196,7 @@ POST /bots/{bot_uuid}/sync
 `examples/http-bot/playground.py` は単一ファイルの Web アプリです:ブラウザでメッセージを入力 → 署名して**稼働中**の `http_bot` ボットへ POST → 返信がページにストリーム表示され、右側のデバッグパネルに署名・`202` 確認・各コールバックの `sequence` と検証結果が表示されます。
 
 ```bash
-# LangBot リポジトリのルートで、バックエンドが稼働している状態で:
+# AsBot リポジトリのルートで、バックエンドが稼働している状態で:
 PUBLIC_IP=<あなたのホストIP> ./.venv/bin/python examples/http-bot/playground.py
 # その後  http://<あなたのホストIP>:8920/  を開く
 ```

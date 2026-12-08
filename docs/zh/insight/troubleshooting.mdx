@@ -225,7 +225,7 @@ docker logs langbot_box --tail 200
 
 ```bash
 cd docker
-docker compose up -d --build --force-recreate
+docker compose --profile all up -d --build --force-recreate
 ```
 
 如果你明确需要部署其他标签，请确保 `docker-compose.yaml` 中 `langbot`、`langbot_plugin_runtime`、`langbot_box` 三处镜像同时修改。

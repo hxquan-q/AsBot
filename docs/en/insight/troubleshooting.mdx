@@ -225,7 +225,7 @@ Keep the three AsBot services on the same image, then rebuild and recreate from 
 
 ```bash
 cd docker
-docker compose up -d --build --force-recreate
+docker compose --profile all up -d --build --force-recreate
 ```
 
 If you intentionally deploy a non-default tag, update all three image entries in `docker-compose.yaml`: `langbot`, `langbot_plugin_runtime`, and `langbot_box`.

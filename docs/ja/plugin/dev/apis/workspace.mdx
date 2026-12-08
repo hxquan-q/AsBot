@@ -267,7 +267,7 @@ Runner では、実行に紐づいたプロキシを `ctx.api.workspace` とし�
 | List Plugins<br/>List all installed plugins and their running status. | `plugin.list`<br/>`workspace.plugin.list()` | 読み取り | `resource.view` |
 | Plugin Logs<br/>Fetch runtime logs and error messages from a plugin. | `plugin.logs`<br/>`workspace.plugin.logs()` | 読み取り | `audit.view` |
 | Read Marketplace Plugin README<br/>Read the README of a plugin on the marketplace before installing it. | `plugin.marketplace.readme`<br/>`workspace.plugin.marketplace.readme()` | 読み取り | `resource.view` |
-| Search Plugin Marketplace<br/>Search the AsBot Plugin Marketplace for installable plugins. | `plugin.marketplace.search`<br/>`workspace.plugin.marketplace.search()` | 読み取り | `resource.view` |
+| Search Plugin Marketplace<br/>Search the plugin marketplace for installable plugins (only with `space.enabled` on). | `plugin.marketplace.search`<br/>`workspace.plugin.marketplace.search()` | 読み取り | `resource.view` |
 | Plugin Readme<br/>Get documentation and usage instructions for a plugin. | `plugin.readme`<br/>`workspace.plugin.readme()` | 読み取り | `resource.view` |
 | Plugin Webhooks<br/>List the public webhook URLs of a plugin. | `plugin.webhooks`<br/>`workspace.plugin.webhooks()` | 読み取り | `resource.view` |
 | List Plugin Commands<br/>List commands provided by installed plugins. | `plugin.commands.list`<br/>`workspace.plugin.commands.list()` | 読み取り | `resource.view` |

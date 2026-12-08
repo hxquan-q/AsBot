@@ -32,7 +32,7 @@ cd AsBot
 
 ```bash
 cd docker
-docker compose up -d --build
+docker compose --profile all up -d --build
 ```
 
 初回起動時はイメージをビルドするため、ベースイメージと依存関係のダウンロードに時間がかかります。Windows / macOS では Docker Desktop を起動したままにしてください。

@@ -20,7 +20,7 @@ AsBot 只从本仓库源码构建和运行，有两种方式。详细步骤见 `
 ```bash
 git clone <仓库地址> AsBot
 cd AsBot/docker
-docker compose up -d --build
+docker compose --profile all up -d --build
 ```
 
 启动后打开 `http://localhost:5300`，按初始化向导创建管理员账号。向导会安装 AsBot 自带的官方插件。

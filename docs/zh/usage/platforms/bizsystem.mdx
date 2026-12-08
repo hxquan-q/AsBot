@@ -14,8 +14,8 @@ icon: "/images/platforms/bizsystem.svg"
 
 ```
 业务系统页面 ──(1) 向业务系统后端要令牌──► 业务系统（用私钥签发，RS256）
-业务系统页面 ──(2) 带令牌提问──────────► LangBot  /bots/<bot_uuid>/messages
-业务系统页面 ◄─(3) 同一个响应里流式返回回复── LangBot（校验令牌 → 聊天或 Agent）
+业务系统页面 ──(2) 带令牌提问──────────► AsBot    /bots/<bot_uuid>/messages
+业务系统页面 ◄─(3) 同一个响应里流式返回回复── AsBot（校验令牌 → 聊天或 Agent）
 ```
 
 私钥只保存在业务系统里，AsBot 只持有公钥。

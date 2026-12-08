@@ -21,9 +21,9 @@ icon: "/images/platforms/http-bot.svg"
 ## 工作原理
 
 ```
-你的后端  ──(1) 推入签名消息──►  LangBot   /bots/<bot_uuid>
+你的后端  ──(1) 推入签名消息──►  AsBot     /bots/<bot_uuid>
                                 （消息策略 → 聊天或 Agent：聚合 → 推理 → 回复）
-你的回调  ◄─(2) 推回签名回复──   LangBot   每段回复一次 POST
+你的回调  ◄─(2) 推回签名回复──   AsBot     每段回复一次 POST
 ```
 
 - **(1) 入站**是「先收下、后处理」：AsBot 立即返回 `202 Accepted`，**不会**在该响应里带处理结果；
@@ -196,7 +196,7 @@ AsBot 主仓的 `examples/http-bot` 提供了一个**交互式调试台**和 Pyt
 `examples/http-bot/playground.py` 是一个单文件网页应用:在浏览器里打字 → 自动签名后真实发往运行中的 `http_bot` 机器人 → 回复经回调实时显示在页面上,右侧调试面板展示签名、`202` 确认、以及每条回调的 `sequence` 与验签结果。
 
 ```bash
-# 在 LangBot 仓库根目录,后端已在运行的前提下:
+# 在 AsBot 仓库根目录,后端已在运行的前提下:
 PUBLIC_IP=<你的公网IP> ./.venv/bin/python examples/http-bot/playground.py
 # 然后打开  http://<你的公网IP>:8920/
 ```
