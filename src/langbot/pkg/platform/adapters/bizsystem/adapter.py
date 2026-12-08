@@ -69,9 +69,8 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
     * ``POST assistant/mcp/delete``    remove one
 
     Every verified user is registered as an employee of the Workspace. When
-    ``employee_access`` is ``assigned``, the bot answers only the employees an
-    administrator assigned it to, individually or through their department; any
-    other user gets 403 ``not_assigned``.
+    ``employee_access`` is ``assigned``, the bot answers only the employees holding
+    an employee role that grants it; any other user gets 403 ``not_assigned``.
     """
 
     message_converter: BizSystemMessageConverter = BizSystemMessageConverter()

@@ -124,6 +124,62 @@ class WorkbenchAccountRouterGroup(group.RouterGroup):
                 )
             )
 
+        @self.route('/admin/employees/<path:user_id>/roles', methods=['PUT'], permission=Permission.MEMBER_INVITE)
+        async def set_employee_roles(user_id: str, request_context: RequestContext):
+            payload = await quart.request.get_json(silent=True)
+            role_ids = payload.get('role_ids') if isinstance(payload, dict) else None
+            if not isinstance(role_ids, list) or not all(type(role_id) is int for role_id in role_ids):
+                return self.http_status(400, 'bad_request', 'role_ids must be a list of integers')
+            return self.success(
+                await self.ap.application_api.execute(
+                    'workbench.employees.set_roles', request_context, {'user_id': user_id, 'role_ids': role_ids}
+                )
+            )
+
+        @self.route('/admin/roles', methods=['GET'], permission=Permission.MEMBER_INVITE)
+        async def list_roles(request_context: RequestContext):
+            return self.success(await self.ap.application_api.execute('workbench.roles.list', request_context, {}))
+
+        @self.route('/admin/roles', methods=['POST'], permission=Permission.MEMBER_INVITE)
+        async def create_role(request_context: RequestContext):
+            payload = await quart.request.get_json(silent=True)
+            name = payload.get('name') if isinstance(payload, dict) else None
+            if not isinstance(name, str):
+                return self.http_status(400, 'bad_request', 'name must be a string')
+            return self.success(
+                await self.ap.application_api.execute('workbench.roles.create', request_context, {'name': name})
+            )
+
+        @self.route('/admin/roles/<int:role_id>', methods=['PUT'], permission=Permission.MEMBER_INVITE)
+        async def rename_role(role_id: int, request_context: RequestContext):
+            payload = await quart.request.get_json(silent=True)
+            name = payload.get('name') if isinstance(payload, dict) else None
+            if not isinstance(name, str):
+                return self.http_status(400, 'bad_request', 'name must be a string')
+            return self.success(
+                await self.ap.application_api.execute(
+                    'workbench.roles.rename', request_context, {'role_id': role_id, 'name': name}
+                )
+            )
+
+        @self.route('/admin/roles/<int:role_id>', methods=['DELETE'], permission=Permission.MEMBER_INVITE)
+        async def delete_role(role_id: int, request_context: RequestContext):
+            return self.success(
+                await self.ap.application_api.execute('workbench.roles.delete', request_context, {'role_id': role_id})
+            )
+
+        @self.route('/admin/roles/<int:role_id>/bots', methods=['PUT'], permission=Permission.MEMBER_INVITE)
+        async def set_role_bots(role_id: int, request_context: RequestContext):
+            payload = await quart.request.get_json(silent=True)
+            bot_uuids = payload.get('bot_uuids') if isinstance(payload, dict) else None
+            if not isinstance(bot_uuids, list) or not all(isinstance(bot_uuid, str) for bot_uuid in bot_uuids):
+                return self.http_status(400, 'bad_request', 'bot_uuids must be a list of strings')
+            return self.success(
+                await self.ap.application_api.execute(
+                    'workbench.roles.set_bots', request_context, {'role_id': role_id, 'bot_uuids': bot_uuids}
+                )
+            )
+
         @self.route('/admin/usage', methods=['GET'], permission=Permission.MEMBER_INVITE)
         async def usage(request_context: RequestContext):
             days = quart.request.args.get('days', '7')

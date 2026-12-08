@@ -21,14 +21,15 @@ from ....entity.persistence import bot as persistence_bot
 from ....entity.persistence import pipeline as persistence_pipeline
 from ....entity.persistence.bizsystem import (
     BizSystemDepartment,
-    BizSystemDepartmentBot,
     BizSystemEmployee,
-    BizSystemEmployeeBot,
+    BizSystemEmployeeRole,
+    BizSystemRole,
+    BizSystemRoleBot,
 )
 from ....persistence.dialect import is_unique_violation, upsert_insert
 from ....workspace.errors import WorkspaceNotFoundError
 from .bot_errors import BotApplyError, bot_error_message
-from .bizsystem_assistant import department_sizes, employee_assignments
+from .bizsystem_assistant import employee_assignments
 from .tenant import TenantContext, require_workspace_uuid, scope_statement
 from ....utils import httpclient
 from ....platform.sources import http_bot_signing
@@ -2067,8 +2068,9 @@ class BotService:
 
     # ============ Business system employees ============
     # Users of a host business system (the ``bizsystem`` adapter) are registered on
-    # their first visit. A bot whose ``employee_access`` is ``assigned`` answers only
-    # the employees assigned to it here, individually or through their department.
+    # their first visit, with no role. A bot whose ``employee_access`` is ``assigned``
+    # answers only the employees holding a role that grants it; the admin manages roles
+    # on the employee workbench (WorkbenchAccountService).
 
     async def register_bizsystem_employee(self, context: TenantContext, user_id: str, user_name: str) -> None:
         """Record a user the business system signed in, refreshing the name and the last visit."""
@@ -2103,162 +2105,84 @@ class BotService:
                 ApplicationAPIError('invalid_input', 'Only Business System bots are assigned to employees', 400)
             )
 
-    async def get_bot_employees(self, context: TenantContext, bot_uuid: str) -> list[dict]:
-        """Every registered employee of the Workspace, and whether this bot is assigned to them."""
-        await self._require_bizsystem_bot(context, bot_uuid)
-        assignment = sqlalchemy.and_(
-            BizSystemEmployeeBot.workspace_uuid == BizSystemEmployee.workspace_uuid,
-            BizSystemEmployeeBot.user_id == BizSystemEmployee.user_id,
-            BizSystemEmployeeBot.bot_uuid == bot_uuid,
-        )
-        result = await self.ap.persistence_mgr.execute_async(
-            scope_statement(
-                sqlalchemy.select(
-                    BizSystemEmployee.user_id,
-                    BizSystemEmployee.user_name,
-                    BizSystemEmployee.first_seen_at,
-                    BizSystemEmployee.last_seen_at,
-                    BizSystemEmployeeBot.id.is_not(None).label('assigned'),
-                    BizSystemDepartment.id.label('department_id'),
-                    BizSystemDepartment.name.label('department_name'),
-                )
-                .outerjoin(BizSystemEmployeeBot, assignment)
-                .outerjoin(
-                    BizSystemDepartment,
-                    sqlalchemy.and_(
-                        BizSystemDepartment.id == BizSystemEmployee.department_id,
-                        BizSystemDepartment.workspace_uuid == BizSystemEmployee.workspace_uuid,
-                    ),
-                )
-                .order_by(BizSystemEmployee.last_seen_at.desc()),
-                BizSystemEmployee,
-                context,
-            )
-        )
-        assistants = await self.ap.bizsystem_assistant_service.summaries(context, bot_uuid)
-        return [
-            {
-                'user_id': row.user_id,
-                'user_name': row.user_name,
-                'first_seen_at': row.first_seen_at.isoformat(),
-                'last_seen_at': row.last_seen_at.isoformat(),
-                'assigned': bool(row.assigned),
-                'department': None
-                if row.department_id is None
-                else {'id': row.department_id, 'name': row.department_name},
-                'assistant': assistants.get(row.user_id),
-            }
-            for row in result.all()
-        ]
-
-    async def assign_bot_employee(self, context: TenantContext, bot_uuid: str, user_id: str) -> None:
-        """Let a registered employee use the bot. Assigning twice changes nothing."""
-        await self._require_bizsystem_bot(context, bot_uuid)
-        registered = await self.ap.persistence_mgr.execute_async(
-            scope_statement(
-                sqlalchemy.select(BizSystemEmployee.id).where(BizSystemEmployee.user_id == user_id),
-                BizSystemEmployee,
-                context,
-            )
-        )
-        if registered.first() is None:
-            raise WorkspaceNotFoundError('Employee not found')
-        statement = upsert_insert(self.ap.persistence_mgr, BizSystemEmployeeBot).values(
-            workspace_uuid=require_workspace_uuid(context), user_id=user_id, bot_uuid=bot_uuid
-        )
-        await self.ap.persistence_mgr.execute_async(
-            statement.on_conflict_do_nothing(
-                index_elements=[
-                    BizSystemEmployeeBot.workspace_uuid,
-                    BizSystemEmployeeBot.user_id,
-                    BizSystemEmployeeBot.bot_uuid,
-                ]
-            )
-        )
-
-    async def unassign_bot_employee(self, context: TenantContext, bot_uuid: str, user_id: str) -> None:
-        await self._require_bizsystem_bot(context, bot_uuid)
-        await self.ap.persistence_mgr.execute_async(
-            scope_statement(
-                sqlalchemy.delete(BizSystemEmployeeBot).where(
-                    BizSystemEmployeeBot.bot_uuid == bot_uuid,
-                    BizSystemEmployeeBot.user_id == user_id,
-                ),
-                BizSystemEmployeeBot,
-                context,
-            )
-        )
-
-    async def get_bot_departments(self, context: TenantContext, bot_uuid: str) -> list[dict]:
-        """Every department of the Workspace by name, its employee count and whether this bot is assigned to it."""
+    async def get_bot_employees(self, context: TenantContext, bot_uuid: str) -> dict:
+        """Every registered employee of the Workspace and whether a role grants them this bot, and those roles."""
         await self._require_bizsystem_bot(context, bot_uuid)
         execute = self.ap.persistence_mgr.execute_async
-        departments = (
+        workspace_uuid = require_workspace_uuid(context)
+        employees = (
             await execute(
                 scope_statement(
                     sqlalchemy.select(
-                        BizSystemDepartment.id,
-                        BizSystemDepartment.name,
-                        BizSystemDepartmentBot.id.is_not(None).label('assigned'),
+                        BizSystemEmployee.user_id,
+                        BizSystemEmployee.user_name,
+                        BizSystemEmployee.first_seen_at,
+                        BizSystemEmployee.last_seen_at,
+                        BizSystemDepartment.id.label('department_id'),
+                        BizSystemDepartment.name.label('department_name'),
                     )
                     .outerjoin(
-                        BizSystemDepartmentBot,
+                        BizSystemDepartment,
                         sqlalchemy.and_(
-                            BizSystemDepartmentBot.department_id == BizSystemDepartment.id,
-                            BizSystemDepartmentBot.bot_uuid == bot_uuid,
+                            BizSystemDepartment.id == BizSystemEmployee.department_id,
+                            BizSystemDepartment.workspace_uuid == BizSystemEmployee.workspace_uuid,
                         ),
                     )
-                    .order_by(BizSystemDepartment.name),
-                    BizSystemDepartment,
+                    .order_by(BizSystemEmployee.last_seen_at.desc()),
+                    BizSystemEmployee,
                     context,
                 )
             )
         ).all()
-        counts = dict((await execute(department_sizes(require_workspace_uuid(context)))).all())
-        return [
-            {
-                'id': row.id,
-                'name': row.name,
-                'employee_count': int(counts.get(row.id, 0)),
-                'assigned': bool(row.assigned),
-            }
-            for row in departments
-        ]
-
-    async def assign_bot_department(self, context: TenantContext, bot_uuid: str, department_id: int) -> None:
-        """Let every employee of a department use the bot. Assigning twice changes nothing."""
-        await self._require_bizsystem_bot(context, bot_uuid)
-        found = await self.ap.persistence_mgr.execute_async(
-            scope_statement(
-                sqlalchemy.select(BizSystemDepartment.id).where(BizSystemDepartment.id == department_id),
-                BizSystemDepartment,
-                context,
-            )
-        )
-        if found.first() is None:
-            raise WorkspaceNotFoundError('Department not found')
-        statement = upsert_insert(self.ap.persistence_mgr, BizSystemDepartmentBot).values(
-            workspace_uuid=require_workspace_uuid(context), department_id=department_id, bot_uuid=bot_uuid
-        )
-        try:
-            await self.ap.persistence_mgr.execute_async(
-                statement.on_conflict_do_nothing(
-                    index_elements=[BizSystemDepartmentBot.department_id, BizSystemDepartmentBot.bot_uuid]
+        granting = (
+            await execute(
+                scope_statement(
+                    sqlalchemy.select(BizSystemRole.id, BizSystemRole.name)
+                    .join(
+                        BizSystemRoleBot,
+                        sqlalchemy.and_(
+                            BizSystemRoleBot.workspace_uuid == BizSystemRole.workspace_uuid,
+                            BizSystemRoleBot.role_id == BizSystemRole.id,
+                        ),
+                    )
+                    .where(BizSystemRoleBot.bot_uuid == bot_uuid)
+                    .order_by(BizSystemRole.name),
+                    BizSystemRole,
+                    context,
                 )
             )
-        except sqlalchemy.exc.IntegrityError as exc:
-            # A key failed: the department or the bot was deleted after the checks above.
-            raise WorkspaceNotFoundError('Department not found') from exc
-
-    async def unassign_bot_department(self, context: TenantContext, bot_uuid: str, department_id: int) -> None:
-        await self._require_bizsystem_bot(context, bot_uuid)
-        await self.ap.persistence_mgr.execute_async(
-            scope_statement(
-                sqlalchemy.delete(BizSystemDepartmentBot).where(
-                    BizSystemDepartmentBot.bot_uuid == bot_uuid,
-                    BizSystemDepartmentBot.department_id == department_id,
-                ),
-                BizSystemDepartmentBot,
-                context,
+        ).all()
+        holders = (
+            await execute(
+                sqlalchemy.select(BizSystemEmployeeRole.user_id, BizSystemEmployeeRole.role_id).where(
+                    BizSystemEmployeeRole.workspace_uuid == workspace_uuid,
+                    BizSystemEmployeeRole.role_id.in_([role.id for role in granting]),
+                )
             )
-        )
+        ).all()
+        roles_of: dict[str, list[dict]] = {}
+        members: dict[int, int] = {}
+        for role in granting:
+            for holder in holders:
+                if holder.role_id == role.id:
+                    roles_of.setdefault(holder.user_id, []).append({'id': role.id, 'name': role.name})
+                    members[role.id] = members.get(role.id, 0) + 1
+        assistants = await self.ap.bizsystem_assistant_service.summaries(context, bot_uuid)
+        return {
+            'employees': [
+                {
+                    'user_id': row.user_id,
+                    'user_name': row.user_name,
+                    'first_seen_at': row.first_seen_at.isoformat(),
+                    'last_seen_at': row.last_seen_at.isoformat(),
+                    'assigned': row.user_id in roles_of,
+                    'roles': roles_of.get(row.user_id, []),
+                    'department': None
+                    if row.department_id is None
+                    else {'id': row.department_id, 'name': row.department_name},
+                    'assistant': assistants.get(row.user_id),
+                }
+                for row in employees
+            ],
+            'roles': [{'id': role.id, 'name': role.name, 'members': members.get(role.id, 0)} for role in granting],
+        }

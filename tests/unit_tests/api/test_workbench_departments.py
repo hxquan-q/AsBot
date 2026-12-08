@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import uuid
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import Mock
 
 import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from langbot.pkg.core import app as _app  # noqa: F401 - Load Core before the services, as the app does.
-from langbot.pkg.api.http.service.bot import BotService
 from langbot.pkg.api.http.service.workbench_account import WorkbenchAccountService
 from langbot.pkg.api.http.service.workbench_run import WorkbenchError
 from langbot.pkg.entity.persistence.base import Base
@@ -20,7 +19,6 @@ from langbot.pkg.entity.persistence.bot import Bot
 from langbot.pkg.entity.persistence.workspace import Workspace
 from langbot.pkg.persistence.databases.sqlite import _enable_foreign_keys
 from langbot.pkg.persistence.mgr import PersistenceManager
-from langbot.pkg.workspace.errors import WorkspaceNotFoundError
 
 # Made-up identities: nothing here names a real employee, bot or Workspace.
 WORKSPACE = str(uuid.uuid4())
@@ -132,16 +130,6 @@ async def test_renaming_a_department_deleted_meanwhile_answers_404(ap):
     with pytest.raises(WorkbenchError) as raised:
         await service.rename_department(WORKSPACE, department, '演示部门二')
     assert (raised.value.status, raised.value.code) == (404, 'department_not_found')
-
-
-async def test_assigning_a_bot_to_a_department_deleted_meanwhile_answers_404(ap):
-    department = await add_department(ap, '演示部门')
-    bots = BotService(ap)
-    bots._require_bizsystem_bot = AsyncMock()
-    delete_before(ap, sa.Insert, department)
-
-    with pytest.raises(WorkspaceNotFoundError):
-        await bots.assign_bot_department(WORKSPACE, BOT, department)
 
 
 async def test_the_employee_list_ignores_a_department_of_another_workspace(ap):
