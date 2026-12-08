@@ -139,13 +139,13 @@ export function formatRunTime(
   }
 }
 
-export type BadgeTone = 'blue' | 'green' | 'orange' | 'red' | 'gray';
+export type BadgeTone = 'blue' | 'sky' | 'orange' | 'red' | 'gray';
 
 /** Run statuses of the scheduler; an unknown one shows gray. */
 export function runTone(status: string): BadgeTone {
   switch (status) {
     case 'completed':
-      return 'green';
+      return 'sky';
     case 'failed':
     case 'interrupted':
       return 'red';

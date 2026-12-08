@@ -25,6 +25,7 @@ const STRING_FIELD_TYPES = new Set([
   'tts-model-selector',
   'knowledge-base-selector',
   'bot-selector',
+  'employee-avatar',
 ]);
 
 /**

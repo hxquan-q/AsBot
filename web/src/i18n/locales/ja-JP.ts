@@ -2,6 +2,7 @@ import slackSetup from './slack-setup/ja-JP';
 import wxoaMenu from './wxoa-menu/ja-JP';
 import pipelineMigration from './pipeline-migration/ja-JP';
 import workbench from './workbench/ja-JP';
+import adminNav from './admin-nav/ja-JP';
 import pluginPermissions from './plugin-permissions/ja-JP';
 import pluginCompat from './plugin-compat/ja-JP';
 import pluginWebhooks from './plugin-webhooks/ja-JP';
@@ -863,6 +864,7 @@ const jaJP = {
   },
   pipelineMigration,
   workbench,
+  adminNav,
   schedules: {
     title: 'スケジュール',
     description:
@@ -1230,8 +1232,10 @@ const jaJP = {
     integration: '連携',
     email: 'メールアドレス',
     password: 'パスワード',
-    welcome: 'LangBot へおかえりなさい 👋',
-    continueToLogin: 'ログインしてください',
+    loginHeroTag: 'デジタル社員プラットフォーム',
+    loginHeroTitle: '企業向けデジタル社員ワークベンチ',
+    showPassword: 'パスワードを表示',
+    hidePassword: 'パスワードを隠す',
     loginSuccess: 'ログインに成功しました',
     loginFailed:
       'ログインに失敗しました。メールアドレスまたはパスワードをご確認ください',
@@ -1413,8 +1417,6 @@ const jaJP = {
       'この API キーをコピーしてください。もしボタンが無効な場合は手動でコピーしてください。',
     apiKeyStoredSecurely: 'シークレットは作成時のみ表示されます',
     none: 'なし',
-    more: 'もっと見る ({{count}})',
-    less: '折りたたむ',
     noItems: '項目がありません',
     createdAt: '作成日',
     beta: 'Beta',
@@ -2125,7 +2127,6 @@ const jaJP = {
     description:
       'ボットの作成と管理を行います。LangBotと各プラットフォームを接続するためのエントリーポイントです',
     createBot: 'ボットを作成',
-    selectFromSidebar: 'サイドバーからボットを選択してください',
     editBot: 'ボットを編集',
     getBotListError: 'ボットリストの取得に失敗しました：',
     botName: 'ボット名',
@@ -2901,15 +2902,12 @@ const jaJP = {
       '再利用可能なプロセッサーを作成し、ボットのイベントルーティングで使用します',
     create: 'プロセッサーを作成',
     editAgent: 'Agent を編集',
-    selectFromSidebar: 'サイドバーからプロセッサーを選択',
     agentType: 'Agent',
     agentTypeDescription:
       'さまざまなイベントの処理方法を自然言語で指定して AI に実行させるか、外部の Agent プラットフォームに接続して処理します。',
     pipelineType: 'チャット',
     kindBadgeAgent: 'Agent',
     kindBadgePipeline: 'チャット',
-    groupByKind: 'タイプ別にグループ化',
-    groupByKindShort: 'グループ',
     pipelineTypeDescription:
       'メッセージイベントのみを処理し、AI が直接返信を生成します。ナレッジベースやプラグインなどの便利な機能も利用できます。',
     allEvents: 'すべてのイベントに対応',
@@ -3139,6 +3137,8 @@ const jaJP = {
     editPlugin: 'プラグインを編集',
     installed: 'インストール済み',
     marketplace: 'プラグインマーケット',
+    marketplaceDisabled:
+      'このインスタンスではプラグインマーケットが無効になっています。',
     arrange: '並び替え',
     install: 'インストール',
     installPlugin: 'プラグインをインストール',
@@ -3162,7 +3162,6 @@ const jaJP = {
     noMatchingExtensions: '「{{query}}」に一致する拡張機能はありません',
     loadingExtensions: '拡張機能を読み込み中...',
     groupByType: '形式でグループ化',
-    groupByTypeShort: 'グループ',
     pluginConfig: 'プラグイン設定',
     pluginSort: 'プラグインの並び替え',
     pluginSortDescription:
@@ -3230,7 +3229,6 @@ const jaJP = {
       Webhook: 'Webhook',
       Runner: 'ランナー',
     },
-    uploadLocal: 'ローカルアップロード',
     debugging: 'デバッグ中',
     uploadLocalPlugin: 'ローカルプラグインのアップロード',
     spaceUpload: {
@@ -3481,8 +3479,6 @@ const jaJP = {
     update: 'プラグインを更新',
     new: 'New',
     updateConfirm: '更新の確認',
-    confirmUpdatePlugin:
-      'プラグイン「{{author}}/{{name}}」を更新してもよろしいですか？',
     confirmUpdate: '更新を確認',
     updating: '更新中...',
     updateSuccess: 'プラグインの更新に成功しました',
@@ -3514,7 +3510,6 @@ const jaJP = {
       chooseFile: 'ファイルを選択',
       addFile: 'ファイルを追加',
     },
-    installFromGithub: 'GitHubから',
     enterRepoUrl: 'GitHubリポジトリのURLを入力してください',
     repoUrlPlaceholder: '例: https://github.com/owner/repo',
     fetchingReleases: 'リリース一覧を取得中...',
@@ -3553,7 +3548,6 @@ const jaJP = {
     assetSize: 'サイズ: {{size}}',
     confirmInstall: 'インストールを確認',
     installFromGithubDesc: 'GitHubリリースからプラグインをインストール',
-    goToMarketplace: 'マーケットプレイスへ',
     notReady: {
       awaitingTitle: '権限の確認待ち',
       awaitingDescription:
@@ -3849,7 +3843,6 @@ const jaJP = {
     sseTimeoutNonNegative: 'SSEタイムアウトは負の数にできません',
     updateSuccess: '更新に成功しました',
     updateFailed: '更新に失敗しました：',
-    selectFromSidebar: 'サイドバーからMCPサーバーを選択してください',
     dangerZone: '危険ゾーン',
     dangerZoneDescription: 'このMCPサーバーに対する不可逆的な操作です。',
     deleteMCPAction: 'このMCPサーバーを削除',
@@ -3897,7 +3890,6 @@ const jaJP = {
     description:
       'メッセージイベントの処理フローを定義し、ボットに紐付けて使用するチャットです',
     createPipeline: 'チャットを作成',
-    selectFromSidebar: 'サイドバーからチャットを選択してください',
     editPipeline: 'チャットを編集',
     chat: 'チャット',
     configuration: '設定',
@@ -4077,7 +4069,6 @@ const jaJP = {
   knowledge: {
     title: '知識ベース',
     createKnowledgeBase: '知識ベースを作成',
-    selectFromSidebar: 'サイドバーから知識ベースを選択してください',
     editKnowledgeBase: '知識ベースを編集',
     selectKnowledgeBase: '知識ベースを選択',
     selectKnowledgeBases: '知識ベースを選択',
@@ -5386,8 +5377,6 @@ const jaJP = {
     selectSkills: 'スキルを選択',
     addSkill: 'スキルを追加',
     builtin: '組み込み',
-    importFromGithub: 'GitHub からスキルをインストール',
-    createManually: '手動で作成',
     uploadZip: 'ZIP パッケージをアップロード',
     uploadZipOnly: '.zip スキルパッケージのみ対応しています',
     installSuccess: 'スキルをインストールしました',
@@ -5683,7 +5672,6 @@ const jaJP = {
     boundBy: 'QQ ユーザー {{openid}} によりバインドされました',
   },
   pluginPages: {
-    selectFromSidebar: 'サイドバーからプラグインページを選択してください',
     invalidPage: '無効なプラグインページ',
   },
   cloud_banner: {
@@ -5742,7 +5730,6 @@ const jaJP = {
       'メッセージごとに決まった手順を実行します：判定、モデルや API の呼び出し、返信。',
     createBasicInfo: '名前とアイコンを設定',
     bestFor: 'キーワード返信、意図による振り分け、API の結果で返信',
-    selectFromSidebar: 'サイドバーからワークフローを選択',
     editor: '手順',
     workbench: '編集',
     runsTab: '実行履歴',
@@ -7355,7 +7342,6 @@ const jaJP = {
     noPermission: '従業員を管理する権限がありません。',
     localOnly:
       '従業員ワークベンチのアカウントはローカルデプロイでのみ利用できます。',
-    openWorkbench: '従業員ワークベンチを開く',
     tabs: {
       employees: '従業員',
       usage: '利用状況',
@@ -7554,6 +7540,29 @@ const jaJP = {
         cancelled: '停止済み',
       },
     },
+  },
+  employeeAvatar: {
+    default: 'デフォルト',
+    uploadedImage: 'アップロードしたアバター',
+    presetsLabel: 'プリセットアバター',
+    presets: {
+      ops: '生産ライン運営アシスタント',
+      qa: '品質分析エキスパート',
+      rd: '研究開発・工程アドバイザー',
+      supply: 'サプライチェーン調整担当',
+      finance: '財務レポート担当',
+      admin: '総務・ナレッジ管理担当',
+      maint: '設備保全アシスタント',
+      support: 'カスタマーサービス担当',
+    },
+    upload: '画像をアップロード',
+    uploading: 'アップロード中…',
+    reset: 'デフォルトに戻す',
+    hint: 'PNG、JPG、GIF、WebP（10MB まで）',
+    invalidType: 'PNG、JPG、GIF、WebP 画像のみ対応しています',
+    tooLarge: '画像は 10MB 以下にしてください',
+    uploadFailed: 'アバターのアップロードに失敗しました',
+    loadFailed: '画像を読み込めませんでした',
   },
 };
 export default jaJP;

@@ -1,5 +1,15 @@
 'use client';
 
+// The assistant-ui registry item `markdown-text`
+// (https://r.assistant-ui.com/markdown-text.json, for
+// @assistant-ui/react-markdown 0.14.26; https://github.com/assistant-ui/assistant-ui,
+// MIT License, see ../LICENSE).
+// Modified for AsBot: the code block's copy button label is translated
+// (`workbench.thread.copy`); table headers do not wrap; images are not loaded
+// and links open in a new tab without a referrer, since the text is written by
+// a model that read business data; code takes the WebUI's 13px `text-note`
+// size, and the copy icon's entrance its easing and reduced motion.
+
 import '@assistant-ui/react-markdown/styles/dot.css';
 
 import {
@@ -80,16 +90,16 @@ const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   };
 
   return (
-    <div className="aui-code-header-root border-border/50 bg-muted/50 mt-3 flex items-center justify-between rounded-t-xl border border-b-0 px-3.5 py-1.5 text-xs">
-      <span className="aui-code-header-language text-muted-foreground font-medium lowercase">
-        {language}
+    <div className="aui-code-header-root border-border/70 bg-muted mt-3 flex items-center justify-between rounded-t-xl border border-b-0 py-1.5 ps-4 pe-2 text-note">
+      <span className="aui-code-header-language text-foreground/80 lowercase">
+        {language || 'plaintext'}
       </span>
       <TooltipIconButton tooltip={t('workbench.thread.copy')} onClick={onCopy}>
         {!isCopied && (
-          <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
+          <CopyIcon className="animate-in zoom-in-75 fade-in ease-standard duration-150 motion-reduce:animate-none" />
         )}
         {isCopied && (
-          <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
+          <CheckIcon className="animate-in zoom-in-50 fade-in ease-standard duration-200 motion-reduce:animate-none" />
         )}
       </TooltipIconButton>
     </div>
@@ -160,6 +170,8 @@ const defaultComponents = memoizeMarkdownComponents({
       {...props}
     />
   ),
+  // A link the model wrote opens in a new tab, without the page as referrer;
+  // footnote links stay in the reply.
   a: ({ className, ...props }) => (
     <a
       className={cn(
@@ -167,6 +179,10 @@ const defaultComponents = memoizeMarkdownComponents({
         className,
       )}
       {...props}
+      {...(!props.href?.startsWith('#') && {
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      })}
     />
   ),
   blockquote: ({ className, ...props }) => (
@@ -202,11 +218,18 @@ const defaultComponents = memoizeMarkdownComponents({
       {...props}
     />
   ),
+  // A reply or its reasoning is written by a model that read business data.
+  // An image address it was tricked into writing would send that data out as
+  // soon as the reply is shown, so images are not loaded (as in the admin
+  // console's read-only view of a task).
+  img: () => null,
+  // A bordered, rounded table with a filled header row, row hover and
+  // aligned digits, as the reference replies' tables.
   table: ({ className, ...props }) => (
-    <div className="aui-md-table-wrapper my-3 overflow-x-auto">
+    <div className="aui-md-table-wrapper border-border/70 my-3 overflow-x-auto rounded-xl border">
       <table
         className={cn(
-          'aui-md-table w-full border-separate border-spacing-0',
+          'aui-md-table w-full border-collapse text-sm tabular-nums',
           className,
         )}
         {...props}
@@ -216,7 +239,7 @@ const defaultComponents = memoizeMarkdownComponents({
   th: ({ className, ...props }) => (
     <th
       className={cn(
-        'aui-md-th bg-muted px-3 py-1.5 text-start font-medium first:rounded-ss-lg last:rounded-se-lg [[align=center]]:text-center [[align=right]]:text-right',
+        'aui-md-th bg-muted/60 border-border/70 border-b px-3.5 py-2.5 text-start font-medium whitespace-nowrap [[align=center]]:text-center [[align=right]]:text-right',
         className,
       )}
       {...props}
@@ -225,7 +248,7 @@ const defaultComponents = memoizeMarkdownComponents({
   td: ({ className, ...props }) => (
     <td
       className={cn(
-        'aui-md-td border-muted-foreground/20 border-s border-b px-3 py-1.5 text-start last:border-e [[align=center]]:text-center [[align=right]]:text-right',
+        'aui-md-td px-3.5 py-2.5 text-start align-top [[align=center]]:text-center [[align=right]]:text-right',
         className,
       )}
       {...props}
@@ -234,7 +257,7 @@ const defaultComponents = memoizeMarkdownComponents({
   tr: ({ className, ...props }) => (
     <tr
       className={cn(
-        'aui-md-tr m-0 border-b p-0 first:border-t [&:last-child>td:first-child]:rounded-es-lg [&:last-child>td:last-child]:rounded-ee-lg',
+        'aui-md-tr border-border/60 border-b transition-colors last:border-b-0 [tbody_&]:hover:bg-muted/40',
         className,
       )}
       {...props}
@@ -258,7 +281,7 @@ const defaultComponents = memoizeMarkdownComponents({
   pre: ({ className, ...props }) => (
     <pre
       className={cn(
-        'aui-md-pre border-border/50 bg-muted/30 overflow-x-auto rounded-t-none rounded-b-xl border border-t-0 p-3.5 text-[13px] leading-relaxed',
+        'aui-md-pre border-border/70 bg-muted/30 overflow-x-auto rounded-t-none rounded-b-xl border border-t-0 px-4 py-3.5 text-note leading-relaxed',
         className,
       )}
       {...props}

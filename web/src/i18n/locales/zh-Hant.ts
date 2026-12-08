@@ -2,6 +2,7 @@ import slackSetup from './slack-setup/zh-Hant';
 import wxoaMenu from './wxoa-menu/zh-Hant';
 import pipelineMigration from './pipeline-migration/zh-Hant';
 import workbench from './workbench/zh-Hant';
+import adminNav from './admin-nav/zh-Hant';
 import pluginPermissions from './plugin-permissions/zh-Hant';
 import pluginCompat from './plugin-compat/zh-Hant';
 import pluginWebhooks from './plugin-webhooks/zh-Hant';
@@ -802,6 +803,7 @@ const zhHant = {
   },
   pipelineMigration,
   workbench,
+  adminNav,
   schedules: {
     title: '定時任務',
     description: '按時間讓 Agent 執行、發送消息或啟動工作流。',
@@ -1156,8 +1158,10 @@ const zhHant = {
     integration: '連接',
     email: '電子郵件',
     password: '密碼',
-    welcome: '歡迎回到 LangBot 👋',
-    continueToLogin: '登入以繼續',
+    loginHeroTag: '數位員工平台',
+    loginHeroTitle: '企業數位員工工作台',
+    showPassword: '顯示密碼',
+    hidePassword: '隱藏密碼',
     loginSuccess: '登入成功',
     loginFailed: '登入失敗，請檢查電子郵件和密碼是否正確',
     loginLoadError: '無法連線到伺服器',
@@ -1325,8 +1329,6 @@ const zhHant = {
     apiKeyCreatedMessage: '請複製此 API 金鑰，若按鈕無效，請手動複製。',
     apiKeyStoredSecurely: '金鑰僅在建立時顯示',
     none: '無',
-    more: '更多 ({{count}})',
-    less: '收起',
     noItems: '暫無內容',
     createdAt: '建立時間',
     beta: 'Beta',
@@ -2002,7 +2004,6 @@ const zhHant = {
     title: '機器人',
     description: '建立和管理機器人，這是 LangBot 與各個平台連接的入口',
     createBot: '建立機器人',
-    selectFromSidebar: '從側邊欄選擇一個機器人',
     editBot: '編輯機器人',
     getBotListError: '取得機器人清單失敗：',
     botName: '機器人名稱',
@@ -2716,14 +2717,11 @@ const zhHant = {
     description: '建立可重用的處理器，並在機器人事件路由中使用',
     create: '建立處理器',
     editAgent: '編輯 Agent',
-    selectFromSidebar: '從側邊欄選擇一個處理器',
     agentType: 'Agent',
     agentTypeDescription: '透過執行器處理訊息、群成員、好友、回饋等平台事件。',
     pipelineType: '聊天',
     kindBadgeAgent: 'Agent',
     kindBadgePipeline: '聊天',
-    groupByKind: '依類型分組',
-    groupByKindShort: '分組',
     pipelineTypeDescription:
       '依「接收訊息、呼叫 AI、回覆使用者」的固定流程執行，可設定知識庫與外掛擴充。僅處理訊息事件，適合步驟明確、需要控制處理過程的場景。',
     allEvents: '支援全部事件',
@@ -2931,6 +2929,7 @@ const zhHant = {
     editPlugin: '編輯外掛',
     installed: '已安裝',
     marketplace: 'Marketplace',
+    marketplaceDisabled: '此執行個體未開啟 Marketplace。',
     arrange: '編排',
     install: '安裝',
     installPlugin: '安裝外掛',
@@ -2954,7 +2953,6 @@ const zhHant = {
     noMatchingExtensions: '沒有符合「{{query}}」的擴充功能',
     loadingExtensions: '正在載入擴充功能...',
     groupByType: '依格式分組',
-    groupByTypeShort: '分組',
     pluginConfig: '外掛設定',
     pluginSort: '外掛排序',
     pluginSortDescription:
@@ -3017,7 +3015,6 @@ const zhHant = {
       Webhook: 'Webhook',
       Runner: '運行器',
     },
-    uploadLocal: '本地上傳',
     debugging: '調試中',
     uploadLocalPlugin: '上傳本地插件',
     spaceUpload: {
@@ -3252,7 +3249,6 @@ const zhHant = {
     update: '更新插件',
     new: '新',
     updateConfirm: '更新確認',
-    confirmUpdatePlugin: '您確定要更新插件（{{author}}/{{name}}）嗎？',
     confirmUpdate: '確認更新',
     updating: '更新中...',
     updateSuccess: '插件更新成功',
@@ -3283,7 +3279,6 @@ const zhHant = {
       chooseFile: '選擇檔案',
       addFile: '新增檔案',
     },
-    installFromGithub: '來自 GitHub',
     enterRepoUrl: '請輸入 GitHub 倉庫地址',
     repoUrlPlaceholder: '例如: https://github.com/owner/repo',
     fetchingReleases: '正在獲取 Release 列表...',
@@ -3321,7 +3316,6 @@ const zhHant = {
     assetSize: '大小: {{size}}',
     confirmInstall: '確認安裝',
     installFromGithubDesc: '從 GitHub Release 安裝插件',
-    goToMarketplace: '前往外掛市場',
     notReady: {
       awaitingTitle: '等待確認權限',
       awaitingDescription:
@@ -3607,7 +3601,6 @@ const zhHant = {
     sseTimeoutNonNegative: 'SSE逾時時間不能為負數',
     updateSuccess: '更新成功',
     updateFailed: '更新失敗：',
-    selectFromSidebar: '從側邊欄選擇一個 MCP 伺服器',
     dangerZone: '危險區域',
     dangerZoneDescription: '此 MCP 伺服器的不可逆操作。',
     deleteMCPAction: '刪除此 MCP 伺服器',
@@ -3653,7 +3646,6 @@ const zhHant = {
     title: '聊天',
     description: '聊天定義 AI 如何處理和回覆訊息，用於綁定到機器人',
     createPipeline: '建立聊天',
-    selectFromSidebar: '從側邊欄選擇一個聊天',
     editPipeline: '編輯聊天',
     chat: '對話',
     configuration: '設定',
@@ -3828,7 +3820,6 @@ const zhHant = {
   knowledge: {
     title: '知識庫',
     createKnowledgeBase: '建立知識庫',
-    selectFromSidebar: '從側邊欄選擇一個知識庫',
     editKnowledgeBase: '編輯知識庫',
     selectKnowledgeBase: '選擇知識庫',
     selectKnowledgeBases: '選擇知識庫',
@@ -5075,8 +5066,6 @@ const zhHant = {
     selectSkills: '選擇技能',
     addSkill: '添加技能',
     builtin: '內建',
-    importFromGithub: '從 GitHub 安裝技能',
-    createManually: '手動創建',
     uploadZip: '上傳 ZIP 包',
     uploadZipOnly: '僅支援 .zip 技能包',
     installSuccess: '技能安裝成功',
@@ -5343,7 +5332,6 @@ const zhHant = {
     boundBy: '由 QQ 用戶 {{openid}} 掃碼綁定',
   },
   pluginPages: {
-    selectFromSidebar: '從側邊欄選擇一個插件頁面',
     invalidPage: '無效的插件頁面',
   },
   cloud_banner: {
@@ -5398,7 +5386,6 @@ const zhHant = {
     description: '收到訊息後按固定步驟處理：判斷、呼叫模型或介面，然後回覆。',
     createBasicInfo: '設定名稱和圖示',
     bestFor: '關鍵字回覆、依意圖分流、查詢介面後回覆',
-    selectFromSidebar: '從側欄選擇一個工作流',
     editor: '步驟編排',
     workbench: '編排',
     runsTab: '執行紀錄',
@@ -6952,7 +6939,6 @@ const zhHant = {
     description: '業務系統員工的工作台帳號與用量',
     noPermission: '你沒有管理員工的權限。',
     localOnly: '員工工作台帳號僅在本機部署中可用。',
-    openWorkbench: '開啟員工工作台',
     tabs: {
       employees: '員工',
       usage: '用量',
@@ -7142,6 +7128,29 @@ const zhHant = {
         cancelled: '已停止',
       },
     },
+  },
+  employeeAvatar: {
+    default: '預設',
+    uploadedImage: '已上傳的頭像',
+    presetsLabel: '內建頭像',
+    presets: {
+      ops: '產線營運助手',
+      qa: '品檢分析專家',
+      rd: '研發工藝顧問',
+      supply: '供應鏈調度員',
+      finance: '財務報表專員',
+      admin: '行政知識管家',
+      maint: '設備維運助手',
+      support: '客戶服務專員',
+    },
+    upload: '上傳圖片',
+    uploading: '上傳中…',
+    reset: '恢復預設',
+    hint: '支援 PNG、JPG、GIF、WebP，不超過 10MB',
+    invalidType: '僅支援 PNG、JPG、GIF 或 WebP 圖片',
+    tooLarge: '圖片不能超過 10MB',
+    uploadFailed: '頭像上傳失敗',
+    loadFailed: '圖片載入失敗',
   },
 };
 export default zhHant;

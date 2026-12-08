@@ -2,6 +2,7 @@ import wxoaMenu from './wxoa-menu/th-TH';
 import slackSetup from './slack-setup/th-TH';
 import pipelineMigration from './pipeline-migration/th-TH';
 import workbench from './workbench/th-TH';
+import adminNav from './admin-nav/th-TH';
 import pluginPermissions from './plugin-permissions/th-TH';
 import pluginCompat from './plugin-compat/th-TH';
 import pluginWebhooks from './plugin-webhooks/th-TH';
@@ -840,6 +841,7 @@ const thTH = {
   wxoaMenu,
   pipelineMigration,
   workbench,
+  adminNav,
   schedules: {
     title: 'ตารางเวลา',
     description: 'รัน Agent ส่งข้อความ และเริ่มเวิร์กโฟลว์ตามกำหนดเวลา',
@@ -1202,8 +1204,10 @@ const thTH = {
     integration: 'การเชื่อมต่อ',
     email: 'อีเมล',
     password: 'รหัสผ่าน',
-    welcome: 'ยินดีต้อนรับกลับสู่ LangBot 👋',
-    continueToLogin: 'เข้าสู่ระบบเพื่อดำเนินการต่อ',
+    loginHeroTag: 'แพลตฟอร์มพนักงานดิจิทัล',
+    loginHeroTitle: 'เวิร์กเบนช์พนักงานดิจิทัลสำหรับองค์กร',
+    showPassword: 'แสดงรหัสผ่าน',
+    hidePassword: 'ซ่อนรหัสผ่าน',
     loginSuccess: 'เข้าสู่ระบบสำเร็จ',
     loginFailed: 'เข้าสู่ระบบล้มเหลว กรุณาตรวจสอบอีเมลและรหัสผ่าน',
     loginLoadError: 'ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์',
@@ -1380,8 +1384,6 @@ const thTH = {
       'กรุณาคัดลอกคีย์ API นี้ หากปุ่มไม่ทำงาน กรุณาคัดลอกด้วยตนเอง',
     apiKeyStoredSecurely: 'แสดงความลับเฉพาะตอนสร้าง',
     none: 'ไม่มี',
-    more: 'เพิ่มเติม ({{count}})',
-    less: 'น้อยลง',
     noItems: 'ไม่มีรายการ',
     createdAt: 'สร้างเมื่อ',
     beta: 'Beta',
@@ -2077,7 +2079,6 @@ const thTH = {
     description:
       'สร้างและจัดการ Bot ซึ่งเป็นจุดเชื่อมต่อของ LangBot กับแพลตฟอร์มต่างๆ',
     createBot: 'สร้าง Bot',
-    selectFromSidebar: 'เลือก Bot จากแถบด้านข้าง',
     editBot: 'แก้ไข Bot',
     getBotListError: 'ไม่สามารถดึงรายการ Bot ได้: ',
     botName: 'ชื่อ Bot',
@@ -2824,15 +2825,12 @@ const thTH = {
     description: 'สร้างตัวประมวลผลที่ใช้ซ้ำได้และใช้ในเส้นทางเหตุการณ์ของบอท',
     create: 'สร้างตัวประมวลผล',
     editAgent: 'แก้ไข Agent',
-    selectFromSidebar: 'เลือกตัวประมวลผลจากแถบด้านข้าง',
     agentType: 'Agent',
     agentTypeDescription:
       'ใช้ runner เพื่อประมวลผลข้อความ สมาชิกกลุ่ม เพื่อน ฟีดแบ็ก และเหตุการณ์แพลตฟอร์มอื่นๆ',
     pipelineType: 'แชท',
     kindBadgeAgent: 'Agent',
     kindBadgePipeline: 'แชท',
-    groupByKind: 'จัดกลุ่มตามประเภท',
-    groupByKindShort: 'จัดกลุ่ม',
     pipelineTypeDescription:
       'ทำงานตามขั้นตอนที่กำหนด: รับข้อความ เรียก AI และตอบกลับผู้ใช้ พร้อมตั้งค่าฐานความรู้และปลั๊กอินได้ รองรับเฉพาะเหตุการณ์ข้อความ เหมาะกับงานที่มีขั้นตอนชัดเจนและต้องการควบคุมกระบวนการประมวลผล',
     allEvents: 'รองรับทุกเหตุการณ์',
@@ -3055,6 +3053,7 @@ const thTH = {
     editPlugin: 'แก้ไขปลั๊กอิน',
     installed: 'ติดตั้งแล้ว',
     marketplace: 'ตลาดปลั๊กอิน',
+    marketplaceDisabled: 'ตลาดปลั๊กอินถูกปิดในอินสแตนซ์นี้',
     arrange: 'เรียงลำดับปลั๊กอิน',
     install: 'ติดตั้ง',
     installPlugin: 'ติดตั้งปลั๊กอิน',
@@ -3078,7 +3077,6 @@ const thTH = {
     noMatchingExtensions: 'ไม่มีส่วนขยายที่ตรงกับ "{{query}}"',
     loadingExtensions: 'กำลังโหลดส่วนขยาย...',
     groupByType: 'จัดกลุ่มตามรูปแบบ',
-    groupByTypeShort: 'จัดกลุ่ม',
     pluginConfig: 'การกำหนดค่าปลั๊กอิน',
     pluginSort: 'เรียงลำดับปลั๊กอิน',
     pluginSortDescription:
@@ -3144,7 +3142,6 @@ const thTH = {
       Webhook: 'Webhook',
       Runner: 'รันเนอร์',
     },
-    uploadLocal: 'อัปโหลดจากเครื่อง',
     debugging: 'ดีบัก',
     uploadLocalPlugin: 'อัปโหลดปลั๊กอินจากเครื่อง',
     spaceUpload: {
@@ -3389,8 +3386,6 @@ const thTH = {
     update: 'อัปเดตปลั๊กอิน',
     new: 'ใหม่',
     updateConfirm: 'ยืนยันการอัปเดต',
-    confirmUpdatePlugin:
-      'คุณแน่ใจหรือไม่ว่าต้องการอัปเดตปลั๊กอิน ({{author}}/{{name}})?',
     confirmUpdate: 'ยืนยันการอัปเดต',
     updating: 'กำลังอัปเดต...',
     updateSuccess: 'อัปเดตปลั๊กอินสำเร็จ',
@@ -3421,7 +3416,6 @@ const thTH = {
       chooseFile: 'เลือกไฟล์',
       addFile: 'เพิ่มไฟล์',
     },
-    installFromGithub: 'จาก GitHub',
     enterRepoUrl: 'กรอก URL ของ GitHub repository',
     repoUrlPlaceholder: 'เช่น https://github.com/owner/repo',
     fetchingReleases: 'กำลังดึงรีลีส...',
@@ -3459,7 +3453,6 @@ const thTH = {
     assetSize: 'ขนาด: {{size}}',
     confirmInstall: 'ยืนยันการติดตั้ง',
     installFromGithubDesc: 'ติดตั้งปลั๊กอินจาก GitHub Release',
-    goToMarketplace: 'ไปที่ตลาดปลั๊กอิน',
     notReady: {
       awaitingTitle: 'รอยืนยันสิทธิ์',
       awaitingDescription:
@@ -3751,7 +3744,6 @@ const thTH = {
     sseTimeoutNonNegative: 'ค่าหมดเวลา SSE ต้องไม่เป็นค่าลบ',
     updateSuccess: 'อัปเดตสำเร็จ',
     updateFailed: 'อัปเดตล้มเหลว: ',
-    selectFromSidebar: 'เลือกเซิร์ฟเวอร์ MCP จากแถบด้านข้าง',
     dangerZone: 'โซนอันตราย',
     dangerZoneDescription:
       'การดำเนินการที่ย้อนกลับไม่ได้และเป็นอันตรายสำหรับเซิร์ฟเวอร์ MCP นี้',
@@ -3800,7 +3792,6 @@ const thTH = {
     title: 'แชท',
     description: 'แชทกำหนดกระบวนการประมวลผลเหตุการณ์ข้อความ ใช้เพื่อผูกกับ Bot',
     createPipeline: 'สร้างแชท',
-    selectFromSidebar: 'เลือกแชทจากแถบด้านข้าง',
     editPipeline: 'แก้ไขแชท',
     chat: 'แชท',
     configuration: 'การกำหนดค่า',
@@ -3977,7 +3968,6 @@ const thTH = {
   knowledge: {
     title: 'ฐานความรู้',
     createKnowledgeBase: 'สร้างฐานความรู้',
-    selectFromSidebar: 'เลือกฐานความรู้จากแถบด้านข้าง',
     editKnowledgeBase: 'แก้ไขฐานความรู้',
     selectKnowledgeBase: 'เลือกฐานความรู้',
     selectKnowledgeBases: 'เลือกฐานความรู้',
@@ -5264,8 +5254,6 @@ const thTH = {
     selectSkills: 'เลือกสกิล',
     addSkill: 'เพิ่มสกิล',
     builtin: 'ในตัว',
-    importFromGithub: 'ติดตั้งสกิลจาก GitHub',
-    createManually: 'สร้างด้วยตนเอง',
     uploadZip: 'อัปโหลดแพ็กเกจ ZIP',
     uploadZipOnly: 'รองรับเฉพาะแพ็กเกจสกิล .zip',
     installSuccess: 'ติดตั้งสกิลสำเร็จ',
@@ -5552,7 +5540,6 @@ const thTH = {
     boundBy: 'ผูกโดยผู้ใช้ QQ {{openid}}',
   },
   pluginPages: {
-    selectFromSidebar: 'เลือกหน้าปลั๊กอินจากแถบด้านข้าง',
     invalidPage: 'หน้าปลั๊กอินไม่ถูกต้อง',
   },
   cloud_banner: {
@@ -5609,7 +5596,6 @@ const thTH = {
       'ทำตามขั้นตอนที่กำหนดสำหรับทุกข้อความ: จัดประเภท เรียกโมเดลหรือ API แล้วตอบกลับ',
     createBasicInfo: 'ตั้งชื่อและไอคอน',
     bestFor: 'ตอบตามคีย์เวิร์ด แยกตามเจตนา ตอบจาก API ของคุณ',
-    selectFromSidebar: 'เลือกเวิร์กโฟลว์จากแถบด้านข้าง',
     editor: 'ขั้นตอน',
     workbench: 'สร้าง',
     runsTab: 'ประวัติการรัน',
@@ -7184,7 +7170,6 @@ const thTH = {
     description: 'บัญชีพื้นที่ทำงานและการใช้งานของพนักงานในระบบธุรกิจ',
     noPermission: 'คุณไม่มีสิทธิ์จัดการพนักงาน',
     localOnly: 'บัญชีพื้นที่ทำงานพนักงานใช้ได้เฉพาะการติดตั้งแบบโลคัลเท่านั้น',
-    openWorkbench: 'เปิดพื้นที่ทำงานพนักงาน',
     tabs: {
       employees: 'พนักงาน',
       usage: 'การใช้งาน',
@@ -7380,6 +7365,29 @@ const thTH = {
         cancelled: 'หยุดแล้ว',
       },
     },
+  },
+  employeeAvatar: {
+    default: 'ค่าเริ่มต้น',
+    uploadedImage: 'อวตารที่อัปโหลด',
+    presetsLabel: 'อวตารสำเร็จรูป',
+    presets: {
+      ops: 'ผู้ช่วยปฏิบัติการสายการผลิต',
+      qa: 'ผู้เชี่ยวชาญวิเคราะห์คุณภาพ',
+      rd: 'ที่ปรึกษากระบวนการวิจัยและพัฒนา',
+      supply: 'ผู้วางแผนห่วงโซ่อุปทาน',
+      finance: 'เจ้าหน้าที่รายงานการเงิน',
+      admin: 'ผู้ดูแลงานธุรการและองค์ความรู้',
+      maint: 'ผู้ช่วยซ่อมบำรุงอุปกรณ์',
+      support: 'เจ้าหน้าที่บริการลูกค้า',
+    },
+    upload: 'อัปโหลดรูปภาพ',
+    uploading: 'กำลังอัปโหลด…',
+    reset: 'คืนค่าเริ่มต้น',
+    hint: 'PNG, JPG, GIF หรือ WebP ขนาดไม่เกิน 10 MB',
+    invalidType: 'รองรับเฉพาะรูปภาพ PNG, JPG, GIF หรือ WebP',
+    tooLarge: 'รูปภาพต้องมีขนาดไม่เกิน 10 MB',
+    uploadFailed: 'อัปโหลดอวตารไม่สำเร็จ',
+    loadFailed: 'โหลดรูปภาพไม่สำเร็จ',
   },
 };
 export default thTH;

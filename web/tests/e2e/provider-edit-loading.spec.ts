@@ -91,7 +91,7 @@ async function fixture(page: Page, requester = 'openai') {
     }
   });
   await page.goto('/home/bots');
-  await page.getByRole('button', { name: 'Models', exact: true }).click();
+  await page.getByRole('link', { name: 'Models', exact: true }).click();
   await expect(
     page.getByText(providers[0].name, { exact: true }),
   ).toBeVisible();

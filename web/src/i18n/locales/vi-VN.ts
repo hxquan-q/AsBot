@@ -2,6 +2,7 @@ import wxoaMenu from './wxoa-menu/vi-VN';
 import slackSetup from './slack-setup/vi-VN';
 import pipelineMigration from './pipeline-migration/vi-VN';
 import workbench from './workbench/vi-VN';
+import adminNav from './admin-nav/vi-VN';
 import pluginPermissions from './plugin-permissions/vi-VN';
 import pluginCompat from './plugin-compat/vi-VN';
 import pluginWebhooks from './plugin-webhooks/vi-VN';
@@ -851,6 +852,7 @@ const viVN = {
   wxoaMenu,
   pipelineMigration,
   workbench,
+  adminNav,
   schedules: {
     title: 'Tác vụ theo lịch',
     description:
@@ -1223,8 +1225,10 @@ const viVN = {
     integration: 'Tích hợp',
     email: 'Email',
     password: 'Mật khẩu',
-    welcome: 'Chào mừng trở lại LangBot 👋',
-    continueToLogin: 'Đăng nhập để tiếp tục',
+    loginHeroTag: 'Nền tảng nhân viên số',
+    loginHeroTitle: 'Bàn làm việc nhân viên số cho doanh nghiệp',
+    showPassword: 'Hiện mật khẩu',
+    hidePassword: 'Ẩn mật khẩu',
     loginSuccess: 'Đăng nhập thành công',
     loginFailed: 'Đăng nhập thất bại, vui lòng kiểm tra email và mật khẩu',
     loginLoadError: 'Không thể kết nối đến máy chủ',
@@ -1403,8 +1407,6 @@ const viVN = {
       'Vui lòng sao chép khóa API này, nếu nút không hoạt động, vui lòng sao chép thủ công.',
     apiKeyStoredSecurely: 'Bí mật chỉ hiển thị khi tạo',
     none: 'Không có',
-    more: 'Thêm ({{count}})',
-    less: 'Thu gọn',
     noItems: 'Không có mục nào',
     createdAt: 'Đã tạo',
     beta: 'Beta',
@@ -2112,7 +2114,6 @@ const viVN = {
     description:
       'Tạo và quản lý Bot, là điểm kết nối của LangBot với các nền tảng khác nhau',
     createBot: 'Tạo Bot',
-    selectFromSidebar: 'Chọn một Bot từ thanh bên',
     editBot: 'Chỉnh sửa Bot',
     getBotListError: 'Lấy danh sách Bot thất bại: ',
     botName: 'Tên Bot',
@@ -2874,15 +2875,12 @@ const viVN = {
       'Tạo bộ xử lý có thể tái sử dụng và dùng chúng trong định tuyến sự kiện của bot',
     create: 'Tạo bộ xử lý',
     editAgent: 'Chỉnh sửa Agent',
-    selectFromSidebar: 'Chọn bộ xử lý từ thanh bên',
     agentType: 'Agent',
     agentTypeDescription:
       'Dùng runner để xử lý tin nhắn, thành viên nhóm, bạn bè, phản hồi và các sự kiện nền tảng khác.',
     pipelineType: 'Chat',
     kindBadgeAgent: 'Agent',
     kindBadgePipeline: 'Chat',
-    groupByKind: 'Nhóm theo loại',
-    groupByKindShort: 'Nhóm',
     pipelineTypeDescription:
       'Chạy theo quy trình cố định: nhận tin nhắn, gọi AI và trả lời người dùng, với cơ sở tri thức và plugin có thể cấu hình. Chỉ xử lý sự kiện tin nhắn, phù hợp với tác vụ có các bước rõ ràng và cần kiểm soát quá trình xử lý.',
     allEvents: 'Hỗ trợ tất cả sự kiện',
@@ -3108,6 +3106,7 @@ const viVN = {
     editPlugin: 'Chỉnh sửa Plugin',
     installed: 'Đã cài đặt',
     marketplace: 'Chợ ứng dụng',
+    marketplaceDisabled: 'Chợ ứng dụng đã bị tắt trên phiên bản này.',
     arrange: 'Sắp xếp Plugin',
     install: 'Cài đặt',
     installPlugin: 'Cài đặt Plugin',
@@ -3131,7 +3130,6 @@ const viVN = {
     noMatchingExtensions: 'Không có tiện ích mở rộng nào khớp với "{{query}}"',
     loadingExtensions: 'Đang tải tiện ích mở rộng...',
     groupByType: 'Nhóm theo định dạng',
-    groupByTypeShort: 'Nhóm',
     pluginConfig: 'Cấu hình Plugin',
     pluginSort: 'Sắp xếp Plugin',
     pluginSortDescription:
@@ -3198,7 +3196,6 @@ const viVN = {
       Webhook: 'Webhook',
       Runner: 'Trình chạy',
     },
-    uploadLocal: 'Tải lên cục bộ',
     debugging: 'Gỡ lỗi',
     uploadLocalPlugin: 'Tải lên Plugin cục bộ',
     spaceUpload: {
@@ -3449,8 +3446,6 @@ const viVN = {
     update: 'Cập nhật Plugin',
     new: 'Mới',
     updateConfirm: 'Xác nhận cập nhật',
-    confirmUpdatePlugin:
-      'Bạn có chắc chắn muốn cập nhật plugin ({{author}}/{{name}}) không?',
     confirmUpdate: 'Xác nhận cập nhật',
     updating: 'Đang cập nhật...',
     updateSuccess: 'Cập nhật plugin thành công',
@@ -3482,7 +3477,6 @@ const viVN = {
       chooseFile: 'Chọn tệp',
       addFile: 'Thêm tệp',
     },
-    installFromGithub: 'Từ GitHub',
     enterRepoUrl: 'Nhập URL kho lưu trữ GitHub',
     repoUrlPlaceholder: 'ví dụ: https://github.com/owner/repo',
     fetchingReleases: 'Đang lấy danh sách phiên bản...',
@@ -3521,7 +3515,6 @@ const viVN = {
     assetSize: 'Kích thước: {{size}}',
     confirmInstall: 'Xác nhận cài đặt',
     installFromGithubDesc: 'Cài đặt plugin từ GitHub Release',
-    goToMarketplace: 'Đi đến chợ ứng dụng',
     notReady: {
       awaitingTitle: 'Đang chờ xác nhận quyền',
       awaitingDescription:
@@ -3815,7 +3808,6 @@ const viVN = {
     sseTimeoutNonNegative: 'Thời gian chờ SSE không được âm',
     updateSuccess: 'Cập nhật thành công',
     updateFailed: 'Cập nhật thất bại: ',
-    selectFromSidebar: 'Chọn một máy chủ MCP từ thanh bên',
     dangerZone: 'Vùng nguy hiểm',
     dangerZoneDescription:
       'Các hành động không thể đảo ngược và phá hủy cho máy chủ MCP này.',
@@ -3864,7 +3856,6 @@ const viVN = {
     description:
       'Chat xác định luồng xử lý sự kiện tin nhắn, dùng để liên kết với Bot',
     createPipeline: 'Tạo Chat',
-    selectFromSidebar: 'Chọn một Chat từ thanh bên',
     editPipeline: 'Chỉnh sửa Chat',
     chat: 'Trò chuyện',
     configuration: 'Cấu hình',
@@ -4042,7 +4033,6 @@ const viVN = {
   knowledge: {
     title: 'Cơ sở tri thức',
     createKnowledgeBase: 'Tạo cơ sở tri thức',
-    selectFromSidebar: 'Chọn một cơ sở tri thức từ thanh bên',
     editKnowledgeBase: 'Chỉnh sửa cơ sở tri thức',
     selectKnowledgeBase: 'Chọn cơ sở tri thức',
     selectKnowledgeBases: 'Chọn cơ sở tri thức',
@@ -5347,8 +5337,6 @@ const viVN = {
     selectSkills: 'Chọn kỹ năng',
     addSkill: 'Thêm kỹ năng',
     builtin: 'Tích hợp sẵn',
-    importFromGithub: 'Cài đặt kỹ năng từ GitHub',
-    createManually: 'Tạo thủ công',
     uploadZip: 'Tải lên gói ZIP',
     uploadZipOnly: 'Chỉ hỗ trợ gói kỹ năng .zip',
     installSuccess: 'Đã cài đặt kỹ năng thành công',
@@ -5643,7 +5631,6 @@ const viVN = {
     boundBy: 'Được liên kết bởi người dùng QQ {{openid}}',
   },
   pluginPages: {
-    selectFromSidebar: 'Chọn một trang plugin từ thanh bên',
     invalidPage: 'Trang plugin không hợp lệ',
   },
   cloud_banner: {
@@ -5702,7 +5689,6 @@ const viVN = {
     createBasicInfo: 'Đặt tên và biểu tượng',
     bestFor:
       'Trả lời theo từ khóa, phân luồng theo ý định, trả lời từ API của bạn',
-    selectFromSidebar: 'Chọn một workflow ở thanh bên',
     editor: 'Các bước',
     workbench: 'Xây dựng',
     runsTab: 'Lần chạy',
@@ -7306,7 +7292,6 @@ const viVN = {
     noPermission: 'Bạn không có quyền quản lý nhân viên.',
     localOnly:
       'Tài khoản bàn làm việc nhân viên chỉ khả dụng trong triển khai cục bộ.',
-    openWorkbench: 'Mở bàn làm việc nhân viên',
     tabs: {
       employees: 'Nhân viên',
       usage: 'Mức sử dụng',
@@ -7504,6 +7489,29 @@ const viVN = {
         cancelled: 'Đã dừng',
       },
     },
+  },
+  employeeAvatar: {
+    default: 'Mặc định',
+    uploadedImage: 'Ảnh đại diện đã tải lên',
+    presetsLabel: 'Ảnh đại diện có sẵn',
+    presets: {
+      ops: 'Trợ lý vận hành dây chuyền',
+      qa: 'Chuyên gia phân tích chất lượng',
+      rd: 'Cố vấn quy trình R&D',
+      supply: 'Điều phối viên chuỗi cung ứng',
+      finance: 'Chuyên viên báo cáo tài chính',
+      admin: 'Quản gia hành chính và tri thức',
+      maint: 'Trợ lý bảo trì thiết bị',
+      support: 'Chuyên viên chăm sóc khách hàng',
+    },
+    upload: 'Tải ảnh lên',
+    uploading: 'Đang tải lên…',
+    reset: 'Khôi phục mặc định',
+    hint: 'PNG, JPG, GIF hoặc WebP, tối đa 10 MB',
+    invalidType: 'Chỉ hỗ trợ ảnh PNG, JPG, GIF hoặc WebP',
+    tooLarge: 'Ảnh không được vượt quá 10 MB',
+    uploadFailed: 'Không tải được ảnh đại diện lên',
+    loadFailed: 'Không tải được ảnh',
   },
 };
 export default viVN;

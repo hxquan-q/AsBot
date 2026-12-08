@@ -2,13 +2,15 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * Shared layout primitives for the settings-dialog panels.
+ * Shared layout primitives for the settings panels.
  *
- * Every section renders under the dialog's unified header, so the panels
- * themselves should share the same vertical rhythm: an optional top toolbar
- * (meta on the left, primary action on the right) followed by a scrollable
- * body with consistent padding. Keeping these in one place is what makes the
- * tabs feel like one cohesive surface instead of four separately-styled views.
+ * Every section is a page of the administration navigation and renders under
+ * the page header, straight on the page as the reference administration pages
+ * do (dev-docs/digital-employee/frontend-baseline.md, R3), so the panels share
+ * one vertical rhythm: an optional top toolbar (meta on the left, primary
+ * action on the right) followed by a scrollable body. Keeping these in one
+ * place is what makes the sections feel like one cohesive surface instead of
+ * separately-styled views.
  */
 
 export function PanelToolbar({
@@ -21,7 +23,7 @@ export function PanelToolbar({
   return (
     <div
       className={cn(
-        'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-3 sm:gap-3 sm:px-6',
+        'flex shrink-0 flex-wrap items-center justify-between gap-2 pb-4 sm:gap-3',
         className,
       )}
     >
@@ -39,10 +41,7 @@ export function PanelBody({
 }) {
   return (
     <div
-      className={cn(
-        'min-h-0 flex-1 overflow-auto px-3 py-4 sm:px-6 sm:py-5',
-        className,
-      )}
+      className={cn('-mx-1 min-h-0 flex-1 overflow-auto px-1 pb-6', className)}
     >
       {children}
     </div>
@@ -83,7 +82,7 @@ export function SettingsGroup({
           )}
         </div>
       )}
-      <div className="divide-y rounded-lg border bg-card">{children}</div>
+      <div className="divide-y rounded-xl border bg-card">{children}</div>
     </section>
   );
 }

@@ -104,7 +104,7 @@ test('sidebar guide blocks background navigation until completed', async ({
     )
     .toBe('completed');
 
-  await page.getByRole('button', { name: 'Add Extension' }).click();
+  await page.getByRole('link', { name: 'Add Extension' }).click();
   await expect(page).toHaveURL(/\/home\/add-extension$/);
 
   await page.reload();

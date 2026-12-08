@@ -38,10 +38,6 @@ import { httpClient } from '@/app/infra/http/HttpClient';
 
 type StatusState = 'ok' | 'disabled' | 'failed' | null;
 
-// Neutral tile: the status dots already carry the health colour, so the card's
-// own tile must not encode a second, conflicting verdict.
-const SYSTEM_STATUS_ACCENT = '#64748b';
-
 function StatusDot({ state }: { state: StatusState }) {
   if (state === null)
     return <span className="w-2 h-2 rounded-full bg-muted-foreground/40" />;
@@ -125,7 +121,6 @@ export default function SystemStatusCard({
       <MetricCard
         label={t('monitoring.systemStatus')}
         icon={<Server className="h-4 w-4" />}
-        accent={SYSTEM_STATUS_ACCENT}
         loading
       />
     );
@@ -136,7 +131,6 @@ export default function SystemStatusCard({
       <MetricCard
         label={t('monitoring.systemStatus')}
         icon={<Server className="h-4 w-4" />}
-        accent={SYSTEM_STATUS_ACCENT}
         action={
           <Button
             variant="ghost"

@@ -12,14 +12,22 @@ test('local account login reaches the authenticated home shell', async ({
 
   await page.goto('/login');
 
-  await expect(page.getByText('Welcome')).toBeVisible();
-  await page.getByPlaceholder('Enter email address').fill('admin@example.com');
+  await expect(
+    page.getByText('Enterprise digital employee workbench'),
+  ).toBeVisible();
+  await page
+    .getByPlaceholder('Enter your email or employee ID')
+    .fill('admin@example.com');
   await page.getByPlaceholder('Enter password').fill('password');
   await page.getByRole('button', { name: 'Login with password' }).click();
 
   await expect(page).toHaveURL(/\/home(?:\/monitoring)?$/);
   await expect(page.getByText('Home').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Dashboard' })).toBeVisible();
+  await expect(
+    page
+      .locator('[data-slot="sidebar"]')
+      .getByRole('link', { name: 'Dashboard' }),
+  ).toBeVisible();
   await expect(page.getByText('Execution Success Rate').first()).toBeVisible();
   await expect(page.getByText('Unable to connect to server')).toHaveCount(0);
 });
@@ -38,7 +46,11 @@ test('an existing Account token bootstraps the singleton without a selector loop
   await page.goto('/login');
 
   await expect(page).toHaveURL(/\/home(?:\/monitoring)?$/);
-  await expect(page.getByRole('button', { name: 'Dashboard' })).toBeVisible();
+  await expect(
+    page
+      .locator('[data-slot="sidebar"]')
+      .getByRole('link', { name: 'Dashboard' }),
+  ).toBeVisible();
   expect(bootstrapWorkspaceHeaders.length).toBeGreaterThan(0);
   expect(bootstrapWorkspaceHeaders.every((header) => !header)).toBe(true);
 });
@@ -74,7 +86,9 @@ test('multi-Workspace login waits for an explicit selection', async ({
   });
 
   await page.goto('/login');
-  await page.getByPlaceholder('Enter email address').fill('admin@example.com');
+  await page
+    .getByPlaceholder('Enter your email or employee ID')
+    .fill('admin@example.com');
   await page.getByPlaceholder('Enter password').fill('password');
   await page.getByRole('button', { name: 'Login with password' }).click();
 
@@ -185,7 +199,11 @@ test('support-admin launch keeps its Workspace scope without Account bootstrap',
   );
 
   await expect(page).toHaveURL(/\/home(?:\/monitoring)?$/);
-  await expect(page.getByRole('button', { name: 'Dashboard' })).toBeVisible();
+  await expect(
+    page
+      .locator('[data-slot="sidebar"]')
+      .getByRole('link', { name: 'Dashboard' }),
+  ).toBeVisible();
   expect(currentWorkspaceRequests.length).toBeGreaterThan(0);
   for (const request of currentWorkspaceRequests) {
     expect(request).toEqual({

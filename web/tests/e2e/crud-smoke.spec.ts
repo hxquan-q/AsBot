@@ -211,7 +211,12 @@ test.describe('frontend CRUD smoke flows', () => {
     await confirmDelete(page, '/api/v1/platform/bots/bot-1');
 
     await expect(page).toHaveURL(/\/home\/bots$/);
-    await expect(page.getByText('Select a bot from the sidebar')).toBeVisible();
+    await expect(
+      page.locator('[data-slot="page-header"]').getByRole('heading', {
+        name: 'Bots',
+      }),
+    ).toBeVisible();
+    await expect(page.getByText('No items', { exact: true })).toBeVisible();
     await page.reload();
     await expect(
       page.getByText('Support Bot Updated', { exact: true }),
@@ -299,8 +304,11 @@ test.describe('frontend CRUD smoke flows', () => {
 
     await expect(page).toHaveURL(/\/home\/agents$/);
     await expect(
-      page.getByText('Select a processor from the sidebar'),
+      page.locator('[data-slot="page-header"]').getByRole('heading', {
+        name: 'Processors',
+      }),
     ).toBeVisible();
+    await expect(page.getByText('No items', { exact: true })).toBeVisible();
     await page.reload();
     await expect(
       page.getByText('Escalation Pipeline', { exact: true }),
@@ -373,8 +381,11 @@ test.describe('frontend CRUD smoke flows', () => {
 
     await expect(page).toHaveURL(/\/home\/knowledge$/);
     await expect(
-      page.getByText('Select a knowledge base from the sidebar'),
+      page.locator('[data-slot="page-header"]').getByRole('heading', {
+        name: 'Knowledge',
+      }),
     ).toBeVisible();
+    await expect(page.getByText('No items', { exact: true })).toBeVisible();
     await page.reload();
     await expect(
       page.getByText('Support Knowledge Updated', { exact: true }),
@@ -421,10 +432,9 @@ test.describe('frontend CRUD smoke flows', () => {
     await page.getByRole('button', { name: /^Delete$/ }).click();
     await confirmDelete(page, '/api/v1/mcp/servers/playwright-mcp');
 
-    await expect(page).toHaveURL(/\/home\/mcp$/);
-    await expect(
-      page.getByText('Select an MCP server from the sidebar'),
-    ).toBeVisible();
+    // MCP servers are listed with the other installed extensions.
+    await expect(page).toHaveURL(/\/home\/extensions$/);
+    await expect(page.getByText('No extensions installed')).toBeVisible();
     await page.reload();
     await expect(page.getByText('playwright-mcp', { exact: true })).toHaveCount(
       0,

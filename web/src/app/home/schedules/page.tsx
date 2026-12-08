@@ -41,6 +41,7 @@ import { ActionTile, Choice, RunDots, StateBadge, taskState } from './parts';
 import ScheduleEditor from './ScheduleEditor';
 import ScheduleSheet from './ScheduleSheet';
 import TaskActions, { type TaskOperations } from './TaskActions';
+import { PageHeader } from '@/components/page/page-header';
 
 type View =
   'all' | 'active' | 'paused' | 'attention' | 'completed' | 'archived';
@@ -279,6 +280,11 @@ export default function SchedulesPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
+      <PageHeader
+        className="pb-1"
+        title={t('schedules.title')}
+        description={t('schedules.description')}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <Tabs
           value={view}

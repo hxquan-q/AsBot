@@ -47,7 +47,7 @@ for (const scenario of [
     }
     await page.goto('/home/bots');
     await expect(
-      page.getByRole('button', { name: 'Models', exact: true }),
+      page.getByRole('link', { name: 'Models', exact: true }),
     ).toBeVisible();
     const trigger = page.getByRole('button', {
       name: 'Switch Workspace',
@@ -63,7 +63,8 @@ for (const scenario of [
     const sidebar = page.locator('[data-slot="sidebar-inner"]');
     const header = sidebar.locator('[data-slot="sidebar-header"]');
     const quickActions = sidebar.getByTestId('sidebar-quick-actions');
-    const home = sidebar.getByText('Home', { exact: true });
+    // The first navigation group's label.
+    const home = sidebar.getByText('Operations', { exact: true });
     const [headerBox, triggerBox, quickBox, homeBox] = await Promise.all([
       header.boundingBox(),
       trigger.boundingBox(),

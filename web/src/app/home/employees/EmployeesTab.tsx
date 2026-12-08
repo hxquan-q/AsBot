@@ -25,9 +25,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { PageSearch } from '@/components/page/page-controls';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ClearableInput } from '@/components/ui/clearable-input';
 import {
   Select,
   SelectContent,
@@ -225,17 +225,17 @@ export default function EmployeesTab({
         <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <span>{t('employeesAdmin.openToAllNote')}</span>
       </div>
-      <div className="flex items-center gap-2">
-        <ClearableInput
-          className="max-w-sm"
+      <div className="flex flex-wrap items-center gap-2">
+        <PageSearch
+          className="basis-full sm:max-w-sm sm:basis-0"
           value={query}
-          placeholder={t('employeesAdmin.search')}
-          aria-label={t('employeesAdmin.search')}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={setQuery}
+          label={t('employeesAdmin.search')}
         />
         <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
           <SelectTrigger
-            className="w-44"
+            size="sm"
+            className="w-44 rounded-lg"
             aria-label={t('employeesAdmin.departmentFilter')}
           >
             <SelectValue />
@@ -256,7 +256,8 @@ export default function EmployeesTab({
         </Select>
         <Button
           variant="outline"
-          className="ml-auto"
+          size="sm"
+          className="ml-auto rounded-lg"
           onClick={() => setBulkOpen(true)}
         >
           <UserPlus />
@@ -276,7 +277,7 @@ export default function EmployeesTab({
           )}
         </p>
       ) : (
-        <Table>
+        <Table containerClassName="rounded-xl border">
           <TableHeader>
             <TableRow>
               <TableHead>{t('employeesAdmin.name')}</TableHead>

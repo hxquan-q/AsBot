@@ -207,14 +207,11 @@ export default function PluginInstallTaskQueue() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" className="relative px-4 py-4 cursor-pointer">
-          <ListTodo className="w-4 h-4 mr-2" />
+        <Button variant="outline" size="sm" className="relative rounded-lg">
+          <ListTodo />
           {t('plugins.installProgress.taskQueue')}
           {runningCount > 0 && (
-            <Badge
-              variant="default"
-              className="ml-2 h-5 min-w-5 px-1.5 text-xs"
-            >
+            <Badge variant="default" className="h-5 min-w-5 px-1.5 text-xs">
               {runningCount}
             </Badge>
           )}

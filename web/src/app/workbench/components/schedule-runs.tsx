@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { ListIcon, Loader2Icon } from 'lucide-react';
+import { HistoryIcon, ListIcon, Loader2Icon } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -26,6 +26,7 @@ import {
 } from '../api';
 import { errorText, failureText } from '../errors';
 import { formatRunTime, runTone } from '../schedule-format';
+import { EmptyState } from './empty-state';
 import { StatusBadge } from './status-badge';
 
 type Runs =
@@ -64,7 +65,10 @@ function RunTable({ schedule }: { schedule: WorkbenchSchedule }) {
         role="status"
         className="text-muted-foreground flex items-center justify-center gap-2 py-10 text-sm"
       >
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+        <Loader2Icon
+          className="size-4 animate-spin motion-reduce:animate-none"
+          aria-hidden="true"
+        />
         {t('workbench.schedules.runsLoading')}
       </p>
     );
@@ -76,12 +80,13 @@ function RunTable({ schedule }: { schedule: WorkbenchSchedule }) {
     );
   if (!runs.runs.length)
     return (
-      <p
-        data-testid="workbench-schedule-runs-empty"
-        className="text-muted-foreground border-border rounded-xl border border-dashed px-6 py-10 text-center text-sm"
-      >
-        {t('workbench.schedules.noRuns')}
-      </p>
+      <EmptyState
+        compact
+        testId="workbench-schedule-runs-empty"
+        icon={HistoryIcon}
+        title={t('workbench.schedules.noRuns')}
+        description={t('workbench.empty.runsHint')}
+      />
     );
   return (
     <div className="border-border relative overflow-x-auto rounded-xl border">
@@ -172,7 +177,7 @@ export function ScheduleRuns({
     >
       <DialogContent
         data-testid="workbench-schedule-runs-dialog"
-        className="flex max-h-[calc(100dvh-4rem)] flex-col gap-4 overflow-hidden sm:max-w-3xl"
+        className="flex max-h-[calc(100dvh-4rem)] flex-col gap-4 overflow-hidden rounded-2xl sm:max-w-3xl"
       >
         <div className="grid gap-1.5 pr-8">
           <DialogTitle className="flex items-center gap-2 text-base">

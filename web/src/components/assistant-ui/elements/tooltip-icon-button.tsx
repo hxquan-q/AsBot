@@ -1,5 +1,11 @@
 'use client';
 
+// The assistant-ui registry item `tooltip-icon-button`
+// (https://r.assistant-ui.com/tooltip-icon-button.json, for @assistant-ui/react
+// 0.15.38; https://github.com/assistant-ui/assistant-ui, MIT License, see
+// ../LICENSE).
+// Modified for AsBot: the press gives way only when motion is not reduced.
+
 import { type ComponentPropsWithRef, forwardRef } from 'react';
 import { Slot } from 'radix-ui';
 
@@ -30,7 +36,7 @@ export const TooltipIconButton = forwardRef<
             size="icon"
             {...rest}
             className={cn(
-              'aui-button-icon size-6 p-1 active:scale-90',
+              'aui-button-icon size-6 p-1 motion-safe:active:scale-90',
               className,
             )}
             ref={ref}

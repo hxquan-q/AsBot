@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { DownloadIcon, EyeIcon, Loader2Icon, PackageIcon } from 'lucide-react';
 import { artifactKind } from '../artifacts';
 import type { WorkbenchArtifact } from '../turns';
-import { artifactIcon, artifactMeta } from './artifact-card';
+import { ArtifactTypeIcon, artifactMeta } from './artifact-card';
 
 const ICON_BUTTON_CLASS =
   'text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-grid size-7 shrink-0 place-items-center rounded-md transition-colors outline-none focus-visible:ring-2 disabled:cursor-wait disabled:opacity-60';
@@ -52,7 +52,6 @@ export function ArtifactList({
       className="divide-border divide-y"
     >
       {artifacts.map((artifact) => {
-        const Icon = artifactIcon(artifact);
         const busy = downloading === artifact.artifact_id;
         const created = Date.parse(artifact.created_at);
         return (
@@ -60,17 +59,14 @@ export function ArtifactList({
             key={artifact.artifact_id}
             data-testid="workbench-artifact-row"
             data-artifact-id={artifact.artifact_id}
-            className="flex items-start gap-2.5 px-4 py-3"
+            className="hover:bg-muted/50 flex items-center gap-3 px-4 py-3 transition-colors"
           >
-            <Icon
-              className="text-muted-foreground mt-0.5 size-4 shrink-0"
-              aria-hidden="true"
-            />
+            <ArtifactTypeIcon artifact={artifact} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium" title={artifact.name}>
                 {artifact.name}
               </p>
-              <p className="text-muted-foreground mt-1 truncate text-[11px]">
+              <p className="text-muted-foreground mt-1 truncate text-caption">
                 {artifactMeta(artifact)}
                 {Number.isNaN(created) ? '' : ` · ${time.format(created)}`}
               </p>
@@ -100,7 +96,7 @@ export function ArtifactList({
             >
               {busy ? (
                 <Loader2Icon
-                  className="size-4 animate-spin"
+                  className="size-4 animate-spin motion-reduce:animate-none"
                   aria-hidden="true"
                 />
               ) : (

@@ -2,8 +2,8 @@ import HomeSidebar from '@/app/home/components/home-sidebar/HomeSidebar';
 import SurveyWidget from '@/app/home/components/survey/SurveyWidget';
 import InFlightMonitor from '@/app/home/components/inflight/InFlightMonitor';
 import GitHubStarPrompt from '@/app/home/components/star-prompt/GitHubStarPrompt';
-import { PageHeaderContext } from '@/app/home/components/app-shell/shell-bar';
-import AppShell from '@/app/home/components/app-shell/AppShell';
+import { PageHeaderContext } from '@/components/shell/shell-bar';
+import AppShell from '@/components/shell/app-shell';
 import WorkspaceAssistant from '@/app/home/components/assistant/WorkspaceAssistant';
 import React, {
   useState,
@@ -30,8 +30,8 @@ import { Link } from 'react-router-dom';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import { CircleHelp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
-import { Separator } from '@/components/ui/separator';
+import { SidebarInset } from '@/components/ui/sidebar';
+import { ShellBarSlot, ShellHeader } from '@/components/shell/shell-header';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -89,6 +89,7 @@ const HOME_TITLE_KEYS: { match: (path: string) => boolean; key: string }[] = [
     match: (p) => p.startsWith('/home/plugin-pages'),
     key: 'sidebar.pluginPages',
   },
+  { match: (p) => p.startsWith('/home/settings'), key: 'settingsDialog.title' },
 ];
 
 function isExtensionsRoute(pathname: string): boolean {
@@ -97,7 +98,10 @@ function isExtensionsRoute(pathname: string): boolean {
   );
 }
 
-const HOME_CONTENT_MAX_WIDTH = 'max-w-[1360px]';
+// The reference administration pages keep their content in one centred
+// 1096px column (dev-docs/digital-employee/frontend-baseline.md, R3); list
+// pages narrow it to 848px themselves (R2).
+const HOME_CONTENT_MAX_WIDTH = 'max-w-[1096px]';
 
 export default function HomeLayout({
   children,
@@ -138,8 +142,10 @@ export default function HomeLayout({
           );
           return false;
         }
+        // An account in no Workspace is an employee's; the workbench is its home.
         if (result.status === 'unavailable') {
-          throw new Error('No Workspace is available for this Account');
+          navigate('/workbench', { replace: true });
+          return false;
         }
         await initializeSystemInfo({ throwOnError: true });
         if (linkedWorkspaceUuid) {
@@ -265,101 +271,91 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
   }, [pathname, title, detailEntityName, t]);
 
   return (
-    <AppShell barStart={<InFlightMonitor />} side={<WorkspaceAssistant />}>
+    <AppShell side={<WorkspaceAssistant />}>
       <Suspense fallback={<div />}>
         <HomeSidebar onSelectedChangeAction={onSelectedChangeAction} />
       </Suspense>
 
       <SidebarInset>
-        <header
+        <ShellHeader
           className={cn(
-            'flex shrink-0 items-center gap-2 transition-[width,height] ease-linear',
-            canvas
-              ? '@container/header h-12 border-b'
-              : 'h-16 group-has-data-[collapsible=icon]/sidebar-wrapper:h-12',
+            canvas && '@container/header px-3 @max-3xl/header:gap-1',
           )}
+          actions={
+            <>
+              <InFlightMonitor />
+              <ShellBarSlot />
+            </>
+          }
         >
-          <div
-            className={cn(
-              'flex w-full min-w-0 items-center gap-2 px-4',
-              canvas && 'px-3 @max-3xl/header:gap-1 @max-3xl/header:px-2',
-            )}
-          >
-            <SidebarTrigger className="-ml-1" />
-            <Separator
-              orientation="vertical"
-              className={cn(
-                'mr-2 data-[orientation=vertical]:h-4',
-                canvas && '@max-3xl/header:hidden',
-              )}
-            />
-            <Breadcrumb className={cn(canvas && 'min-w-0 shrink')}>
-              <BreadcrumbList className={cn(canvas && 'flex-nowrap')}>
-                <BreadcrumbItem
-                  className={cn('hidden md:block', canvas && 'md:hidden')}
-                >
-                  <BreadcrumbLink asChild>
-                    <Link to={sectionLink}>{sectionLabel}</Link>
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator
-                  className={cn('hidden md:block', canvas && 'md:hidden')}
-                />
-                <BreadcrumbItem
-                  className={cn(canvas && 'shrink-0 @max-3xl/header:hidden')}
-                >
-                  <BreadcrumbPage>{title}</BreadcrumbPage>
-                  {pathname.startsWith('/home/schedules') && <BetaBadge />}
-                </BreadcrumbItem>
-                {detailEntityName && (
-                  <>
-                    <BreadcrumbSeparator
-                      className={cn(canvas && '@max-3xl/header:hidden')}
-                    />
-                    <BreadcrumbItem className="min-w-0">
-                      <BreadcrumbPage
-                        className={cn(
-                          'block truncate',
-                          canvas
-                            ? 'max-w-56 font-medium'
-                            : 'max-w-[38vw] md:max-w-none',
-                        )}
-                      >
-                        {detailEntityName}
-                      </BreadcrumbPage>
-                      {pathname === '/home/workflows' && <BetaBadge />}
-                    </BreadcrumbItem>
-                  </>
-                )}
-                {resolvedHelpLink && !canvas && (
-                  <>
-                    <BreadcrumbItem>
-                      <a
-                        href={resolvedHelpLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-muted-foreground hover:text-foreground transition-colors"
-                      >
-                        <CircleHelp className="size-3.5" />
-                      </a>
-                    </BreadcrumbItem>
-                  </>
-                )}
-              </BreadcrumbList>
-            </Breadcrumb>
-            {canvas && (
-              <div
-                ref={setPageHeader}
-                className="flex shrink-0 grow items-center gap-2 @max-3xl/header:gap-1"
+          <Breadcrumb className={cn(canvas && 'min-w-0 shrink')}>
+            <BreadcrumbList
+              className={cn('text-[15px]', canvas && 'flex-nowrap')}
+            >
+              <BreadcrumbItem
+                className={cn('hidden md:block', canvas && 'md:hidden')}
+              >
+                <BreadcrumbLink asChild>
+                  <Link to={sectionLink}>{sectionLabel}</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator
+                className={cn('hidden md:block', canvas && 'md:hidden')}
               />
-            )}
-          </div>
-        </header>
+              <BreadcrumbItem
+                className={cn(canvas && 'shrink-0 @max-3xl/header:hidden')}
+              >
+                <BreadcrumbPage>{title}</BreadcrumbPage>
+                {pathname.startsWith('/home/schedules') && <BetaBadge />}
+              </BreadcrumbItem>
+              {detailEntityName && (
+                <>
+                  <BreadcrumbSeparator
+                    className={cn(canvas && '@max-3xl/header:hidden')}
+                  />
+                  <BreadcrumbItem className="min-w-0">
+                    <BreadcrumbPage
+                      className={cn(
+                        'block truncate',
+                        canvas
+                          ? 'max-w-56 font-medium'
+                          : 'max-w-[38vw] md:max-w-none',
+                      )}
+                    >
+                      {detailEntityName}
+                    </BreadcrumbPage>
+                    {pathname === '/home/workflows' && <BetaBadge />}
+                  </BreadcrumbItem>
+                </>
+              )}
+              {resolvedHelpLink && !canvas && (
+                <>
+                  <BreadcrumbItem>
+                    <a
+                      href={resolvedHelpLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <CircleHelp className="size-3.5" />
+                    </a>
+                  </BreadcrumbItem>
+                </>
+              )}
+            </BreadcrumbList>
+          </Breadcrumb>
+          {canvas && (
+            <div
+              ref={setPageHeader}
+              className="flex shrink-0 grow items-center gap-2 @max-3xl/header:gap-1"
+            />
+          )}
+        </ShellHeader>
 
         <main
           className={cn(
             'min-h-0 min-w-0 flex-1 overflow-hidden',
-            !canvas && 'px-4 pb-4 pt-0',
+            !canvas && 'px-6 pt-6 pb-6 lg:pt-10',
           )}
         >
           <div

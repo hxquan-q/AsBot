@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink } from 'lucide-react';
 import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
-import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/page/page-header';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ActivityTab from './ActivityTab';
 import DepartmentsTab from './DepartmentsTab';
@@ -33,10 +32,14 @@ export default function EmployeesPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
+    <div className="flex h-full min-h-0 flex-col gap-4">
+      <PageHeader
+        title={t('employeesAdmin.title')}
+        description={t('employeesAdmin.description')}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <Tabs value={view} onValueChange={(value) => setView(value as View)}>
-          <TabsList>
+          <TabsList variant="line">
             <TabsTrigger value="employees">
               {t('employeesAdmin.tabs.employees')}
             </TabsTrigger>
@@ -51,12 +54,6 @@ export default function EmployeesPage() {
             </TabsTrigger>
           </TabsList>
         </Tabs>
-        <Button asChild variant="outline" size="sm" className="ml-auto">
-          <a href="/workbench" target="_blank" rel="noreferrer">
-            <ExternalLink />
-            {t('employeesAdmin.openWorkbench')}
-          </a>
-        </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {view === 'employees' ? (

@@ -1,5 +1,17 @@
+// The thread root, viewport, message group, footer, `UserMessage`,
+// `AssistantMessage`, `ThreadLoadEarlier`, `ThreadScrollToBottom` and
+// `ThreadHistorySkeleton` are the assistant-ui registry `thread.tsx`
+// (https://github.com/assistant-ui/assistant-ui, MIT License, see
+// ../../../components/assistant-ui/LICENSE).
+// Modified for AsBot: the messages come from the workbench task store through
+// the external store runtime; the header, message layout and side panel follow
+// the approved cobalt task draft (dev-docs/digital-employee/
+// frontend-baseline.md, wb4); the reply's parts are the registry thread's
+// grouped parts (`components/reply-parts.tsx`); the registry's
+// `content-visibility: auto` is dropped; texts are translated.
 import {
   createContext,
+  type CSSProperties,
   useContext,
   useEffect,
   useMemo,
@@ -19,16 +31,21 @@ import {
 } from '@assistant-ui/react';
 import {
   ArrowDownIcon,
+  ChevronRightIcon,
   DownloadIcon,
   Loader2Icon,
   PanelRightCloseIcon,
   PanelRightOpenIcon,
   SquareIcon,
+  UserRoundIcon,
 } from 'lucide-react';
-import { MarkdownText } from '@/components/assistant-ui/elements/markdown-text';
+import { TooltipIconButton } from '@/components/assistant-ui/elements/tooltip-icon-button';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { markTaskRead, WorkbenchError } from '../api';
+import { ShellHeader } from '@/components/shell/shell-header';
+import { cn } from '@/lib/utils';
+import { markTaskRead, WorkbenchError, type WorkbenchBot } from '../api';
 import { artifactKind, mergeArtifacts, runArtifacts } from '../artifacts';
 import {
   ArtifactCard,
@@ -36,11 +53,12 @@ import {
   useArtifactDownload,
 } from '../components/artifact-card';
 import { ArtifactViewer } from '../components/artifact-viewer';
-import { ChatComposer } from '../components/chat-composer';
+import { ChatComposer, COMPOSER_VARS } from '../components/chat-composer';
+import { EmployeeIcon } from '../components/employee-icon';
 import { QueuedMessages } from '../components/queued-messages';
 import { ReplyActions } from '../components/reply-actions';
-import { SidePanel } from '../components/side-panel';
-import { TaskTurn } from '../components/task-turn';
+import { ReplyParts, ReplyStatus } from '../components/reply-parts';
+import { SidePanel, type PanelTab } from '../components/side-panel';
 import { useWorkbench } from '../context';
 import { exportTask } from '../export';
 import { usePageVisible } from '../notify';
@@ -67,26 +85,59 @@ import {
 import type { WorkbenchArtifact } from '../turns';
 
 const PANEL_OPEN_KEY = 'workbench_panel_open';
+// From this width the side panel shows beside the conversation.
+const WIDE_QUERY = '(min-width: 1024px)';
+
+/**
+ * The registry thread root's variables: the column width, as wide as the
+ * WorkBuddy reply column, and the composer's look.
+ */
+const THREAD_VARS = {
+  '--thread-max-width': '48rem',
+  ...COMPOSER_VARS,
+} as CSSProperties;
 const NO_ARTIFACTS: WorkbenchArtifact[] = [];
+/** The draft's framed square buttons in the task header. */
+const HEADER_BUTTON_CLASS =
+  'text-muted-foreground hover:text-foreground size-8 rounded-lg shadow-none';
 
 /** The task's files for the replies: the server's list and the file actions. */
 interface TaskFiles {
   listed: WorkbenchArtifact[];
+  /** How many files the task keeps in all, for the link to the panel's list. */
+  total: number;
   downloading: string | null;
   preview: (artifact: WorkbenchArtifact) => void;
   download: (artifact: WorkbenchArtifact) => void;
+  showAll: () => void;
 }
+
+/** The digital employee the task is with, for the avatar beside each reply. */
+const ReplyBotContext = createContext<WorkbenchBot | undefined>(undefined);
 
 const TaskFilesContext = createContext<TaskFiles>({
   listed: NO_ARTIFACTS,
+  total: 0,
   downloading: null,
   preview: () => {},
   download: () => {},
+  showAll: () => {},
 });
 
 /**
- * A task's conversation. Drafts stand for a task being created from the home
- * page and move to the task's own address once it exists.
+ * A task's conversation, laid out as the approved cobalt task draft
+ * (dev-docs/digital-employee/frontend-baseline.md, wb4): the employee's
+ * portrait, the task title and the employee's name in the header; the
+ * employee's bubbles on the light cobalt fill with their avatar, the replies
+ * beside the digital employee's portrait with their reasoning, tool calls and
+ * text in run order, the text on a light card, and the file cards; the
+ * one-row composer; the side panel
+ * closed until a file card or the header button opens it. The thread, its
+ * messages and controls are the assistant-ui registry thread
+ * (https://github.com/assistant-ui/assistant-ui, MIT License, see
+ * ../../../components/assistant-ui/LICENSE). Drafts stand for a task being
+ * created from the home page and move to the task's own address once it
+ * exists.
  */
 export default function WorkbenchTaskPage() {
   const { taskUuid = '' } = useParams();
@@ -145,12 +196,16 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
 
   const [input, setInput] = useState('');
   const [attached, setAttached] = useState<File[]>([]);
+  // Closed until the employee opens it, as the reference task page.
   const [panelOpen, setPanelOpen] = useState(
-    () => localStorage.getItem(PANEL_OPEN_KEY) !== '0',
+    () => localStorage.getItem(PANEL_OPEN_KEY) === '1',
   );
-  const togglePanel = () => {
-    localStorage.setItem(PANEL_OPEN_KEY, panelOpen ? '0' : '1');
-    setPanelOpen(!panelOpen);
+  const [panelTab, setPanelTab] = useState<PanelTab>('progress');
+  // The file the side panel shows instead of its tabs.
+  const [inPane, setInPane] = useState<WorkbenchArtifact | null>(null);
+  const showPanel = (open: boolean) => {
+    localStorage.setItem(PANEL_OPEN_KEY, open ? '1' : '0');
+    setPanelOpen(open);
   };
 
   const [stopping, setStopping] = useState(false);
@@ -175,6 +230,7 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
   });
 
   const title = listedTask?.title || t('workbench.tasks.untitled');
+  const bot = bots?.find((item) => item.uuid === listedTask?.bot_uuid);
   const newest = messages.at(-1)?.metadata?.custom as
     TurnMessageData | undefined;
 
@@ -194,8 +250,26 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
     [listed, task.turns],
   );
   const files = useMemo<TaskFiles>(
-    () => ({ listed, downloading, preview: setPreviewing, download }),
-    [listed, downloading, download],
+    () => ({
+      listed,
+      total: artifacts.length,
+      downloading,
+      // Beside the conversation where the side panel shows, else in a dialog.
+      preview: (artifact) => {
+        if (window.matchMedia(WIDE_QUERY).matches) {
+          setInPane(artifact);
+          setPanelOpen(true);
+        } else setPreviewing(artifact);
+      },
+      download,
+      showAll: () => {
+        setInPane(null);
+        setPanelTab('artifacts');
+        localStorage.setItem(PANEL_OPEN_KEY, '1');
+        setPanelOpen(true);
+      },
+    }),
+    [listed, artifacts.length, downloading, download],
   );
 
   const [exporting, setExporting] = useState(false);
@@ -210,9 +284,7 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
       title,
       {
         me: t('workbench.thread.exportMe'),
-        assistant:
-          bots?.find((bot) => bot.uuid === listedTask?.bot_uuid)?.name ||
-          t('workbench.nav.bots'),
+        assistant: bot?.name || t('workbench.nav.bots'),
         attachments: t('workbench.thread.exportAttachments'),
         files: t('workbench.thread.exportFiles'),
         stopped: t('workbench.tasks.status.stopped'),
@@ -234,139 +306,177 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <TaskFilesContext.Provider value={files}>
-        <div className="flex min-h-0 flex-1">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-4">
-              <h1
-                data-testid="workbench-task-title"
-                className="min-w-0 flex-1 truncate text-sm font-medium"
-                title={title}
+      <ReplyBotContext.Provider value={bot}>
+        <TaskFilesContext.Provider value={files}>
+          <div className="flex min-h-0 flex-1">
+            <div className="flex min-w-0 flex-1 flex-col">
+              <ShellHeader
+                className="h-16 gap-3 sm:px-6"
+                actions={
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={exportMarkdown}
+                      disabled={draft || loading || exporting}
+                      aria-label={t('workbench.thread.export')}
+                      title={t('workbench.thread.export')}
+                      data-testid="workbench-task-export"
+                      className={HEADER_BUTTON_CLASS}
+                    >
+                      {exporting ? (
+                        <Loader2Icon className="animate-spin motion-reduce:animate-none" />
+                      ) : (
+                        <DownloadIcon />
+                      )}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => showPanel(!panelOpen)}
+                      aria-pressed={panelOpen}
+                      aria-label={t(
+                        panelOpen
+                          ? 'workbench.panel.hide'
+                          : 'workbench.panel.show',
+                      )}
+                      title={t(
+                        panelOpen
+                          ? 'workbench.panel.hide'
+                          : 'workbench.panel.show',
+                      )}
+                      className={cn(
+                        HEADER_BUTTON_CLASS,
+                        'hidden lg:inline-flex',
+                      )}
+                    >
+                      {panelOpen ? (
+                        <PanelRightCloseIcon />
+                      ) : (
+                        <PanelRightOpenIcon />
+                      )}
+                    </Button>
+                  </>
+                }
               >
-                {title}
-              </h1>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={exportMarkdown}
-                disabled={draft || loading || exporting}
-                aria-label={t('workbench.thread.export')}
-                title={t('workbench.thread.export')}
-                data-testid="workbench-task-export"
-                className="text-muted-foreground size-8"
-              >
-                {exporting ? (
-                  <Loader2Icon className="animate-spin" />
-                ) : (
-                  <DownloadIcon />
-                )}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={togglePanel}
-                aria-pressed={panelOpen}
-                aria-label={t(
-                  panelOpen ? 'workbench.panel.hide' : 'workbench.panel.show',
-                )}
-                title={t(
-                  panelOpen ? 'workbench.panel.hide' : 'workbench.panel.show',
-                )}
-                className="text-muted-foreground hidden size-8 lg:inline-flex"
-              >
-                {panelOpen ? <PanelRightCloseIcon /> : <PanelRightOpenIcon />}
-              </Button>
-            </header>
-            <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col">
-              <ThreadPrimitive.Viewport
-                turnAnchor="top"
-                data-testid="workbench-thread"
-                className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
-              >
-                <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-6">
-                  {loading ? <ThreadSkeleton /> : null}
-                  <LoadEarlier />
-                  <div className="mb-10 flex flex-col gap-6 empty:hidden">
-                    <ThreadPrimitive.Messages>
-                      {() => <TaskMessage />}
-                    </ThreadPrimitive.Messages>
-                  </div>
-                  <ThreadPrimitive.ViewportFooter className="bg-background sticky bottom-0 mt-auto flex flex-col pb-4">
-                    <ThreadPrimitive.ScrollToBottom asChild>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        aria-label={t('workbench.thread.scrollToBottom')}
-                        title={t('workbench.thread.scrollToBottom')}
-                        className="absolute -top-12 z-10 size-8 self-center rounded-full disabled:invisible"
-                      >
-                        <ArrowDownIcon />
-                      </Button>
-                    </ThreadPrimitive.ScrollToBottom>
-                    <QueuedMessages
-                      queue={task.queue}
-                      onWithdraw={(id) => withdrawQueued(taskUuid, id)}
-                    />
-                    <ChatComposer
-                      value={input}
-                      onChange={setInput}
-                      onSubmit={send}
-                      placeholder={t('workbench.thread.placeholder')}
-                      inputLabel={t('workbench.thread.inputLabel')}
-                      sendLabel={t('workbench.thread.send')}
-                      disabled={loading}
-                      autoFocus
-                      files={attached}
-                      onFilesChange={setAttached}
-                      trailingTools={
-                        task.streaming ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            data-testid="workbench-stop"
-                            onClick={stop}
-                            disabled={draft || stopping}
-                            className="h-7 rounded-md px-2.5 text-xs"
-                          >
-                            {stopping ? (
-                              <Loader2Icon className="size-3 animate-spin" />
-                            ) : (
-                              <SquareIcon className="size-3 fill-current" />
-                            )}
-                            {t('workbench.thread.stop')}
-                          </Button>
-                        ) : null
-                      }
-                    />
-                  </ThreadPrimitive.ViewportFooter>
+                <EmployeeIcon bot={bot} size="lg" className="size-10" />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <h1
+                    data-testid="workbench-task-title"
+                    className="truncate text-base leading-snug font-semibold"
+                    title={title}
+                  >
+                    {title}
+                  </h1>
+                  {bot ? (
+                    <p className="text-muted-foreground truncate text-xs">
+                      {bot.name}
+                    </p>
+                  ) : null}
                 </div>
-              </ThreadPrimitive.Viewport>
-            </ThreadPrimitive.Root>
+              </ShellHeader>
+              <ThreadPrimitive.Root
+                className="aui-root aui-thread-root bg-background @container flex min-h-0 flex-1 flex-col"
+                style={THREAD_VARS}
+              >
+                <ThreadPrimitive.Viewport
+                  turnAnchor="top"
+                  data-testid="workbench-thread"
+                  data-slot="aui_thread-viewport"
+                  className="relative flex min-h-0 flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth"
+                >
+                  <div className="mx-auto flex w-full max-w-(--thread-max-width) flex-1 flex-col px-4 pt-4">
+                    {loading ? <ThreadHistorySkeleton /> : null}
+                    <ThreadLoadEarlier />
+                    <div
+                      data-slot="aui_message-group"
+                      className="mb-14 flex flex-col gap-y-6 empty:hidden"
+                    >
+                      <ThreadPrimitive.Messages>
+                        {() => <TaskMessage />}
+                      </ThreadPrimitive.Messages>
+                    </div>
+                    <ThreadPrimitive.ViewportFooter className="aui-thread-viewport-footer bg-background sticky bottom-0 mt-auto flex flex-col gap-4 overflow-visible rounded-t-(--composer-radius) pb-3 md:pb-4">
+                      <ThreadScrollToBottom />
+                      <div className="flex flex-col">
+                        <QueuedMessages
+                          queue={task.queue}
+                          onWithdraw={(id) => withdrawQueued(taskUuid, id)}
+                        />
+                        <ChatComposer
+                          value={input}
+                          onChange={setInput}
+                          onSubmit={send}
+                          placeholder={t('workbench.thread.placeholder')}
+                          inputLabel={t('workbench.thread.inputLabel')}
+                          sendLabel={t('workbench.thread.send')}
+                          disabled={loading}
+                          autoFocus
+                          files={attached}
+                          onFilesChange={setAttached}
+                          variant="inline"
+                          trailingTools={
+                            task.streaming ? (
+                              <Button
+                                type="button"
+                                variant="default"
+                                size="icon"
+                                data-testid="workbench-stop"
+                                onClick={stop}
+                                disabled={draft || stopping}
+                                aria-label={t('workbench.thread.stop')}
+                                title={t('workbench.thread.stop')}
+                                className="aui-composer-cancel size-9 rounded-xl"
+                              >
+                                {stopping ? (
+                                  <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" />
+                                ) : (
+                                  <SquareIcon className="size-3.5 fill-current" />
+                                )}
+                              </Button>
+                            ) : null
+                          }
+                        />
+                        <p
+                          data-testid="workbench-disclaimer"
+                          className="text-muted-foreground mt-2 text-center text-xs"
+                        >
+                          {t('workbench.thread.disclaimer')}
+                        </p>
+                      </div>
+                    </ThreadPrimitive.ViewportFooter>
+                  </div>
+                </ThreadPrimitive.Viewport>
+              </ThreadPrimitive.Root>
+            </div>
+            <SidePanel
+              open={panelOpen}
+              tab={panelTab}
+              onTabChange={setPanelTab}
+              taskUuid={taskUuid}
+              previewing={inPane}
+              onClosePreview={() => setInPane(null)}
+              view={newest?.view}
+              live={newest?.live ?? false}
+              artifacts={artifacts}
+              downloading={downloading}
+              onPreview={setInPane}
+              onDownload={download}
+            />
           </div>
-          <SidePanel
-            open={panelOpen}
-            view={newest?.view}
-            live={newest?.live ?? false}
-            artifacts={artifacts}
-            downloading={downloading}
-            onPreview={setPreviewing}
+          <ArtifactViewer
+            taskUuid={taskUuid}
+            artifact={previewing}
+            onClose={() => setPreviewing(null)}
+            downloading={
+              downloading !== null && downloading === previewing?.artifact_id
+            }
             onDownload={download}
           />
-        </div>
-        <ArtifactViewer
-          taskUuid={taskUuid}
-          artifact={previewing}
-          onClose={() => setPreviewing(null)}
-          downloading={
-            downloading !== null && downloading === previewing?.artifact_id
-          }
-          onDownload={download}
-        />
-      </TaskFilesContext.Provider>
+        </TaskFilesContext.Provider>
+      </ReplyBotContext.Provider>
     </AssistantRuntimeProvider>
   );
 }
@@ -376,55 +486,100 @@ function TaskMessage() {
   return role === 'user' ? <UserMessage /> : <ReplyMessage />;
 }
 
+/**
+ * The registry thread's `UserMessage`: a bubble at the end of the column, on
+ * the draft's light cobalt fill with the employee's avatar beside it.
+ * Both messages drop the registry's `content-visibility: auto`: with the
+ * estimated heights of unpainted messages, opening a task stopped short of
+ * the newest reply.
+ */
 function UserMessage() {
+  const { me } = useWorkbench();
   const sent = useAuiState((s) => s.message.metadata.custom) as
     SentMessageData | undefined;
   const hasText = useAuiState((s) =>
     s.message.content.some((part) => part.type === 'text' && part.text),
   );
+  const initial = Array.from(me?.user_name ?? '')[0]?.toUpperCase();
   return (
     <MessagePrimitive.Root
       data-testid="workbench-user-message"
-      className="flex flex-col items-end gap-1.5"
+      data-slot="aui_user-message-root"
+      data-role="user"
+      className="fade-in slide-in-from-bottom-1 animate-in flex justify-end gap-3 ps-12 duration-150 motion-reduce:animate-none sm:ps-20"
     >
-      {sent?.attachments.length ? (
-        <div
-          data-testid="workbench-user-attachments"
-          className="flex max-w-[85%] flex-wrap justify-end gap-1.5"
-        >
-          {sent.attachments.map((attachment, index) => (
-            <AttachmentCard
-              key={`${index}:${attachment.name}`}
-              attachment={attachment}
-            />
-          ))}
-        </div>
-      ) : null}
-      {hasText ? (
-        <div className="bg-muted text-foreground max-w-[85%] rounded-xl px-4 py-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-          <MessagePrimitive.Parts />
-        </div>
-      ) : null}
+      <div className="flex min-w-0 flex-col items-end gap-2">
+        {sent?.attachments.length ? (
+          <div
+            data-testid="workbench-user-attachments"
+            className="aui-user-message-attachments-end flex w-full flex-row flex-wrap justify-end gap-2 empty:hidden"
+          >
+            {sent.attachments.map((attachment, index) => (
+              <AttachmentCard
+                key={`${index}:${attachment.name}`}
+                attachment={attachment}
+              />
+            ))}
+          </div>
+        ) : null}
+        {hasText ? (
+          <div className="aui-user-message-content bg-bubble text-bubble-foreground max-w-full rounded-2xl px-4 py-2.5 whitespace-pre-wrap wrap-break-word empty:hidden">
+            <MessagePrimitive.Parts />
+          </div>
+        ) : null}
+      </div>
+      <Avatar aria-hidden="true" className="hidden size-8 shrink-0 sm:flex">
+        <AvatarFallback className="bg-primary text-primary-foreground text-xs font-medium">
+          {initial ?? <UserRoundIcon className="size-4" />}
+        </AvatarFallback>
+      </Avatar>
     </MessagePrimitive.Root>
   );
 }
 
+/**
+ * The registry thread's `AssistantMessage`: the reply beside the digital
+ * employee's portrait, the action bar under it, the bar's room taken out of
+ * the gap to the next message. The run's reasoning, tool calls and text come
+ * in the order it produced them (`ReplyParts`), then how a run that did not
+ * complete ended and the files the run kept.
+ */
 function ReplyMessage() {
+  const bot = useContext(ReplyBotContext);
   const data = useAuiState((s) => s.message.metadata.custom) as
     TurnMessageData | undefined;
   return (
     <MessagePrimitive.Root
       data-testid="workbench-reply"
-      className="flex min-w-0 flex-col gap-2"
+      data-slot="aui_assistant-message-root"
+      data-role="assistant"
+      className="fade-in slide-in-from-bottom-1 animate-in relative -mb-7.5 grid grid-cols-[minmax(0,1fr)] gap-x-3 pb-7.5 duration-150 motion-reduce:animate-none sm:grid-cols-[32px_minmax(0,1fr)]"
     >
-      {data?.view ? <TaskTurn view={data.view} live={data.live} /> : null}
-      <div className="text-foreground min-w-0 text-sm leading-relaxed empty:hidden">
-        <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
+      <EmployeeIcon
+        bot={bot}
+        size="md"
+        className="row-span-2 hidden sm:block"
+      />
+      <div
+        data-slot="aui_assistant-message-content"
+        className="text-foreground flex min-w-0 flex-col items-start gap-3 leading-relaxed wrap-break-word"
+      >
+        {data ? (
+          <>
+            <ReplyParts data={data} />
+            <ReplyStatus view={data.view} live={data.live} />
+            <ReplyArtifacts view={data.view} />
+          </>
+        ) : null}
       </div>
-      {data?.view ? <ReplyArtifacts view={data.view} /> : null}
-      {data?.view && data.view.state.status !== 'running' ? (
-        <ReplyFooter data={data} />
-      ) : null}
+      <div
+        data-slot="aui_assistant-message-footer"
+        className="flex min-h-7.5 items-center pt-1.5 sm:col-start-2"
+      >
+        {data?.view && data.view.state.status !== 'running' ? (
+          <ReplyFooter data={data} />
+        ) : null}
+      </div>
     </MessagePrimitive.Root>
   );
 }
@@ -457,15 +612,20 @@ function ReplyFooter({ data }: { data: TurnMessageData }) {
   );
 }
 
-/** The files the reply's run kept: streamed frames, then the listed ones by `run_id`. */
+/**
+ * The files the reply's run kept (streamed frames, then the listed ones by
+ * `run_id`), each a card, and the reference's link to all of the task's files
+ * in the side panel.
+ */
 function ReplyArtifacts({ view }: { view: TurnMessageData['view'] }) {
+  const { t } = useTranslation();
   const files = useContext(TaskFilesContext);
   const own = runArtifacts(files.listed, view.artifacts, view.runId);
   if (!own.length) return null;
   return (
     <div
       data-testid="workbench-reply-artifacts"
-      className="flex max-w-[656px] flex-wrap gap-1.5"
+      className="flex w-full flex-col items-start gap-2"
     >
       {own.map((artifact) => (
         <ArtifactCard
@@ -480,48 +640,90 @@ function ReplyArtifacts({ view }: { view: TurnMessageData['view'] }) {
           onDownload={() => files.download(artifact)}
         />
       ))}
+      {/* The side panel shows from 1024px. */}
+      <button
+        type="button"
+        data-testid="workbench-show-artifacts"
+        onClick={files.showAll}
+        className="text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 -ms-2 mt-0.5 hidden items-center gap-0.5 rounded-lg px-2 py-1 text-sm transition-colors outline-none focus-visible:ring-2 lg:inline-flex"
+      >
+        {t('workbench.panel.allArtifacts', { count: files.total })}
+        <ChevronRightIcon className="size-4" aria-hidden="true" />
+      </button>
     </div>
   );
 }
 
-function LoadEarlier() {
+/** The registry thread's `ThreadLoadEarlier`. */
+function ThreadLoadEarlier() {
   const { t } = useTranslation();
-  const hasEarlier = useAuiState((s) => s.thread.hasEarlier);
+  const visible = useAuiState(
+    (s) => s.thread.hasEarlier || s.thread.isLoadingEarlier,
+  );
   const loading = useAuiState((s) => s.thread.isLoadingEarlier);
-  if (!hasEarlier && !loading) return null;
   return (
-    <ThreadPrimitive.LoadEarlier asChild>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        disabled={loading}
-        className="text-muted-foreground mb-4 self-center"
-      >
-        {loading ? <Loader2Icon className="animate-spin" /> : null}
-        {t(
-          loading
-            ? 'workbench.thread.loadingEarlier'
-            : 'workbench.thread.loadEarlier',
-        )}
-      </Button>
-    </ThreadPrimitive.LoadEarlier>
+    <>
+      <span role="status" className="sr-only">
+        {loading ? t('workbench.thread.loadingEarlier') : ''}
+      </span>
+      {visible ? (
+        <ThreadPrimitive.LoadEarlier asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            data-slot="aui_thread-load-earlier"
+            className="aui-thread-load-earlier text-muted-foreground mb-6 self-center rounded-full"
+          >
+            <span
+              className={cn(loading && 'shimmer motion-reduce:animate-none')}
+            >
+              {loading
+                ? t('workbench.thread.loadingEarlier')
+                : t('workbench.thread.loadEarlier')}
+            </span>
+          </Button>
+        </ThreadPrimitive.LoadEarlier>
+      ) : null}
+    </>
   );
 }
 
-function ThreadSkeleton() {
+/** The registry thread's `ThreadScrollToBottom`. */
+function ThreadScrollToBottom() {
+  const { t } = useTranslation();
+  return (
+    <ThreadPrimitive.ScrollToBottom asChild>
+      <TooltipIconButton
+        tooltip={t('workbench.thread.scrollToBottom')}
+        variant="outline"
+        className="aui-thread-scroll-to-bottom dark:border-border dark:bg-background dark:hover:bg-accent absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible"
+      >
+        <ArrowDownIcon />
+      </TooltipIconButton>
+    </ThreadPrimitive.ScrollToBottom>
+  );
+}
+
+/** The registry thread's `ThreadHistorySkeleton`. */
+function ThreadHistorySkeleton() {
   const { t } = useTranslation();
   return (
     <div
+      data-slot="aui_thread-history-skeleton"
       role="status"
       aria-label={t('workbench.thread.loadingConversation')}
-      className="flex flex-col gap-6"
+      className="animate-in fade-in fill-mode-both flex flex-col gap-y-6 [animation-delay:150ms] [animation-duration:200ms] motion-reduce:animate-none"
     >
-      <Skeleton className="h-9 w-1/2 self-end rounded-xl" />
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-2/3" />
+      <Skeleton className="ml-auto h-9 w-2/5 rounded-xl motion-reduce:animate-none" />
+      <div className="flex flex-col gap-y-2">
+        <Skeleton className="h-4 w-11/12 motion-reduce:animate-none" />
+        <Skeleton className="h-4 w-4/5 motion-reduce:animate-none" />
+        <Skeleton className="h-4 w-3/5 motion-reduce:animate-none" />
+      </div>
+      <Skeleton className="ml-auto h-9 w-1/3 rounded-xl motion-reduce:animate-none" />
+      <div className="flex flex-col gap-y-2">
+        <Skeleton className="h-4 w-10/12 motion-reduce:animate-none" />
+        <Skeleton className="h-4 w-2/3 motion-reduce:animate-none" />
       </div>
     </div>
   );

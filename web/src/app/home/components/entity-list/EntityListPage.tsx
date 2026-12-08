@@ -1,0 +1,201 @@
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { type LucideIcon, Plus } from 'lucide-react';
+import EntityLoadState from '@/components/EntityLoadState';
+import { PageFilters, PageSearch } from '@/components/page/page-controls';
+import { EmptyState } from '@/components/page/empty-state';
+import { EntityCard, EntityGrid } from '@/components/page/entity-card';
+import { PageHeader } from '@/components/page/page-header';
+import { Button } from '@/components/ui/button';
+import type { CreateOption } from '@/app/home/components/quick-actions/useCreateOptions';
+import { WorkspaceQuotaTooltip } from '@/app/home/components/workspace-quota/WorkspaceQuotaTooltip';
+
+/** What a list page needs to know about one of its items. */
+export interface EntityListItem {
+  id: string;
+  name: string;
+  description?: string;
+  /** ISO time of the last edit; the most recent come first. */
+  updatedAt?: string;
+}
+
+export interface EntityListFilter<T> {
+  value: string;
+  label: string;
+  matches: (item: T) => boolean;
+}
+
+const ALL = 'all';
+
+function byRecent(a: EntityListItem, b: EntityListItem) {
+  if (!a.updatedAt && !b.updatedAt) return 0;
+  if (!a.updatedAt) return 1;
+  if (!b.updatedAt) return -1;
+  return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+}
+
+/**
+ * The list of one kind of thing the workspace has, laid out as the reference
+ * list page (dev-docs/digital-employee/frontend-baseline.md, R2): one centred
+ * 848px column with the heading, a search row with the create action at its
+ * end, optional filter pills, and the items in two columns.
+ */
+export default function EntityListPage<T extends EntityListItem>({
+  title,
+  description,
+  icon,
+  items,
+  refresh,
+  itemRoute,
+  itemIcon,
+  itemBadges,
+  itemMuted,
+  create,
+  filters,
+  banner,
+}: {
+  title: string;
+  description: string;
+  /** Stands for the kind of item where one has no icon of its own. */
+  icon: LucideIcon;
+  items: T[];
+  /** Reloads `items`; the page runs it when it opens. */
+  refresh: () => Promise<void>;
+  itemRoute: (item: T) => string;
+  itemIcon?: (item: T) => ReactNode;
+  itemBadges?: (item: T) => ReactNode;
+  itemMuted?: (item: T) => boolean;
+  /** How to make a new item; absent when the member may not. */
+  create?: CreateOption;
+  /** Tabs that narrow the list; those matching no item are left out. */
+  filters?: EntityListFilter<T>[];
+  /** Shown above the header, such as a migration notice. */
+  banner?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const Icon = icon;
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState(ALL);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    refresh().finally(() => {
+      if (!cancelled) setLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [refresh]);
+
+  const usedFilters = useMemo(
+    () =>
+      (filters ?? []).filter((option) =>
+        items.some((item) => option.matches(item)),
+      ),
+    [filters, items],
+  );
+  const activeFilter = usedFilters.find((option) => option.value === filter);
+
+  const shown = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return items
+      .filter((item) => !activeFilter || activeFilter.matches(item))
+      .filter(
+        (item) =>
+          !needle ||
+          item.name.toLowerCase().includes(needle) ||
+          (item.description ?? '').toLowerCase().includes(needle),
+      )
+      .sort(byRecent);
+  }, [items, activeFilter, query]);
+
+  let createButton: ReactNode = null;
+  if (create) {
+    const label = t('sidebar.createItem', { name: create.label });
+    createButton = create.quota?.disabled ? (
+      <Button size="sm" className="rounded-lg" disabled>
+        <Plus />
+        {label}
+      </Button>
+    ) : (
+      <Button size="sm" className="rounded-lg" asChild>
+        <Link to={create.route}>
+          <Plus />
+          {label}
+        </Link>
+      </Button>
+    );
+    // Says why the button is off when the plan's limit is reached.
+    if (create.quota) {
+      createButton = (
+        <WorkspaceQuotaTooltip quota={create.quota} resource={create.label}>
+          {createButton}
+        </WorkspaceQuotaTooltip>
+      );
+    }
+  }
+
+  return (
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-[848px] flex-col gap-5">
+      {banner}
+      <PageHeader title={title} description={description} />
+      <div
+        role="toolbar"
+        aria-label={title}
+        className="flex min-w-0 shrink-0 flex-col gap-3"
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <PageSearch
+            value={query}
+            onChange={setQuery}
+            label={t('sidebar.search')}
+          />
+          {createButton}
+        </div>
+        {usedFilters.length > 1 ? (
+          <PageFilters
+            label={title}
+            value={activeFilter ? filter : ALL}
+            onChange={setFilter}
+            options={[
+              { value: ALL, label: t('adminNav.list.all') },
+              ...usedFilters.map((option) => ({
+                value: option.value,
+                label: option.label,
+              })),
+            ]}
+          />
+        ) : null}
+      </div>
+      <div className="-mx-2 flex min-h-0 flex-1 flex-col overflow-y-auto px-2">
+        {shown.length > 0 ? (
+          <EntityGrid>
+            {shown.map((item) => (
+              <EntityCard
+                key={item.id}
+                to={itemRoute(item)}
+                icon={itemIcon?.(item) ?? <Icon />}
+                name={item.name}
+                description={item.description}
+                badges={itemBadges?.(item)}
+                muted={itemMuted?.(item)}
+              />
+            ))}
+          </EntityGrid>
+        ) : !loaded ? (
+          <EntityLoadState />
+        ) : items.length > 0 ? (
+          <EmptyState icon={icon} message={t('sidebar.searchEmpty')} />
+        ) : (
+          <EmptyState
+            icon={icon}
+            message={t('common.noItems')}
+            action={createButton}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

@@ -3,6 +3,8 @@ import ReactDOM from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
 import { router } from './router';
 
+// Inter for Latin letters and figures, self-hosted (SIL Open Font License 1.1).
+import '@fontsource-variable/inter';
 import './app/global.css';
 import 'react-photo-view/dist/react-photo-view.css';
 
@@ -29,7 +31,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     >
       <I18nProvider>
         <RouterProvider router={router} />
-        <Toaster />
+        {/* Top centre, clear of the composer's send button and the account row. */}
+        <Toaster position="top-center" />
       </I18nProvider>
     </ThemeProvider>
   </React.StrictMode>,

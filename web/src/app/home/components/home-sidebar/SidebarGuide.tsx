@@ -1,5 +1,5 @@
 import TourOverlay, {
-  getTourPosition,
+  placeTourCard,
   type TargetRect,
   type PopoverPosition,
 } from '../guided-tour/TourOverlay';
@@ -127,9 +127,7 @@ export function SidebarGuide() {
     };
     setTargetRect(nextRect);
 
-    setPopoverPosition(
-      getTourPosition(nextRect, popoverRef.current?.offsetHeight),
-    );
+    setPopoverPosition(placeTourCard(nextRect, popoverRef.current));
   }, [activeStepId]);
 
   useEffect(() => {
@@ -190,6 +188,12 @@ export function SidebarGuide() {
   useEffect(() => {
     if (!isPopoverReady) return;
     measure();
+    // The card changes height when the web font swaps in after it was placed.
+    const popover = popoverRef.current;
+    if (!popover) return;
+    const resizeObserver = new ResizeObserver(measure);
+    resizeObserver.observe(popover);
+    return () => resizeObserver.disconnect();
   }, [activeStepId, isPopoverReady, measure]);
 
   useEffect(() => {

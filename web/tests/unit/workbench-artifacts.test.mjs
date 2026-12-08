@@ -112,6 +112,10 @@ test('the HTML preview document allows no scripts', () => {
   assert.match(doc, /default-src 'none'/);
   assert.doesNotMatch(doc, /script-src/);
   assert.match(doc, /<meta name="referrer" content="no-referrer">/);
+  // The base styles come after the policy and before the file, at zero specificity.
+  assert.ok(doc.indexOf('Content-Security-Policy') < doc.indexOf('<style>'));
+  assert.ok(doc.indexOf('</style>') < doc.indexOf('<body>'));
+  assert.match(doc, /<style>:where\(html\)/);
 });
 
 test('streamed files the list lacks go first, without duplicates', () => {

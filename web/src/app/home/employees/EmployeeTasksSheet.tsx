@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import {
+  AssistantRuntimeProvider,
+  ThreadPrimitive,
+  useAuiState,
+  useExternalStoreRuntime,
+  type ThreadMessageLike,
+} from '@assistant-ui/react';
 import {
   ArrowLeft,
   ChevronRight,
@@ -24,10 +29,17 @@ import {
   useArtifactDownload,
 } from '@/app/workbench/components/artifact-card';
 import { ArtifactViewer } from '@/app/workbench/components/artifact-viewer';
-import { TaskTurn } from '@/app/workbench/components/task-turn';
+import {
+  ReplyParts,
+  ReplyStatus,
+} from '@/app/workbench/components/reply-parts';
 import { failureText } from '@/app/workbench/errors';
 import {
-  mergeTurn,
+  asMessage,
+  turnsToMessages,
+  type TurnMessageData,
+} from '@/app/workbench/runtime';
+import {
   turnEnded,
   type WorkbenchArtifact,
   type WorkbenchFeedback,
@@ -42,7 +54,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import '@/styles/github-markdown.css';
 import { errorMessage, formatTime } from './helpers';
 
 /** The employee whose tasks the sheet shows. */
@@ -316,7 +327,11 @@ function TaskConversation({
       .finally(() => setLoadingEarlier(false));
   }
 
-  const last = turns ? turns.length - 1 : -1;
+  // The run the task list reports as running is the newest turn, which has no
+  // terminal frame yet; any other unended turn was cut off.
+  const newest = turns?.at(-1);
+  const running =
+    task.status === 'running' && newest !== undefined && !turnEnded(newest);
 
   return (
     <>
@@ -356,23 +371,14 @@ function TaskConversation({
                 {t('employeesAdmin.tasks.loadEarlier')}
               </Button>
             )}
-            {turns.map((turn, index) => (
-              <ReadOnlyTurn
-                key={turn.event_id ?? index}
-                turn={turn}
-                // The run the task list reports as running is the newest turn,
-                // which has no terminal frame yet; any other unended turn was cut off.
-                live={
-                  index === last &&
-                  task.status === 'running' &&
-                  !turnEnded(turn)
-                }
-                files={files}
-                downloading={downloading}
-                onPreview={setPreviewing}
-                onDownload={download}
-              />
-            ))}
+            <ReadOnlyThread
+              turns={turns}
+              running={running}
+              files={files}
+              downloading={downloading}
+              onPreview={setPreviewing}
+              onDownload={download}
+            />
           </div>
         )}
       </div>
@@ -388,23 +394,59 @@ function TaskConversation({
   );
 }
 
-function ReadOnlyTurn({
-  turn,
-  live,
-  files,
-  downloading,
-  onPreview,
-  onDownload,
-}: {
-  turn: WorkbenchTurn;
-  live: boolean;
+interface TurnFiles {
   /** The task's kept files; each turn shows those its run made. */
   files: WorkbenchArtifact[];
   downloading: string | null;
   onPreview: (artifact: WorkbenchArtifact) => void;
   onDownload: (artifact: WorkbenchArtifact) => void;
-}) {
-  const view = useMemo(() => mergeTurn(turn), [turn]);
+}
+
+/**
+ * The task's turns through the workbench's assistant-ui runtime, so each reply
+ * shows its reasoning, tool calls and text as the employee saw them. Nothing
+ * can be sent from here.
+ */
+function ReadOnlyThread({
+  turns,
+  running,
+  ...files
+}: TurnFiles & { turns: WorkbenchTurn[]; running: boolean }) {
+  const messages = useMemo(
+    () => turnsToMessages(turns, running),
+    [turns, running],
+  );
+  const runtime = useExternalStoreRuntime<ThreadMessageLike>({
+    messages,
+    convertMessage: asMessage,
+    isRunning: running,
+    onNew: () => Promise.reject(new Error('The admin task view is read-only.')),
+  });
+  return (
+    <AssistantRuntimeProvider runtime={runtime}>
+      <ThreadPrimitive.Messages>
+        {() => <ReadOnlyTurn {...files} />}
+      </ThreadPrimitive.Messages>
+    </AssistantRuntimeProvider>
+  );
+}
+
+/**
+ * One turn, drawn at its reply: the employee's message from the turn the reply
+ * carries, then the reply's parts, its files and the employee's rating. The
+ * employee's own message draws nothing by itself.
+ */
+function ReadOnlyTurn({
+  files,
+  downloading,
+  onPreview,
+  onDownload,
+}: TurnFiles) {
+  const data = useAuiState((s) =>
+    s.message.role === 'assistant' ? s.message.metadata.custom : undefined,
+  ) as TurnMessageData | undefined;
+  if (!data) return null;
+  const { turn, view } = data;
   const attachments = turn.attachments ?? [];
   const own = runArtifacts(files, view.artifacts, view.runId);
   return (
@@ -435,8 +477,10 @@ function ReadOnlyTurn({
           </div>
         )}
       </div>
-      <TaskTurn view={view} live={live} />
-      {view.reply && <ReplyMarkdown text={view.reply} />}
+      <div className="flex min-w-0 flex-col items-start gap-3 text-sm leading-relaxed">
+        <ReplyParts data={data} />
+        <ReplyStatus view={view} live={data.live} />
+      </div>
       {own.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {own.map((artifact) => (
@@ -455,31 +499,6 @@ function ReadOnlyTurn({
         </div>
       )}
       {turn.feedback && <Rating feedback={turn.feedback} />}
-    </div>
-  );
-}
-
-function ReplyMarkdown({ text }: { text: string }) {
-  return (
-    <div className="markdown-body min-w-0 text-sm!">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          ul: ({ children }) => <ul className="list-disc">{children}</ul>,
-          ol: ({ children }) => <ol className="list-decimal">{children}</ol>,
-          // A reply is written by a model that read business data. An image
-          // address it was tricked into writing would send that data out as
-          // soon as the reply is shown.
-          img: () => null,
-          a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noopener noreferrer">
-              {children}
-            </a>
-          ),
-        }}
-      >
-        {text}
-      </ReactMarkdown>
     </div>
   );
 }

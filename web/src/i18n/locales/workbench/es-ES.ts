@@ -2,14 +2,15 @@ export default {
   title: 'Panel del empleado',
   nav: {
     newTask: 'Nueva tarea',
+    home: 'Inicio',
     bots: 'Empleados digitales',
     schedules: 'Tareas programadas',
     files: 'Archivos',
+    skipToContent: 'Ir al contenido principal',
   },
   rail: {
     collapse: 'Contraer la barra lateral',
     expand: 'Expandir la barra lateral',
-    resize: 'Cambiar el ancho de la barra lateral',
   },
   palette: {
     title: 'Buscar',
@@ -20,12 +21,10 @@ export default {
     tasks: 'Tareas',
   },
   login: {
-    title: 'Iniciar sesión en el panel',
-    description: 'Usa tu número de empleado y tu contraseña',
-    userId: 'Número de empleado',
-    password: 'Contraseña',
-    submit: 'Iniciar sesión',
-    submitting: 'Iniciando sesión…',
+    account: 'Correo o número de empleado',
+    accountPlaceholder: 'Introduce tu correo o número de empleado',
+    noAccess:
+      'Esta cuenta no es de un empleado ni pertenece a ningún espacio de trabajo. Pide acceso a tu administrador.',
   },
   account: {
     userId: 'Número de empleado {{id}}',
@@ -36,34 +35,38 @@ export default {
   home: {
     greeting: 'Hola, {{name}}. ¿Qué hay que hacer hoy?',
     greetingAnonymous: '¿Qué hay que hacer hoy?',
-    subtitle:
-      'Describe la tarea. El empleado digital la resuelve paso a paso y muestra su progreso.',
     placeholder: 'Describe la tarea y encárgasela a un empleado digital',
     pickBot: 'Elegir un empleado digital',
     noBots: 'Todavía no hay empleados digitales disponibles',
     starters: 'Sugerencias para empezar',
+    eyebrow: 'Panel de empleados digitales AsBot',
+    subtitle:
+      'Conversa directamente, comparte imágenes y documentos y deja que los empleados digitales usen datos del negocio y bases de conocimiento para elaborar informes',
+    hint: 'Pega capturas o adjunta varios archivos · Mayús+Intro para un salto de línea',
+    recentFiles: 'Archivos recientes',
   },
   bots: {
     title: 'Empleados digitales',
-    description: 'Empleados digitales y asistentes personales asignados a ti',
+    all: 'Todos',
     kind: {
       digital_employee: 'Empleado digital',
       assistant: 'Asistente personal',
     },
     empty: 'Todavía no tienes empleados digitales asignados',
     noDescription: 'Sin descripción',
-    start: 'Iniciar una tarea',
     search: 'Buscar empleados digitales',
     noMatch: 'Ningún empleado digital coincide',
+    changeAvatar: 'Cambiar avatar',
+    newEmployee: 'Nuevo empleado digital',
+    chat: 'Iniciar conversación',
+    taskCount: 'Tareas: {{count}}',
     uncategorized: 'Otros',
     detail: {
-      back: 'Todos los empleados digitales',
       recentTasks: 'Tus tareas con este empleado digital',
       noTasks: 'Todavía no hay tareas con este empleado digital.',
       notFound: 'Este empleado digital no existe o no está asignado a ti.',
       tasksTab: 'Tareas',
       schedulesTab: 'Tareas programadas',
-      schedules: 'Tus tareas programadas con este empleado digital',
       noSchedules:
         'Todavía no hay tareas programadas con este empleado digital.',
       starters: 'Sugerencias para empezar',
@@ -90,8 +93,6 @@ export default {
   tasks: {
     untitled: 'Nueva tarea',
     newTask: 'Nueva tarea',
-    search: 'Buscar tareas',
-    noResults: 'No se encontraron tareas',
     loading: 'Cargando tareas',
     running: 'En curso',
     pinned: 'Fijadas',
@@ -121,6 +122,8 @@ export default {
   thread: {
     placeholder: 'Escribe un mensaje…',
     inputLabel: 'Campo de mensaje',
+    disclaimer:
+      'El contenido generado por IA puede contener errores. Verifica la información importante.',
     send: 'Enviar',
     stop: 'Detener',
     copy: 'Copiar',
@@ -130,7 +133,6 @@ export default {
     loadingConversation: 'Cargando conversación',
     attach: 'Adjuntar archivos',
     removeFile: 'Quitar {{name}}',
-    dropFiles: 'Suelta los archivos para adjuntarlos',
     export: 'Exportar como Markdown',
     exportMe: 'Yo',
     exportAttachments: 'Adjuntos',
@@ -150,22 +152,16 @@ export default {
     clear: 'Borrar la búsqueda',
   },
   step: {
-    read: 'Consultar datos',
-    list: 'Listar datos',
-    search: 'Buscar datos',
-    fetch: 'Obtener contenido',
-    update: 'Actualizar datos',
-    create: 'Crear un registro',
-    delete: 'Eliminar datos',
-    run: 'Ejecutar un comando',
-    post: 'Enviar un mensaje',
-    wait: 'Esperar',
-    other: 'Usar una herramienta',
-    details: 'Detalles',
-    parameters: 'Parámetros',
+    running: 'Usando la herramienta:',
+    used: 'Herramienta usada:',
+    failed: 'Herramienta con error:',
+    cancelled: 'Herramienta cancelada:',
+    interrupted: 'Herramienta interrumpida:',
+    waiting: 'Esperando a la herramienta:',
     result: 'Resultado',
-    error: 'Error',
     reasoning: 'Razonamiento',
+    groupRunning: 'Trabajando · pasos: {{count}}',
+    groupFailed: 'con error: {{count}}',
   },
   turn: {
     thinking: 'Pensando',
@@ -174,8 +170,6 @@ export default {
     failed: 'Error',
     stopped: 'Detenido',
     interrupted: 'Interrumpido',
-    doing: '{{step}}…',
-    replying: 'Redactando la respuesta',
     steps: 'Pasos: {{count}}',
   },
   panel: {
@@ -187,6 +181,7 @@ export default {
     empty: 'Aquí aparecen los pasos de la respuesta actual.',
     artifacts: 'Archivos',
     noArtifacts: 'Aquí aparecen los archivos que exporta el empleado digital.',
+    allArtifacts: 'Ver todos los archivos ({{count}})',
   },
   queue: {
     title: 'Mensajes en cola',
@@ -216,6 +211,9 @@ export default {
     downloadShort: 'Descargar',
     downloadingShort: 'Descargando…',
     close: 'Cerrar vista previa',
+    open: 'Abrir',
+    viewPreview: 'Vista previa',
+    viewSource: 'Código fuente',
   },
   draft: {
     title: 'Borrador de MES',
@@ -225,14 +223,33 @@ export default {
   },
   schedules: {
     title: 'Tareas programadas',
-    description:
-      'Envía una instrucción a un empleado digital a horas fijas. Cada ejecución añade una respuesta a su tarea.',
+    search: 'Buscar tareas programadas, instrucciones o empleados digitales',
+    tabs: {
+      plans: 'Programaciones',
+      runs: 'Ejecuciones',
+    },
+    kpi: {
+      active: 'Programaciones activas',
+      activeHint:
+        'Tareas programadas activas; la línea muestra las ejecuciones por día de los últimos 7 días.',
+      onTime: 'Completadas a tiempo, 7 días',
+      onTimeHint:
+        'La parte de las ejecuciones terminadas en los últimos 7 días que se completaron; las perdidas, omitidas, fallidas o interrumpidas no cuentan.',
+      review: 'Ejecuciones por revisar',
+      reviewHint:
+        'Ejecuciones de los últimos 7 días que fallaron, se interrumpieron o se perdieron.',
+    },
     new: 'Nueva tarea programada',
+    kpiAbout: 'Cómo se calcula «{{label}}»',
+    all: 'Todas',
+    active: 'Activas',
+    noMatch: 'No hay tareas programadas en esta vista.',
     newTitle: 'Nueva tarea programada',
     editTitle: 'Editar tarea programada',
     editorDescription:
       'A cada hora fijada, la instrucción llega como mensaje a la tarea propia de esta programación.',
     bot: 'Empleado digital',
+    plan: 'Programación',
     pickBot: 'Elige un empleado digital',
     unknownBot: 'Empleado digital desconocido',
     instruction: 'Instrucción',
@@ -285,6 +302,7 @@ export default {
     loadFailed: 'No se pudieron cargar las tareas programadas.',
     retry: 'Reintentar',
     noRuns: 'Todavía no hay ejecuciones.',
+    runsFailed: 'No se pudieron cargar las ejecuciones.',
     runsLoading: 'Cargando el historial…',
     plannedAt: 'Programada para',
     runStatus: 'Estado',
@@ -305,15 +323,34 @@ export default {
   },
   files: {
     title: 'Archivos',
-    description:
-      'Los archivos que los empleados digitales generaron en tus tareas, los más recientes primero.',
     loading: 'Cargando archivos',
     retry: 'Reintentar',
     empty: 'Todavía no hay archivos en tus tareas.',
+    search: 'Buscar archivos o tareas',
+    noMatch: 'Ningún archivo coincide.',
     name: 'Nombre',
     task: 'Tarea',
     time: 'Fecha',
     size: 'Tamaño',
+    types: 'Tipo de archivo',
+    typeAll: 'Todos',
+    typeDocuments: 'Documentos',
+    typeSheets: 'Hojas de cálculo',
+    typeWeb: 'Páginas web',
+    typeImages: 'Imágenes',
+    typeOther: 'Otros',
+  },
+  empty: {
+    backToBots: 'Volver a empleados digitales',
+    noMatchHint: 'Prueba con otra palabra o filtro.',
+    botsHint:
+      'Los empleados digitales aparecen aquí cuando un administrador te los asigna.',
+    tasksHint: 'Inicia una conversación y la tarea aparecerá aquí.',
+    schedulesHint:
+      'A la hora fijada, la instrucción se envía al empleado digital y el resultado queda en su tarea.',
+    runsHint: 'Cada ejecución de una tarea programada deja un registro aquí.',
+    filesHint:
+      'Aquí se guardan los informes, hojas e imágenes que crean tus empleados digitales en las tareas.',
   },
   settings: {
     title: 'Ajustes',

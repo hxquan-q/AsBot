@@ -2,14 +2,15 @@ export default {
   title: 'Employee Workbench',
   nav: {
     newTask: 'New task',
+    home: 'Home',
     bots: 'Digital employees',
     schedules: 'Scheduled tasks',
     files: 'Files',
+    skipToContent: 'Skip to main content',
   },
   rail: {
     collapse: 'Collapse sidebar',
     expand: 'Expand sidebar',
-    resize: 'Resize sidebar',
   },
   palette: {
     title: 'Search',
@@ -20,12 +21,10 @@ export default {
     tasks: 'Tasks',
   },
   login: {
-    title: 'Sign in to the workbench',
-    description: 'Use your employee ID and password',
-    userId: 'Employee ID',
-    password: 'Password',
-    submit: 'Sign in',
-    submitting: 'Signing in…',
+    account: 'Email or employee ID',
+    accountPlaceholder: 'Enter your email or employee ID',
+    noAccess:
+      'This account is neither an employee nor a member of a workspace. Ask your administrator for access.',
   },
   account: {
     userId: 'Employee ID {{id}}',
@@ -36,35 +35,39 @@ export default {
   home: {
     greeting: 'Hi {{name}}, what needs doing today?',
     greetingAnonymous: 'What needs doing today?',
-    subtitle:
-      'Describe the task. The digital employee works through it step by step and shows its progress.',
     placeholder: 'Describe the task and hand it to a digital employee',
     pickBot: 'Choose a digital employee',
     noBots: 'No digital employees available yet',
     starters: 'Starter prompts',
+    eyebrow: 'AsBot Digital Employee Workbench',
+    subtitle:
+      'Chat directly, share images and documents, and let digital employees use business data and knowledge bases to produce reports',
+    hint: 'Paste screenshots or attach several files · Shift+Enter for a new line',
+    recentFiles: 'Recent files',
   },
   bots: {
     title: 'Digital employees',
-    description: 'Digital employees and personal assistants assigned to you',
+    all: 'All',
     kind: {
       digital_employee: 'Digital employee',
       assistant: 'Personal assistant',
     },
     empty: 'No digital employees are assigned to you yet',
     noDescription: 'No description',
-    start: 'Start a task',
     search: 'Search digital employees',
     noMatch: 'No matching digital employees',
+    changeAvatar: 'Change avatar',
+    newEmployee: 'New digital employee',
+    chat: 'Start a chat',
+    taskCount: 'Tasks: {{count}}',
     uncategorized: 'Other',
     detail: {
-      back: 'All digital employees',
       recentTasks: 'Your tasks with this digital employee',
       noTasks: 'No tasks with this digital employee yet.',
       notFound:
         'This digital employee does not exist or is not assigned to you.',
       tasksTab: 'Tasks',
       schedulesTab: 'Scheduled tasks',
-      schedules: 'Your scheduled tasks with this digital employee',
       noSchedules: 'No scheduled tasks with this digital employee yet.',
       starters: 'Starter prompts',
       capabilitiesTab: 'Capabilities',
@@ -90,8 +93,6 @@ export default {
   tasks: {
     untitled: 'New task',
     newTask: 'New task',
-    search: 'Search tasks',
-    noResults: 'No tasks found',
     loading: 'Loading tasks',
     running: 'In progress',
     pinned: 'Pinned',
@@ -121,6 +122,8 @@ export default {
   thread: {
     placeholder: 'Send a message…',
     inputLabel: 'Message input',
+    disclaimer:
+      'AI-generated content may be inaccurate. Check important information.',
     send: 'Send',
     stop: 'Stop',
     copy: 'Copy',
@@ -130,7 +133,6 @@ export default {
     loadingConversation: 'Loading conversation',
     attach: 'Attach files',
     removeFile: 'Remove {{name}}',
-    dropFiles: 'Drop files to attach',
     export: 'Export as Markdown',
     exportMe: 'Me',
     exportAttachments: 'Attachments',
@@ -150,22 +152,16 @@ export default {
     clear: 'Clear search',
   },
   step: {
-    read: 'Read data',
-    list: 'List data',
-    search: 'Search data',
-    fetch: 'Fetch content',
-    update: 'Update data',
-    create: 'Create a record',
-    delete: 'Delete data',
-    run: 'Run a command',
-    post: 'Send a message',
-    wait: 'Wait',
-    other: 'Call a tool',
-    details: 'Details',
-    parameters: 'Parameters',
+    running: 'Running tool:',
+    used: 'Used tool:',
+    failed: 'Failed tool:',
+    cancelled: 'Cancelled tool:',
+    interrupted: 'Interrupted tool:',
+    waiting: 'Waiting on tool:',
     result: 'Result',
-    error: 'Error',
     reasoning: 'Reasoning',
+    groupRunning: 'Working · steps: {{count}}',
+    groupFailed: 'failed: {{count}}',
   },
   turn: {
     thinking: 'Thinking',
@@ -174,8 +170,6 @@ export default {
     failed: 'Failed',
     stopped: 'Stopped',
     interrupted: 'Interrupted',
-    doing: '{{step}}…',
-    replying: 'Writing the reply',
     steps: 'Steps: {{count}}',
   },
   panel: {
@@ -187,6 +181,7 @@ export default {
     empty: 'The steps of the current reply show here.',
     artifacts: 'Files',
     noArtifacts: 'Files the digital employee exports show up here.',
+    allArtifacts: 'View all files ({{count}})',
   },
   queue: {
     title: 'Queued messages',
@@ -216,6 +211,9 @@ export default {
     downloadShort: 'Download',
     downloadingShort: 'Downloading…',
     close: 'Close preview',
+    open: 'Open',
+    viewPreview: 'Preview',
+    viewSource: 'Source',
   },
   draft: {
     title: 'MES draft',
@@ -225,14 +223,33 @@ export default {
   },
   schedules: {
     title: 'Scheduled tasks',
-    description:
-      'Send an instruction to a digital employee at set times. Each run adds a reply to its task.',
+    search: 'Search scheduled tasks, instructions or digital employees',
+    tabs: {
+      plans: 'Schedules',
+      runs: 'Runs',
+    },
+    kpi: {
+      active: 'Active schedules',
+      activeHint:
+        'Enabled scheduled tasks; the line shows the runs per day over the last 7 days.',
+      onTime: 'On-time completion, 7 days',
+      onTimeHint:
+        'The share of runs ended in the last 7 days that completed; missed, skipped, failed or interrupted runs do not count as on time.',
+      review: 'Runs to review',
+      reviewHint:
+        'Runs in the last 7 days that failed, were interrupted or were missed.',
+    },
     new: 'New scheduled task',
+    kpiAbout: 'How “{{label}}” is counted',
+    all: 'All',
+    active: 'Active',
+    noMatch: 'No schedules in this view.',
     newTitle: 'New scheduled task',
     editTitle: 'Edit scheduled task',
     editorDescription:
       'At each set time, the instruction goes as a message into the task this schedule keeps.',
     bot: 'Digital employee',
+    plan: 'Schedule',
     pickBot: 'Choose a digital employee',
     unknownBot: 'Unknown digital employee',
     instruction: 'Instruction',
@@ -284,6 +301,7 @@ export default {
     loadFailed: 'Scheduled tasks could not be loaded.',
     retry: 'Try again',
     noRuns: 'No runs yet.',
+    runsFailed: 'The runs could not be loaded.',
     runsLoading: 'Loading run history…',
     plannedAt: 'Scheduled for',
     runStatus: 'Status',
@@ -304,15 +322,34 @@ export default {
   },
   files: {
     title: 'Files',
-    description:
-      'Files the digital employees produced in your tasks, newest first.',
     loading: 'Loading files',
     retry: 'Retry',
     empty: 'No files in your tasks yet.',
+    search: 'Search files or tasks',
+    noMatch: 'No files match.',
     name: 'Name',
     task: 'Task',
     time: 'Time',
     size: 'Size',
+    types: 'File type',
+    typeAll: 'All',
+    typeDocuments: 'Documents',
+    typeSheets: 'Spreadsheets',
+    typeWeb: 'Web pages',
+    typeImages: 'Images',
+    typeOther: 'Other',
+  },
+  empty: {
+    backToBots: 'Back to digital employees',
+    noMatchHint: 'Try another word or filter.',
+    botsHint:
+      'Digital employees appear here once an administrator assigns them to you.',
+    tasksHint: 'Start a chat and the task shows up here.',
+    schedulesHint:
+      'At the set time the instruction goes to the digital employee and the result lands in its task.',
+    runsHint: 'Each run of a scheduled task leaves a record here.',
+    filesHint:
+      'Reports, sheets and images your digital employees make in tasks are kept here.',
   },
   settings: {
     title: 'Settings',

@@ -380,55 +380,71 @@ export default function SettingsDialog({
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              {section === 'workspace' && (
-                <WorkspaceSettingsPanel
-                  active={open && section === 'workspace'}
-                />
-              )}
-              {section === 'members' && (
-                <WorkspaceMembersPanel active={open && section === 'members'} />
-              )}
-              {section === 'executionEnvironment' && (
-                <ExecutionEnvironmentPanel
-                  active={open && section === 'executionEnvironment'}
-                />
-              )}
-              {section === 'assistant' && (
-                <AssistantSettingsPanel
-                  active={open && section === 'assistant'}
-                />
-              )}
-              {section === 'operationTrace' && canViewOperationTrace && (
-                <OperationTracePanel
-                  active={open && section === 'operationTrace'}
-                />
-              )}
-              {section === 'models' && (
-                <ModelsPanel
-                  active={open && section === 'models'}
-                  onBlockingChange={setBlocking}
-                />
-              )}
-              {section === 'apiIntegration' && (
-                <ApiIntegrationPanel
-                  active={open && section === 'apiIntegration'}
-                />
-              )}
-              {section === 'alerts' && canViewAudit && (
-                <AlertsPanel active={open && section === 'alerts'} />
-              )}
-              {section === 'storageAnalysis' && canViewStorageAnalysis && (
-                <StorageAnalysisPanel
-                  active={open && section === 'storageAnalysis'}
-                />
-              )}
-              {section === 'account' && (
-                <AccountSettingsPanel active={open && section === 'account'} />
-              )}
+              <SettingsSectionPanel
+                section={section}
+                active={open}
+                onBlockingChange={setBlocking}
+              />
             </div>
           </main>
         </SidebarProvider>
       </DialogContent>
     </Dialog>
   );
+}
+
+/** The address of a settings section's page. */
+export function settingsSectionRoute(section: SettingsSection): string {
+  return `/home/settings/${section}`;
+}
+
+/**
+ * The content of one settings section, shown by the dialog and by the
+ * section's page. Sections the member may not open render nothing.
+ */
+export function SettingsSectionPanel({
+  section,
+  active,
+  onBlockingChange,
+}: {
+  section: SettingsSection;
+  /** Whether the section is on screen; panels load their data then. */
+  active: boolean;
+  /** Only the Models panel raises a nested modal that must block closing. */
+  onBlockingChange?: (blocking: boolean) => void;
+}) {
+  const {
+    canManageApiKeys,
+    canViewStorageAnalysis,
+    canViewOperationTrace,
+    canViewAudit,
+  } = useSettingsNavItems();
+  switch (section) {
+    case 'workspace':
+      return <WorkspaceSettingsPanel active={active} />;
+    case 'members':
+      return <WorkspaceMembersPanel active={active} />;
+    case 'executionEnvironment':
+      return <ExecutionEnvironmentPanel active={active} />;
+    case 'assistant':
+      return <AssistantSettingsPanel active={active} />;
+    case 'operationTrace':
+      return canViewOperationTrace ? (
+        <OperationTracePanel active={active} />
+      ) : null;
+    case 'models':
+      return (
+        <ModelsPanel active={active} onBlockingChange={onBlockingChange} />
+      );
+    case 'apiIntegration':
+      return canManageApiKeys ? <ApiIntegrationPanel active={active} /> : null;
+    case 'alerts':
+      return canViewAudit ? <AlertsPanel active={active} /> : null;
+    case 'storageAnalysis':
+      return canViewStorageAnalysis ? (
+        <StorageAnalysisPanel active={active} />
+      ) : null;
+    case 'account':
+      return <AccountSettingsPanel active={active} />;
+  }
 }

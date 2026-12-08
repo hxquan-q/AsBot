@@ -11,6 +11,7 @@ This checkout is AsBot, a fork of LangBot that builds a digital-employee platfor
 - The GitHub repository is public. Credentials, server addresses and the CI/ops scripts stay out of it.
 - Commit and push only from the dev container's checkout. The `upstream` remote is read-only.
 - Keep upstream directories in place so upstream merges stay clean; fork-specific design notes go in `dev-docs/digital-employee/`.
+- The WebUI is one product with one login: rework upstream pages in place and build them from the shared page components in `web/src/components/page/`; do not add a parallel entrance or layout. See [`dev-docs/digital-employee/unified-shell.md`](dev-docs/digital-employee/unified-shell.md).
 ## Repository Layout
 
 This is a monorepo: Core, WebUI, public docs, the plugin SDK, official plugins and agent skills share one checkout but not one release.

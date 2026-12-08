@@ -108,6 +108,14 @@ class WorkbenchRouterGroup(group.RouterGroup):
                 account, lambda employee: self.ap.workbench_task_service.capabilities(employee, bot_uuid)
             )
 
+        @self.route('/bots/<bot_uuid>/avatar', methods=['GET'], auth_type=ACCOUNT)
+        async def avatar(account, bot_uuid: str):
+            return await self._serve(
+                account,
+                lambda employee: self.ap.workbench_task_service.avatar(employee, bot_uuid),
+                _avatar_response,
+            )
+
         @self.route('/artifacts', methods=['GET'], auth_type=ACCOUNT)
         async def all_artifacts(account):
             return await self._serve(account, self.ap.workbench_task_service.list_all_artifacts)
@@ -163,6 +171,14 @@ def _stream_response(stream: WorkbenchStream) -> quart.Response:
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Accel-Buffering'] = 'no'
     return response
+
+
+def _avatar_response(result: dict) -> quart.Response:
+    return quart.Response(
+        result['content'],
+        content_type=result['mime_type'],
+        headers={'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff'},
+    )
 
 
 def content_response(result: dict, inline: bool) -> quart.Response:

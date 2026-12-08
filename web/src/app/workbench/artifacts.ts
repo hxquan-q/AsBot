@@ -179,9 +179,28 @@ const HTML_PREVIEW_CSP = [
   "form-action 'none'",
 ].join('; ');
 
+// A plain report reads as a document: the WebUI's system fonts, a readable
+// measure and bordered tables. `:where()` keeps every rule at zero
+// specificity, so the file's own styles win; an inline style is what the
+// policy above allows.
+const HTML_PREVIEW_BASE_STYLE = [
+  ':where(html){color-scheme:light;}',
+  ":where(body){margin:0;padding:24px 28px;font:14px/1.65 ui-sans-serif,system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;color:#0f172a;background:#fff;overflow-wrap:anywhere;}",
+  ':where(h1,h2,h3,h4){line-height:1.3;margin:1.4em 0 .6em;}',
+  ':where(h1){font-size:1.6em;}:where(h2){font-size:1.3em;}:where(h3){font-size:1.1em;}',
+  ':where(p,ul,ol,table,pre,blockquote){margin:0 0 1em;}',
+  ':where(table){border-collapse:collapse;width:auto;max-width:100%;font-size:13px;}',
+  ':where(th,td){border:1px solid #e2e8f0;padding:6px 10px;text-align:left;vertical-align:top;}',
+  ':where(th){background:#eff4fa;font-weight:600;}',
+  ':where(code,pre){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;}',
+  ':where(pre){background:#eff4fa;padding:10px 12px;border-radius:8px;overflow:auto;}',
+  ':where(img){max-width:100%;height:auto;}',
+  ':where(a){color:#2563eb;}',
+].join('');
+
 /** The `srcdoc` of a sandboxed HTML preview. */
 export function htmlPreviewDocument(html: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${HTML_PREVIEW_CSP}"><meta name="referrer" content="no-referrer"></head><body>${html}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${HTML_PREVIEW_CSP}"><meta name="referrer" content="no-referrer"><style>${HTML_PREVIEW_BASE_STYLE}</style></head><body>${html}</body></html>`;
 }
 
 /**

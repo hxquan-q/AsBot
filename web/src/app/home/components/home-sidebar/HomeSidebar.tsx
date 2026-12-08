@@ -9,7 +9,12 @@ import {
 import { SidebarChildVO } from '@/app/home/components/home-sidebar/HomeSidebarChild';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { sidebarConfigList } from '@/app/home/components/home-sidebar/sidbarConfigList';
-import langbotIcon from '@/app/assets/langbot-logo.webp';
+import { BrandMark, PRODUCT_NAME } from '@/components/shell/brand';
+import {
+  ShellAccountTrigger,
+  ShellBrandRow,
+  ShellCollapseButton,
+} from '@/components/shell/shell-sidebar';
 import { systemInfo, httpClient } from '@/app/infra/http/HttpClient';
 import {
   clearUserInfo,
@@ -26,25 +31,10 @@ import {
   CircleHelp,
   Lightbulb,
   LogOut,
-  KeyRound,
   Star,
-  Ellipsis,
   ArrowUp,
-  ExternalLink,
-  Trash,
-  Bug,
-  Upload,
-  Store,
-  Github,
   Zap,
-  FilePlus2,
   Sparkles,
-  Server,
-  Puzzle,
-  RefreshCcw,
-  Bot,
-  Workflow,
-  ListTree,
 } from 'lucide-react';
 import { useTheme } from '@/components/providers/theme-provider';
 
@@ -61,15 +51,12 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { LanguageSelector } from '@/components/ui/language-selector';
 import { Badge } from '@/components/ui/badge';
-import BetaBadge from '@/app/home/components/beta/BetaBadge';
 import { Button } from '@/components/ui/button';
 import WorkspaceSwitcher, {
   OPEN_WORKSPACE_SETTINGS_EVENT,
@@ -90,58 +77,24 @@ import {
   type ChangelogRelease,
   fetchLangBotChangelog,
 } from '@/app/infra/http/LangBotChangelog';
-import { useAsyncTask, AsyncTaskStatus } from '@/hooks/useAsyncTask';
-import { toast } from 'sonner';
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
   SidebarMenu,
-  SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
-import { RiTerminalBoxLine } from '@remixicon/react';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useSidebarData, SidebarEntityItem } from './SidebarDataContext';
-import {
-  pluginTaskKey,
-  usePluginInstallTasks,
-} from '@/app/home/plugins/components/plugin-install-task';
 import { FeedbackPopoverContent } from './FeedbackPopover';
 import SidebarQuickActions from '@/app/home/components/quick-actions/SidebarQuickActions';
-import {
-  type WorkspaceQuotaItem,
-  useWorkspaceQuotaStatus,
-} from '@/app/home/components/workspace-quota/useWorkspaceQuotaStatus';
-import { WorkspaceQuotaTooltip } from '@/app/home/components/workspace-quota/WorkspaceQuotaTooltip';
 import { SidebarDailyMessageQuota } from '@/app/home/components/workspace-quota/DailyMessageQuotaMeter';
 import { useOpenCloudPlansListener } from '@/app/home/components/workspace-quota/useDailyMessageQuota';
 import { SidebarGuide } from './SidebarGuide';
+import { useAdminNav } from './useAdminNav';
+import { NavGroup } from '@/components/layout/nav-group';
 import { isCoreUpdate } from '@/app/utils/coreVersion';
 
 // Discord brand glyph (lucide-react has no Discord icon).
@@ -160,1692 +113,7 @@ function DiscordIcon({ className }: { className?: string }) {
   );
 }
 
-// IDs of sidebar entries that have collapsible entity sub-items
-const ENTITY_CATEGORY_IDS = [
-  'bots',
-  'pipelines',
-  'knowledge',
-  'plugins',
-  'mcp',
-  'skills',
-] as const;
-type EntityCategoryId = (typeof ENTITY_CATEGORY_IDS)[number];
-
-// Categories that support detail pages via ?id= query param
-const DETAIL_PAGE_CATEGORIES: EntityCategoryId[] = [
-  'bots',
-  'pipelines',
-  'knowledge',
-  'plugins',
-  'mcp',
-  'skills',
-];
-
-// Categories that support creating new entities from the sidebar
-const CREATABLE_CATEGORIES: EntityCategoryId[] = [
-  'bots',
-  'pipelines',
-  'knowledge',
-  'mcp',
-  'skills',
-];
-
-// Categories where clicking the parent only toggles collapse (no list page)
-const COLLAPSIBLE_ONLY_CATEGORIES: EntityCategoryId[] = [
-  'bots',
-  'pipelines',
-  'knowledge',
-  'mcp',
-  'skills',
-];
-
-function isEntityCategory(id: string): id is EntityCategoryId {
-  return (ENTITY_CATEGORY_IDS as readonly string[]).includes(id);
-}
-
-// Map sidebar config IDs to SidebarDataContext keys
-const ENTITY_KEY_MAP: Record<
-  EntityCategoryId,
-  'bots' | 'pipelines' | 'knowledgeBases' | 'plugins' | 'mcpServers' | 'skills'
-> = {
-  bots: 'bots',
-  pipelines: 'pipelines',
-  knowledge: 'knowledgeBases',
-  plugins: 'plugins',
-  mcp: 'mcpServers',
-  skills: 'skills',
-};
-
-// Route prefix map for entity detail pages
-const ENTITY_ROUTE_MAP: Record<EntityCategoryId, string> = {
-  bots: '/home/bots',
-  pipelines: '/home/agents',
-  knowledge: '/home/knowledge',
-  plugins: '/home/extensions',
-  mcp: '/home/mcp',
-  skills: '/home/skills',
-};
-
-// localStorage key for collapsible section open/closed state
-const SIDEBAR_SECTIONS_KEY = 'sidebar_sections';
-const SIDEBAR_LIST_EXPANSION_KEY = 'sidebar_entity_list_expansion';
 const SCROLL_HINT_BOTTOM_THRESHOLD = 40;
-
-type SidebarNavSection = 'home' | 'extensions';
-type SidebarListExpansionState = Record<
-  SidebarNavSection,
-  Partial<Record<EntityCategoryId, boolean>>
->;
-
-function createEmptyListExpansionState(): SidebarListExpansionState {
-  return {
-    home: {},
-    extensions: {},
-  };
-}
-
-function loadSectionState(): Record<string, boolean> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const stored = localStorage.getItem(SIDEBAR_SECTIONS_KEY);
-    return stored ? JSON.parse(stored) : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveSectionState(state: Record<string, boolean>) {
-  try {
-    localStorage.setItem(SIDEBAR_SECTIONS_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-function loadListExpansionState(): SidebarListExpansionState {
-  if (typeof window === 'undefined') return createEmptyListExpansionState();
-  try {
-    const stored = localStorage.getItem(SIDEBAR_LIST_EXPANSION_KEY);
-    if (!stored) return createEmptyListExpansionState();
-    const parsed = JSON.parse(stored) as Partial<SidebarListExpansionState>;
-    return {
-      home: parsed.home ?? {},
-      extensions: parsed.extensions ?? {},
-    };
-  } catch {
-    return createEmptyListExpansionState();
-  }
-}
-
-function saveListExpansionState(state: SidebarListExpansionState) {
-  try {
-    localStorage.setItem(SIDEBAR_LIST_EXPANSION_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-// Maximum number of entity sub-items visible before "More" toggle
-const MAX_VISIBLE_ITEMS = 5;
-const MCP_REFRESH_POLL_INTERVAL_MS = 1000;
-const MCP_REFRESH_TIMEOUT_MS = 60000;
-
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-const UNLIMITED_QUOTA: WorkspaceQuotaItem = {
-  count: 0,
-  max: -1,
-  reached: false,
-  loading: false,
-  disabled: false,
-};
-
-async function waitForMCPRefreshTask(taskId: number) {
-  const deadline = Date.now() + MCP_REFRESH_TIMEOUT_MS;
-
-  while (Date.now() < deadline) {
-    const task = await httpClient.getAsyncTask(taskId);
-    if (task.runtime.done) return task;
-    await sleep(MCP_REFRESH_POLL_INTERVAL_MS);
-  }
-
-  throw new Error(`Timed out waiting for MCP refresh task ${taskId}`);
-}
-
-async function refreshEnabledMCPConnections() {
-  const resp = await httpClient.getMCPServers();
-  const enabledServers = resp.servers.filter((server) => server.enable);
-  if (enabledServers.length === 0) return;
-
-  const taskResults = await Promise.allSettled(
-    enabledServers.map((server) => httpClient.testMCPServer(server.name, {})),
-  );
-  const taskIds: number[] = [];
-
-  for (const result of taskResults) {
-    if (
-      result.status === 'fulfilled' &&
-      typeof result.value.task_id === 'number'
-    ) {
-      taskIds.push(result.value.task_id);
-    } else if (result.status === 'rejected') {
-      console.error('Failed to start MCP refresh task:', result.reason);
-    }
-  }
-
-  await Promise.allSettled(taskIds.map(waitForMCPRefreshTask));
-}
-
-// Sort entity items by updatedAt descending (most recent first), items without updatedAt go last
-function sortByRecent(items: SidebarEntityItem[]): SidebarEntityItem[] {
-  return [...items].sort((a, b) => {
-    if (!a.updatedAt && !b.updatedAt) return 0;
-    if (!a.updatedAt) return 1;
-    if (!b.updatedAt) return -1;
-    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-  });
-}
-
-// MCP status dot color: disabled → gray, error → red, connecting → yellow, connected → green
-function mcpStatusColor(item: SidebarEntityItem): string {
-  if (item.enabled === false) return 'bg-muted-foreground/40';
-  switch (item.runtimeStatus) {
-    case 'connected':
-      return 'bg-green-500';
-    case 'connecting':
-      return 'bg-yellow-500';
-    case 'error':
-      return 'bg-red-500';
-    default:
-      return 'bg-muted-foreground/40';
-  }
-}
-
-function MCPStatusIcon({
-  item,
-  borderClass,
-}: {
-  item: SidebarEntityItem;
-  borderClass: string;
-}) {
-  return (
-    <span className="relative shrink-0">
-      <Server className="size-4 !text-blue-500" />
-      <span
-        className={cn(
-          'absolute -bottom-1 -right-1 size-3 rounded-full border-2',
-          borderClass,
-          mcpStatusColor(item),
-        )}
-      />
-    </span>
-  );
-}
-
-// Plugin operation type enum
-enum PluginOperationType {
-  DELETE = 'DELETE',
-  UPDATE = 'UPDATE',
-}
-
-// Renders sidebar navigation items with collapsible sub-items for entity categories
-function NavItems({
-  selectedChild,
-  onChildClick,
-  section,
-  sectionOpenState,
-  onSectionToggle,
-}: {
-  selectedChild: SidebarChildVO | undefined;
-  onChildClick: (child: SidebarChildVO) => void;
-  section: SidebarNavSection;
-  sectionOpenState: Record<string, boolean>;
-  onSectionToggle: (id: string, open: boolean) => void;
-}) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const pathname = location.pathname;
-  const [searchParams] = useSearchParams();
-  const sidebarData = useSidebarData();
-  const refreshSidebarPlugins = sidebarData.refreshPlugins;
-  const quotaStatus = useWorkspaceQuotaStatus();
-  const { state: sidebarState, isMobile } = useSidebar();
-  const { t } = useTranslation();
-  const currentWorkspace = useCurrentWorkspace();
-  const canManageResources =
-    currentWorkspace?.permissions.includes('resource.manage') ?? false;
-  const canOperateRuntime =
-    currentWorkspace?.permissions.includes('runtime.operate') ?? false;
-  // Employee workbench accounts exist in local mode only.
-  const canManageEmployees =
-    (currentWorkspace?.permissions.includes('member.invite') ?? false) &&
-    systemInfo.deployment_mode !== 'cloud';
-  // Track which entity categories have their full list expanded
-  const [expandedLists, setExpandedLists] = useState<SidebarListExpansionState>(
-    loadListExpansionState,
-  );
-  // Track popover open state for collapsed sidebar entity categories
-  const [popoverOpen, setPopoverOpen] = useState<Record<string, boolean>>({});
-  // Spin state for the installed-extensions refresh button
-  const [extRefreshing, setExtRefreshing] = useState(false);
-
-  const handleRefreshExtensions = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (extRefreshing) return;
-    setExtRefreshing(true);
-    try {
-      const results = await Promise.allSettled([
-        sidebarData.refreshPlugins(),
-        sidebarData.refreshSkills(),
-        refreshEnabledMCPConnections(),
-      ]);
-      const mcpRefreshResult = results[2];
-      if (mcpRefreshResult.status === 'rejected') {
-        console.error(
-          'Failed to refresh MCP connections:',
-          mcpRefreshResult.reason,
-        );
-      }
-      await sidebarData.refreshMCPServers();
-    } finally {
-      setExtRefreshing(false);
-    }
-  };
-
-  // Plugin operation state
-  const [showPluginOpModal, setShowPluginOpModal] = useState(false);
-  const [pluginOpType, setPluginOpType] = useState<PluginOperationType>(
-    PluginOperationType.DELETE,
-  );
-  const [targetPluginItem, setTargetPluginItem] =
-    useState<SidebarEntityItem | null>(null);
-  const [deleteData, setDeleteData] = useState(false);
-  const {
-    addTask: addPluginTask,
-    setSelectedTaskId: setSelectedPluginTaskId,
-    registerOnTaskComplete,
-    unregisterOnTaskComplete,
-  } = usePluginInstallTasks();
-
-  const asyncTask = useAsyncTask({
-    onSuccess: () => {
-      toast.success(t('plugins.deleteSuccess'));
-      setShowPluginOpModal(false);
-      sidebarData.refreshPlugins();
-    },
-  });
-
-  useEffect(() => {
-    const onPluginTaskComplete = (
-      _taskId: number,
-      success: boolean,
-      _error?: string,
-      operation?: 'install' | 'upgrade',
-    ) => {
-      if (success && operation === 'upgrade') {
-        refreshSidebarPlugins();
-      }
-    };
-    registerOnTaskComplete(onPluginTaskComplete);
-    return () => unregisterOnTaskComplete(onPluginTaskComplete);
-  }, [refreshSidebarPlugins, registerOnTaskComplete, unregisterOnTaskComplete]);
-
-  function handlePluginDelete(item: SidebarEntityItem) {
-    setTargetPluginItem(item);
-    setPluginOpType(PluginOperationType.DELETE);
-    setDeleteData(false);
-    asyncTask.reset();
-    setShowPluginOpModal(true);
-  }
-
-  function handlePluginUpdate(item: SidebarEntityItem) {
-    setTargetPluginItem(item);
-    setPluginOpType(PluginOperationType.UPDATE);
-    asyncTask.reset();
-    setShowPluginOpModal(true);
-  }
-
-  function executePluginOperation() {
-    if (!targetPluginItem) return;
-    const slashIdx = targetPluginItem.id.indexOf('/');
-    const author =
-      slashIdx >= 0 ? targetPluginItem.id.substring(0, slashIdx) : '';
-    const name =
-      slashIdx >= 0
-        ? targetPluginItem.id.substring(slashIdx + 1)
-        : targetPluginItem.id;
-
-    if (pluginOpType === PluginOperationType.UPDATE) {
-      httpClient
-        .upgradePlugin(author, name)
-        .then((res) => {
-          addPluginTask({
-            taskId: res.task_id,
-            pluginName: `${author}/${name}`,
-            source: 'marketplace',
-            extensionType: 'plugin',
-            operation: 'upgrade',
-          });
-          setSelectedPluginTaskId(
-            pluginTaskKey(res.task_id, 'marketplace', 'upgrade'),
-          );
-          setShowPluginOpModal(false);
-          setTargetPluginItem(null);
-          asyncTask.reset();
-        })
-        .catch((error) => {
-          toast.error(t('plugins.updateError') + error.message);
-        });
-      return;
-    }
-
-    httpClient
-      .removePlugin(author, name, deleteData)
-      .then((res) => {
-        asyncTask.startTask(res.task_id);
-      })
-      .catch((error) => {
-        toast.error(t('plugins.deleteError') + error.message);
-      });
-  }
-
-  const sectionItems = sidebarConfigList.filter((c) => c.section === section);
-
-  function handleListExpansionToggle(id: EntityCategoryId, expanded: boolean) {
-    setExpandedLists(() => {
-      const latest = loadListExpansionState();
-      const next = {
-        ...latest,
-        [section]: {
-          ...latest[section],
-          [id]: expanded,
-        },
-      };
-      saveListExpansionState(next);
-      return next;
-    });
-  }
-
-  // Persist open state for sections that become active through navigation,
-  // so they remain expanded when the user switches to a different section.
-  const sectionOpenRef = useRef(sectionOpenState);
-  sectionOpenRef.current = sectionOpenState;
-  useEffect(() => {
-    sectionItems.forEach((config) => {
-      if (!isEntityCategory(config.id)) return;
-      const routePrefix = ENTITY_ROUTE_MAP[config.id];
-      const active =
-        pathname === routePrefix || pathname.startsWith(routePrefix + '/');
-      if (active && sectionOpenRef.current[config.id] === undefined) {
-        onSectionToggle(config.id, true);
-      }
-    });
-  }, [pathname, sectionItems, onSectionToggle]);
-
-  return (
-    <>
-      {sectionItems.map((config) => {
-        if (!isEntityCategory(config.id)) {
-          if (config.id === 'add-extension' && !canManageResources) {
-            return null;
-          }
-          if (config.id === 'employees' && !canManageEmployees) {
-            return null;
-          }
-          // Non-entity entries (e.g. monitoring and the extension market) render as plain links.
-          return (
-            <SidebarMenuItem key={config.id} data-sidebar-guide={config.id}>
-              <SidebarMenuButton
-                isActive={selectedChild?.id === config.id}
-                onClick={() => onChildClick(config)}
-                tooltip={config.name}
-              >
-                {config.icon}
-                <span className="cursor-pointer select-none">
-                  {config.name}
-                </span>
-                {config.id === 'schedules' && (
-                  <BetaBadge className="ml-auto group-data-[collapsible=icon]:hidden" />
-                )}
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          );
-        }
-
-        // Entity categories: collapsible with sub-items
-        const categoryId = config.id;
-        const entityKey = ENTITY_KEY_MAP[categoryId];
-        const isExtensionsCategory = categoryId === 'plugins';
-        const items: SidebarEntityItem[] = isExtensionsCategory
-          ? [
-              ...sidebarData.plugins.map((p) => ({
-                ...p,
-                extensionType: 'plugin' as const,
-              })),
-              ...sidebarData.mcpServers.map((m) => ({
-                ...m,
-                extensionType: 'mcp' as const,
-              })),
-              ...sidebarData.skills.map((s) => ({
-                ...s,
-                extensionType: 'skill' as const,
-              })),
-            ]
-          : sidebarData[entityKey];
-        const routePrefix = ENTITY_ROUTE_MAP[categoryId];
-        const hasDetailPages = DETAIL_PAGE_CATEGORIES.includes(categoryId);
-        const canCreate =
-          canManageResources && CREATABLE_CATEGORIES.includes(categoryId);
-        const isCollapseOnly = COLLAPSIBLE_ONLY_CATEGORIES.includes(categoryId);
-        const isPlugin = categoryId === 'plugins';
-        const isSkill = categoryId === 'skills';
-        const isBot = categoryId === 'bots';
-        const isMCP = categoryId === 'mcp';
-        const isAgents = categoryId === 'pipelines';
-        const quota =
-          categoryId === 'bots'
-            ? quotaStatus.bots
-            : categoryId === 'pipelines'
-              ? quotaStatus.pipelines
-              : categoryId === 'knowledge'
-                ? quotaStatus.knowledgeBases
-                : categoryId === 'plugins' ||
-                    categoryId === 'mcp' ||
-                    categoryId === 'skills'
-                  ? quotaStatus.extensions
-                  : UNLIMITED_QUOTA;
-
-        const resolveItemRoute = (item: SidebarEntityItem): string => {
-          if (item.kind === 'workflow')
-            return `/home/workflows?id=${encodeURIComponent(item.id)}`;
-          if (item.extensionType === 'mcp') {
-            return `/home/mcp?id=${encodeURIComponent(item.id)}`;
-          }
-          if (item.extensionType === 'skill') {
-            return `/home/skills?id=${encodeURIComponent(item.id)}`;
-          }
-          const processorTab = searchParams.get('tab');
-          if (
-            hasDetailPages &&
-            (routePrefix === '/home/agents' ||
-              routePrefix === '/home/pipelines') &&
-            (pathname === '/home/agents' || pathname === '/home/pipelines') &&
-            (processorTab === 'logs' || processorTab === 'config')
-          ) {
-            return `${routePrefix}?id=${encodeURIComponent(item.id)}&tab=${processorTab}`;
-          }
-          return hasDetailPages
-            ? `${routePrefix}?id=${encodeURIComponent(item.id)}`
-            : routePrefix;
-        };
-        const isActive =
-          selectedChild?.id === categoryId ||
-          pathname === routePrefix ||
-          pathname.startsWith(routePrefix + '/');
-
-        // Use stored open state if available, otherwise default to active state
-        const isOpen = sectionOpenState[categoryId] ?? isActive;
-
-        // When sidebar is collapsed on desktop and category is collapse-only,
-        // show a popover flyout instead of the hidden collapsible sub-items
-        const isCollapsed = sidebarState === 'collapsed' && !isMobile;
-        const showPopover = isCollapsed && isCollapseOnly;
-
-        // Shared entity list renderer used by both popover and collapsible
-        const renderEntityList = (inPopover: boolean) => {
-          const sortedItems = isExtensionsCategory
-            ? [...items].sort((a, b) => {
-                const aDebug = Boolean(a.debug);
-                const bDebug = Boolean(b.debug);
-                if (aDebug !== bDebug) return aDebug ? -1 : 1;
-                return a.name.localeCompare(b.name, undefined, {
-                  sensitivity: 'base',
-                });
-              })
-            : sortByRecent(items);
-          const isExpanded = expandedLists[section]?.[categoryId] ?? false;
-          const maxItems = inPopover ? 10 : MAX_VISIBLE_ITEMS;
-          const visibleItems =
-            sortedItems.length > maxItems && !isExpanded
-              ? sortedItems.slice(0, maxItems)
-              : sortedItems;
-          const hiddenCount = sortedItems.length - maxItems;
-
-          if (sortedItems.length === 0) {
-            return (
-              <div
-                className={cn(
-                  'text-muted-foreground text-xs',
-                  inPopover ? 'px-2 py-3 text-center' : 'px-2 py-1.5',
-                )}
-              >
-                {t('common.noItems')}
-              </div>
-            );
-          }
-
-          const itemActiveCheck = (item: SidebarEntityItem): boolean => {
-            if (item.kind === 'workflow')
-              return (
-                pathname === '/home/workflows' &&
-                searchParams.get('id') === item.id
-              );
-            if (item.extensionType === 'mcp') {
-              return (
-                pathname === '/home/mcp' && searchParams.get('id') === item.id
-              );
-            }
-            if (item.extensionType === 'skill') {
-              return (
-                pathname === '/home/skills' &&
-                searchParams.get('id') === item.id
-              );
-            }
-            return (
-              hasDetailPages &&
-              pathname === routePrefix &&
-              searchParams.get('id') === item.id
-            );
-          };
-
-          const itemIsPlugin = (item: SidebarEntityItem): boolean =>
-            isExtensionsCategory ? item.extensionType === 'plugin' : isPlugin;
-
-          const showGroupHeaders =
-            isExtensionsCategory &&
-            !inPopover &&
-            sidebarData.extensionsGroupByType;
-
-          const showAgentGroupHeaders =
-            isAgents && !inPopover && sidebarData.agentsGroupByKind;
-
-          const agentGroupOrder: Array<
-            | 'agent'
-            | 'pipeline'
-            | 'event_processor'
-            | 'command_processor'
-            | 'workflow'
-          > = [
-            'agent',
-            'pipeline',
-            'event_processor',
-            'command_processor',
-            'workflow',
-          ];
-          const agentGroupLabelKey: Record<
-            | 'agent'
-            | 'pipeline'
-            | 'event_processor'
-            | 'command_processor'
-            | 'workflow',
-            string
-          > = {
-            agent: 'agents.kindBadgeAgent',
-            pipeline: 'agents.kindBadgePipeline',
-            event_processor: 'agents.eventProcessor.configurations',
-            command_processor: 'agents.commandProcessor.type',
-            workflow: 'workflows.title',
-          };
-
-          const groupOrder: Array<'plugin' | 'mcp' | 'skill'> = [
-            'plugin',
-            'mcp',
-            'skill',
-          ];
-          const groupLabelKey: Record<'plugin' | 'mcp' | 'skill', string> = {
-            plugin: 'market.typePlugin',
-            mcp: 'market.typeMCP',
-            skill: 'market.typeSkill',
-          };
-
-          const renderItem = (item: SidebarEntityItem) => {
-            const itemRoute =
-              item.kind === 'workflow'
-                ? `/home/workflows?id=${encodeURIComponent(item.id)}`
-                : resolveItemRoute(item);
-            const isItemActive = itemActiveCheck(item);
-            const itemIsPluginType = itemIsPlugin(item);
-            if (inPopover) {
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={cn(
-                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-left',
-                    'hover:bg-accent hover:text-accent-foreground transition-colors',
-                    isItemActive &&
-                      'bg-accent text-accent-foreground font-medium',
-                  )}
-                  onClick={() => {
-                    navigate(itemRoute);
-                    setPopoverOpen((prev) => ({
-                      ...prev,
-                      [categoryId]: false,
-                    }));
-                  }}
-                >
-                  {item.extensionType === 'mcp' ? (
-                    <MCPStatusIcon item={item} borderClass="border-popover" />
-                  ) : item.extensionType === 'skill' ? (
-                    <Sparkles className="size-4 shrink-0 !text-blue-500" />
-                  ) : item.emoji ? (
-                    <span className="text-sm shrink-0">{item.emoji}</span>
-                  ) : item.iconURL ? (
-                    <span className="relative shrink-0">
-                      <img
-                        src={item.iconURL}
-                        alt=""
-                        className="size-4 rounded"
-                      />
-                      {(isBot || isMCP) && (
-                        <span
-                          className={cn(
-                            'absolute -bottom-1 -right-1 size-3 rounded-full border-2 border-popover',
-                            isMCP
-                              ? mcpStatusColor(item)
-                              : item.enabled === false
-                                ? 'bg-muted-foreground/40'
-                                : 'bg-green-500',
-                          )}
-                        />
-                      )}
-                    </span>
-                  ) : item.extensionType === 'plugin' ? (
-                    <Puzzle className="size-4 shrink-0 !text-blue-500" />
-                  ) : isMCP ? (
-                    <span
-                      className={cn(
-                        'size-2 shrink-0 rounded-full',
-                        mcpStatusColor(item),
-                      )}
-                    />
-                  ) : null}
-                  <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                  {isBot && item.legacyAdapter && (
-                    <span className="ml-auto shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
-                      {t('bots.legacyAdapterBadge')}
-                    </span>
-                  )}
-                  {item.debug && (
-                    <Bug className="size-3.5 shrink-0 !text-orange-500 dark:!text-orange-400 ml-auto" />
-                  )}
-                </button>
-              );
-            }
-
-            // Normal sidebar sub-item rendering
-            return (
-              <SidebarMenuSubItem
-                key={item.id}
-                className={itemIsPluginType ? 'group/plugin-item relative' : ''}
-              >
-                <Tooltip delayDuration={500}>
-                  <TooltipTrigger asChild>
-                    <SidebarMenuSubButton asChild isActive={isItemActive}>
-                      <a
-                        href={itemRoute}
-                        className={cn(
-                          itemIsPluginType && !item.debug ? 'pr-6' : '',
-                        )}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          navigate(itemRoute);
-                        }}
-                      >
-                        {item.extensionType === 'mcp' ? (
-                          <MCPStatusIcon
-                            item={item}
-                            borderClass="border-sidebar"
-                          />
-                        ) : item.extensionType === 'skill' ? (
-                          <Sparkles className="size-4 shrink-0 !text-blue-500" />
-                        ) : item.emoji ? (
-                          <span className="text-sm shrink-0">{item.emoji}</span>
-                        ) : item.iconURL ? (
-                          <span className="relative shrink-0">
-                            <img
-                              src={item.iconURL}
-                              alt=""
-                              className="size-4 rounded"
-                            />
-                            {(isBot || isMCP) && (
-                              <span
-                                className={cn(
-                                  'absolute -bottom-1 -right-1 size-3 rounded-full border-2 border-sidebar',
-                                  isMCP
-                                    ? mcpStatusColor(item)
-                                    : item.enabled === false
-                                      ? 'bg-muted-foreground/40'
-                                      : 'bg-green-500',
-                                )}
-                              />
-                            )}
-                          </span>
-                        ) : item.extensionType === 'plugin' ? (
-                          <Puzzle className="size-4 shrink-0 !text-blue-500" />
-                        ) : isMCP ? (
-                          <span
-                            className={cn(
-                              'size-2 shrink-0 rounded-full',
-                              mcpStatusColor(item),
-                            )}
-                          />
-                        ) : null}
-                        <span className="min-w-0 flex-1 truncate">
-                          {item.name}
-                        </span>
-                        {isBot && item.legacyAdapter && (
-                          <span className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
-                            {t('bots.legacyAdapterBadge')}
-                          </span>
-                        )}
-                        {item.kind && (
-                          <span
-                            className="ml-auto flex shrink-0 items-center text-muted-foreground"
-                            title={
-                              item.kind === 'command_processor'
-                                ? t('agents.commandProcessor.type')
-                                : item.kind === 'event_processor'
-                                  ? t('agents.eventProcessor.configurations')
-                                  : item.kind === 'pipeline'
-                                    ? t('agents.kindBadgePipeline')
-                                    : t('agents.kindBadgeAgent')
-                            }
-                          >
-                            {item.kind === 'command_processor' ? (
-                              <RiTerminalBoxLine className="size-3.5" />
-                            ) : item.kind === 'event_processor' ? (
-                              <Puzzle className="size-3.5" />
-                            ) : item.kind === 'pipeline' ? (
-                              <Workflow className="size-3.5" />
-                            ) : (
-                              <Bot className="size-3.5" />
-                            )}
-                          </span>
-                        )}
-                        {item.debug && (
-                          <Bug className="size-3.5 shrink-0 !text-orange-500 dark:!text-orange-400" />
-                        )}
-                      </a>
-                    </SidebarMenuSubButton>
-                  </TooltipTrigger>
-                  <TooltipContent
-                    side="right"
-                    align="center"
-                    className="max-w-64"
-                  >
-                    {/* Full name — so truncated sidebar items are readable on hover */}
-                    <div className="break-words font-medium">{item.name}</div>
-                    {item.description && (
-                      <div className="mt-0.5 break-words text-xs text-muted-foreground">
-                        {item.description.length > 80
-                          ? item.description.slice(0, 80) + '…'
-                          : item.description}
-                      </div>
-                    )}
-                  </TooltipContent>
-                </Tooltip>
-                {/* Plugin context menu - shown on hover (not for debug plugins) */}
-                {itemIsPluginType && !item.debug && (
-                  <PluginItemMenu
-                    item={item}
-                    canManage={canManageResources}
-                    onUpdate={() => handlePluginUpdate(item)}
-                    onDelete={() => handlePluginDelete(item)}
-                  />
-                )}
-              </SidebarMenuSubItem>
-            );
-          };
-
-          return (
-            <>
-              {showGroupHeaders
-                ? groupOrder.map((type) => {
-                    const groupItems = visibleItems.filter(
-                      (it) => it.extensionType === type,
-                    );
-                    if (groupItems.length === 0) return null;
-                    return (
-                      <div key={type} className="flex flex-col gap-0.5 mt-0.5">
-                        <div className="px-2 pt-1 pb-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-muted-foreground">
-                          {t(groupLabelKey[type])}
-                        </div>
-                        {groupItems.map((item) => renderItem(item))}
-                      </div>
-                    );
-                  })
-                : showAgentGroupHeaders
-                  ? agentGroupOrder.map((kind) => {
-                      const groupItems = visibleItems.filter(
-                        (it) => (it.kind ?? 'agent') === kind,
-                      );
-                      if (groupItems.length === 0) return null;
-                      return (
-                        <div
-                          key={kind}
-                          className="flex flex-col gap-0.5 mt-0.5"
-                        >
-                          <div className="flex items-center gap-1.5 px-2 pt-1 pb-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-muted-foreground">
-                            {t(agentGroupLabelKey[kind])}
-                            {kind === 'workflow' && <BetaBadge />}
-                          </div>
-                          {groupItems.map((item) => renderItem(item))}
-                        </div>
-                      );
-                    })
-                  : visibleItems.map((item) => renderItem(item))}
-              {/* Show more / less toggle when items exceed limit */}
-              {sortedItems.length > maxItems && !inPopover && (
-                <SidebarMenuSubItem>
-                  <SidebarMenuSubButton
-                    asChild
-                    className="text-muted-foreground"
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleListExpansionToggle(categoryId, !isExpanded)
-                      }
-                    >
-                      <span className="text-xs">
-                        {isExpanded
-                          ? t('common.less')
-                          : t('common.more', { count: hiddenCount })}
-                      </span>
-                    </button>
-                  </SidebarMenuSubButton>
-                </SidebarMenuSubItem>
-              )}
-              {hiddenCount > 0 && inPopover && !isExpanded && (
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-center rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent transition-colors"
-                  onClick={() => handleListExpansionToggle(categoryId, true)}
-                >
-                  {t('common.more', { count: hiddenCount })}
-                </button>
-              )}
-            </>
-          );
-        };
-
-        // Popover flyout for collapsed sidebar
-        if (showPopover) {
-          return (
-            <SidebarMenuItem key={config.id} data-sidebar-guide={config.id}>
-              <Popover
-                open={popoverOpen[config.id] ?? false}
-                onOpenChange={(open) =>
-                  setPopoverOpen((prev) => ({ ...prev, [config.id]: open }))
-                }
-              >
-                <PopoverTrigger asChild>
-                  <SidebarMenuButton
-                    isActive={isActive}
-                    tooltip={config.name}
-                    className="group/category-header"
-                  >
-                    {config.icon}
-                    <span>{config.name}</span>
-                  </SidebarMenuButton>
-                </PopoverTrigger>
-                <PopoverContent
-                  side="right"
-                  align="start"
-                  sideOffset={8}
-                  className="w-56 p-2"
-                >
-                  <div className="flex items-center justify-between mb-1 px-2">
-                    <span className="text-sm font-medium">{config.name}</span>
-                    {canCreate && (
-                      <WorkspaceQuotaTooltip
-                        quota={quota}
-                        resource={config.name}
-                        side="right"
-                      >
-                        {isPlugin ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button
-                                type="button"
-                                disabled={quota.disabled}
-                                aria-disabled={quota.disabled}
-                                aria-label={`${t('common.create')} ${config.name}`}
-                                className="p-1 rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors disabled:pointer-events-none disabled:opacity-40"
-                              >
-                                <Plus className="size-3.5" />
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              {systemInfo.enable_marketplace && (
-                                <DropdownMenuItem
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    navigate('/home/add-extension');
-                                    setPopoverOpen((prev) => ({
-                                      ...prev,
-                                      [config.id]: false,
-                                    }));
-                                  }}
-                                >
-                                  <Store className="size-4" />
-                                  {t('plugins.goToMarketplace')}
-                                </DropdownMenuItem>
-                              )}
-                              <DropdownMenuItem
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate('/home/add-extension?manual=1');
-                                  setPopoverOpen((prev) => ({
-                                    ...prev,
-                                    [config.id]: false,
-                                  }));
-                                }}
-                              >
-                                <Upload className="size-4" />
-                                {t('plugins.uploadLocal')}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate('/home/add-extension?manual=1');
-                                  setPopoverOpen((prev) => ({
-                                    ...prev,
-                                    [config.id]: false,
-                                  }));
-                                }}
-                              >
-                                <Github className="size-4" />
-                                {t('plugins.installFromGithub')}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : isSkill ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button
-                                type="button"
-                                disabled={quota.disabled}
-                                aria-disabled={quota.disabled}
-                                aria-label={`${t('common.create')} ${config.name}`}
-                                className="p-1 rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors disabled:pointer-events-none disabled:opacity-40"
-                              >
-                                <Plus className="size-3.5" />
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate('/home/skills?action=create');
-                                  setPopoverOpen((prev) => ({
-                                    ...prev,
-                                    [config.id]: false,
-                                  }));
-                                }}
-                              >
-                                <FilePlus2 className="size-4" />
-                                {t('skills.createManually')}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate('/home/add-extension?manual=1');
-                                  setPopoverOpen((prev) => ({
-                                    ...prev,
-                                    [config.id]: false,
-                                  }));
-                                }}
-                              >
-                                <Upload className="size-4" />
-                                {t('skills.uploadZip')}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate('/home/add-extension?manual=1');
-                                  setPopoverOpen((prev) => ({
-                                    ...prev,
-                                    [config.id]: false,
-                                  }));
-                                }}
-                              >
-                                <Github className="size-4" />
-                                {t('skills.importFromGithub')}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={quota.disabled}
-                            aria-disabled={quota.disabled}
-                            aria-label={`${t('common.create')} ${config.name}`}
-                            className="p-1 rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors disabled:pointer-events-none disabled:opacity-40"
-                            onClick={() => {
-                              navigate(`${routePrefix}?id=new`);
-                              setPopoverOpen((prev) => ({
-                                ...prev,
-                                [config.id]: false,
-                              }));
-                            }}
-                          >
-                            <Plus className="size-3.5" />
-                          </button>
-                        )}
-                      </WorkspaceQuotaTooltip>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-0.5 max-h-80 overflow-y-auto">
-                    {renderEntityList(true)}
-                  </div>
-                </PopoverContent>
-              </Popover>
-            </SidebarMenuItem>
-          );
-        }
-
-        // Normal expanded sidebar with collapsible sub-items
-        return (
-          <Collapsible
-            key={config.id}
-            asChild
-            open={isOpen}
-            onOpenChange={(open) => onSectionToggle(config.id, open)}
-            className="group/collapsible"
-          >
-            <SidebarMenuItem data-sidebar-guide={config.id}>
-              <SidebarMenuButton
-                asChild
-                isActive={false}
-                tooltip={config.name}
-                className="group/category-header"
-              >
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    if (isCollapseOnly) {
-                      onSectionToggle(config.id, !isOpen);
-                    } else {
-                      onChildClick(config);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      if (isCollapseOnly) {
-                        onSectionToggle(config.id, !isOpen);
-                      } else {
-                        onChildClick(config);
-                      }
-                    }
-                  }}
-                >
-                  {config.icon}
-                  <span className="cursor-pointer select-none">
-                    {config.name}
-                  </span>
-                  {/* Group/refresh controls — left-aligned, hugging the title */}
-                  {(isAgents || isExtensionsCategory) && (
-                    <div className="flex items-center gap-0.5">
-                      {isAgents && (
-                        <button
-                          type="button"
-                          title={t('agents.groupByKind')}
-                          className={cn(
-                            'flex items-center gap-1 px-1.5 py-1 rounded-sm text-[10px] transition-all',
-                            sidebarData.agentsGroupByKind
-                              ? 'text-sidebar-accent-foreground bg-sidebar-accent'
-                              : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                          )}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            sidebarData.setAgentsGroupByKind(
-                              !sidebarData.agentsGroupByKind,
-                            );
-                          }}
-                        >
-                          <ListTree className="size-3.5" />
-                          <span>{t('agents.groupByKindShort')}</span>
-                        </button>
-                      )}
-                      {isExtensionsCategory && canOperateRuntime && (
-                        <button
-                          type="button"
-                          title={t('plugins.groupByType')}
-                          className={cn(
-                            'flex items-center gap-1 px-1.5 py-1 rounded-sm text-[10px] transition-all',
-                            sidebarData.extensionsGroupByType
-                              ? 'text-sidebar-accent-foreground bg-sidebar-accent'
-                              : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                          )}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            sidebarData.setExtensionsGroupByType(
-                              !sidebarData.extensionsGroupByType,
-                            );
-                          }}
-                        >
-                          <ListTree className="size-3.5" />
-                          <span>{t('plugins.groupByTypeShort')}</span>
-                        </button>
-                      )}
-                      {isExtensionsCategory && (
-                        <button
-                          type="button"
-                          title={t('common.refresh', '刷新')}
-                          className="p-1 rounded-sm text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [@media(hover:hover)]:opacity-0 group-hover/category-header:opacity-100 transition-all"
-                          onClick={handleRefreshExtensions}
-                        >
-                          <RefreshCcw
-                            className={cn(
-                              'size-3.5',
-                              extRefreshing && 'animate-spin',
-                            )}
-                          />
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  <div className="ml-auto flex items-center gap-0.5 -mr-1">
-                    {canCreate && (
-                      <WorkspaceQuotaTooltip
-                        quota={quota}
-                        resource={config.name}
-                        side="right"
-                      >
-                        {isPlugin ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button
-                                type="button"
-                                disabled={quota.disabled}
-                                aria-disabled={quota.disabled}
-                                aria-label={`${t('common.create')} ${config.name}`}
-                                className="p-1 rounded-sm text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-all disabled:pointer-events-none disabled:opacity-40"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <Plus className="size-3.5" />
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              {systemInfo.enable_marketplace && (
-                                <DropdownMenuItem
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    navigate('/home/add-extension');
-                                  }}
-                                >
-                                  <Store className="size-4" />
-                                  {t('plugins.goToMarketplace')}
-                                </DropdownMenuItem>
-                              )}
-                              <DropdownMenuItem
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate('/home/add-extension?manual=1');
-                                }}
-                              >
-                                <Upload className="size-4" />
-                                {t('plugins.uploadLocal')}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate('/home/add-extension?manual=1');
-                                }}
-                              >
-                                <Github className="size-4" />
-                                {t('plugins.installFromGithub')}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : isSkill ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button
-                                type="button"
-                                disabled={quota.disabled}
-                                aria-disabled={quota.disabled}
-                                aria-label={`${t('common.create')} ${config.name}`}
-                                className="p-1 rounded-sm text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-all disabled:pointer-events-none disabled:opacity-40"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <Plus className="size-3.5" />
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate('/home/skills?action=create');
-                                }}
-                              >
-                                <FilePlus2 className="size-4" />
-                                {t('skills.createManually')}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate('/home/add-extension?manual=1');
-                                }}
-                              >
-                                <Upload className="size-4" />
-                                {t('skills.uploadZip')}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate('/home/add-extension?manual=1');
-                                }}
-                              >
-                                <Github className="size-4" />
-                                {t('skills.importFromGithub')}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={quota.disabled}
-                            aria-disabled={quota.disabled}
-                            aria-label={`${t('common.create')} ${config.name}`}
-                            className="p-1 rounded-sm text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-all disabled:pointer-events-none disabled:opacity-40"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`${routePrefix}?id=new`);
-                            }}
-                          >
-                            <Plus className="size-3.5" />
-                          </button>
-                        )}
-                      </WorkspaceQuotaTooltip>
-                    )}
-                    <CollapsibleTrigger asChild>
-                      <button
-                        type="button"
-                        className="p-1 rounded-sm hover:bg-sidebar-accent"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <ChevronRight className="size-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                      </button>
-                    </CollapsibleTrigger>
-                  </div>
-                </div>
-              </SidebarMenuButton>
-              <CollapsibleContent>
-                <SidebarMenuSub>{renderEntityList(false)}</SidebarMenuSub>
-              </CollapsibleContent>
-            </SidebarMenuItem>
-          </Collapsible>
-        );
-      })}
-
-      {/* Plugin operation confirmation dialog */}
-      <Dialog
-        open={showPluginOpModal}
-        onOpenChange={(open) => {
-          if (!open) {
-            setShowPluginOpModal(false);
-            setTargetPluginItem(null);
-            asyncTask.reset();
-          }
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {pluginOpType === PluginOperationType.DELETE
-                ? t('plugins.deleteConfirm')
-                : t('plugins.updateConfirm')}
-            </DialogTitle>
-          </DialogHeader>
-          <DialogDescription>
-            {asyncTask.status === AsyncTaskStatus.WAIT_INPUT && (
-              <div className="flex flex-col gap-4">
-                <div>
-                  {(() => {
-                    const slashIdx = targetPluginItem?.id.indexOf('/') ?? -1;
-                    const author =
-                      slashIdx >= 0
-                        ? targetPluginItem!.id.substring(0, slashIdx)
-                        : '';
-                    const name =
-                      slashIdx >= 0
-                        ? targetPluginItem!.id.substring(slashIdx + 1)
-                        : (targetPluginItem?.id ?? '');
-                    return pluginOpType === PluginOperationType.DELETE
-                      ? t('plugins.confirmDeletePlugin', { author, name })
-                      : t('plugins.confirmUpdatePlugin', { author, name });
-                  })()}
-                </div>
-                {pluginOpType === PluginOperationType.DELETE && (
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="sidebar-delete-data"
-                      checked={deleteData}
-                      onCheckedChange={(checked) =>
-                        setDeleteData(checked === true)
-                      }
-                    />
-                    <label
-                      htmlFor="sidebar-delete-data"
-                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
-                    >
-                      {t('plugins.deleteDataCheckbox')}
-                    </label>
-                  </div>
-                )}
-              </div>
-            )}
-            {asyncTask.status === AsyncTaskStatus.RUNNING && (
-              <div>
-                {pluginOpType === PluginOperationType.DELETE
-                  ? t('plugins.deleting')
-                  : t('plugins.updating')}
-              </div>
-            )}
-            {asyncTask.status === AsyncTaskStatus.ERROR && (
-              <div>
-                {pluginOpType === PluginOperationType.DELETE
-                  ? t('plugins.deleteError')
-                  : t('plugins.updateError')}
-                <div className="text-red-500">{asyncTask.error}</div>
-              </div>
-            )}
-          </DialogDescription>
-          <DialogFooter>
-            {asyncTask.status === AsyncTaskStatus.WAIT_INPUT && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setShowPluginOpModal(false);
-                  setTargetPluginItem(null);
-                  asyncTask.reset();
-                }}
-              >
-                {t('common.cancel')}
-              </Button>
-            )}
-            {asyncTask.status === AsyncTaskStatus.WAIT_INPUT && (
-              <Button
-                variant={
-                  pluginOpType === PluginOperationType.DELETE
-                    ? 'destructive'
-                    : 'default'
-                }
-                onClick={executePluginOperation}
-              >
-                {pluginOpType === PluginOperationType.DELETE
-                  ? t('plugins.confirmDelete')
-                  : t('plugins.confirmUpdate')}
-              </Button>
-            )}
-            {asyncTask.status === AsyncTaskStatus.RUNNING && (
-              <Button
-                variant={
-                  pluginOpType === PluginOperationType.DELETE
-                    ? 'destructive'
-                    : 'default'
-                }
-                disabled
-              >
-                {pluginOpType === PluginOperationType.DELETE
-                  ? t('plugins.deleting')
-                  : t('plugins.updating')}
-              </Button>
-            )}
-            {asyncTask.status === AsyncTaskStatus.ERROR && (
-              <Button
-                variant="default"
-                onClick={() => {
-                  setShowPluginOpModal(false);
-                  asyncTask.reset();
-                }}
-              >
-                {t('plugins.close')}
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
-// Dropdown menu for plugin sidebar sub-items (shown on hover)
-function PluginItemMenu({
-  item,
-  canManage,
-  onUpdate,
-  onDelete,
-}: {
-  item: SidebarEntityItem;
-  canManage: boolean;
-  onUpdate: () => void;
-  onDelete: () => void;
-}) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-
-  const isMarketplace = item.installSource === 'marketplace';
-  const isGithub = item.installSource === 'github';
-  const hasSourceLink = isMarketplace || isGithub;
-
-  if (!canManage && !hasSourceLink) return null;
-
-  function handleViewSource() {
-    const slashIdx = item.id.indexOf('/');
-    const author = slashIdx >= 0 ? item.id.substring(0, slashIdx) : '';
-    const name = slashIdx >= 0 ? item.id.substring(slashIdx + 1) : item.id;
-
-    if (isGithub && item.installInfo?.github_url) {
-      window.open(item.installInfo.github_url as string, '_blank');
-    } else if (isMarketplace) {
-      window.open(
-        getCloudServiceClientSync().getPluginMarketplaceURL(
-          systemInfo.cloud_service_url,
-          author,
-          name,
-        ),
-        '_blank',
-      );
-    }
-  }
-
-  return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className={`absolute right-1 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${
-            open
-              ? 'opacity-100'
-              : item.hasUpdate
-                ? 'opacity-100'
-                : 'opacity-0 group-hover/plugin-item:opacity-100'
-          } transition-opacity`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <Ellipsis className="size-4" />
-          {item.hasUpdate && !open && (
-            <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-red-500" />
-          )}
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="start">
-        {canManage && isMarketplace && (
-          <DropdownMenuItem
-            className="cursor-pointer"
-            onClick={() => {
-              onUpdate();
-              setOpen(false);
-            }}
-          >
-            <ArrowUp className="size-4" />
-            <span>{t('plugins.update')}</span>
-            {item.hasUpdate && (
-              <Badge className="ml-auto bg-red-500 hover:bg-red-500 text-white text-[0.6rem] px-1.5 py-0 h-4">
-                {t('plugins.new')}
-              </Badge>
-            )}
-          </DropdownMenuItem>
-        )}
-        {hasSourceLink && (
-          <DropdownMenuItem
-            className="cursor-pointer"
-            onClick={() => {
-              handleViewSource();
-              setOpen(false);
-            }}
-          >
-            <ExternalLink className="size-4" />
-            <span>{t('plugins.viewSource')}</span>
-          </DropdownMenuItem>
-        )}
-        {canManage && (
-          <DropdownMenuItem
-            className="cursor-pointer text-red-600 focus:text-red-600"
-            onClick={() => {
-              onDelete();
-              setOpen(false);
-            }}
-          >
-            <Trash className="size-4" />
-            <span>{t('plugins.delete')}</span>
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-// Plugin pages navigation section — grouped by plugin
-function PluginPagesNav() {
-  const { pluginPages } = useSidebarData();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [searchParams] = useSearchParams();
-  const { t } = useTranslation();
-
-  if (pluginPages.length === 0) return null;
-
-  const pathname = location.pathname;
-  const currentId =
-    pathname === '/home/plugin-pages' ? searchParams.get('id') : null;
-
-  // Group pages by plugin (author/name)
-  const grouped = new Map<
-    string,
-    { label: string; iconURL: string; pages: typeof pluginPages }
-  >();
-  for (const page of pluginPages) {
-    const key = `${page.pluginAuthor}/${page.pluginName}`;
-    if (!grouped.has(key)) {
-      grouped.set(key, {
-        label: page.pluginLabel,
-        iconURL: page.pluginIconURL,
-        pages: [],
-      });
-    }
-    grouped.get(key)!.pages.push(page);
-  }
-
-  return (
-    <SidebarGroup>
-      <SidebarGroupLabel title={t('sidebar.pluginPagesTooltip')}>
-        {t('sidebar.pluginPages')}
-      </SidebarGroupLabel>
-      <SidebarGroupContent>
-        <SidebarMenu>
-          {Array.from(grouped.entries()).map(
-            ([pluginKey, { label, iconURL, pages }]) => {
-              const hasActivePage = pages.some((p) => p.id === currentId);
-
-              const pluginIcon = (
-                <img
-                  src={iconURL}
-                  alt=""
-                  className="size-4 rounded-sm object-cover shrink-0"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = 'none';
-                  }}
-                />
-              );
-
-              // Single page — render directly without nesting
-              if (pages.length === 1) {
-                const page = pages[0];
-                const isActive = currentId === page.id;
-                const route = `/home/plugin-pages?id=${encodeURIComponent(page.id)}`;
-                return (
-                  <SidebarMenuItem key={page.id}>
-                    <SidebarMenuButton
-                      isActive={isActive}
-                      tooltip={page.name}
-                      onClick={() => navigate(route)}
-                      className="select-none"
-                    >
-                      {pluginIcon}
-                      <span className="cursor-pointer">{page.name}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              }
-
-              // Multiple pages — collapsible group
-              return (
-                <Collapsible
-                  key={pluginKey}
-                  defaultOpen={hasActivePage}
-                  className="group/collapsible"
-                >
-                  <SidebarMenuItem>
-                    <CollapsibleTrigger asChild>
-                      <SidebarMenuButton
-                        tooltip={label}
-                        className="select-none"
-                      >
-                        {pluginIcon}
-                        <span className="cursor-pointer">{label}</span>
-                        <ChevronRight className="ml-auto size-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                      </SidebarMenuButton>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <SidebarMenuSub>
-                        {pages.map((page) => {
-                          const isActive = currentId === page.id;
-                          const route = `/home/plugin-pages?id=${encodeURIComponent(page.id)}`;
-                          return (
-                            <SidebarMenuSubItem key={page.id}>
-                              <SidebarMenuSubButton
-                                isActive={isActive}
-                                onClick={() => navigate(route)}
-                                className="select-none"
-                              >
-                                <span className="cursor-pointer">
-                                  {page.name}
-                                </span>
-                              </SidebarMenuSubButton>
-                            </SidebarMenuSubItem>
-                          );
-                        })}
-                      </SidebarMenuSub>
-                    </CollapsibleContent>
-                  </SidebarMenuItem>
-                </Collapsible>
-              );
-            },
-          )}
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
-  );
-}
 
 function findSidebarChildForPath(pathname: string): SidebarChildVO | undefined {
   const matchedChild =
@@ -1919,8 +187,6 @@ export default function HomeSidebar({
   }, [searchParams]);
 
   const [selectedChild, setSelectedChild] = useState<SidebarChildVO>();
-  const [sectionOpenState, setSectionOpenState] =
-    useState<Record<string, boolean>>(loadSectionState);
   const { theme, setTheme } = useTheme();
   const { t } = useTranslation();
   const currentWorkspace = useCurrentWorkspace();
@@ -2005,6 +271,10 @@ export default function HomeSidebar({
         openWorkspaceSettings,
       );
   });
+
+  // The navigation opens settings sections as pages; ?action= links, the
+  // account menu and the assistant open them over the current page.
+  const navGroups = useAdminNav({ selectedId: selectedChild?.id });
 
   function handleSettingsSectionChange(section: SettingsSection) {
     setSettingsSection(section);
@@ -2144,15 +414,6 @@ export default function HomeSidebar({
     onSelectedChangeAction(child);
   }
 
-  // Toggle collapsible section open/closed with localStorage persistence
-  function handleSectionToggle(id: string, open: boolean) {
-    setSectionOpenState((prev) => {
-      const next = { ...prev, [id]: open };
-      saveSectionState(next);
-      return next;
-    });
-  }
-
   // User click: update state AND navigate
   function handleChildClick(child: SidebarChildVO) {
     selectChild(child);
@@ -2200,202 +461,122 @@ export default function HomeSidebar({
             (or on Cloud) the logo block itself is the Workspace switcher, so
             the quick-action row below stays the only button row. */}
         {showWorkspaceSwitcher ? (
-          <SidebarHeader>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <WorkspaceSwitcher
-                  side={
-                    sidebarState === 'collapsed' && !isMobile
-                      ? 'right'
-                      : 'bottom'
-                  }
-                  trigger={
-                    <SidebarMenuButton
-                      size="lg"
-                      tooltip={currentWorkspace?.workspace.name}
-                      aria-label={t('workspace.switchWorkspace')}
-                      data-testid="sidebar-workspace-switcher"
-                      className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                    >
-                      <span className="relative shrink-0">
-                        <img
-                          src={langbotIcon}
-                          alt="LangBot"
-                          className="size-8 rounded-lg"
-                        />
-                        {hasNewVersion && (
-                          <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-sidebar bg-red-500" />
-                        )}
-                      </span>
-                      <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate font-semibold">
-                            {currentWorkspace?.workspace.name}
-                          </span>
-                          {currentWorkspace?.workspace.source ===
-                            'cloud_projection' && (
-                            <span className="shrink-0 [&>*]:h-4 [&>*]:px-1 [&>*]:py-0 [&>*]:text-[0.6rem]">
-                              <WorkspacePlanBadge
-                                planName={currentWorkspace.plan_name}
-                              />
-                            </span>
-                          )}
-                        </div>
-                        <span className="truncate text-xs text-muted-foreground">
-                          LangBot{' '}
-                          {systemInfo?.edition === 'cloud'
-                            ? t('sidebar.editionCloud')
-                            : t('sidebar.editionCommunity')}
-                          {systemInfo?.version
-                            ? ` · ${systemInfo.version}`
-                            : ''}
+          <ShellBrandRow
+            actions={<ShellCollapseButton />}
+            brand={
+              <WorkspaceSwitcher
+                side={
+                  sidebarState === 'collapsed' && !isMobile ? 'right' : 'bottom'
+                }
+                trigger={
+                  <button
+                    type="button"
+                    title={currentWorkspace?.workspace.name}
+                    aria-label={t('workspace.switchWorkspace')}
+                    data-testid="sidebar-workspace-switcher"
+                    className="hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent -ml-2 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left outline-none focus-visible:ring-2 group-data-[collapsible=icon]:ml-0 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
+                  >
+                    <span className="relative shrink-0">
+                      <BrandMark />
+                      {hasNewVersion && (
+                        <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-sidebar bg-red-500" />
+                      )}
+                    </span>
+                    <div className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate text-[15px] font-semibold">
+                          {currentWorkspace?.workspace.name}
                         </span>
+                        {currentWorkspace?.workspace.source ===
+                          'cloud_projection' && (
+                          <span className="shrink-0 [&>*]:h-4 [&>*]:px-1 [&>*]:py-0 [&>*]:text-[0.6rem]">
+                            <WorkspacePlanBadge
+                              planName={currentWorkspace.plan_name}
+                            />
+                          </span>
+                        )}
                       </div>
-                      <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
-                    </SidebarMenuButton>
-                  }
-                  footer={
-                    <>
-                      {currentWorkspace?.workspace.source ===
-                        'cloud_projection' && (
+                      <span className="truncate text-xs text-muted-foreground">
+                        {PRODUCT_NAME}
+                        {systemInfo?.version ? ` · ${systemInfo.version}` : ''}
+                      </span>
+                    </div>
+                    <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+                  </button>
+                }
+                footer={
+                  <>
+                    {currentWorkspace?.workspace.source ===
+                      'cloud_projection' && (
+                      <DropdownMenuItem
+                        className="gap-2 px-2"
+                        onClick={() => setCloudPlansOpen(true)}
+                      >
+                        <ArrowUp className="size-4" />
+                        {t('workspace.upgradePlan')}
+                      </DropdownMenuItem>
+                    )}
+                    {systemInfo?.edition !== 'cloud' &&
+                      (changelogReleases.length > 0 || hasNewVersion) && (
                         <DropdownMenuItem
                           className="gap-2 px-2"
-                          onClick={() => setCloudPlansOpen(true)}
+                          onClick={() => setVersionDialogOpen(true)}
                         >
-                          <ArrowUp className="size-4" />
-                          {t('workspace.upgradePlan')}
+                          <Sparkles className="size-4" />
+                          <span className="flex-1">
+                            {t('version.whatsNewInCurrent')}
+                          </span>
+                          {hasNewVersion && (
+                            <Badge className="h-4 bg-red-500 px-1 py-0 text-[0.6rem] text-white">
+                              {t('plugins.new')}
+                            </Badge>
+                          )}
                         </DropdownMenuItem>
                       )}
-                      {systemInfo?.edition !== 'cloud' &&
-                        (changelogReleases.length > 0 || hasNewVersion) && (
-                          <DropdownMenuItem
-                            className="gap-2 px-2"
-                            onClick={() => setVersionDialogOpen(true)}
-                          >
-                            <Sparkles className="size-4" />
-                            <span className="flex-1">
-                              {t('version.whatsNewInCurrent')}
-                            </span>
-                            {hasNewVersion && (
-                              <Badge className="h-4 bg-red-500 px-1 py-0 text-[0.6rem] text-white">
-                                {t('plugins.new')}
-                              </Badge>
-                            )}
-                          </DropdownMenuItem>
-                        )}
-                    </>
-                  }
-                />
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarHeader>
+                  </>
+                }
+              />
+            }
+          />
         ) : (
-          <SidebarHeader>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  size="lg"
-                  className="cursor-default hover:bg-transparent active:bg-transparent"
-                  tooltip="LangBot"
-                >
-                  <img
-                    src={langbotIcon}
-                    alt="LangBot"
-                    className="size-8 rounded-lg"
-                  />
-                  <div className="grid flex-1 text-left text-sm leading-tight">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate font-semibold">LangBot</span>
-                      <Badge
-                        variant="secondary"
-                        className={`shrink-0 px-1 py-0 h-3.5 text-[0.55rem] font-medium ${
-                          systemInfo?.edition === 'cloud'
-                            ? 'border-transparent bg-blue-500 text-white'
-                            : ''
-                        }`}
-                      >
-                        {systemInfo?.edition === 'cloud'
-                          ? t('sidebar.editionCloud')
-                          : t('sidebar.editionCommunity')}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {systemInfo?.edition !== 'cloud' &&
-                      changelogReleases.length > 0 ? (
-                        <span
-                          role="button"
-                          tabIndex={0}
-                          title={t('version.whatsNewInCurrent')}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setVersionDialogOpen(true);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setVersionDialogOpen(true);
-                            }
-                          }}
-                          className="truncate text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline cursor-pointer"
-                        >
-                          {systemInfo?.version}
-                        </span>
-                      ) : (
-                        <span className="truncate text-xs text-muted-foreground">
-                          {systemInfo?.version}
-                        </span>
-                      )}
-                      {hasNewVersion && (
-                        <Badge
-                          onClick={() => setVersionDialogOpen(true)}
-                          className="bg-red-500 hover:bg-red-600 text-white text-[0.55rem] px-1 py-0 h-3.5 cursor-pointer"
-                        >
-                          {t('plugins.new')}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarHeader>
+          <ShellBrandRow
+            actions={
+              <>
+                {systemInfo?.version ? (
+                  <button
+                    type="button"
+                    title={`${PRODUCT_NAME} ${
+                      systemInfo?.edition === 'cloud'
+                        ? t('sidebar.editionCloud')
+                        : t('sidebar.editionCommunity')
+                    } · ${t('version.whatsNewInCurrent')}`}
+                    disabled={
+                      systemInfo?.edition === 'cloud' ||
+                      (changelogReleases.length === 0 && !hasNewVersion)
+                    }
+                    onClick={() => setVersionDialogOpen(true)}
+                    data-testid="sidebar-version"
+                    className="text-muted-foreground hover:text-foreground relative rounded-md px-1.5 py-0.5 text-xs tabular-nums disabled:pointer-events-none"
+                  >
+                    {systemInfo.version}
+                    {hasNewVersion && (
+                      <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-red-500" />
+                    )}
+                  </button>
+                ) : null}
+                <ShellCollapseButton />
+              </>
+            }
+          />
         )}
-
         <SidebarQuickActions onOpenSettings={openSettings} />
 
         {/* Navigation items grouped by section */}
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <SidebarContent ref={navigationContentRef} className="min-h-0 pb-8">
-            <SidebarGroup>
-              <SidebarGroupLabel>{t('sidebar.home')}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  <NavItems
-                    selectedChild={selectedChild}
-                    onChildClick={handleChildClick}
-                    section="home"
-                    sectionOpenState={sectionOpenState}
-                    onSectionToggle={handleSectionToggle}
-                  />
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-            <SidebarGroup>
-              <SidebarGroupLabel>{t('sidebar.extensions')}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  <NavItems
-                    selectedChild={selectedChild}
-                    onChildClick={handleChildClick}
-                    section="extensions"
-                    sectionOpenState={sectionOpenState}
-                    onSectionToggle={handleSectionToggle}
-                  />
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-            <PluginPagesNav />
+            {navGroups.map((group) => (
+              <NavGroup key={group.title} {...group} />
+            ))}
           </SidebarContent>
           <button
             type="button"
@@ -2418,60 +599,17 @@ export default function HomeSidebar({
         </div>
 
         {/* Footer */}
-        <SidebarFooter>
+        <SidebarFooter className="p-2">
           <SidebarDailyMessageQuota />
-          {/* Models entry */}
-          <SidebarMenu>
-            <SidebarMenuItem data-sidebar-guide="models">
-              <SidebarMenuButton
-                onClick={() => openSettings('models')}
-                tooltip={t('models.title')}
-              >
-                <Sparkles className="text-blue-500" />
-                <span>{t('models.title')}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            {/* Operation log entry moved to the account menu: it is an audit
-                surface, not a primary navigation target. */}
-          </SidebarMenu>
-
-          {/* API-key management is available only to authorized Workspace roles. */}
-          {currentWorkspace?.permissions.includes('api_key.manage') && (
-            <SidebarMenu>
-              <SidebarMenuItem data-sidebar-guide="api-integration">
-                <SidebarMenuButton
-                  onClick={() => openSettings('apiIntegration')}
-                  tooltip={t('common.apiIntegration')}
-                >
-                  <KeyRound className="size-4 text-blue-500" />
-                  <span>{t('common.apiIntegration')}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          )}
-
           {/* User menu using sidebar-07 nav-user DropdownMenu pattern */}
           <SidebarMenu>
             <SidebarMenuItem>
               <DropdownMenu open={userMenuOpen} onOpenChange={setUserMenuOpen}>
                 <DropdownMenuTrigger asChild>
-                  <SidebarMenuButton
-                    size="lg"
-                    className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                    tooltip={t('common.accountOptions')}
-                  >
-                    <Avatar className="h-8 w-8 rounded-lg">
-                      <AvatarFallback className="rounded-lg bg-primary text-primary-foreground text-xs">
-                        {userInitial}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="grid flex-1 text-left text-sm leading-tight">
-                      <span className="truncate font-medium">
-                        {userEmail || t('common.accountOptions')}
-                      </span>
-                    </div>
-                    <ChevronsUpDown className="ml-auto size-4" />
-                  </SidebarMenuButton>
+                  <ShellAccountTrigger
+                    name={userEmail || t('common.accountOptions')}
+                    title={t('common.accountOptions')}
+                  />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   // Scrolls on short screens without a scrollbar gutter beside the entries.

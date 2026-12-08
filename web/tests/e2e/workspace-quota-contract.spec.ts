@@ -18,9 +18,19 @@ const fields = {
   extensions: 'max_extensions',
 } as const;
 const labels = {
-  bots: 'Create Bots',
-  pipelines: 'Create Processors',
-  knowledge: 'Create Knowledge',
+  bots: 'New Bots',
+  pipelines: 'New Processors',
+  knowledge: 'New Knowledge',
+} as const;
+const resourceNames = {
+  bots: 'Bots',
+  pipelines: 'Processors',
+  knowledge: 'Knowledge',
+} as const;
+const listPages = {
+  bots: '/home/bots',
+  pipelines: '/home/agents',
+  knowledge: '/home/knowledge',
 } as const;
 const types = ['plugin', 'mcp', 'skill'] as const;
 const marketplaceEntry = (label: string, type: (typeof types)[number]) => ({
@@ -206,21 +216,32 @@ for (const source of ['local', 'cloud_projection'] as const) {
         [fields[resource]]: resourceLimits[resource],
       };
       await installQuotaFixtures(page, source, limits);
-      await page.goto('/home/bots');
+      // Each list page has the create control for its kind; an allowed one
+      // is a link, a blocked one a disabled button.
       for (const [key, label] of Object.entries(labels)) {
-        const button = page.getByRole('button', { name: label, exact: true });
-        if (key !== resource) await expect(button).toBeEnabled();
+        if (key === resource) continue;
+        await page.goto(listPages[key as keyof typeof listPages]);
+        await expect(
+          page.getByRole('link', { name: label, exact: true }),
+        ).toBeVisible();
       }
       if (resource !== 'extensions') {
+        await page.goto(listPages[resource]);
+        const button = page.getByRole('button', {
+          name: labels[resource],
+          exact: true,
+        });
+        await expect(button).toBeDisabled();
+        await button.locator('..').focus();
         await expect(
-          page.getByRole('button', {
-            name: labels[resource as keyof typeof labels],
-            exact: true,
-          }),
-        ).toBeDisabled();
+          page.getByText(
+            `The ${resourceNames[resource]} limit (${resourceLimits[resource]}) for this workspace has been reached. Delete one existing item before creating another.`,
+            { exact: true },
+          ),
+        ).toBeVisible();
       }
       await page
-        .getByRole('button', { name: 'Add Extension', exact: true })
+        .getByRole('link', { name: 'Add Extension', exact: true })
         .click();
       const manual = page.getByRole('button', {
         name: 'Manual Add',
@@ -236,19 +257,6 @@ for (const source of ['local', 'cloud_projection'] as const) {
           ),
         ).toBeVisible();
       } else await expect(manual).toBeEnabled();
-      if (resource !== 'extensions') {
-        const button = page.getByRole('button', {
-          name: labels[resource as keyof typeof labels],
-          exact: true,
-        });
-        await button.locator('..').focus();
-        await expect(
-          page.getByText(
-            `The ${labels[resource as keyof typeof labels].slice(7)} limit (${resourceLimits[resource]}) for this workspace has been reached. Delete one existing item before creating another.`,
-            { exact: true },
-          ),
-        ).toBeVisible();
-      }
     });
   }
 

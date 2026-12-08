@@ -1,5 +1,35 @@
 /*
- * The `shimmer` utility the workbench shows on a running turn. Imported once
- * from src/app/global.css.
+ * CSS required by the assistant-ui registry components (thread, tool-fallback,
+ * tool-group, reasoning), copied from their registry items' `css` field: the
+ * shimmer of running labels and the open/close variants and keyframes of the
+ * tool groups, tool calls and reasoning disclosures. Imported once from
+ * src/app/global.css.
  */
 @import 'tw-shimmer';
+
+@custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
+@custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
+
+@keyframes collapsible-down {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(
+      --radix-collapsible-content-height,
+      var(--collapsible-panel-height, auto)
+    );
+  }
+}
+
+@keyframes collapsible-up {
+  from {
+    height: var(
+      --radix-collapsible-content-height,
+      var(--collapsible-panel-height, auto)
+    );
+  }
+  to {
+    height: 0;
+  }
+}

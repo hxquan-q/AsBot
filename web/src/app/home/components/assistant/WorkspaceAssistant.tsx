@@ -77,7 +77,7 @@ import {
 } from './AssistantApproval';
 import AssistantPlan from './AssistantPlan';
 import { type AssistantTool, useToolLabel } from './AssistantToolResult';
-import { ShellBarContext } from '../app-shell/shell-bar';
+import { ShellBarContext } from '@/components/shell/shell-bar';
 import AssistantSandbox from './AssistantSandbox';
 import AssistantTurn from './AssistantTurn';
 import { onAskAssistant, onStopAssistant } from './assistant-bridge';
@@ -1080,7 +1080,7 @@ function AssistantPanel({
           role="dialog"
           aria-modal={false}
           aria-labelledby={`${panelId}-title`}
-          className={`absolute inset-y-0 right-0 z-30 flex w-full overflow-hidden bg-sidebar md:w-[min(var(--assistant-width),100%)] md:border-l lg:relative lg:z-auto lg:w-(--assistant-width) lg:max-w-[calc(100vw-32rem)] lg:shrink-0 lg:border-l-0 ${opening ? styles.opening : ''} ${closing ? styles.closing : ''} ${resizing ? 'select-none' : ''}`}
+          className={`absolute inset-y-0 right-0 z-30 flex w-full overflow-hidden bg-sidebar md:w-[min(var(--assistant-width),100%)] md:border-l lg:relative lg:z-auto lg:w-(--assistant-width) lg:max-w-[calc(100vw-32rem)] lg:shrink-0 ${opening ? styles.opening : ''} ${closing ? styles.closing : ''} ${resizing ? 'select-none' : ''}`}
           onAnimationEnd={(event) => {
             if (event.target === event.currentTarget) setOpening(false);
           }}

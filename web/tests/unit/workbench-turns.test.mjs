@@ -282,3 +282,101 @@ test('a step still open when the run ends is shown as not finished', () => {
     ['failed'],
   );
 });
+
+const { replyParts } = loadTs(source('workbench/runtime'), {
+  '@/app/home/agents/components/debug-execution': loadTs(
+    source('home/agents/components/debug-execution'),
+  ),
+});
+
+test('a reply becomes its text and tool calls in the order the run produced them', () => {
+  const view = mergeTurn({ text: '演示单据有几件？', frames: liveFrames });
+  assert.deepEqual(replyParts(view), [
+    { type: 'text', text: '先查一下演示单据。' },
+    {
+      type: 'tool-call',
+      toolCallId: 'call-demo-1',
+      toolName: 'get_demo_order',
+      args: { order_no: 'demo-0001' },
+      argsText: '{\n  "order_no": "demo-0001"\n}',
+      result: { value: [{ type: 'text', text: '{"qty": 3}' }] },
+    },
+    { type: 'text', text: '演示单据 demo-0001 共 3 件。' },
+  ]);
+});
+
+test('reasoning, a failed call and a call the run left open keep their place', () => {
+  const sentAt = 1_000_000;
+  const view = mergeTurn({
+    text: '演示',
+    sent_at: sentAt,
+    frames: [
+      result(1, 'message.delta', {
+        chunk: {
+          role: 'assistant',
+          all_content: null,
+          content: '',
+          msg_sequence: 0,
+          provider_specific_fields: { reasoning_content: '先确认演示单号' },
+        },
+      }),
+      {
+        ...result(2, 'tool.call.started', {
+          tool_call_id: 'call-demo-1',
+          tool_name: 'mcp__demo_mes__get_demo_order',
+          parameters: {},
+        }),
+        at: sentAt + 500,
+      },
+      {
+        ...result(3, 'tool.call.completed', {
+          tool_call_id: 'call-demo-1',
+          tool_name: 'mcp__demo_mes__get_demo_order',
+          result: null,
+          error: 'demo order not found',
+        }),
+        at: sentAt + 1_500,
+      },
+      result(4, 'tool.call.started', {
+        tool_call_id: 'call-demo-2',
+        tool_name: 'list_demo_orders',
+        parameters: 'today',
+      }),
+      { kind: 'error', code: 'cancelled', msg: 'the run was cancelled' },
+    ],
+  });
+  assert.deepEqual(replyParts(view), [
+    { type: 'reasoning', text: '先确认演示单号' },
+    {
+      type: 'tool-call',
+      toolCallId: 'call-demo-1',
+      toolName: 'mcp__demo_mes__get_demo_order',
+      args: {},
+      argsText: '',
+      isError: true,
+      result: 'demo order not found',
+      timing: { startedAt: sentAt + 500, completedAt: sentAt + 1_500 },
+    },
+    // Left open by the stopped run: no result, so it takes the reply's status.
+    {
+      type: 'tool-call',
+      toolCallId: 'call-demo-2',
+      toolName: 'list_demo_orders',
+      argsText: 'today',
+    },
+  ]);
+  // A run that failed instead counts the open call as failed.
+  const failed = mergeTurn({
+    text: '演示',
+    frames: [
+      result(1, 'tool.call.started', {
+        tool_call_id: 'call-demo-2',
+        tool_name: 'list_demo_orders',
+        parameters: { day: 'today' },
+      }),
+      { kind: 'error', code: 'runner.tool_error', msg: 'demo tool error' },
+    ],
+  });
+  assert.equal(replyParts(failed)[0].isError, true);
+  assert.equal(replyParts(failed)[0].result, undefined);
+});

@@ -6,7 +6,7 @@ import { loadTs } from './load-ts.mjs';
 const EMPLOYEE = { user_id: 'demo-0001', user_name: '演示员工甲' };
 
 function load() {
-  const storage = new Map([['token', 'admin-session']]);
+  const storage = new Map();
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
@@ -49,14 +49,18 @@ const settle = async () => {
     await new Promise((resolve) => setImmediate(resolve));
 };
 
+// The sign-in page stores the token the login resolves with.
 async function loggedIn() {
   const loaded = load();
   serve(() => ok({ token: 'demo-token', employee: EMPLOYEE }));
-  await loaded.api.login('demo-0001', 'demo-password');
+  loaded.storage.set(
+    'token',
+    await loaded.api.login('demo-0001', 'demo-password'),
+  );
   return loaded;
 }
 
-test('login keeps its own token beside the admin session and sends it afterwards', async () => {
+test('login resolves with the token for the sign-in page, which the requests then send', async () => {
   const { api, storage } = load();
   let notified = 0;
   api.subscribeToken(() => notified++);
@@ -65,10 +69,10 @@ test('login keeps its own token beside the admin session and sends it afterwards
     () => ok({ tasks: [] }),
     () => ok({ turns: [], next_before: null }),
   );
-  assert.deepEqual(await api.login('demo-0001', 'demo-password'), EMPLOYEE);
-  assert.equal(api.getToken(), 'demo-token');
-  assert.equal(storage.get('token'), 'admin-session');
-  assert.equal(notified, 1);
+  assert.equal(await api.login('demo-0001', 'demo-password'), 'demo-token');
+  assert.equal(api.getToken(), null);
+  assert.equal(notified, 0);
+  storage.set('token', 'demo-token');
   assert.deepEqual(await api.listTasks(), []);
   await api.getHistory('demo-task', 'cursor/one+two', 20);
   assert.deepEqual(calls, [
@@ -94,14 +98,30 @@ test('login keeps its own token beside the admin session and sends it afterwards
 });
 
 test('any 401 clears the token and signals the login page', async () => {
-  const { api, storage } = await loggedIn();
+  const { api } = await loggedIn();
   let notified = 0;
   api.subscribeToken(() => notified++);
   serve(() => json(401, { code: -1, msg: 'token expired' }));
   await assert.rejects(api.getMe(), { status: 401, code: '-1' });
   assert.equal(api.getToken(), null);
-  assert.equal(storage.get('token'), 'admin-session');
   assert.equal(notified, 1);
+});
+
+test('hasWorkspace tells an administrator from an account in no Workspace', async () => {
+  const { api } = await loggedIn();
+  const calls = serve(
+    () => ok({ workspaces: [{ workspace: { uuid: 'demo-workspace' } }] }),
+    () => ok({ workspaces: [] }),
+  );
+  assert.equal(await api.hasWorkspace(), true);
+  assert.equal(await api.hasWorkspace(), false);
+  assert.deepEqual(
+    calls.map((call) => [call.url, call.authorization]),
+    [
+      ['/api/v1/workspaces/bootstrap', 'Bearer demo-token'],
+      ['/api/v1/workspaces/bootstrap', 'Bearer demo-token'],
+    ],
+  );
 });
 
 test('a 503 waits for Retry-After and retries with the token kept', async (t) => {

@@ -2,6 +2,7 @@ import slackSetup from './slack-setup/zh-Hans';
 import wxoaMenu from './wxoa-menu/zh-Hans';
 import pipelineMigration from './pipeline-migration/zh-Hans';
 import workbench from './workbench/zh-Hans';
+import adminNav from './admin-nav/zh-Hans';
 import pluginPermissions from './plugin-permissions/zh-Hans';
 import pluginCompat from './plugin-compat/zh-Hans';
 import pluginWebhooks from './plugin-webhooks/zh-Hans';
@@ -807,6 +808,7 @@ const zhHans = {
   },
   pipelineMigration,
   workbench,
+  adminNav,
   schedules: {
     title: '定时任务',
     description: '按时间让 Agent 执行、发送消息或启动工作流。',
@@ -1161,8 +1163,10 @@ const zhHans = {
     integration: '连接',
     email: '邮箱',
     password: '密码',
-    welcome: '欢迎回到 LangBot 👋',
-    continueToLogin: '登录以继续',
+    loginHeroTag: '数字员工平台',
+    loginHeroTitle: '企业数字员工工作台',
+    showPassword: '显示密码',
+    hidePassword: '隐藏密码',
     loginSuccess: '登录成功',
     loginFailed: '登录失败，请检查邮箱和密码是否正确',
     loginLoadError: '无法连接到服务器',
@@ -1330,8 +1334,6 @@ const zhHans = {
     apiKeyCreatedMessage: '请复制此 API 密钥，若按钮无效，请手动复制。',
     apiKeyStoredSecurely: '密钥仅在创建时显示',
     none: '无',
-    more: '更多 ({{count}})',
-    less: '收起',
     noItems: '暂无内容',
     createdAt: '创建时间',
     beta: 'Beta',
@@ -2007,7 +2009,6 @@ const zhHans = {
     title: '机器人',
     description: '创建和管理机器人，这是 LangBot 与各个平台连接的入口',
     createBot: '创建机器人',
-    selectFromSidebar: '从侧边栏选择一个机器人',
     editBot: '编辑机器人',
     getBotListError: '获取机器人列表失败：',
     botName: '机器人名称',
@@ -2720,15 +2721,12 @@ const zhHans = {
     description: '创建可复用的处理器，并在机器人事件路由中使用',
     create: '创建处理器',
     editAgent: '编辑 Agent',
-    selectFromSidebar: '从侧边栏选择一个处理器',
     agentType: 'Agent',
     agentTypeDescription:
       '用自然语言描述多种事件的处理方式，让 AI 执行；也可接入外部 Agent 平台处理事件。',
     pipelineType: '聊天',
     kindBadgeAgent: 'Agent',
     kindBadgePipeline: '聊天',
-    groupByKind: '按类型分组',
-    groupByKindShort: '分组',
     pipelineTypeDescription:
       '只处理消息事件，由 AI 直接生成回复，并提供知识库、插件等实用功能。',
     allEvents: '支持全部事件',
@@ -2935,6 +2933,7 @@ const zhHans = {
     editPlugin: '编辑插件',
     installed: '已安装',
     marketplace: '扩展市场',
+    marketplaceDisabled: '此实例未开启扩展市场。',
     arrange: '编排',
     install: '安装',
     installPlugin: '安装插件',
@@ -2958,7 +2957,6 @@ const zhHans = {
     noMatchingExtensions: '没有匹配「{{query}}」的扩展',
     loadingExtensions: '正在加载扩展...',
     groupByType: '按格式分组',
-    groupByTypeShort: '分组',
     pluginConfig: '插件配置',
     pluginSort: '插件排序',
     pluginSortDescription:
@@ -3021,7 +3019,6 @@ const zhHans = {
       Webhook: 'Webhook',
       Runner: '运行器',
     },
-    uploadLocal: '本地上传',
     debugging: '调试中',
     uploadLocalPlugin: '上传本地插件',
     spaceUpload: {
@@ -3256,7 +3253,6 @@ const zhHans = {
     update: '更新插件',
     new: '新',
     updateConfirm: '更新确认',
-    confirmUpdatePlugin: '你确定要更新插件（{{author}}/{{name}}）吗？',
     confirmUpdate: '确认更新',
     updating: '更新中...',
     updateSuccess: '插件更新成功',
@@ -3287,7 +3283,6 @@ const zhHans = {
       chooseFile: '选择文件',
       addFile: '添加文件',
     },
-    installFromGithub: '来自 GitHub',
     enterRepoUrl: '请输入 GitHub 仓库地址',
     repoUrlPlaceholder: '例如: https://github.com/owner/repo',
     fetchingReleases: '正在获取 Release 列表...',
@@ -3325,7 +3320,6 @@ const zhHans = {
     assetSize: '大小: {{size}}',
     confirmInstall: '确认安装',
     installFromGithubDesc: '从 GitHub Release 安装插件',
-    goToMarketplace: '前往扩展市场',
     notReady: {
       awaitingTitle: '等待确认权限',
       awaitingDescription:
@@ -3612,7 +3606,6 @@ const zhHans = {
     sseTimeoutNonNegative: 'SSE超时时间不能为负数',
     updateSuccess: '更新成功',
     updateFailed: '更新失败：',
-    selectFromSidebar: '从侧边栏选择一个 MCP 服务器',
     dangerZone: '危险区域',
     dangerZoneDescription: '此 MCP 服务器的不可逆操作。',
     deleteMCPAction: '删除此 MCP 服务器',
@@ -3658,7 +3651,6 @@ const zhHans = {
     title: '聊天',
     description: '聊天定义 AI 如何处理和回复消息，用于绑定到机器人',
     createPipeline: '创建聊天',
-    selectFromSidebar: '从侧边栏选择一个聊天',
     editPipeline: '编辑聊天',
     chat: '对话',
     configuration: '配置',
@@ -3833,7 +3825,6 @@ const zhHans = {
   knowledge: {
     title: '知识库',
     createKnowledgeBase: '创建知识库',
-    selectFromSidebar: '从侧边栏选择一个知识库',
     editKnowledgeBase: '编辑知识库',
     selectKnowledgeBase: '选择知识库',
     selectKnowledgeBases: '选择知识库',
@@ -5081,8 +5072,6 @@ const zhHans = {
     selectSkills: '选择技能',
     addSkill: '添加技能',
     builtin: '内置',
-    importFromGithub: '从 GitHub 安装技能',
-    createManually: '手动创建',
     uploadZip: '上传 ZIP 包',
     uploadZipOnly: '仅支持 .zip 技能包',
     installSuccess: '技能安装成功',
@@ -5349,7 +5338,6 @@ const zhHans = {
     boundBy: '由 QQ 用户 {{openid}} 扫码绑定',
   },
   pluginPages: {
-    selectFromSidebar: '从侧边栏选择一个插件页面',
     invalidPage: '无效的插件页面',
   },
   cloud_banner: {
@@ -5403,7 +5391,6 @@ const zhHans = {
     description: '收到消息后按固定步骤处理：判断、调用模型或接口，然后回复。',
     createBasicInfo: '设置名称和图标',
     bestFor: '关键词回复、按意图分流、查询接口后回复',
-    selectFromSidebar: '从侧栏选择一个工作流',
     editor: '步骤编排',
     workbench: '编排',
     runsTab: '运行记录',
@@ -6957,7 +6944,6 @@ const zhHans = {
     description: '业务系统员工的工作台账号和用量',
     noPermission: '你没有管理员工的权限。',
     localOnly: '员工工作台账号仅在本地部署中可用。',
-    openWorkbench: '打开员工工作台',
     tabs: {
       employees: '员工',
       usage: '用量',
@@ -7147,6 +7133,29 @@ const zhHans = {
         cancelled: '已停止',
       },
     },
+  },
+  employeeAvatar: {
+    default: '默认',
+    uploadedImage: '已上传的头像',
+    presetsLabel: '预设头像',
+    presets: {
+      ops: '产线运营助手',
+      qa: '质检分析专家',
+      rd: '研发工艺顾问',
+      supply: '供应链调度员',
+      finance: '财务报表专员',
+      admin: '行政知识管家',
+      maint: '设备运维助手',
+      support: '客户服务专员',
+    },
+    upload: '上传图片',
+    uploading: '上传中…',
+    reset: '恢复默认',
+    hint: '支持 PNG、JPG、GIF、WebP，不超过 10MB',
+    invalidType: '仅支持 PNG、JPG、GIF 或 WebP 图片',
+    tooLarge: '图片不能超过 10MB',
+    uploadFailed: '头像上传失败',
+    loadFailed: '图片加载失败',
   },
 };
 export default zhHans;

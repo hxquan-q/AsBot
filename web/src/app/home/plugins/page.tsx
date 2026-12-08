@@ -3,13 +3,19 @@ import PluginInstalledComponent, {
   FilterOptions,
   FilterType,
 } from '@/app/home/plugins/components/plugin-installed/PluginInstalledComponent';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import PluginDetailContent from './PluginDetailContent';
-import styles from './plugins.module.css';
 import { Button } from '@/components/ui/button';
-import { Power, Code, Copy, Check, Bug, Unlink, Search, X } from 'lucide-react';
+import {
+  Power,
+  Code,
+  Copy,
+  Check,
+  Bug,
+  Unlink,
+  RefreshCcw,
+} from 'lucide-react';
 import { copyToClipboard } from '@/app/utils/clipboard';
 import {
   Popover,
@@ -31,6 +37,10 @@ import {
   PluginInstallTaskQueue,
   usePluginInstallTasks,
 } from '@/app/home/plugins/components/plugin-install-task';
+import { refreshEnabledMCPConnections } from '@/app/home/mcp/refreshConnections';
+import { PageHeader } from '@/components/page/page-header';
+import { PageFilters, PageSearch } from '@/components/page/page-controls';
+import { cn } from '@/lib/utils';
 
 export default function PluginConfigPage() {
   const [searchParams] = useSearchParams();
@@ -47,9 +57,32 @@ function PluginListView() {
   const { t } = useTranslation();
   const {
     refreshPlugins,
+    refreshSkills,
+    refreshMCPServers,
     extensionsGroupByType: groupByType,
     setExtensionsGroupByType: setGroupByType,
   } = useSidebarData();
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Reload the three lists and re-test every enabled MCP server.
+  async function handleRefresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const results = await Promise.allSettled([
+        refreshPlugins(),
+        refreshSkills(),
+        refreshEnabledMCPConnections(),
+      ]);
+      if (results[2].status === 'rejected') {
+        console.error('Failed to refresh MCP connections:', results[2].reason);
+      }
+      await refreshMCPServers();
+      pluginInstalledRef.current?.refreshPluginList();
+    } finally {
+      setRefreshing(false);
+    }
+  }
   const { registerOnTaskComplete, unregisterOnTaskComplete } =
     usePluginInstallTasks();
   const [pluginSystemStatus, setPluginSystemStatus] =
@@ -184,70 +217,50 @@ function PluginListView() {
     return renderPluginConnectionErrorState();
   }
 
+  // The reference list page (dev-docs/digital-employee/frontend-baseline.md,
+  // R2): one centred 848px column with the heading, a search row with the
+  // page's actions at its end, the format pills, and the rows in two columns.
   return (
-    <div className={`${styles.pageContainer} h-full flex flex-col`}>
-      <div className="flex flex-col md:flex-row md:justify-between md:items-center px-[0.8rem] pb-4 flex-shrink-0 gap-2">
-        <div className="overflow-x-auto -mx-1 px-1">
-          <Tabs
-            value={filterType}
-            onValueChange={(value) => setFilterType(value as FilterType)}
-          >
-            <TabsList>
-              {FilterOptions.map((option) => (
-                <TabsTrigger key={option.value} value={option.value}>
-                  {option.icon && <option.icon className="size-4" />}
-                  {t(option.labelKey)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        </div>
-        <div className="flex flex-row items-center gap-2 flex-wrap">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-[848px] flex-col gap-5">
+      <PageHeader
+        title={t('sidebar.installedPlugins')}
+        description={t('plugins.description')}
+      />
+      <div
+        role="toolbar"
+        aria-label={t('sidebar.installedPlugins')}
+        className="flex min-w-0 shrink-0 flex-col gap-3"
+      >
+        <div className="flex min-w-0 items-center gap-2">
           {/* Search installed extensions by label / name / author / description */}
-          <div className="relative w-full sm:w-56">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={installedSearchQuery}
-              onChange={(e) => setInstalledSearchQuery(e.target.value)}
-              placeholder={t('plugins.searchInstalled')}
-              aria-label={t('plugins.searchInstalled')}
-              className="pl-9 pr-8 text-sm"
-            />
-            {installedSearchQuery && (
-              <button
-                type="button"
-                aria-label={t('common.clear')}
-                onClick={() => setInstalledSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-          <div className="flex items-center gap-2 px-1 sm:px-2">
-            <Switch
-              id="group-by-type"
-              checked={groupByType}
-              onCheckedChange={setGroupByType}
-              disabled={filterType !== 'all'}
-            />
-            <Label
-              htmlFor="group-by-type"
-              className="text-sm cursor-pointer whitespace-nowrap"
-            >
-              {t('plugins.groupByType')}
-            </Label>
-          </div>
+          <PageSearch
+            value={installedSearchQuery}
+            onChange={setInstalledSearchQuery}
+            label={t('plugins.searchInstalled')}
+          />
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-8 rounded-lg"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            aria-label={t('common.refresh')}
+            title={t('common.refresh')}
+          >
+            <RefreshCcw className={cn(refreshing && 'animate-spin')} />
+          </Button>
           <PluginInstallTaskQueue />
 
           <Popover open={debugPopoverOpen} onOpenChange={setDebugPopoverOpen}>
             <PopoverTrigger asChild>
               <Button
                 variant="outline"
-                className="px-3 sm:px-4 py-4 cursor-pointer"
+                size="sm"
+                className="rounded-lg"
+                aria-label={t('plugins.debugInfo')}
                 onClick={handleShowDebugInfo}
               >
-                <Code className="w-4 h-4 sm:mr-2" />
+                <Code />
                 <span className="hidden sm:inline">
                   {t('plugins.debugInfo')}
                 </span>
@@ -340,9 +353,34 @@ function PluginListView() {
             </PopoverContent>
           </Popover>
         </div>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <PageFilters
+            label={t('sidebar.installedPlugins')}
+            value={filterType}
+            onChange={setFilterType}
+            options={FilterOptions.map((option) => ({
+              value: option.value,
+              label: t(option.labelKey),
+            }))}
+          />
+          <div className="flex items-center gap-2">
+            <Switch
+              id="group-by-type"
+              checked={groupByType}
+              onCheckedChange={setGroupByType}
+              disabled={filterType !== 'all'}
+            />
+            <Label
+              htmlFor="group-by-type"
+              className="cursor-pointer text-sm whitespace-nowrap text-muted-foreground"
+            >
+              {t('plugins.groupByType')}
+            </Label>
+          </div>
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="-mx-2 flex min-h-0 flex-1 flex-col overflow-y-auto px-2">
         <PluginInstalledComponent
           ref={pluginInstalledRef}
           filterType={filterType}

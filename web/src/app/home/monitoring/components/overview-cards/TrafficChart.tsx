@@ -52,10 +52,7 @@ export default function TrafficChart(props: TrafficChartProps) {
             type="button"
             className="group flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
-              <BarChart3 className="size-4" />
-            </span>
-            <span className="flex-1 text-sm font-semibold">
+            <span className="flex-1 text-base font-medium">
               {t('monitoring.trafficChart.title')}
             </span>
             <span className="hidden items-center gap-4 text-xs text-muted-foreground sm:flex">
@@ -146,12 +143,12 @@ function TrafficChartContent({ traffic, loading }: TrafficChartProps) {
           >
             <defs>
               <linearGradient id="colorMessages" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05} />
+                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.12} />
+                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="colorLLMCalls" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.05} />
+                <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.12} />
+                <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid
@@ -197,11 +194,11 @@ function TrafficChartContent({ traffic, loading }: TrafficChartProps) {
               dataKey="messages"
               name={t('monitoring.trafficChart.messages')}
               stroke="#3b82f6"
-              strokeWidth={2.5}
+              strokeWidth={1.75}
               fillOpacity={1}
               fill="url(#colorMessages)"
               dot={false}
-              activeDot={{ r: 6, strokeWidth: 2 }}
+              activeDot={{ r: 4, strokeWidth: 2 }}
             />
             <Area
               isAnimationActive={false}
@@ -209,11 +206,11 @@ function TrafficChartContent({ traffic, loading }: TrafficChartProps) {
               dataKey="llmCalls"
               name={t('monitoring.trafficChart.llmCalls')}
               stroke="#8b5cf6"
-              strokeWidth={2.5}
+              strokeWidth={1.75}
               fillOpacity={1}
               fill="url(#colorLLMCalls)"
               dot={false}
-              activeDot={{ r: 6, strokeWidth: 2 }}
+              activeDot={{ r: 4, strokeWidth: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>

@@ -324,7 +324,7 @@ test('LangBot Models reasoning checkbox matches the capability icon', async ({
     return ok({ provider });
   });
   await page.goto('/home/bots');
-  await page.getByRole('button', { name: 'Models', exact: true }).click();
+  await page.getByRole('link', { name: 'Models', exact: true }).click();
   const card = page
     .locator('[data-slot="card"]')
     .filter({ hasText: 'LangBot Models' });

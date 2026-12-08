@@ -228,8 +228,10 @@ for (const pendingAsset of [false, true]) {
     try {
       await page.goto('/home/plugin-pages?id=qa%2Fscoped-page%2Foverview');
       await page.getByRole('button', { name: /Alpha Workspace/ }).click();
+      // A plugin with one page is a sidebar link named by the page.
+      const sidebar = page.locator('[data-slot="sidebar"]');
       await expect(
-        page.getByRole('button', { name: 'Alpha page' }),
+        sidebar.getByRole('link', { name: 'Alpha page' }),
       ).toBeVisible();
       await expect.poll(() => assetHeaders.length).toBeGreaterThan(0);
       let previousAssetUrl: string | null = null;
@@ -250,10 +252,10 @@ for (const pendingAsset of [false, true]) {
       await expect(page).toHaveURL('/home/monitoring');
       await expect(switcher).toContainText('Beta Workspace');
       await expect(
-        page.getByRole('button', { name: 'Beta page' }),
+        sidebar.getByRole('link', { name: 'Beta page' }),
       ).toBeVisible();
       await expect(
-        page.getByRole('button', { name: 'Alpha page' }),
+        sidebar.getByRole('link', { name: 'Alpha page' }),
       ).toHaveCount(0);
       await expect(page.locator('iframe')).toHaveCount(0);
       if (previousAssetUrl) {
@@ -270,7 +272,7 @@ for (const pendingAsset of [false, true]) {
       }
 
       const assetsBeforeBeta = assetHeaders.length;
-      await page.getByRole('button', { name: 'Beta page' }).click();
+      await sidebar.getByRole('link', { name: 'Beta page' }).click();
       await expect
         .poll(() => assetHeaders.length)
         .toBeGreaterThan(assetsBeforeBeta);

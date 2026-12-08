@@ -47,7 +47,9 @@ test('terminal invitation errors refresh on a new fragment and allow account swi
 
   await page.getByRole('button', { name: 'Back to sign in' }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByText('Welcome')).toBeVisible();
+  await expect(
+    page.getByText('Enterprise digital employee workbench'),
+  ).toBeVisible();
   expect(
     await page.evaluate(() => ({
       token: localStorage.getItem('token'),
@@ -95,8 +97,18 @@ test('login preserves an explicit invitation email mismatch error', async ({
   });
 
   await page.goto('/invitations/accept#token=mismatch-invitation');
+  // Leave only once the page has kept the invitation for the login.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        sessionStorage.getItem('langbot_pending_invitation_token'),
+      ),
+    )
+    .toBe('mismatch-invitation');
   await page.goto('/login?invitation=1');
-  await page.getByPlaceholder('Enter email address').fill('other@example.com');
+  await page
+    .getByPlaceholder('Enter your email or employee ID')
+    .fill('other@example.com');
   await page.getByPlaceholder('Enter password').fill('password');
   await page.getByRole('button', { name: 'Login with password' }).click();
 

@@ -4,7 +4,6 @@ import { ExtensionCardVO, ExtensionType } from './ExtensionCardVO';
 import ExtensionCardComponent from './ExtensionCardComponent';
 import PluginSpaceUploadDialog from './PluginSpaceUploadDialog';
 import { Badge } from '@/components/ui/badge';
-import styles from '@/app/home/plugins/plugins.module.css';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { getCloudServiceClientSync } from '@/app/infra/http';
 import { isNewerVersion } from '@/app/utils/versionCompare';
@@ -25,14 +24,13 @@ import { useAsyncTask, AsyncTaskStatus } from '@/hooks/useAsyncTask';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 import {
   ArrowRight,
-  Loader2,
   Puzzle,
   Search,
-  Server,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
+import EntityLoadState from '@/components/EntityLoadState';
+import { EmptyState } from '@/components/page/empty-state';
 import {
   pluginTaskKey,
   usePluginInstallTasks,
@@ -51,26 +49,10 @@ enum ExtensionOperationType {
 export type FilterType = 'all' | ExtensionType;
 
 export const FilterOptions = [
-  {
-    value: 'all' as FilterType,
-    labelKey: 'market.filters.allFormats',
-    icon: null,
-  },
-  {
-    value: 'plugin' as FilterType,
-    labelKey: 'market.typePlugin',
-    icon: Puzzle,
-  },
-  {
-    value: 'mcp' as FilterType,
-    labelKey: 'market.typeMCP',
-    icon: Server,
-  },
-  {
-    value: 'skill' as FilterType,
-    labelKey: 'market.typeSkill',
-    icon: Sparkles,
-  },
+  { value: 'all' as FilterType, labelKey: 'market.filters.allFormats' },
+  { value: 'plugin' as FilterType, labelKey: 'market.typePlugin' },
+  { value: 'mcp' as FilterType, labelKey: 'market.typeMCP' },
+  { value: 'skill' as FilterType, labelKey: 'market.typeSkill' },
 ];
 
 function sortExtensionsWithDebugFirst(
@@ -403,7 +385,7 @@ const PluginInstalledComponent = forwardRef<
       {pendingPermissionExtensions.length > 0 && (
         <section
           aria-label={t('pluginPermissions.pending')}
-          className="mx-3 mb-4 rounded-lg border border-amber-500/50 bg-amber-500/5"
+          className="mb-4 rounded-xl border border-amber-500/50 bg-amber-500/5"
         >
           <div className="flex items-center gap-2 px-4 pt-3 pb-2">
             <ShieldAlert className="size-4 text-amber-600" />
@@ -573,48 +555,39 @@ const PluginInstalledComponent = forwardRef<
       </Dialog>
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center text-muted-foreground min-h-[60vh] w-full gap-2">
-          <Loader2 className="h-[3rem] w-[3rem] animate-spin" />
-          <div className="text-lg mb-2">{t('plugins.loadingExtensions')}</div>
-        </div>
+        <EntityLoadState />
       ) : filteredExtensions.length === 0 ? (
-        <div className="flex flex-col items-center justify-center text-muted-foreground min-h-[60vh] w-full gap-2">
-          {normalizedQuery ? (
-            <>
-              <Search className="h-[3rem] w-[3rem]" />
-              <div className="text-lg mb-2">
-                {t('plugins.noMatchingExtensions', {
-                  query: searchQuery.trim(),
-                })}
-              </div>
+        normalizedQuery ? (
+          <EmptyState
+            icon={Search}
+            message={t('plugins.noMatchingExtensions', {
+              query: searchQuery.trim(),
+            })}
+            action={
               <Button variant="outline" size="sm" onClick={clearSearch}>
                 {t('common.clear')}
               </Button>
-            </>
-          ) : (
-            <>
-              <Puzzle className="h-[3rem] w-[3rem]" />
-              <div className="text-lg mb-2">
-                {t('plugins.noExtensionInstalled')}
-              </div>
-            </>
-          )}
-        </div>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={Puzzle}
+            message={t('plugins.noExtensionInstalled')}
+          />
+        )
       ) : showGrouped ? (
-        <div className="flex flex-col gap-4 pb-4">
+        <div className="flex flex-col gap-6 pb-4">
           {groupedExtensions.map((group) => (
-            <div key={group.type} className="flex flex-col">
-              <div className="px-[0.8rem] flex items-center gap-2 mb-2">
-                <h3 className="text-sm font-semibold text-foreground">
-                  {t(group.labelKey)}
-                </h3>
-                <span className="text-xs text-muted-foreground">
-                  ({group.items.length})
+            <section key={group.type} className="flex flex-col gap-2">
+              <h3 className="flex items-center gap-1.5 text-[15px] font-medium">
+                {t(group.labelKey)}
+                <span className="text-sm font-normal text-muted-foreground">
+                  {group.items.length}
                 </span>
-              </div>
-              <div className="px-[0.8rem] grid gap-5 sm:gap-8 [grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))] sm:[grid-template-columns:repeat(auto-fill,minmax(min(100%,28rem),1fr))] items-start">
+              </h3>
+              <div className="grid gap-x-6 gap-y-1 md:grid-cols-2">
                 {group.items.map((vo, index) => (
-                  <div key={vo.id || index}>
+                  <div key={vo.id || index} className="min-w-0">
                     <ExtensionCardComponent
                       cardVO={vo}
                       onCardClick={() => handleExtensionClick(vo)}
@@ -629,14 +602,14 @@ const PluginInstalledComponent = forwardRef<
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           ))}
         </div>
       ) : (
-        <div className={`${styles.pluginListContainer}`}>
+        <div className="pb-4 grid gap-x-6 gap-y-1 md:grid-cols-2">
           {filteredExtensions.map((vo, index) => {
             return (
-              <div key={vo.id || index}>
+              <div key={vo.id || index} className="min-w-0">
                 <ExtensionCardComponent
                   cardVO={vo}
                   onCardClick={() => handleExtensionClick(vo)}

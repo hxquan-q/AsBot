@@ -89,6 +89,7 @@ import {
 } from '@/app/home/components/entity-select/EntityOptions';
 import { sortModelsByCatalog } from '@/app/home/components/model-availability/sort-models';
 import { useLangBotModelAvailability } from '@/app/home/components/model-availability/useLangBotModelAvailability';
+import EmployeeAvatarPicker from '@/components/employee-avatar/EmployeeAvatarPicker';
 
 const MODEL_SELECT_TRIGGER_CLASS =
   'w-full min-w-0 bg-[#ffffff] dark:bg-[#2a2a2e] *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1';
@@ -2083,6 +2084,15 @@ export default function DynamicFormItemComponent({
         </div>
       );
     }
+
+    case DynamicFormItemType.EMPLOYEE_AVATAR:
+      return (
+        <EmployeeAvatarPicker
+          value={field.value ?? ''}
+          onChange={field.onChange}
+          botUuid={systemContext?.bot_uuid as string | undefined}
+        />
+      );
 
     case DynamicFormItemType.FILE:
       return (

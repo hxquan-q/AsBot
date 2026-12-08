@@ -2,6 +2,7 @@ import slackSetup from './slack-setup/en-US';
 import wxoaMenu from './wxoa-menu/en-US';
 import pipelineMigration from './pipeline-migration/en-US';
 import workbench from './workbench/en-US';
+import adminNav from './admin-nav/en-US';
 import pluginPermissions from './plugin-permissions/en-US';
 import pluginCompat from './plugin-compat/en-US';
 import pluginWebhooks from './plugin-webhooks/en-US';
@@ -860,6 +861,7 @@ const enUS = {
   },
   pipelineMigration,
   workbench,
+  adminNav,
   schedules: {
     title: 'Schedules',
     description: 'Run Agents, send messages and start workflows on a schedule.',
@@ -1228,8 +1230,10 @@ const enUS = {
     integration: 'Integration',
     email: 'Email',
     password: 'Password',
-    welcome: 'Welcome back to LangBot 👋',
-    continueToLogin: 'Login to continue',
+    loginHeroTag: 'Digital employee platform',
+    loginHeroTitle: 'Enterprise digital employee workbench',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
     loginSuccess: 'Login successful',
     loginFailed: 'Login failed, please check your email and password',
     loginLoadError: 'Unable to connect to server',
@@ -1410,8 +1414,6 @@ const enUS = {
       'Please copy this API key, if the button is invalid, please copy manually.',
     apiKeyStoredSecurely: 'Secret shown only when created',
     none: 'None',
-    more: 'More ({{count}})',
-    less: 'Less',
     noItems: 'No items',
     createdAt: 'Created',
     beta: 'Beta',
@@ -2118,7 +2120,6 @@ const enUS = {
     description:
       'Create and manage bots, which are the entry points for LangBot to connect with various platforms',
     createBot: 'Create Bot',
-    selectFromSidebar: 'Select a bot from the sidebar',
     editBot: 'Edit Bot',
     getBotListError: 'Failed to get bot list: ',
     botName: 'Bot Name',
@@ -2893,15 +2894,12 @@ const enUS = {
     description: 'Create reusable processors and use them in bot event routing',
     create: 'Create Processor',
     editAgent: 'Edit Agent',
-    selectFromSidebar: 'Select a processor from the sidebar',
     agentType: 'Agent',
     agentTypeDescription:
       'Describe how to handle different events in natural language and let AI act, or connect an external Agent platform to process them.',
     pipelineType: 'Chat',
     kindBadgeAgent: 'Agent',
     kindBadgePipeline: 'Chat',
-    groupByKind: 'Group by type',
-    groupByKindShort: 'Group',
     pipelineTypeDescription:
       'Handle message events only, with AI generating replies directly and practical features such as knowledge bases and plugins.',
     allEvents: 'Supports all events',
@@ -3127,6 +3125,7 @@ const enUS = {
     editPlugin: 'Edit Plugin',
     installed: 'Installed',
     marketplace: 'Extension Market',
+    marketplaceDisabled: 'The extension market is turned off on this instance.',
     arrange: 'Sort Plugins',
     install: 'Install',
     installPlugin: 'Install Plugin',
@@ -3150,7 +3149,6 @@ const enUS = {
     noMatchingExtensions: 'No extensions match "{{query}}"',
     loadingExtensions: 'Loading extensions...',
     groupByType: 'Group by format',
-    groupByTypeShort: 'Group',
     pluginConfig: 'Plugin Configuration',
     pluginSort: 'Plugin Sort',
     pluginSortDescription:
@@ -3218,7 +3216,6 @@ const enUS = {
       Webhook: 'Webhook',
       Runner: 'Runner',
     },
-    uploadLocal: 'Upload Local',
     debugging: 'Debugging',
     uploadLocalPlugin: 'Upload Local Plugin',
     spaceUpload: {
@@ -3467,8 +3464,6 @@ const enUS = {
     update: 'Update Plugin',
     new: 'New',
     updateConfirm: 'Update Confirmation',
-    confirmUpdatePlugin:
-      'Are you sure you want to update the plugin ({{author}}/{{name}})?',
     confirmUpdate: 'Confirm Update',
     updating: 'Updating...',
     updateSuccess: 'Plugin updated successfully',
@@ -3500,7 +3495,6 @@ const enUS = {
       chooseFile: 'Choose File',
       addFile: 'Add File',
     },
-    installFromGithub: 'From GitHub',
     enterRepoUrl: 'Enter GitHub repository URL',
     repoUrlPlaceholder: 'e.g., https://github.com/owner/repo',
     fetchingReleases: 'Fetching releases...',
@@ -3539,7 +3533,6 @@ const enUS = {
     assetSize: 'Size: {{size}}',
     confirmInstall: 'Confirm Install',
     installFromGithubDesc: 'Install plugin from GitHub Release',
-    goToMarketplace: 'Go to Extension Market',
     notReady: {
       awaitingTitle: 'Waiting for permission confirmation',
       awaitingDescription:
@@ -3835,7 +3828,6 @@ const enUS = {
     sseTimeoutNonNegative: 'SSE timeout cannot be negative',
     updateSuccess: 'Updated successfully',
     updateFailed: 'Update failed: ',
-    selectFromSidebar: 'Select an MCP server from the sidebar',
     dangerZone: 'Danger Zone',
     dangerZoneDescription:
       'Irreversible and destructive actions for this MCP server.',
@@ -3885,7 +3877,6 @@ const enUS = {
     description:
       'Chats define how AI handles and replies to messages, used to bind to bots',
     createPipeline: 'Create Chat',
-    selectFromSidebar: 'Select a chat from the sidebar',
     editPipeline: 'Edit Chat',
     chat: 'Chat',
     configuration: 'Configuration',
@@ -4064,7 +4055,6 @@ const enUS = {
   knowledge: {
     title: 'Knowledge',
     createKnowledgeBase: 'Create Knowledge Base',
-    selectFromSidebar: 'Select a knowledge base from the sidebar',
     editKnowledgeBase: 'Edit Knowledge Base',
     selectKnowledgeBase: 'Select Knowledge Base',
     selectKnowledgeBases: 'Select Knowledge Bases',
@@ -5367,8 +5357,6 @@ const enUS = {
     selectSkills: 'Select Skills',
     addSkill: 'Add Skill',
     builtin: 'Built-in',
-    importFromGithub: 'Install Skill from GitHub',
-    createManually: 'Create Manually',
     uploadZip: 'Upload ZIP Package',
     uploadZipOnly: 'Only .zip skill packages are supported',
     installSuccess: 'Skill installed successfully',
@@ -5666,7 +5654,6 @@ const enUS = {
     boundBy: 'Bound by QQ user {{openid}}',
   },
   pluginPages: {
-    selectFromSidebar: 'Select a plugin page from the sidebar',
     invalidPage: 'Invalid plugin page',
   },
   cloud_banner: {
@@ -5724,7 +5711,6 @@ const enUS = {
       'Runs fixed steps for each message: classify, call models or APIs, then reply.',
     createBasicInfo: 'Set a name and icon',
     bestFor: 'Keyword replies, routing by intent, answering from your own API',
-    selectFromSidebar: 'Select a workflow from the sidebar',
     editor: 'Steps',
     workbench: 'Build',
     runsTab: 'Runs',
@@ -7347,7 +7333,6 @@ const enUS = {
     noPermission: 'You do not have permission to manage employees.',
     localOnly:
       'Employee workbench accounts are available in local deployments only.',
-    openWorkbench: 'Open employee workbench',
     tabs: {
       employees: 'Employees',
       usage: 'Usage',
@@ -7545,6 +7530,29 @@ const enUS = {
         cancelled: 'Stopped',
       },
     },
+  },
+  employeeAvatar: {
+    default: 'Default',
+    uploadedImage: 'Uploaded avatar',
+    presetsLabel: 'Preset avatars',
+    presets: {
+      ops: 'Production operations assistant',
+      qa: 'Quality analysis expert',
+      rd: 'R&D process advisor',
+      supply: 'Supply chain planner',
+      finance: 'Finance reporting specialist',
+      admin: 'Administration and knowledge steward',
+      maint: 'Equipment maintenance assistant',
+      support: 'Customer service specialist',
+    },
+    upload: 'Upload image',
+    uploading: 'Uploading…',
+    reset: 'Restore default',
+    hint: 'PNG, JPG, GIF or WebP, up to 10 MB',
+    invalidType: 'Only PNG, JPG, GIF or WebP images are supported',
+    tooLarge: 'The image must be 10 MB or smaller',
+    uploadFailed: 'Failed to upload the avatar',
+    loadFailed: 'Failed to load the image',
   },
 };
 export default enUS;

@@ -6,37 +6,59 @@
   scrollbar-color: rgba(0, 0, 0, 0.2) transparent; /* 滑块颜色 + 轨道颜色 */
   scrollbar-width: thin; /* auto | thin | none */
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.21 0.006 285.885);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
+  /* The approved "clear cobalt" palette (dev-docs/digital-employee/
+     frontend-baseline.md, wb4): white surfaces, an ice-blue sidebar and
+     muted layer, one cobalt primary with a deeper hover, slate text and
+     borders; charts in cobalt, sky, indigo, amber and slate, no green. */
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #2563eb;
+  --primary-strong: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --secondary: #eff4fa;
+  --secondary-foreground: #0f172a;
+  --muted: #eff4fa;
+  --muted-foreground: #475569;
+  --accent: #e8f0fe;
+  --accent-foreground: #1e40af;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.21 0.006 285.885);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #2563eb;
+  --chart-1: #2563eb;
+  --chart-2: #0284c7;
+  --chart-3: #4f46e5;
+  --chart-4: #d97706;
+  --chart-5: #64748b;
+  --sidebar: #f4f7fb;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8f0fe;
+  --sidebar-accent-foreground: #1e40af;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #2563eb;
+
+  /* Elevation (wb4): a resting card, a card lifted on hover or a floating
+     surface, and the glow of the main action. The focus halo is the ring
+     colour at low opacity. */
+  --elevation-card: 0 1px 2px rgb(15 23 42 / 0.05);
+  --elevation-raised: 0 10px 28px rgb(37 99 235 / 0.09);
+  --elevation-cta: 0 4px 12px rgb(37 99 235 / 0.25);
+  /* The employee's own messages in a task, and a reply's file cards. */
+  --bubble: #e8f0fe;
+  --highlight: #eff6ff;
+  --bubble-foreground: #1e3a8a;
+  /* Small text on the sky and amber tints of the chart colours, at least
+     4.5:1 on those tints at 11px. Amber (chart-4, warning-foreground) only
+     marks what needs attention: a missed or failed run, a figure to review;
+     files and cards take the cobalt, sky, indigo and slate tones. */
+  --info-foreground: #0369a1;
+  --warning-foreground: #92400e;
 
   /* Workflow canvas: steps stand out from the surface below them. */
   --workflow-canvas: var(--background);
@@ -114,6 +136,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-strong: var(--primary-strong);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -129,6 +152,11 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-bubble: var(--bubble);
+  --color-highlight: var(--highlight);
+  --color-bubble-foreground: var(--bubble-foreground);
+  --color-info-foreground: var(--info-foreground);
+  --color-warning-foreground: var(--warning-foreground);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -138,40 +166,94 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --animate-twinkle: twinkle 1.5s ease-in-out infinite;
+  --shadow-card: var(--elevation-card);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-cta: var(--elevation-cta);
+}
+
+/* The type and motion scales of the approved cobalt drafts (wb4). Latin
+   letters and figures in Inter (self-hosted, @fontsource-variable/inter,
+   SIL Open Font License 1.1), Chinese, Japanese and Thai in the system's own
+   fonts. One easing for every transition; durations are 150ms for presses
+   and hovers (also the default of a bare `transition-*`), 200ms for folds
+   and cards, 300ms for panels. Under reduced motion, spinners, entrances,
+   presses and folds stop (`motion-reduce:` / `motion-safe:` on each).
+   The type scale, one size per level, between Tailwind's own steps:
+   caption 11px (badges, chips, file details), xs 12px (times, hints),
+   note 13px (card descriptions, compact controls), sm 14px (body and menus),
+   lead 15px (input, subtitles, section headings, file names in a viewer),
+   heading 17px (card titles), 3xl 30px (the greeting on a phone),
+   title 26px (page titles, a profile's name, summary figures),
+   display 36px (the home greeting). */
+@theme {
+  --font-sans:
+    'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC',
+    'Noto Sans SC', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --text-caption: 0.6875rem;
+  --text-caption--line-height: 1rem;
+  --text-note: 0.8125rem;
+  --text-note--line-height: 1.25rem;
+  --text-lead: 0.9375rem;
+  --text-lead--line-height: 1.5rem;
+  --text-heading: 1.0625rem;
+  --text-heading--line-height: 1.5rem;
+  --text-display: 2.25rem;
+  --text-display--line-height: 1.15;
+  --text-display--letter-spacing: -0.02em;
+  --text-title: 1.625rem;
+  --text-title--line-height: 1.2;
+  --text-title--letter-spacing: -0.015em;
+  --ease-standard: cubic-bezier(0.23, 1, 0.32, 1);
+  /* A transition without its own duration or easing (`transition-colors`)
+     takes the press-and-hover timing on the standard curve. */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .dark {
-  --background: oklch(0.17 0.003 285.823);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.16 0.004 285.885);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.16 0.004 285.885);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.62 0.2 255);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.27 0.005 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.27 0.005 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.27 0.005 286.033);
-  --accent-foreground: oklch(0.985 0 0);
+  /* The cobalt palette at night: deep slate surfaces, a brighter cobalt. */
+  --background: #0b1120;
+  --foreground: #e2e8f0;
+  --card: #0f172a;
+  --card-foreground: #e2e8f0;
+  --popover: #0f172a;
+  --popover-foreground: #e2e8f0;
+  --primary: #3b82f6;
+  --primary-strong: #60a5fa;
+  --primary-foreground: #ffffff;
+  --secondary: #1e293b;
+  --secondary-foreground: #e2e8f0;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #172554;
+  --accent-foreground: #bfdbfe;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 8%);
-  --input: oklch(1 0 0 / 10%);
-  --ring: oklch(0.552 0.016 285.938);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.05 0.002 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.62 0.2 255);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.18 0.004 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.552 0.016 285.938);
+  --border: rgb(148 163 184 / 0.16);
+  --input: rgb(148 163 184 / 0.2);
+  --ring: #3b82f6;
+  --chart-1: #3b82f6;
+  --chart-2: #38bdf8;
+  --chart-3: #818cf8;
+  --chart-4: #f59e0b;
+  --chart-5: #94a3b8;
+  --sidebar: #0a0f1c;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #3b82f6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #172554;
+  --sidebar-accent-foreground: #bfdbfe;
+  --sidebar-border: rgb(148 163 184 / 0.14);
+  --sidebar-ring: #3b82f6;
+
+  --elevation-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --elevation-raised: 0 12px 32px rgb(0 0 0 / 0.45);
+  --elevation-cta: 0 4px 14px rgb(59 130 246 / 0.35);
+  --bubble: #172554;
+  --highlight: rgb(59 130 246 / 0.1);
+  --bubble-foreground: #dbeafe;
+  --info-foreground: #7dd3fc;
+  --warning-foreground: #fcd34d;
 
   /* Workflow canvas: steps stand out from the surface below them. */
   --workflow-canvas: oklch(0.135 0.003 285.823);

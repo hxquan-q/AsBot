@@ -7,6 +7,8 @@ import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataCo
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/components/providers/theme-provider';
 import { useAuthenticatedPluginAsset } from '@/hooks/useAuthenticatedPluginResource';
+import { AppWindow } from 'lucide-react';
+import EntityListPage from '@/app/home/components/entity-list/EntityListPage';
 
 /**
  * Plugin page that renders a plugin-provided HTML page in an iframe.
@@ -54,9 +56,24 @@ export default function PluginPagesPage() {
 
   if (!id) {
     return (
-      <div className="flex items-center justify-center h-full text-muted-foreground">
-        {t('pluginPages.selectFromSidebar')}
-      </div>
+      <EntityListPage
+        title={t('sidebar.pluginPages')}
+        description={t('sidebar.pluginPagesTooltip')}
+        icon={AppWindow}
+        items={pluginPages.map((pluginPage) => ({
+          ...pluginPage,
+          description: pluginPage.pluginLabel,
+        }))}
+        refresh={refreshPlugins}
+        itemRoute={(pluginPage) =>
+          `/home/plugin-pages?id=${encodeURIComponent(pluginPage.id)}`
+        }
+        itemIcon={(pluginPage) =>
+          pluginPage.pluginIconURL ? (
+            <img src={pluginPage.pluginIconURL} alt="" />
+          ) : undefined
+        }
+      />
     );
   }
 

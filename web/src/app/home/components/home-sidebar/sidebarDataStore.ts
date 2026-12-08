@@ -61,9 +61,6 @@ export interface SidebarDataContextValue {
   // Whether the extensions list is grouped by type (shared between page and sidebar)
   extensionsGroupByType: boolean;
   setExtensionsGroupByType: (enabled: boolean) => void;
-  // Whether the Agent list is grouped by kind (Agent vs Pipeline)
-  agentsGroupByKind: boolean;
-  setAgentsGroupByKind: (enabled: boolean) => void;
 }
 
 export const SidebarDataContext = createContext<SidebarDataContextValue | null>(

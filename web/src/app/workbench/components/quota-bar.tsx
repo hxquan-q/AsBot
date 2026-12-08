@@ -3,14 +3,15 @@
 // @ 8275923605ff9d9d33930a08eb1f2b96dde46027, MIT License
 // (see ../third_party/paperclip/LICENSE).
 // Modified for AsBot: the bar takes the used and limit amounts and works out
-// the share itself; the fill colours come from the theme (primary, amber over
-// 70%, destructive over 90%) and the track is rounded; the deficit notch is
+// the share itself; the fill colours come from the theme (primary, the amber
+// chart colour over 70%, destructive over 90%) and the track is rounded; the
+// deficit notch is
 // dropped.
 import { cn } from '@/lib/utils';
 
 function fillColor(percent: number): string {
   if (percent > 90) return 'bg-destructive';
-  if (percent > 70) return 'bg-amber-500';
+  if (percent > 70) return 'bg-chart-4';
   return 'bg-primary';
 }
 

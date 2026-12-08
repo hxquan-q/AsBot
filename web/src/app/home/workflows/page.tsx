@@ -1,9 +1,7 @@
-import { useSearchParams } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import WorkflowDetailContent from './WorkflowDetailContent';
 
 export default function WorkflowPage() {
-  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const detailId = searchParams.get('id');
 
@@ -11,9 +9,6 @@ export default function WorkflowPage() {
     return <WorkflowDetailContent id={detailId} />;
   }
 
-  return (
-    <div className="flex h-full items-center justify-center text-muted-foreground">
-      <p>{t('workflows.selectFromSidebar')}</p>
-    </div>
-  );
+  // Workflows are listed with the other processors.
+  return <Navigate to="/home/agents" replace />;
 }
