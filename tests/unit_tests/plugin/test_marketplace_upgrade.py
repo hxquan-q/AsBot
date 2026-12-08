@@ -47,7 +47,7 @@ class FakeConnector:
 def make_ap(per_ws, plugins=('langbot-team/LocalAgent',), confirm=True):
     ap = MagicMock()
     ap.instance_config.data = {
-        'space': {'url': 'https://space.example'},
+        'space': {'url': 'https://space.example', 'enabled': True},
         'plugin': {'marketplace_upgrade': {'plugins': list(plugins), 'confirm_permissions': confirm}},
     }
     ap.plugin_connector = FakeConnector(per_ws)
@@ -227,6 +227,15 @@ async def test_run_configured_sweep_noop_when_unconfigured(plugins):
     ap = MagicMock()
     ap.instance_config.data = {'plugin': {'marketplace_upgrade': {'plugins': plugins}}}
     assert await mu.run_configured_sweep(ap) is None
+
+
+async def test_run_configured_sweep_noop_while_space_is_off():
+    ap = make_ap({'ws-1': [setting('ws-1')]})
+    ap.instance_config.data['space']['enabled'] = False
+    fetch = AsyncMock()
+    with patch.object(mu, 'fetch_latest_versions', fetch):
+        assert await mu.run_configured_sweep(ap) is None
+    fetch.assert_not_awaited()
 
 
 async def test_workspace_allowlist_limits_the_sweep():

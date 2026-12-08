@@ -1,5 +1,6 @@
 # Docker Compose configuration for AsBot, built from this repository:
-#   cd docker && docker compose up -d --build
+#   cd docker && docker compose --profile all up -d --build
+# Without `--profile all` (or `--profile box`) the Box sandbox is not started.
 # All services share one image built from the repository root Dockerfile.
 name: langbot
 

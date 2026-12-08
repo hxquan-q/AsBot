@@ -17,6 +17,9 @@ import typing
 
 NAME = 'AsBot'
 
+# Catalog key; the translations live in ``pkg/i18n/brand.py``.
+SPACE_DISABLED_MESSAGE = 'Upstream Space services are disabled on this instance (space.enabled is false)'
+
 
 class SpaceDisabled(ValueError):
     """An upstream Space service was requested while ``space.enabled`` is off.
@@ -26,7 +29,7 @@ class SpaceDisabled(ValueError):
     """
 
     def __init__(self) -> None:
-        super().__init__('Upstream Space services are disabled on this instance (space.enabled is false)')
+        super().__init__(SPACE_DISABLED_MESSAGE)
 
 
 def _section(config: typing.Mapping[str, typing.Any] | None, key: str) -> typing.Mapping[str, typing.Any]:

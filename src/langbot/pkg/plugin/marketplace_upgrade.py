@@ -26,6 +26,7 @@ import httpx
 
 from ..api.authz import permissions_for_role
 from ..api.context import PrincipalContext, PrincipalType, RequestContext, WorkspaceContext
+from ..utils import brand
 
 if typing.TYPE_CHECKING:
     from ..core.app import Application
@@ -227,7 +228,8 @@ class _null_scope:
 
 async def run_configured_sweep(ap: Application) -> dict[str, int] | None:
     config = MarketplaceUpgradeConfig.from_instance_config(ap.instance_config.data)
-    if config is None:
+    # AsBot: the sweep queries the upstream marketplace, which space.enabled turns off.
+    if config is None or not brand.marketplace_enabled(ap.instance_config.data):
         return None
     if config.start_delay_seconds:
         await asyncio.sleep(config.start_delay_seconds)

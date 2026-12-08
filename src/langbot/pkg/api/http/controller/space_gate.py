@@ -10,6 +10,7 @@ import re
 
 import quart
 
+from ....i18n import t
 from ....utils import brand
 
 SPACE_ROUTE_PATTERNS = tuple(
@@ -41,6 +42,4 @@ def install(quart_app: quart.Quart, ap) -> None:
     async def reject_disabled_space_routes():
         if not is_space_route(quart.request.path) or brand.space_enabled(ap.instance_config.data):
             return None
-        return quart.jsonify(
-            {'code': 'space_disabled', 'msg': 'Upstream Space services are disabled on this instance'}
-        ), 404
+        return quart.jsonify({'code': 'space_disabled', 'msg': t(brand.SPACE_DISABLED_MESSAGE)}), 404

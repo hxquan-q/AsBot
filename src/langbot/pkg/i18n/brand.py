@@ -39,6 +39,17 @@ _REWRITTEN: dict[str, dict[str, str]] = {
         'th_TH': 'ไม่มีเวอร์ชันปลั๊กอินที่เข้ากันได้กับแพลตฟอร์มเวอร์ชันนี้',
         'vi_VN': 'Không có phiên bản plugin tương thích với phiên bản nền tảng hiện tại',
     },
+    # AsBot's own message (utils/brand.py SPACE_DISABLED_MESSAGE); the config key stays verbatim.
+    'Upstream Space services are disabled on this instance (space.enabled is false)': {
+        'en_US': 'Upstream Space services are disabled on this instance (space.enabled is false)',
+        'zh_Hans': '此实例已关闭上游 Space 服务（space.enabled 为 false）',
+        'zh_Hant': '此實例已關閉上游 Space 服務（space.enabled 為 false）',
+        'ja_JP': 'このインスタンスでは上流の Space サービスが無効です（space.enabled が false）',
+        'es_ES': 'Los servicios Space de origen están desactivados en esta instancia (space.enabled es false)',
+        'ru_RU': 'Сервисы Space исходного проекта отключены в этом экземпляре (space.enabled = false)',
+        'th_TH': 'อินสแตนซ์นี้ปิดบริการ Space ต้นทางไว้ (space.enabled เป็น false)',
+        'vi_VN': 'Phiên bản này đã tắt các dịch vụ Space gốc (space.enabled là false)',
+    },
 }
 
 
