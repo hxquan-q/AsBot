@@ -1439,21 +1439,25 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
   if (layout === 'split') {
     return (
       <Form {...form}>
-        <form
-          id="mcp-form"
-          onSubmit={form.handleSubmit(handleFormSubmit)}
-          className="flex h-full min-h-0 max-w-full flex-col gap-6 overflow-y-auto lg:flex-row lg:overflow-hidden"
-        >
-          <div className="space-y-5 pb-6 lg:min-h-0 lg:w-[360px] lg:flex-shrink-0 lg:overflow-y-auto lg:overflow-x-hidden xl:w-[400px]">
-            {sideHeader}
-            {configSection}
-            {sideFooter}
-          </div>
-          <div className="hidden w-px shrink-0 bg-border lg:block" />
-          <div className="min-w-0 flex-1 pb-6 lg:min-h-0 lg:overflow-y-auto lg:overflow-x-hidden">
-            {detailPanel}
-          </div>
-        </form>
+        {/* The split follows the content width, which the workspace
+            assistant panel narrows, rather than the viewport. */}
+        <div className="@container/mcp-form h-full min-h-0">
+          <form
+            id="mcp-form"
+            onSubmit={form.handleSubmit(handleFormSubmit)}
+            className="flex h-full min-h-0 max-w-full flex-col gap-6 overflow-y-auto @3xl/mcp-form:flex-row @3xl/mcp-form:overflow-hidden"
+          >
+            <div className="space-y-5 pb-6 @3xl/mcp-form:min-h-0 @3xl/mcp-form:w-[360px] @3xl/mcp-form:flex-shrink-0 @3xl/mcp-form:overflow-y-auto @3xl/mcp-form:overflow-x-hidden @4xl/mcp-form:w-[400px]">
+              {sideHeader}
+              {configSection}
+              {sideFooter}
+            </div>
+            <div className="hidden w-px shrink-0 bg-border @3xl/mcp-form:block" />
+            <div className="min-w-0 flex-1 pb-6 @3xl/mcp-form:min-h-0 @3xl/mcp-form:overflow-y-auto @3xl/mcp-form:overflow-x-hidden">
+              {detailPanel}
+            </div>
+          </form>
+        </div>
       </Form>
     );
   }

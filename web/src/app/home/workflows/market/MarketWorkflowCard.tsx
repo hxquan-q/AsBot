@@ -29,7 +29,7 @@ export default function MarketWorkflowCard({
       data-testid={`workflow-market-item-${item.author}-${item.name}`}
       className={cn(
         'h-auto w-full items-start justify-start gap-3 px-3 py-2.5 text-left font-normal whitespace-normal',
-        active && 'border-[#2288ee] bg-[#2288ee]/5 hover:bg-[#2288ee]/10',
+        active && 'border-primary bg-primary/5 hover:bg-primary/10',
       )}
       onClick={onClick}
     >

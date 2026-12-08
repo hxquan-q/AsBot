@@ -942,7 +942,7 @@ export default function PipelineExtension({
 
       {/* Plugin Selection Dialog */}
       <Dialog open={pluginDialogOpen} onOpenChange={setPluginDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+        <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle>{t('pipelines.extensions.selectPlugins')}</DialogTitle>
           </DialogHeader>
@@ -1039,7 +1039,7 @@ export default function PipelineExtension({
 
       {/* MCP Server Selection Dialog */}
       <Dialog open={mcpDialogOpen} onOpenChange={setMcpDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+        <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle>
               {t('pipelines.extensions.selectMCPServers')}
@@ -1127,7 +1127,7 @@ export default function PipelineExtension({
 
       {/* Skill Selection Dialog */}
       <Dialog open={skillDialogOpen} onOpenChange={setSkillDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+        <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle>{t('pipelines.extensions.selectSkills')}</DialogTitle>
           </DialogHeader>

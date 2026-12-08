@@ -31,9 +31,9 @@ const variantAccents: Record<
   string | undefined
 > = {
   default: undefined,
-  success: '#10b981',
-  warning: '#f59e0b',
-  danger: '#ef4444',
+  success: 'var(--info-foreground)',
+  warning: 'var(--chart-4)',
+  danger: 'var(--destructive)',
 };
 
 export function FeedbackCard({
@@ -46,7 +46,7 @@ export function FeedbackCard({
   loading = false,
 }: FeedbackCardProps) {
   const trendStyles = {
-    up: 'text-green-500',
+    up: 'text-info-foreground',
     down: 'text-destructive',
     neutral: 'text-muted-foreground',
   };

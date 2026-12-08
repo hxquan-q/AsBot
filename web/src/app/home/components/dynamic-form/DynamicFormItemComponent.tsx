@@ -92,7 +92,7 @@ import { useLangBotModelAvailability } from '@/app/home/components/model-availab
 import EmployeeAvatarPicker from '@/components/employee-avatar/EmployeeAvatarPicker';
 
 const MODEL_SELECT_TRIGGER_CLASS =
-  'w-full min-w-0 bg-[#ffffff] dark:bg-[#2a2a2e] *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1';
+  'w-full min-w-0 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1';
 const MODEL_SELECT_ITEM_CLASS = '*:[span]:last:min-w-0 *:[span]:last:flex-1';
 
 function hasUsableUuid<T extends { uuid?: string | null }>(
@@ -577,7 +577,7 @@ export default function DynamicFormItemComponent({
       );
       return (
         <Select value={field.value ?? ''} onValueChange={field.onChange}>
-          <SelectTrigger className="w-full max-w-md bg-[#ffffff] dark:bg-[#2a2a2e]">
+          <SelectTrigger className="w-full max-w-md">
             {selectedOption ? (
               <SelectOptionContent
                 label={extractI18nObject(selectedOption.label)}
@@ -1634,7 +1634,7 @@ export default function DynamicFormItemComponent({
 
       return (
         <Select value={field.value} onValueChange={field.onChange}>
-          <SelectTrigger className="min-w-0 bg-[#ffffff] dark:bg-[#2a2a2e]">
+          <SelectTrigger className="min-w-0">
             {field.value && field.value !== '__none__' ? (
               (() => {
                 const selectedKb = validKnowledgeBases.find(
@@ -1767,7 +1767,7 @@ export default function DynamicFormItemComponent({
 
           {/* Knowledge Base Selection Dialog */}
           <Dialog open={kbDialogOpen} onOpenChange={setKbDialogOpen}>
-            <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+            <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
               <DialogHeader>
                 <DialogTitle>{t('knowledge.selectKnowledgeBases')}</DialogTitle>
               </DialogHeader>
@@ -1841,7 +1841,7 @@ export default function DynamicFormItemComponent({
     case DynamicFormItemType.BOT_SELECTOR:
       return (
         <Select value={field.value} onValueChange={field.onChange}>
-          <SelectTrigger className="min-w-0 bg-[#ffffff] dark:bg-[#2a2a2e]">
+          <SelectTrigger className="min-w-0">
             <SelectValue placeholder={t('bots.selectBot')} />
           </SelectTrigger>
           <SelectContent>
@@ -1923,7 +1923,7 @@ export default function DynamicFormItemComponent({
           </Button>
 
           <Dialog open={toolsDialogOpen} onOpenChange={setToolsDialogOpen}>
-            <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+            <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
               <DialogHeader>
                 <DialogTitle>
                   {t('tools.selectTools', 'Select Tools')}
@@ -2016,7 +2016,7 @@ export default function DynamicFormItemComponent({
               >
                 {/* 角色选择 */}
                 {index === 0 ? (
-                  <div className="w-full shrink-0 rounded border bg-gray-50 px-3 py-2 text-gray-500 sm:w-[120px] dark:border-gray-600 dark:bg-[#2a292e] dark:text-white">
+                  <div className="w-full shrink-0 rounded border bg-muted px-3 py-2 text-muted-foreground sm:w-[120px]">
                     system
                   </div>
                 ) : (
@@ -2028,7 +2028,7 @@ export default function DynamicFormItemComponent({
                       field.onChange(newValue);
                     }}
                   >
-                    <SelectTrigger className="w-[120px] bg-[#ffffff] dark:bg-[#2a2a2e]">
+                    <SelectTrigger className="w-[120px]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -2056,7 +2056,7 @@ export default function DynamicFormItemComponent({
                 {index !== 0 && (
                   <button
                     type="button"
-                    className="p-2 hover:bg-gray-100 rounded"
+                    className="p-2 hover:bg-accent rounded"
                     onClick={() => {
                       const newValue = (field.value ?? promptItems).filter(
                         (_: any, i: number) => i !== index,
@@ -2099,7 +2099,7 @@ export default function DynamicFormItemComponent({
       return (
         <div className="space-y-2">
           {field.value && (field.value as IFileConfig).file_key ? (
-            <Card className="py-3 max-w-full overflow-hidden bg-gray-900">
+            <Card className="py-3 max-w-full overflow-hidden bg-muted">
               <CardContent className="flex items-center gap-3 p-0 px-4 min-w-0">
                 <div className="flex-1 min-w-0 overflow-hidden">
                   <div
@@ -2173,7 +2173,7 @@ export default function DynamicFormItemComponent({
             (fileConfig: IFileConfig, index: number) => (
               <Card
                 key={index}
-                className="py-3 max-w-full overflow-hidden bg-gray-900"
+                className="py-3 max-w-full overflow-hidden bg-muted"
               >
                 <CardContent className="flex items-center gap-3 p-0 px-4 min-w-0">
                   <div className="flex-1 min-w-0 overflow-hidden">

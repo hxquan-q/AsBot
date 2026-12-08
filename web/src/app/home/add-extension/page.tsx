@@ -1785,7 +1785,7 @@ function AddExtensionContent() {
               installDisabledTooltip={extensionQuotaTooltip}
             />
           ) : (
-            <div className="container mx-auto space-y-4 px-3 py-2 sm:px-4 sm:py-4">
+            <div className="space-y-4">
               <div className="flex justify-end">{extensionActions}</div>
               <BundledPluginList
                 onInstall={handleInstallPlugin}

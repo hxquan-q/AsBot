@@ -143,12 +143,20 @@ function TrafficChartContent({ traffic, loading }: TrafficChartProps) {
           >
             <defs>
               <linearGradient id="colorMessages" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.12} />
-                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                <stop
+                  offset="5%"
+                  stopColor="var(--chart-1)"
+                  stopOpacity={0.12}
+                />
+                <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="colorLLMCalls" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.12} />
-                <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                <stop
+                  offset="5%"
+                  stopColor="var(--chart-3)"
+                  stopOpacity={0.12}
+                />
+                <stop offset="95%" stopColor="var(--chart-3)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid
@@ -193,7 +201,7 @@ function TrafficChartContent({ traffic, loading }: TrafficChartProps) {
               type="monotone"
               dataKey="messages"
               name={t('monitoring.trafficChart.messages')}
-              stroke="#3b82f6"
+              stroke="var(--chart-1)"
               strokeWidth={1.75}
               fillOpacity={1}
               fill="url(#colorMessages)"
@@ -205,7 +213,7 @@ function TrafficChartContent({ traffic, loading }: TrafficChartProps) {
               type="monotone"
               dataKey="llmCalls"
               name={t('monitoring.trafficChart.llmCalls')}
-              stroke="#8b5cf6"
+              stroke="var(--chart-3)"
               strokeWidth={1.75}
               fillOpacity={1}
               fill="url(#colorLLMCalls)"

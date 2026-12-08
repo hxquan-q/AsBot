@@ -446,7 +446,9 @@ export default function PluginDetailContent({ id }: { id: string }) {
 
   return (
     <>
-      <div className="flex h-full flex-col">
+      {/* The split follows the content width, which the workspace assistant
+          panel narrows, rather than the viewport. */}
+      <div className="@container/plugin-detail flex h-full flex-col">
         <div className="flex shrink-0 flex-col gap-2 pb-4">
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             <h1 className="truncate text-xl font-semibold">{title}</h1>
@@ -503,8 +505,8 @@ export default function PluginDetailContent({ id }: { id: string }) {
           />
         </div>
 
-        <div className="flex min-h-0 max-w-full flex-1 flex-col gap-6 overflow-y-auto overscroll-none md:flex-row md:overflow-hidden">
-          <div className="min-w-0 max-w-full space-y-4 pb-6 md:min-h-0 md:w-[380px] md:flex-shrink-0 md:overflow-y-auto md:overflow-x-hidden md:overscroll-none xl:w-[420px]">
+        <div className="flex min-h-0 max-w-full flex-1 flex-col gap-6 overflow-y-auto overscroll-none @3xl/plugin-detail:flex-row @3xl/plugin-detail:overflow-hidden">
+          <div className="min-w-0 max-w-full space-y-4 pb-6 @3xl/plugin-detail:min-h-0 @3xl/plugin-detail:w-[380px] @3xl/plugin-detail:flex-shrink-0 @3xl/plugin-detail:overflow-y-auto @3xl/plugin-detail:overflow-x-hidden @3xl/plugin-detail:overscroll-none @4xl/plugin-detail:w-[420px]">
             {pluginReady ? (
               <PluginForm
                 key={`form-${panelsKey}`}
@@ -529,8 +531,8 @@ export default function PluginDetailContent({ id }: { id: string }) {
             />
             {dangerZone}
           </div>
-          <div className="hidden w-px shrink-0 bg-border md:block" />
-          <div className="flex min-w-0 flex-1 flex-col pb-6 md:min-h-0 md:overflow-hidden">
+          <div className="hidden w-px shrink-0 bg-border @3xl/plugin-detail:block" />
+          <div className="flex min-w-0 flex-1 flex-col pb-6 @3xl/plugin-detail:min-h-0 @3xl/plugin-detail:overflow-hidden">
             {isBundled ? (
               logsSupported && (
                 <PluginLogs
@@ -554,13 +556,13 @@ export default function PluginDetailContent({ id }: { id: string }) {
                 </TabsList>
                 <TabsContent
                   value="docs"
-                  className="min-h-0 flex-1 md:overflow-y-auto md:overflow-x-hidden md:overscroll-none"
+                  className="min-h-0 flex-1 @3xl/plugin-detail:overflow-y-auto @3xl/plugin-detail:overflow-x-hidden @3xl/plugin-detail:overscroll-none"
                 >
                   {docsPanel}
                 </TabsContent>
                 <TabsContent
                   value="logs"
-                  className="min-h-0 flex-1 md:overflow-hidden"
+                  className="min-h-0 flex-1 @3xl/plugin-detail:overflow-hidden"
                 >
                   <PluginLogs
                     key={`logs-${panelsKey}`}
@@ -570,7 +572,7 @@ export default function PluginDetailContent({ id }: { id: string }) {
                 </TabsContent>
               </Tabs>
             ) : (
-              <div className="min-h-0 flex-1 md:overflow-y-auto md:overflow-x-hidden md:overscroll-none">
+              <div className="min-h-0 flex-1 @3xl/plugin-detail:overflow-y-auto @3xl/plugin-detail:overflow-x-hidden @3xl/plugin-detail:overscroll-none">
                 {docsPanel}
               </div>
             )}

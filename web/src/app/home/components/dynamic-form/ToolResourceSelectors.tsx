@@ -865,7 +865,7 @@ export default function ToolResourceSelectors({
 
       {mode !== 'resources' && (
         <Dialog open={toolsDialogOpen} onOpenChange={setToolsDialogOpen}>
-          <DialogContent className="flex max-h-[80vh] max-w-2xl flex-col overflow-hidden">
+          <DialogContent className="flex max-h-[80vh] sm:max-w-2xl flex-col overflow-hidden">
             <DialogHeader>
               <DialogTitle>{t('pipelines.runner.selectTools')}</DialogTitle>
             </DialogHeader>
@@ -904,7 +904,7 @@ export default function ToolResourceSelectors({
 
       {mode !== 'tools' && (
         <Dialog open={kbDialogOpen} onOpenChange={setKbDialogOpen}>
-          <DialogContent className="flex max-h-[80vh] max-w-2xl flex-col overflow-hidden">
+          <DialogContent className="flex max-h-[80vh] sm:max-w-2xl flex-col overflow-hidden">
             <DialogHeader>
               <DialogTitle>
                 {t('pipelines.runner.selectKnowledgeBases')}

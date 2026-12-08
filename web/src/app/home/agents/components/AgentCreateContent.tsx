@@ -281,7 +281,7 @@ export default function AgentCreateContent({
   ].filter((option) => !allowedKinds || allowedKinds.includes(option.kind));
   const selectedPlugin = pluginOptions.find((option) => option.kind === kind);
   const optionClass =
-    'h-auto w-full items-start justify-start gap-3 rounded-lg border px-4 py-3.5 text-left whitespace-normal shadow-none hover:bg-muted/40 data-[state=on]:border-[#2288ee]/50 data-[state=on]:bg-blue-50/60 data-[state=on]:text-foreground data-[state=on]:shadow-none dark:data-[state=on]:border-blue-500/50 dark:data-[state=on]:bg-blue-500/10';
+    'h-auto w-full items-start justify-start gap-3 rounded-lg border px-4 py-3.5 text-left whitespace-normal shadow-none hover:bg-muted/40 data-[state=on]:border-primary/50 data-[state=on]:bg-primary/5 data-[state=on]:text-foreground data-[state=on]:shadow-none';
   function renderOption(option: (typeof typeOptions)[number]) {
     const Icon = option.icon;
     return (
@@ -292,7 +292,7 @@ export default function AgentCreateContent({
         aria-label={`${option.title} ${option.description}`}
         className={optionClass}
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-background text-[#2288ee] shadow-xs">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-background text-primary shadow-xs">
           <Icon className="size-4" />
         </span>
         <span className="min-w-0 space-y-1">
@@ -321,7 +321,7 @@ export default function AgentCreateContent({
       <div
         className={`w-full rounded-lg border px-4 py-3.5 transition-colors ${
           selectedPlugin
-            ? 'border-[#2288ee]/50 bg-blue-50/60 dark:border-blue-500/50 dark:bg-blue-500/10'
+            ? 'border-primary/50 bg-primary/5'
             : 'hover:bg-muted/40'
         }`}
       >
@@ -340,7 +340,7 @@ export default function AgentCreateContent({
               handleKindChange(pluginOptions[0].kind);
           }}
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-background text-[#2288ee] shadow-xs">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-background text-primary shadow-xs">
             <Blocks className="size-4" />
           </span>
           <span className="min-w-0 space-y-1">
@@ -363,7 +363,7 @@ export default function AgentCreateContent({
                   value={option.kind}
                   data-processor-kind={option.kind}
                   aria-label={`${option.title} ${option.description}`}
-                  className="h-8 flex-none gap-1.5 rounded-md border bg-background px-3 text-sm font-normal shadow-none data-[state=on]:border-[#2288ee] data-[state=on]:bg-background data-[state=on]:text-[#2288ee]"
+                  className="h-8 flex-none gap-1.5 rounded-md border bg-background px-3 text-sm font-normal shadow-none data-[state=on]:border-primary data-[state=on]:bg-background data-[state=on]:text-primary"
                 >
                   <Icon className="size-4" />
                   {option.title}

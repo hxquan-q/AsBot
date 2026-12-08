@@ -398,7 +398,7 @@ const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileTree(
               )}
             </>
           ) : (
-            <FileIcon className="h-4 w-4 text-gray-500" />
+            <FileIcon className="h-4 w-4 text-muted-foreground" />
           )}
           <span className="text-sm truncate">{entry.name}</span>
           {!entry.is_dir && entry.size !== null && (
@@ -527,7 +527,7 @@ function LocalFileTree({
               )}
             </>
           ) : (
-            <FileIcon className="h-4 w-4 text-gray-500" />
+            <FileIcon className="h-4 w-4 text-muted-foreground" />
           )}
           <span className="truncate text-sm">{entry.name}</span>
           {!entry.is_dir && entry.size !== null && (
@@ -991,83 +991,87 @@ export default function SkillForm({
 
   if (layout === 'split') {
     return (
-      <form
-        id="skill-form"
-        onSubmit={handleSubmit}
-        className="flex h-full min-h-0 max-w-full flex-col gap-6 overflow-y-auto lg:flex-row lg:overflow-hidden"
-      >
-        <div className="space-y-4 pb-6 lg:min-h-0 lg:w-[360px] lg:flex-shrink-0 lg:overflow-y-auto lg:overflow-x-hidden xl:w-[400px]">
-          {!initSkillName && (
+      // The split follows the content width, which the workspace assistant
+      // panel narrows, rather than the viewport.
+      <div className="@container/skill-form h-full min-h-0">
+        <form
+          id="skill-form"
+          onSubmit={handleSubmit}
+          className="flex h-full min-h-0 max-w-full flex-col gap-6 overflow-y-auto @3xl/skill-form:flex-row @3xl/skill-form:overflow-hidden"
+        >
+          <div className="space-y-4 pb-6 @3xl/skill-form:min-h-0 @3xl/skill-form:w-[360px] @3xl/skill-form:flex-shrink-0 @3xl/skill-form:overflow-y-auto @3xl/skill-form:overflow-x-hidden @4xl/skill-form:w-[400px]">
+            {!initSkillName && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>{t('skills.importLocalDirectory')}</CardTitle>
+                </CardHeader>
+                <CardContent>{localDirectoryImport}</CardContent>
+              </Card>
+            )}
             <Card>
               <CardHeader>
-                <CardTitle>{t('skills.importLocalDirectory')}</CardTitle>
+                <CardTitle>{t('bots.basicInfo')}</CardTitle>
               </CardHeader>
-              <CardContent>{localDirectoryImport}</CardContent>
+              <CardContent className="space-y-4">{metadataFields}</CardContent>
             </Card>
-          )}
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('bots.basicInfo')}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">{metadataFields}</CardContent>
-          </Card>
-          {(initSkillName || directoryPreview) && (
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <CardTitle>{t('skills.files')}</CardTitle>
-                {initSkillName && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => fileTreeRef.current?.refresh()}
-                    disabled={fileTreeLoading}
-                    className="size-8"
-                  >
-                    <RefreshCw
-                      className={`h-4 w-4 ${fileTreeLoading ? 'animate-spin' : ''}`}
+            {(initSkillName || directoryPreview) && (
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                  <CardTitle>{t('skills.files')}</CardTitle>
+                  {initSkillName && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => fileTreeRef.current?.refresh()}
+                      disabled={fileTreeLoading}
+                      className="size-8"
+                    >
+                      <RefreshCw
+                        className={`h-4 w-4 ${fileTreeLoading ? 'animate-spin' : ''}`}
+                      />
+                    </Button>
+                  )}
+                </CardHeader>
+                <CardContent>
+                  {initSkillName ? (
+                    <FileTree
+                      ref={fileTreeRef}
+                      skillName={initSkillName}
+                      selectedFile={selectedFile}
+                      onFileSelect={handleFileSelect}
+                      onLoadingChange={setFileTreeLoading}
                     />
-                  </Button>
-                )}
+                  ) : (
+                    <LocalFileTree
+                      entries={directoryTree}
+                      fileMap={directoryFileMap}
+                      selectedFile={selectedFile}
+                      onFileSelect={handleFileSelect}
+                    />
+                  )}
+                </CardContent>
+              </Card>
+            )}
+            {sideFooter}
+          </div>
+          <div className="hidden w-px shrink-0 bg-border @3xl/skill-form:block" />
+          <div className="min-w-0 flex-1 pb-6 @3xl/skill-form:min-h-0 @3xl/skill-form:overflow-y-auto @3xl/skill-form:overflow-x-hidden">
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  {selectedFile
+                    ? getFileName(selectedFile)
+                    : initSkillName
+                      ? 'SKILL.md'
+                      : t('skills.skillInstructions')}
+                </CardTitle>
               </CardHeader>
-              <CardContent>
-                {initSkillName ? (
-                  <FileTree
-                    ref={fileTreeRef}
-                    skillName={initSkillName}
-                    selectedFile={selectedFile}
-                    onFileSelect={handleFileSelect}
-                    onLoadingChange={setFileTreeLoading}
-                  />
-                ) : (
-                  <LocalFileTree
-                    entries={directoryTree}
-                    fileMap={directoryFileMap}
-                    selectedFile={selectedFile}
-                    onFileSelect={handleFileSelect}
-                  />
-                )}
-              </CardContent>
+              <CardContent>{instructionEditor(false)}</CardContent>
             </Card>
-          )}
-          {sideFooter}
-        </div>
-        <div className="hidden w-px shrink-0 bg-border lg:block" />
-        <div className="min-w-0 flex-1 pb-6 lg:min-h-0 lg:overflow-y-auto lg:overflow-x-hidden">
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {selectedFile
-                  ? getFileName(selectedFile)
-                  : initSkillName
-                    ? 'SKILL.md'
-                    : t('skills.skillInstructions')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>{instructionEditor(false)}</CardContent>
-          </Card>
-        </div>
-      </form>
+          </div>
+        </form>
+      </div>
     );
   }
 

@@ -315,7 +315,7 @@ function PluginListView() {
                       }
                       readOnly
                       aria-label={t('plugins.debugKey')}
-                      className="w-[220px] font-mono text-xs h-8"
+                      className="flex-1 min-w-0 font-mono text-xs h-8"
                     />
                     <Button
                       variant="ghost"

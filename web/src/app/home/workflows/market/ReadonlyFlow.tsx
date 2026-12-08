@@ -47,9 +47,7 @@ function StepNodeView({ data }: NodeProps<Node<StepData>>) {
         <span
           className={cn(
             'grid size-8 shrink-0 place-items-center rounded-lg',
-            isStart
-              ? 'bg-[#2288ee]/10 text-[#2288ee]'
-              : STEP_META[step.type]?.tone,
+            isStart ? 'bg-primary/10 text-primary' : STEP_META[step.type]?.tone,
           )}
         >
           {createElement(

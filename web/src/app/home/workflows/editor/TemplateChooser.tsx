@@ -105,7 +105,7 @@ export default function TemplateChooser({
             className="h-auto w-full items-start justify-start gap-3 border-primary/40 px-3 py-2.5 text-left font-normal whitespace-normal"
             onClick={onAskAi}
           >
-            <span className="grid size-8 shrink-0 place-items-center rounded-md border bg-background text-[#2288ee]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md border bg-background text-primary">
               <Sparkles className="size-4" />
             </span>
             <span className="min-w-0 space-y-0.5">
@@ -126,7 +126,7 @@ export default function TemplateChooser({
               className="h-auto w-full items-start justify-start gap-3 px-3 py-2.5 text-left font-normal whitespace-normal"
               onClick={() => apply(preset)}
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-md border bg-background text-[#2288ee]">
+              <span className="grid size-8 shrink-0 place-items-center rounded-md border bg-background text-primary">
                 <Icon className="size-4" />
               </span>
               <span className="min-w-0 space-y-0.5">

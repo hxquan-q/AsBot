@@ -64,7 +64,7 @@ export default function AssistantOverlay({
         >
           <RiMagicLine
             aria-hidden="true"
-            className={cn('size-4 shrink-0 text-[#2288ee]', styles.mark)}
+            className={cn('size-4 shrink-0 text-primary', styles.mark)}
           />
           <span className="min-w-0 truncate">
             <span className="font-medium">

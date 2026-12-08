@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AgentKind } from '@/app/infra/entities/api';
 
-const LANGBOT_BLUE = '#2288ee';
+const PRIMARY = 'var(--primary)';
 const LANGBOT_CYAN = '#19b8c9';
 
 function DiagramMotionStyles() {
@@ -18,7 +18,7 @@ function DiagramMotionStyles() {
       }
 
       .processor-diagram {
-        --processor-blue-node-fill: color-mix(in srgb, ${LANGBOT_BLUE} 7%, var(--card));
+        --processor-blue-node-fill: color-mix(in srgb, ${PRIMARY} 7%, var(--card));
         --processor-cyan-node-fill: color-mix(in srgb, ${LANGBOT_CYAN} 7%, var(--card));
         --processor-node-stroke-opacity: 0.18;
         --processor-flow-opacity: 0.34;
@@ -30,7 +30,7 @@ function DiagramMotionStyles() {
       }
 
       .dark .processor-diagram {
-        --processor-blue-node-fill: color-mix(in srgb, ${LANGBOT_BLUE} 17%, var(--card));
+        --processor-blue-node-fill: color-mix(in srgb, ${PRIMARY} 17%, var(--card));
         --processor-cyan-node-fill: color-mix(in srgb, ${LANGBOT_CYAN} 15%, var(--card));
         --processor-node-stroke-opacity: 0.5;
         --processor-flow-opacity: 0.72;
@@ -70,7 +70,7 @@ function ArrowMarker({ id }: { id: string }) {
         refY="4"
         orient="auto"
       >
-        <path d="M0 0 8 4 0 8Z" fill={LANGBOT_BLUE} />
+        <path d="M0 0 8 4 0 8Z" fill={PRIMARY} />
       </marker>
     </defs>
   );
@@ -153,7 +153,7 @@ function AgentDiagram() {
           <path
             d={`M222 ${item.y + 29} C286 ${item.y + 29} 292 310 324 310`}
             fill="none"
-            stroke={LANGBOT_BLUE}
+            stroke={PRIMARY}
             strokeWidth="2"
             strokeDasharray="4 11"
             opacity="var(--processor-flow-opacity)"
@@ -169,14 +169,14 @@ function AgentDiagram() {
             height="58"
             rx="14"
             fill="var(--processor-blue-node-fill)"
-            stroke={LANGBOT_BLUE}
+            stroke={PRIMARY}
             strokeOpacity="var(--processor-node-stroke-opacity)"
           />
           <circle
             cx="91"
             cy={item.y + 29}
             r="5"
-            fill={index === 1 ? LANGBOT_CYAN : LANGBOT_BLUE}
+            fill={index === 1 ? LANGBOT_CYAN : PRIMARY}
           />
           <text
             x="110"
@@ -190,14 +190,7 @@ function AgentDiagram() {
         </g>
       ))}
 
-      <rect
-        x="324"
-        y="278"
-        width="112"
-        height="64"
-        rx="16"
-        fill={LANGBOT_BLUE}
-      />
+      <rect x="324" y="278" width="112" height="64" rx="16" fill={PRIMARY} />
       <text
         x="380"
         y="317"
@@ -302,7 +295,7 @@ function PipelineDiagram() {
       <path
         d="M156 310H738"
         fill="none"
-        stroke={LANGBOT_BLUE}
+        stroke={PRIMARY}
         strokeWidth="2"
         opacity="var(--processor-flow-opacity)"
         markerEnd={`url(#${arrowId})`}
@@ -310,7 +303,7 @@ function PipelineDiagram() {
       <path
         d="M156 310H724"
         fill="none"
-        stroke={LANGBOT_BLUE}
+        stroke={PRIMARY}
         strokeWidth="3"
         strokeDasharray="4 11"
         strokeLinecap="round"
@@ -332,18 +325,12 @@ function PipelineDiagram() {
               rx="14"
               fill={
                 active
-                  ? LANGBOT_BLUE
+                  ? PRIMARY
                   : index === 3
                     ? 'var(--processor-cyan-node-fill)'
                     : 'var(--processor-blue-node-fill)'
               }
-              stroke={
-                active
-                  ? LANGBOT_BLUE
-                  : index === 3
-                    ? LANGBOT_CYAN
-                    : LANGBOT_BLUE
-              }
+              stroke={active ? PRIMARY : index === 3 ? LANGBOT_CYAN : PRIMARY}
               strokeOpacity={
                 active ? 1 : 'var(--processor-node-stroke-opacity)'
               }
@@ -353,7 +340,7 @@ function PipelineDiagram() {
                 cx={x + 25}
                 cy="310"
                 r="5"
-                fill={index === 3 ? LANGBOT_CYAN : LANGBOT_BLUE}
+                fill={index === 3 ? LANGBOT_CYAN : PRIMARY}
               />
             )}
             <text
@@ -396,7 +383,7 @@ function RunnerDiagram() {
     {
       indent: 0,
       parts: [
-        ['async def ', LANGBOT_BLUE],
+        ['async def ', PRIMARY],
         ['on_event', LANGBOT_CYAN],
         ['(event):', 'var(--foreground)'],
       ],
@@ -404,7 +391,7 @@ function RunnerDiagram() {
     {
       indent: 1,
       parts: [
-        ['if ', LANGBOT_BLUE],
+        ['if ', PRIMARY],
         ['event.type == ', 'var(--foreground)'],
         ['"joined"', '#f59e0b'],
         [':', 'var(--foreground)'],
@@ -413,7 +400,7 @@ function RunnerDiagram() {
     {
       indent: 2,
       parts: [
-        ['await ', LANGBOT_BLUE],
+        ['await ', PRIMARY],
         ['event.reply(...)', 'var(--foreground)'],
       ],
     },
@@ -446,7 +433,7 @@ function RunnerDiagram() {
           <path
             d={`M178 ${item.y + 26} C214 ${item.y + 26} 214 310 246 310`}
             fill="none"
-            stroke={LANGBOT_BLUE}
+            stroke={PRIMARY}
             strokeWidth="2"
             strokeDasharray="4 11"
             opacity="var(--processor-flow-opacity)"
@@ -462,14 +449,14 @@ function RunnerDiagram() {
             height="52"
             rx="14"
             fill="var(--processor-blue-node-fill)"
-            stroke={LANGBOT_BLUE}
+            stroke={PRIMARY}
             strokeOpacity="var(--processor-node-stroke-opacity)"
           />
           <circle
             cx="64"
             cy={item.y + 26}
             r="5"
-            fill={index === 1 ? LANGBOT_CYAN : LANGBOT_BLUE}
+            fill={index === 1 ? LANGBOT_CYAN : PRIMARY}
           />
           <text
             x="80"
@@ -490,13 +477,13 @@ function RunnerDiagram() {
         height="204"
         rx="16"
         fill="var(--card)"
-        stroke={LANGBOT_BLUE}
+        stroke={PRIMARY}
         strokeOpacity="0.45"
         strokeWidth="1.5"
       />
       <path
         d="M250 224 a16 16 0 0 1 16 -16 h238 a16 16 0 0 1 16 16 v22 h-270z"
-        fill={LANGBOT_BLUE}
+        fill={PRIMARY}
       />
       <text
         x="268"
@@ -630,7 +617,7 @@ function CommandDiagram() {
       <path
         d="M196 310H262"
         fill="none"
-        stroke={LANGBOT_BLUE}
+        stroke={PRIMARY}
         strokeWidth="3"
         strokeDasharray="4 11"
         strokeLinecap="round"
@@ -644,10 +631,10 @@ function CommandDiagram() {
         height="58"
         rx="14"
         fill="var(--processor-blue-node-fill)"
-        stroke={LANGBOT_BLUE}
+        stroke={PRIMARY}
         strokeOpacity="var(--processor-node-stroke-opacity)"
       />
-      <circle cx="65" cy="310" r="5" fill={LANGBOT_BLUE} />
+      <circle cx="65" cy="310" r="5" fill={PRIMARY} />
       <text
         x="82"
         y="315"
@@ -659,14 +646,7 @@ function CommandDiagram() {
         /draw cat
       </text>
 
-      <rect
-        x="262"
-        y="278"
-        width="176"
-        height="64"
-        rx="16"
-        fill={LANGBOT_BLUE}
-      />
+      <rect x="262" y="278" width="176" height="64" rx="16" fill={PRIMARY} />
       <text
         x="350"
         y="316"
@@ -699,7 +679,7 @@ function CommandDiagram() {
       <path
         d="M438 310 C474 310 476 225 512 225"
         fill="none"
-        stroke={LANGBOT_BLUE}
+        stroke={PRIMARY}
         strokeWidth="2"
         strokeDasharray="4 11"
         opacity="var(--processor-flow-opacity)"
@@ -797,12 +777,12 @@ function WorkflowDiagram() {
         rx="14"
         fill={
           tone === 'active'
-            ? LANGBOT_BLUE
+            ? PRIMARY
             : tone === 'cyan'
               ? 'var(--processor-cyan-node-fill)'
               : 'var(--processor-blue-node-fill)'
         }
-        stroke={tone === 'cyan' ? LANGBOT_CYAN : LANGBOT_BLUE}
+        stroke={tone === 'cyan' ? LANGBOT_CYAN : PRIMARY}
         strokeOpacity={
           tone === 'active' ? 1 : 'var(--processor-node-stroke-opacity)'
         }
@@ -812,7 +792,7 @@ function WorkflowDiagram() {
           cx={x + 24}
           cy={y + 26}
           r="5"
-          fill={tone === 'cyan' ? LANGBOT_CYAN : LANGBOT_BLUE}
+          fill={tone === 'cyan' ? LANGBOT_CYAN : PRIMARY}
         />
       )}
       <text
@@ -834,7 +814,7 @@ function WorkflowDiagram() {
       <path
         d={d}
         fill="none"
-        stroke={LANGBOT_BLUE}
+        stroke={PRIMARY}
         strokeWidth="2"
         opacity="var(--processor-flow-opacity)"
         markerEnd={`url(#${arrowId})`}
@@ -842,7 +822,7 @@ function WorkflowDiagram() {
       <path
         d={d}
         fill="none"
-        stroke={LANGBOT_BLUE}
+        stroke={PRIMARY}
         strokeWidth="3"
         strokeDasharray="4 11"
         strokeLinecap="round"

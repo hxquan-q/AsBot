@@ -1056,11 +1056,11 @@ function AssistantPanel({
             onClick={open && !closing ? collapse : expand}
           >
             {working ? (
-              <LoaderCircle className="size-3.5 animate-spin text-[#2288ee]" />
+              <LoaderCircle className="size-3.5 animate-spin text-primary" />
             ) : (
               <RiMagicLine
                 aria-hidden="true"
-                className="size-3.5 text-[#2288ee]"
+                className="size-3.5 text-primary"
               />
             )}
             {t('assistant.ask')}
@@ -1263,12 +1263,12 @@ function AssistantPanel({
                           {key === 'discover' ? (
                             <RiCompass3Line
                               aria-hidden="true"
-                              className="text-[#2288ee]"
+                              className="text-primary"
                             />
                           ) : (
                             <RiMagicLine
                               aria-hidden="true"
-                              className="text-[#2288ee]"
+                              className="text-primary"
                             />
                           )}
                           <span className="flex-1">

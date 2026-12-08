@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Loader2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { PageHeader } from '@/components/page/page-header';
+import { ContentLoading } from '@/components/RouteLoading';
 import { backendClient, useCurrentWorkspace } from '@/app/infra/http';
 import type { LibraryWorkflow } from '@/app/infra/entities/space-share';
 import type { PipelineConfigTab } from '@/app/infra/entities/pipeline';
@@ -110,17 +111,13 @@ export default function UseWorkflowPage() {
 
   return (
     <div
-      className="mx-auto flex h-full w-full max-w-5xl flex-col gap-4 p-4 md:p-6"
+      className="flex h-full w-full flex-col gap-4"
       data-testid="use-workflow-page"
     >
-      <div>
-        <h1 className="text-lg font-semibold">
-          {t('workflows.market.useTitle')}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {t('workflows.market.useHint')}
-        </p>
-      </div>
+      <PageHeader
+        title={t('workflows.market.useTitle')}
+        description={t('workflows.market.useHint')}
+      />
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -133,11 +130,7 @@ export default function UseWorkflowPage() {
           </AlertDescription>
         </Alert>
       )}
-      {!error && !item && (
-        <div className="grid flex-1 place-items-center">
-          <Loader2 className="size-5 animate-spin text-muted-foreground" />
-        </div>
-      )}
+      {!error && !item && <ContentLoading className="h-auto min-h-0 flex-1" />}
       {item && (
         <MarketWorkflowPreview
           item={item}

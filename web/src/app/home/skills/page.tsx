@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/page/page-header';
 import SkillDetailContent from '@/app/home/skills/SkillDetailContent';
 import SkillForm from '@/app/home/skills/components/skill-form/SkillForm';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
@@ -46,22 +47,21 @@ export default function SkillsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between pb-4 shrink-0">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-xl font-semibold">{t('skills.createSkill')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t('skills.createSkillDescription')}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={handleCancel}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" form="skill-form" disabled={!canManage}>
-            {t('common.save')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        className="pb-4"
+        title={t('skills.createSkill')}
+        description={t('skills.createSkillDescription')}
+        actions={
+          <>
+            <Button variant="outline" onClick={handleCancel}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" form="skill-form" disabled={!canManage}>
+              {t('common.save')}
+            </Button>
+          </>
+        }
+      />
       <div className="min-h-0 flex-1">
         <fieldset className="contents" disabled={!canManage}>
           <SkillForm

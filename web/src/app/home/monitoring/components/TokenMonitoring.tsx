@@ -277,8 +277,16 @@ export default function TokenMonitoring({
             >
               <defs>
                 <linearGradient id="tokTotal" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.03} />
+                  <stop
+                    offset="5%"
+                    stopColor="var(--chart-3)"
+                    stopOpacity={0.35}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor="var(--chart-3)"
+                    stopOpacity={0.03}
+                  />
                 </linearGradient>
               </defs>
               <CartesianGrid
@@ -322,7 +330,7 @@ export default function TokenMonitoring({
                 dataKey="input"
                 name={t('monitoring.tokens.inputTokens')}
                 stackId="io"
-                fill="#3b82f6"
+                fill="var(--chart-1)"
                 radius={[0, 0, 0, 0]}
                 barSize={18}
               />
@@ -330,7 +338,7 @@ export default function TokenMonitoring({
                 dataKey="output"
                 name={t('monitoring.tokens.outputTokens')}
                 stackId="io"
-                fill="#10b981"
+                fill="var(--chart-5)"
                 radius={[4, 4, 0, 0]}
                 barSize={18}
               />
@@ -338,7 +346,7 @@ export default function TokenMonitoring({
                 type="monotone"
                 dataKey="total"
                 name={t('monitoring.tokens.totalTokens')}
-                stroke="#8b5cf6"
+                stroke="var(--chart-3)"
                 strokeWidth={2.5}
                 fill="url(#tokTotal)"
                 dot={false}

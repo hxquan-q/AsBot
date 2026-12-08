@@ -11,6 +11,14 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { Trash2, Plus, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -70,7 +78,7 @@ export default function BotAdminsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ShieldCheck className="size-4" />
@@ -107,25 +115,22 @@ export default function BotAdminsDialog({
           ) : (
             <ScrollArea className="max-h-64">
               <div className="border rounded-md overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b bg-muted/40">
-                      <th className="text-left px-3 py-2 font-medium text-muted-foreground">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead className="h-auto px-3 py-2 text-muted-foreground">
                         {t('bots.admins.launcherId')}
-                      </th>
-                      <th className="w-10" />
-                    </tr>
-                  </thead>
-                  <tbody>
+                      </TableHead>
+                      <TableHead className="h-auto w-10" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {admins.map((admin) => (
-                      <tr
-                        key={admin.id}
-                        className="border-b last:border-0 hover:bg-muted/30"
-                      >
-                        <td className="px-3 py-2 font-mono">
+                      <TableRow key={admin.id} className="hover:bg-muted/30">
+                        <TableCell className="px-3 py-2 font-mono">
                           {admin.launcher_id}
-                        </td>
-                        <td className="px-2 py-2">
+                        </TableCell>
+                        <TableCell className="px-2 py-2">
                           <button
                             type="button"
                             className="text-muted-foreground hover:text-destructive transition-colors"
@@ -133,11 +138,11 @@ export default function BotAdminsDialog({
                           >
                             <Trash2 className="size-4" />
                           </button>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             </ScrollArea>
           )}

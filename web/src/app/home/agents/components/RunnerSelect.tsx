@@ -540,10 +540,7 @@ export default function RunnerSelect({
           if (open && catalogError && !catalogLoading) void loadCatalog();
         }}
       >
-        <SelectTrigger
-          aria-label={label}
-          className="w-full bg-[#ffffff] dark:bg-[#2a2a2e]"
-        >
+        <SelectTrigger aria-label={label} className="w-full">
           {selectedOption ? (
             <InstalledRunnerContent option={selectedOption} usage={usage} />
           ) : value ? (

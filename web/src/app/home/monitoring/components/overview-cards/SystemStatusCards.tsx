@@ -159,7 +159,7 @@ export default function SystemStatusCard({
       </MetricCard>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+        <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle>{t('monitoring.systemStatus')}</DialogTitle>
           </DialogHeader>

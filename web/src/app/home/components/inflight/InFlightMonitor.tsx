@@ -165,7 +165,7 @@ function WorkspaceMonitor() {
             aria-label={`${t('inflight.title')}: ${total}`}
           >
             <span
-              className={`shrink-0 ${!connected ? 'text-amber-600' : total > 0 ? 'text-[#2288ee]' : ''}`}
+              className={`shrink-0 ${!connected ? 'text-amber-600' : total > 0 ? 'text-primary' : ''}`}
             >
               {connected && total > 0 ? (
                 <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />

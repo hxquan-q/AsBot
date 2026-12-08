@@ -155,7 +155,7 @@ export default function SurveyWidget() {
   return (
     <div
       data-survey-widget
-      className="absolute bottom-4 right-4 z-50 w-[340px] bg-card border rounded-xl shadow-lg animate-in slide-in-from-bottom-4"
+      className="absolute bottom-4 right-4 z-50 w-[340px] max-w-[calc(100vw-2rem)] bg-card border rounded-xl shadow-lg animate-in slide-in-from-bottom-4"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b">

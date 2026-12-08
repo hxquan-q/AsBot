@@ -52,11 +52,7 @@ export const columns = (
               </Badge>
             );
           default:
-            return (
-              <Badge variant="outline" className="bg-gray-500 text-white">
-                {document.status}
-              </Badge>
-            );
+            return <Badge variant="secondary">{document.status}</Badge>;
         }
       },
     },
@@ -75,10 +71,7 @@ export const columns = (
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="bg-white dark:bg-[#2a2a2e]"
-            >
+            <DropdownMenuContent align="end">
               <DropdownMenuLabel>
                 {t('knowledge.documentsTab.actions')}
               </DropdownMenuLabel>

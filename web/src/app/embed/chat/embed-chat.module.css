@@ -52,7 +52,7 @@
   background: var(--background);
 }
 .composer:focus-within {
-  border-color: color-mix(in srgb, #2288ee 50%, var(--border));
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
 }
 
 .working span {
