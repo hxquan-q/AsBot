@@ -1,44 +1,71 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
-  Activity,
+  AlertTriangle,
+  Cable,
+  Copy,
+  ExternalLink,
+  Info,
   KeyRound,
   Loader2,
-  MessageSquareText,
-  MessagesSquare,
+  Plus,
   Sparkles,
   Users,
+  Zap,
 } from 'lucide-react';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { useCurrentWorkspace } from '@/app/infra/http';
-import type { Agent, Bot, EventBinding } from '@/app/infra/entities/api';
-import type { IDynamicFormItemSchema } from '@/app/infra/entities/form/dynamic';
+import type {
+  Adapter,
+  Agent,
+  Bot,
+  EventBinding,
+} from '@/app/infra/entities/api';
 import EntityLoadState from '@/components/EntityLoadState';
-import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useUnsavedChanges } from '@/app/home/components/assistant/unsaved-changes';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 import EntityBasicInfoDialog, {
   type EntityBasicInfoValues,
 } from '@/app/home/components/entity-basic-info/EntityBasicInfoDialog';
 import EntityTitleEditButton from '@/app/home/components/entity-basic-info/EntityTitleEditButton';
+import { BotOption } from '@/app/home/components/entity-select/EntityOptions';
+import ProcessorDetailWorkbench from '@/app/home/components/processor-detail/ProcessorDetailWorkbench';
 import { showBotError } from '@/app/home/bots/bot-error';
 import BotSessionMonitor from '@/app/home/bots/components/bot-session/BotSessionMonitor';
+import AgentDebugPanel from '@/app/home/agents/components/AgentDebugPanel';
 import AgentMonitoringTab from '@/app/home/agents/components/AgentMonitoringTab';
+import DebugDialog from '@/app/home/pipelines/components/debug-dialog/DebugDialog';
 import PipelineMonitoringTab from '@/app/home/pipelines/components/monitoring-tab/PipelineMonitoringTab';
 import { isCurrentPipelineConfig } from '@/app/home/pipelines/pipeline-config-safety';
-import { cn } from '@/lib/utils';
 import AccessTab from './AccessTab';
+import ChannelsTab from './ChannelsTab';
 import ConnectionTab from './ConnectionTab';
 import DigitalEmployeeMenu from './DigitalEmployeeMenu';
 import EmployeeAvatar from './EmployeeAvatar';
+import MakeDedicatedDialog from './MakeDedicatedDialog';
 import OrchestrationTab from './OrchestrationTab';
-import { useWideScreen } from './hooks';
+import TriggersTab from './TriggersTab';
 import {
+  changeRoutes,
   copyProcessor,
   createIdentityAgent,
   isApplyFailure,
@@ -51,21 +78,32 @@ import {
   type LoadedProcessor,
   type Values,
   adapterConfigOf,
+  channelBots,
   errorMessage,
   identityTemplate,
   pickFields,
   primaryProcessor,
+  quoteNames,
   retargetRoutes,
   runnerConfigOf,
   runnerIdOf,
   sharingBots,
   stableStringify,
+  starterPromptsOf,
   unsupportedTarget,
   withMessageRoutes,
   withRunnerConfig,
 } from './model';
 
-const TABS = ['orchestration', 'access', 'runs', 'sessions', 'connection'];
+const FORM_ID = 'digital-employee-form';
+const SECTIONS = [
+  'orchestration',
+  'channels',
+  'triggers',
+  'access',
+  'connection',
+] as const;
+type Section = (typeof SECTIONS)[number];
 
 /** The processor's settings in the shape its update call takes. */
 function processorUpdate(processor: LoadedProcessor, config: Values) {
@@ -73,6 +111,15 @@ function processorUpdate(processor: LoadedProcessor, config: Values) {
   return processor.ref.kind === 'pipeline'
     ? { config: { ai: config.ai as Values } }
     : { config };
+}
+
+/** A config tab's content, scrolling on its own on wide screens. */
+function Pane({ children }: { children: ReactNode }) {
+  return (
+    <div className="h-full min-h-0 min-w-0 overflow-x-clip lg:overflow-y-auto">
+      <div className="mx-auto w-full max-w-4xl space-y-6 pb-6">{children}</div>
+    </div>
+  );
 }
 
 export default function DigitalEmployeeDetail({ id }: { id: string }) {
@@ -89,9 +136,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   const [bot, setBot] = useState<Bot | null>(null);
   const [bots, setBots] = useState<Bot[]>([]);
   const [processors, setProcessors] = useState<Agent[]>([]);
-  const [adapterSchema, setAdapterSchema] = useState<IDynamicFormItemSchema[]>(
-    [],
-  );
+  const [adapters, setAdapters] = useState<Adapter[]>([]);
   const [processor, setProcessor] = useState<LoadedProcessor | null>(null);
   const [missingProcessor, setMissingProcessor] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -110,23 +155,19 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [togglingEnable, setTogglingEnable] = useState(false);
   const [basicInfoOpen, setBasicInfoOpen] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const wide = useWideScreen();
+  const [dedicatedOpen, setDedicatedOpen] = useState(false);
 
-  const requestedTab = searchParams.get('tab') || '';
-  const visibleTabs = TABS.filter(
-    (tab) => canView || !['access', 'runs', 'sessions'].includes(tab),
-  );
-  const activeTab = visibleTabs.includes(requestedTab)
-    ? requestedTab
-    : 'orchestration';
-  const setActiveTab = useCallback(
-    (tab: string) =>
+  const requested = searchParams.get('section') as Section | null;
+  const sections = SECTIONS.filter((item) => canView || item !== 'access');
+  const section: Section =
+    requested && sections.includes(requested) ? requested : 'orchestration';
+  const setSection = useCallback(
+    (next: string) =>
       setSearchParams(
         (previous) => {
-          const next = new URLSearchParams(previous);
-          next.set('tab', tab);
-          return next;
+          const params = new URLSearchParams(previous);
+          params.set('section', next);
+          return params;
         },
         { replace: true },
       ),
@@ -146,11 +187,12 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     let cancelled = false;
     setLoadFailed(false);
     (async () => {
-      const [botResponse, botsResponse, adapterResponse, agentsResponse] =
+      const [botResponse, botsResponse, adaptersResponse, agentsResponse] =
         await Promise.all([
           httpClient.getBot(id),
           httpClient.getBots(),
-          httpClient.getAdapter(BIZSYSTEM_ADAPTER).catch(() => null),
+          // Without adapters the settings forms and channel details are left out.
+          httpClient.getAdapters().catch(() => ({ adapters: [] })),
           httpClient.getAgents(),
         ]);
       const loadedBot = botResponse.bot;
@@ -190,7 +232,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       setBot(loadedBot);
       setBots(botsResponse.bots);
       setProcessors(agentsResponse.agents);
-      setAdapterSchema(adapterResponse?.adapter.spec.config ?? []);
+      setAdapters(adaptersResponse.adapters);
       setProcessor(loaded);
       setMissingProcessor(Boolean(ref && !listed));
       const adapterConfig = adapterConfigOf(loadedBot);
@@ -212,13 +254,18 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     return () => setDetailEntityName(null);
   }, [bot?.name, setDetailEntityName]);
 
+  const adapterSchema = useMemo(
+    () =>
+      adapters.find((adapter) => adapter.name === BIZSYSTEM_ADAPTER)?.spec
+        .config ?? [],
+    [adapters],
+  );
   const adapterDirty =
     Boolean(adapterSaved) && stableStringify(adapterDraft) !== adapterSaved;
   const processorDirty =
     processorDraft !== null &&
     stableStringify(processorDraft) !== processorSaved;
   const dirty = adapterDirty || processorDirty;
-  useUnsavedChanges(dirty);
 
   const kind = processor?.ref.kind ?? 'agent';
   const readAdapter = useCallback(() => adapterRef.current, []);
@@ -246,10 +293,24 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     () => (bot ? sharingBots(bots, bot) : []),
     [bots, bot],
   );
+  const channels = useMemo(
+    () => (bot ? channelBots(bots, bot) : []),
+    [bots, bot],
+  );
   const reload = useCallback(() => {
     setLoadAttempt((value) => value + 1);
     void refreshBots();
   }, [refreshBots]);
+  // Channels and triggers live on the bots; reloading only them keeps the
+  // page's unsaved edits.
+  const reloadBots = useCallback(async () => {
+    try {
+      setBots((await httpClient.getBots()).bots);
+    } catch {
+      toast.error(t('asbot.digitalEmployees.loadFailed'));
+    }
+    void refreshBots();
+  }, [refreshBots, t]);
 
   const save = useCallback(async (): Promise<boolean> => {
     if (saving) return false;
@@ -259,7 +320,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       !String(adapterRef.current.jwt_public_key ?? '').trim()
     ) {
       toast.error(t('asbot.digitalEmployees.keyRequired'));
-      setActiveTab('connection');
+      setSection('connection');
       return false;
     }
     setSaving(true);
@@ -288,7 +349,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     } finally {
       setSaving(false);
     }
-  }, [saving, adapterDirty, processorDirty, processor, id, t, setActiveTab]);
+  }, [saving, adapterDirty, processorDirty, processor, id, t, setSection]);
 
   async function toggleEnable(checked: boolean) {
     if (!bot) return;
@@ -364,28 +425,37 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
         description: errorMessage(error),
       });
     }
-    reload();
   }
 
   /**
-   * Gives this digital employee its own copy of a shared processor; only this
-   * bot's routes to the shared one are moved. Offered with no unsaved edits,
-   * since the page reloads afterwards.
+   * Gives this digital employee its own copy of a shared processor; this
+   * bot's routes to the shared one, and those of the channels chosen to move
+   * along, are moved. Offered with no unsaved edits, since the page reloads.
    */
-  async function makeDedicated() {
+  async function makeDedicated(moved: string[]) {
     if (!bot || !processor || dirty) return;
     setBusy(true);
     try {
+      const shared = processor.ref.uuid;
       const copied = await copyProcessor(processor.ref, bot.name);
       await rebind(
-        retargetRoutes(bot.event_bindings ?? [], processor.ref.uuid, copied),
+        retargetRoutes(bot.event_bindings ?? [], shared, copied),
         copied,
         t('asbot.digitalEmployees.madeDedicated'),
       );
+      for (const channel of moved) {
+        const applied = await changeRoutes(channel, (bindings) =>
+          retargetRoutes(bindings, shared, copied),
+        );
+        if (!applied)
+          toast.warning(t('asbot.digitalEmployees.savedNotApplied'));
+      }
+      setDedicatedOpen(false);
     } catch (error) {
       showFailure(error, t('asbot.digitalEmployees.makeDedicatedFailed'), t);
     } finally {
       setBusy(false);
+      reload();
     }
   }
 
@@ -418,6 +488,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       else showFailure(error, t('asbot.digitalEmployees.createFailed'), t);
     } finally {
       setBusy(false);
+      reload();
     }
   }
 
@@ -430,85 +501,280 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   if (bot.adapter !== BIZSYSTEM_ADAPTER)
     return <Navigate to={`/home/bots?id=${encodeURIComponent(id)}`} replace />;
 
-  const saveState = saving
-    ? t('asbot.digitalEmployees.saving')
-    : dirty
-      ? t('asbot.digitalEmployees.unsaved')
-      : t('asbot.digitalEmployees.allSaved');
+  const processorLink = processor
+    ? `/home/agents?id=${encodeURIComponent(processor.ref.uuid)}`
+    : '';
+  const runnerId = runnerIdOf(kind, processorDraft ?? {});
+  const stage = processor?.schema?.stages.find(
+    (item) => item.name === runnerId,
+  );
+  const otherTarget = unsupportedTarget(bot);
+  // Copying or creating reloads the page, which would drop unsaved edits.
+  const saveFirst = dirty ? (
+    <span className="text-xs">{t('asbot.digitalEmployees.saveFirst')}</span>
+  ) : null;
+  const openProcessor = (
+    <Button size="sm" variant="outline" asChild>
+      <Link to={processorLink}>
+        <ExternalLink />
+        {t('asbot.digitalEmployees.openProcessor')}
+      </Link>
+    </Button>
+  );
+
+  // Notices above the page, each shown only when it applies.
+  const notices = [
+    sharers.length > 0 && processor && (
+      <Alert
+        key="shared"
+        className="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
+        data-testid="digital-employee-shared-banner"
+      >
+        <AlertTriangle />
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-inherit">
+          <span>
+            {t('asbot.digitalEmployees.sharedBanner', {
+              names: quoteNames(
+                t,
+                sharers.map((other) => other.name),
+              ),
+            })}
+          </span>
+          {canManage && (
+            <span className="flex items-center gap-2">
+              {saveFirst}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || dirty}
+                onClick={() =>
+                  channels.length > 0
+                    ? setDedicatedOpen(true)
+                    : void makeDedicated([])
+                }
+              >
+                {busy ? <Loader2 className="animate-spin" /> : <Copy />}
+                {t('asbot.digitalEmployees.makeDedicated')}
+              </Button>
+            </span>
+          )}
+        </AlertDescription>
+      </Alert>
+    ),
+    processor?.ref.kind === 'pipeline' && (
+      <Alert key="chat">
+        <Info />
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            {t(
+              processor.legacy
+                ? 'asbot.digitalEmployees.legacyChatBanner'
+                : 'asbot.digitalEmployees.chatBanner',
+            )}
+          </span>
+          {openProcessor}
+        </AlertDescription>
+      </Alert>
+    ),
+    !processor && otherTarget && (
+      <Alert key="other-target" data-testid="digital-employee-other-target">
+        <Info />
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+          <span>{t('asbot.digitalEmployees.otherTargetBanner')}</span>
+          <Button size="sm" variant="outline" asChild>
+            <Link to={`/home/bots?id=${encodeURIComponent(id)}`}>
+              <ExternalLink />
+              {t('asbot.digitalEmployees.openBot')}
+            </Link>
+          </Button>
+        </AlertDescription>
+      </Alert>
+    ),
+    !processor && !otherTarget && (
+      <Alert key="no-processor" data-testid="digital-employee-no-processor">
+        <Info />
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            {t(
+              missingProcessor
+                ? 'asbot.digitalEmployees.missingProcessorBanner'
+                : 'asbot.digitalEmployees.noProcessorBanner',
+            )}
+          </span>
+          {canManage && (
+            <span className="flex items-center gap-2">
+              {saveFirst}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || dirty}
+                onClick={() => void createDedicated()}
+              >
+                {busy ? <Loader2 className="animate-spin" /> : <Plus />}
+                {t('asbot.digitalEmployees.createDedicated')}
+              </Button>
+            </span>
+          )}
+        </AlertDescription>
+      </Alert>
+    ),
+    processor && !processor.legacy && !stage && (
+      <Alert key="runner">
+        <AlertTriangle />
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+          <span>{t('asbot.digitalEmployees.runnerUnavailable')}</span>
+          {openProcessor}
+        </AlertDescription>
+      </Alert>
+    ),
+  ].filter(Boolean);
+
+  const items = [
+    {
+      value: 'orchestration',
+      label: t('asbot.digitalEmployees.tabOrchestration'),
+      icon: <Sparkles />,
+      content: (
+        <Pane>
+          <form
+            id={FORM_ID}
+            hidden
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
+          />
+          <OrchestrationTab
+            bot={bot}
+            adapterSchema={adapterSchema}
+            adapterDraft={adapterDraft}
+            readAdapter={readAdapter}
+            writeAdapter={writeAdapter}
+            processor={processor}
+            processorDraft={processorDraft}
+            readRunner={readRunner}
+            writeRunner={writeRunner}
+            canManage={canManage}
+          />
+        </Pane>
+      ),
+    },
+    {
+      value: 'channels',
+      label: t('asbot.digitalEmployees.tabChannels'),
+      icon: <Cable />,
+      content: (
+        <Pane>
+          <ChannelsTab
+            bot={bot}
+            bots={bots}
+            processor={processor?.ref ?? null}
+            adapters={adapters}
+            canManage={canManage}
+            onChanged={() => void reloadBots()}
+            onOpenConnection={() => setSection('connection')}
+          />
+        </Pane>
+      ),
+    },
+    {
+      value: 'triggers',
+      label: t('asbot.digitalEmployees.tabTriggers'),
+      icon: <Zap />,
+      content: (
+        <Pane>
+          <TriggersTab
+            bot={bot}
+            bots={bots}
+            processor={processor}
+            adapters={adapters}
+            canManage={canManage}
+            onChanged={() => void reloadBots()}
+          />
+        </Pane>
+      ),
+    },
+    ...(canView
+      ? [
+          {
+            value: 'access',
+            label: t('asbot.digitalEmployees.tabAccess'),
+            icon: <Users />,
+            content: (
+              <Pane>
+                <AccessTab
+                  botUuid={id}
+                  access={
+                    // Members without manage rights do not get the settings.
+                    bot.adapter_config
+                      ? String(
+                          (JSON.parse(adapterSaved || '{}') as Values)
+                            .employee_access ?? 'all',
+                        )
+                      : undefined
+                  }
+                  canManage={canManage}
+                  onAccessChange={changeAccess}
+                />
+              </Pane>
+            ),
+          },
+        ]
+      : []),
+    {
+      value: 'connection',
+      label: t('asbot.digitalEmployees.tabConnection'),
+      icon: <KeyRound />,
+      content: (
+        <Pane>
+          <ConnectionTab
+            bot={bot}
+            fields={pickFields(adapterSchema, ACCESS_SETTINGS_FIELDS)}
+            read={readAdapter}
+            write={writeAdapter}
+            processors={processors}
+            canManage={canManage}
+          />
+        </Pane>
+      ),
+    },
+  ];
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-[1680px] flex-col">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-4">
-        <div className="flex min-w-0 items-center gap-3">
+    <>
+      <ProcessorDetailWorkbench
+        title={bot.name}
+        titleIcon={
           <EmployeeAvatar
             botUuid={id}
             value={adapterDraft.workbench_avatar}
-            size="lg"
+            size="sm"
           />
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-1">
-              <h1 className="truncate text-xl font-semibold">{bot.name}</h1>
-              {canManage && (
-                <EntityTitleEditButton onClick={() => setBasicInfoOpen(true)} />
-              )}
-            </div>
-            <p className="truncate text-sm text-muted-foreground">
-              {bot.description || t('asbot.digitalEmployees.noDescription')}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2 pl-2">
-            <Badge
-              status={
-                togglingEnable ? 'pending' : bot.enable ? 'enabled' : 'disabled'
-              }
-              className="gap-1.5 rounded-full"
-              role="status"
-            >
-              {togglingEnable ? (
-                <Loader2 className="animate-spin" aria-hidden="true" />
-              ) : (
-                <span
-                  className="size-1.5 rounded-full bg-current"
-                  aria-hidden="true"
-                />
-              )}
-              {t(
-                bot.enable
-                  ? 'asbot.digitalEmployees.enabled'
-                  : 'asbot.digitalEmployees.disabled',
-              )}
-            </Badge>
+        }
+        titleAction={
+          canManage ? (
+            <EntityTitleEditButton onClick={() => setBasicInfoOpen(true)} />
+          ) : undefined
+        }
+        titleControls={
+          <span className="flex items-center gap-2 pl-1 text-sm text-muted-foreground">
             <Switch
               checked={bot.enable ?? false}
               onCheckedChange={(checked) => void toggleEnable(checked)}
               disabled={!canManage || togglingEnable}
               aria-label={t('common.enable')}
             />
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <span
-            className={cn(
-              'text-xs text-muted-foreground',
-              dirty && !saving && 'text-amber-700 dark:text-amber-400',
-            )}
-            role="status"
-            aria-live="polite"
-            data-testid="digital-employee-save-state"
-          >
-            {saveState}
+            <span role="status">
+              {t(
+                bot.enable
+                  ? 'asbot.digitalEmployees.enabled'
+                  : 'asbot.digitalEmployees.disabled',
+              )}
+            </span>
           </span>
-          {canManage && (
-            <Button
-              onClick={() => void save()}
-              disabled={!dirty || saving || busy}
-              data-testid="digital-employee-save"
-            >
-              {saving && <Loader2 className="animate-spin" />}
-              {t('common.save')}
-            </Button>
-          )}
-          {canManage && (
+        }
+        headerActions={
+          canManage ? (
             <DigitalEmployeeMenu
               bot={bot}
               bots={bots}
@@ -518,154 +784,49 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
                 navigate('/home/digital-employees');
               }}
             />
-          )}
-        </div>
-      </header>
-
-      <Tabs
-        value={activeTab}
-        onValueChange={setActiveTab}
-        className="flex min-h-0 min-w-0 flex-1 flex-col"
-      >
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-          <TabsList>
-            <TabsTrigger value="orchestration" className="gap-1.5">
-              <Sparkles className="size-3.5" />
-              {t('asbot.digitalEmployees.tabOrchestration')}
-            </TabsTrigger>
-            {canView && (
-              <TabsTrigger value="access" className="gap-1.5">
-                <Users className="size-3.5" />
-                {t('asbot.digitalEmployees.tabAccess')}
-              </TabsTrigger>
-            )}
-            {canView && (
-              <TabsTrigger value="runs" className="gap-1.5">
-                <Activity className="size-3.5" />
-                {t('asbot.digitalEmployees.tabRuns')}
-              </TabsTrigger>
-            )}
-            {canView && (
-              <TabsTrigger value="sessions" className="gap-1.5">
-                <MessagesSquare className="size-3.5" />
-                {t('asbot.digitalEmployees.tabSessions')}
-              </TabsTrigger>
-            )}
-            <TabsTrigger value="connection" className="gap-1.5">
-              <KeyRound className="size-3.5" />
-              {t('asbot.digitalEmployees.tabConnection')}
-            </TabsTrigger>
-          </TabsList>
-          {activeTab === 'orchestration' && !wide && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPreviewOpen(true)}
-              data-testid="digital-employee-preview-toggle"
-            >
-              <MessageSquareText />
-              {t('asbot.digitalEmployees.preview')}
-            </Button>
-          )}
-        </div>
-
-        <TabsContent
-          value="orchestration"
-          className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto lg:overflow-hidden"
-        >
-          <OrchestrationTab
-            bot={bot}
-            adapterSchema={adapterSchema}
-            adapterDraft={adapterDraft}
-            readAdapter={readAdapter}
-            writeAdapter={writeAdapter}
+          ) : undefined
+        }
+        banner={
+          notices.length > 0 ? (
+            <div className="space-y-2">{notices}</div>
+          ) : undefined
+        }
+        saveLabel={t('common.save')}
+        saveFormId={FORM_ID}
+        canSave={canManage}
+        isDirty={dirty}
+        isSaving={saving || busy}
+        configTitle={t('pipelines.configuration')}
+        configTabs={{ value: section, onValueChange: setSection, items }}
+        debugTitle={t('asbot.digitalEmployees.preview')}
+        debugDescription={t('asbot.digitalEmployees.previewHint')}
+        debugContent={
+          <Preview
             processor={processor}
-            missingProcessor={missingProcessor}
-            processorDraft={processorDraft}
-            readRunner={readRunner}
-            writeRunner={writeRunner}
-            sharers={sharers}
+            canOperate={canOperate}
+            starters={starterPromptsOf(adapterDraft)}
             processorDirty={processorDirty}
             save={save}
-            canManage={canManage}
-            canOperate={canOperate}
-            busy={busy}
-            onMakeDedicated={() => void makeDedicated()}
-            onCreateDedicated={() => void createDedicated()}
-            dirty={dirty}
-            unsupportedTarget={unsupportedTarget(bot)}
-            previewOpen={previewOpen}
-            onPreviewOpenChange={setPreviewOpen}
           />
-        </TabsContent>
-
-        {canView && (
-          <TabsContent
-            value="access"
-            className="mt-4 min-h-0 min-w-0 flex-1 overflow-y-auto"
-          >
-            <AccessTab
-              botUuid={id}
-              access={
-                // Members without manage rights do not get the settings.
-                bot.adapter_config
-                  ? String(
-                      (JSON.parse(adapterSaved || '{}') as Values)
-                        .employee_access ?? 'all',
-                    )
-                  : undefined
+        }
+        unsavedLabel={t('asbot.digitalEmployees.unsaved')}
+        monitoring={
+          canView
+            ? {
+                label: t('pipelines.monitoring.title'),
+                workbenchLabel: t('pipelines.monitoring.workbench'),
+                content: (
+                  <Monitoring
+                    bot={bot}
+                    channels={channels}
+                    processor={processor}
+                    onNavigateToMonitoring={() => navigate('/home/monitoring')}
+                  />
+                ),
               }
-              canManage={canManage}
-              onAccessChange={changeAccess}
-            />
-          </TabsContent>
-        )}
-
-        {canView && (
-          <TabsContent
-            value="runs"
-            className="mt-4 min-h-0 min-w-0 flex-1 overflow-y-auto"
-          >
-            {!processor ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                {t('asbot.digitalEmployees.noProcessorRuns')}
-              </p>
-            ) : processor.ref.kind === 'agent' ? (
-              <AgentMonitoringTab
-                key={processor.ref.uuid}
-                agentId={processor.ref.uuid}
-                platformTools={processor.platformTools}
-              />
-            ) : (
-              <PipelineMonitoringTab
-                key={processor.ref.uuid}
-                pipelineId={processor.ref.uuid}
-                onNavigateToMonitoring={() => navigate('/home/monitoring')}
-              />
-            )}
-          </TabsContent>
-        )}
-
-        {canView && (
-          <TabsContent value="sessions" className="mt-4 min-h-0 flex-1">
-            <BotSessionMonitor botId={id} />
-          </TabsContent>
-        )}
-
-        <TabsContent
-          value="connection"
-          className="mt-4 min-h-0 min-w-0 flex-1 overflow-y-auto"
-        >
-          <ConnectionTab
-            bot={bot}
-            fields={pickFields(adapterSchema, ACCESS_SETTINGS_FIELDS)}
-            read={readAdapter}
-            write={writeAdapter}
-            processors={processors}
-            canManage={canManage}
-          />
-        </TabsContent>
-      </Tabs>
+            : undefined
+        }
+      />
 
       <EntityBasicInfoDialog
         open={basicInfoOpen}
@@ -674,6 +835,146 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
         showEmoji={false}
         onSave={saveBasicInfo}
       />
-    </div>
+      {dedicatedOpen && (
+        <MakeDedicatedDialog
+          open
+          onOpenChange={setDedicatedOpen}
+          channels={channels}
+          busy={busy}
+          onConfirm={(moved) => void makeDedicated(moved)}
+        />
+      )}
+    </>
+  );
+}
+
+/** The chat preview of an Agent, the Chat debugger, or why there is none. */
+function Preview({
+  processor,
+  canOperate,
+  starters,
+  processorDirty,
+  save,
+}: {
+  processor: LoadedProcessor | null;
+  canOperate: boolean;
+  starters: string[];
+  processorDirty: boolean;
+  save: () => Promise<boolean>;
+}) {
+  const { t } = useTranslation();
+  const message = (text: string) => (
+    <p className="p-4 text-sm text-muted-foreground">{text}</p>
+  );
+  if (!processor || processor.legacy)
+    return message(t('asbot.digitalEmployees.previewUnavailable'));
+  if (!canOperate)
+    return message(t('asbot.digitalEmployees.previewNoPermission'));
+  if (processor.ref.kind === 'agent')
+    return (
+      <AgentDebugPanel
+        key={processor.ref.uuid}
+        variant="chat"
+        agentId={processor.ref.uuid}
+        availableEventTypes={['message.received']}
+        supportedEventPatterns={['message.received']}
+        platformTools={processor.platformTools}
+        starterPrompts={starters}
+        hasUnsavedChanges={processorDirty}
+        beforeRun={async () => (processorDirty ? save() : true)}
+      />
+    );
+  return (
+    <DebugDialog
+      key={processor.ref.uuid}
+      open
+      pipelineId={processor.ref.uuid}
+      isEmbedded
+      compact
+      hasUnsavedChanges={processorDirty}
+      beforeSend={async () => (processorDirty ? save() : true)}
+    />
+  );
+}
+
+/** Runs of its processor, and the sessions of each of its channels. */
+function Monitoring({
+  bot,
+  channels,
+  processor,
+  onNavigateToMonitoring,
+}: {
+  bot: Bot;
+  channels: Bot[];
+  processor: LoadedProcessor | null;
+  onNavigateToMonitoring: () => void;
+}) {
+  const { t } = useTranslation();
+  const [sessionBot, setSessionBot] = useState(bot.uuid!);
+  const sources = [bot, ...channels];
+  return (
+    <Tabs defaultValue="runs" className="flex h-full min-h-0 flex-col gap-4">
+      <TabsList>
+        <TabsTrigger value="runs">
+          {t('asbot.digitalEmployees.tabRuns')}
+        </TabsTrigger>
+        <TabsTrigger value="sessions">
+          {t('asbot.digitalEmployees.tabSessions')}
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="runs" className="mt-0 min-h-0 flex-1">
+        {!processor ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">
+            {t('asbot.digitalEmployees.noProcessorRuns')}
+          </p>
+        ) : processor.ref.kind === 'agent' ? (
+          <AgentMonitoringTab
+            key={processor.ref.uuid}
+            agentId={processor.ref.uuid}
+            platformTools={processor.platformTools}
+          />
+        ) : (
+          <PipelineMonitoringTab
+            key={processor.ref.uuid}
+            pipelineId={processor.ref.uuid}
+            onNavigateToMonitoring={onNavigateToMonitoring}
+          />
+        )}
+      </TabsContent>
+      <TabsContent
+        value="sessions"
+        className="mt-0 flex min-h-0 flex-1 flex-col gap-3"
+      >
+        {channels.length > 0 && (
+          <Select value={sessionBot} onValueChange={setSessionBot}>
+            <SelectTrigger
+              className="w-64 max-w-full"
+              aria-label={t('asbot.digitalEmployees.sessionChannel')}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {sources.map((source) => (
+                <SelectItem key={source.uuid} value={source.uuid!}>
+                  <BotOption
+                    bot={
+                      source.uuid === bot.uuid
+                        ? {
+                            name: t('asbot.digitalEmployees.workbenchChannel'),
+                            adapter: source.adapter,
+                          }
+                        : source
+                    }
+                  />
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        <div className="min-h-0 flex-1">
+          <BotSessionMonitor key={sessionBot} botId={sessionBot} />
+        </div>
+      </TabsContent>
+    </Tabs>
   );
 }

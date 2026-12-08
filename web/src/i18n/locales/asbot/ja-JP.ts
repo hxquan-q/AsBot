@@ -14,17 +14,9 @@ export default {
     description:
       'デジタル社員はそれぞれ独自の役割設定、モデル、ナレッジ、ツールを持ち、従業員が業務システムとワークベンチで利用します。',
     create: 'デジタル社員を作成',
-    search: 'デジタル社員を検索',
-    category: '分類',
-    allCategories: 'すべての分類',
     uncategorized: '未分類',
     enabled: '有効',
     disabled: '無効',
-    noDescription: '説明はまだありません',
-    noMatch: '検索条件または分類に一致するデジタル社員はありません。',
-    emptyTitle: 'デジタル社員はまだありません',
-    emptyDescription:
-      'デジタル社員は、従業員が業務システムとワークベンチで使うアシスタントです。名前と役割設定を決め、使えるモデル、ナレッジ、ツールを選び、利用できるロールを決めます。',
     accessAll: '全従業員',
     accessByRole: 'ロールで許可',
     accessRoles: 'ロール：{{roles}}',
@@ -32,10 +24,7 @@ export default {
     nameSeparator: '、',
     quotedName: '「{{name}}」',
     sharedWithEmployees: '他のデジタル社員 {{count}} 件と設定を共有',
-    sharedWithBots: '他のボット {{count}} 件と設定を共有',
     more: 'その他の操作',
-    enable: '有効にする',
-    disable: '無効にする',
     copy: '複製',
     openBot: '詳細設定でボットを開く',
     openProcessor: '詳細設定でプロセッサーを開く',
@@ -81,30 +70,16 @@ export default {
       '利用できるランナーがありません。先にランナーをインストールするか有効にしてください。',
     saved: '保存しました',
     saveFailed: '保存できませんでした',
-    saving: '保存中…',
     unsaved: '未保存の変更があります',
-    allSaved: 'すべての変更を保存しました',
     tabOrchestration: '編成',
     tabAccess: '利用範囲',
     tabRuns: '実行履歴',
     tabSessions: 'セッション',
-    tabConnection: '接続設定',
     persona: 'ペルソナと応答ロジック',
     insertIdentity: '役割テンプレートを挿入',
-    noPromptField: 'ここで編集できるプロンプトはありません。',
-    capabilities: '機能',
-    skills: 'スキル',
-    model: 'モデル',
-    modelChosen: 'モデル選択済み',
-    modelMissing: 'モデル未選択',
-    modelWithFallbacks: '{{model}} +予備 {{count}}',
-    knowledge: 'ナレッジと検索',
-    knowledgeCount: 'ナレッジベース {{count}} 件',
-    knowledgeNone: 'ナレッジベースなし',
     tools: 'ツール',
     toolsInAdvanced: 'プロセッサーのページで管理',
     manageTools: 'ツールを管理',
-    experience: 'ワークベンチ',
     workbench: '表示',
     starterCount: '依頼の例 {{count}} 件',
     limits: '利用上限',
@@ -114,7 +89,6 @@ export default {
       'コンテキスト、実行、サンドボックスの設定はプロセッサーのページにあります。',
     preview: 'プレビューとデバッグ',
     previewHint: 'メッセージを送って応答を確認します。',
-    starters: '依頼の例',
     previewUnavailable: '設定を用意するとプレビューできます。',
     previewNoPermission: 'プレビューを実行する権限がありません。',
     sharedBanner:
@@ -178,6 +152,107 @@ export default {
     routeMentioned: 'メンション時',
     routeDiscard: '破棄',
     routeOff: '無効',
+    loadFailed: 'デジタル従業員を読み込めませんでした。',
+    tabChannels: 'チャネル',
+    tabTriggers: 'トリガー',
+    tabConnection: 'ワークベンチ接続',
+    sharedShort: '設定を共有',
+    channelCount: 'ほかのチャネル：{{count}}',
+    activeTriggers: '有効なトリガー：{{count}}',
+    personaHint:
+      '誰としてどう返答するか。トリガーのイベントをどう扱うかもここに書きます。',
+    toolsAndWorkbench: 'ツールとワークベンチ',
+    channelsAccessNotice:
+      '「利用範囲」のロール付与は業務システムのワークベンチにのみ適用されます。ほかのチャネルでは、そのプラットフォームのグループや会話のメンバーに応答します。',
+    channelsTitle: 'チャネル',
+    channelsHint:
+      '従業員が利用する場所です。すべてのチャネルで同じアイデンティティ、モデル、ナレッジ、ツールを使います。',
+    attachBot: '既存のボットを使う',
+    addChannel: 'チャネルを追加',
+    workbenchChannel: '業務システムのワークベンチ',
+    channelSettings: '設定',
+    enableChannel: '{{name}} を有効にする',
+    channelMore: '{{name}} のその他の操作',
+    detachChannel: '外す',
+    deleteChannel: 'チャネルを削除',
+    channelsNeedProcessor:
+      '先に専用設定を作成してください。チャネルとトリガーはそこに届きます。',
+    noChannels:
+      'ほかのチャネルはまだありません。追加すると WeCom、Feishu、DingTalk、Telegram などで利用できます。',
+    detachTitle: '「{{name}}」をこのデジタル従業員から外しますか？',
+    detachDescription:
+      'このデジタル従業員へのルートだけを外します。ボットとそのほかのルートは残ります。',
+    deleteChannelTitle: 'チャネル「{{name}}」を削除しますか？',
+    deleteChannelDescription:
+      'ボットが削除され、このプラットフォームからはデジタル従業員を利用できなくなります。元に戻せません。',
+    defaultChannel: '既定',
+    channelUnfinished: '接続未完了',
+    channelDefaultName: '{{employee}} · {{platform}}',
+    addChannelProgress: 'ステップ {{step}}/3：{{title}}',
+    addChannelStep1: 'プラットフォームを選択',
+    addChannelStep2: '名前と認証情報',
+    addChannelStep3: 'セットアップを完了',
+    channelName: 'ボット名',
+    addChannelCreatesDisabled:
+      'ボットは無効の状態で作成され、個人チャットとメンションされたグループのメッセージはこのデジタル従業員に届きます。次のステップで有効にします。',
+    addChannelFailed: 'チャネルを追加できませんでした',
+    addChannelFinishHint:
+      'ボットを作成しました。下の情報でプラットフォーム側の設定を完了してから有効にしてください。',
+    channelSettingsIncomplete:
+      '必須の設定が空のままです。チャネルの「設定」で入力してから有効にしてください。',
+    channelEnabled: 'チャネルを有効にしました',
+    previousStep: '戻る',
+    createChannel: '作成（無効）',
+    enableLater: 'あとで有効にする',
+    enableChannelNow: '有効にする',
+    attachBotDescription:
+      'メッセージはこのデジタル従業員に届くようになります。ほかのイベントのルートはそのままです。',
+    noBotsToAttach:
+      '使えるボットがありません。「チャネルを追加」を使ってください。',
+    attachMovesFrom:
+      'メッセージは現在 {{names}} に届いています。ここに移ります。',
+    attachSubmit: 'このボットを使う',
+    channelAttached: 'チャネルを追加しました',
+    deleteChannels: 'チャネル（{{count}} 件）も削除する',
+    deleteChannelsHint:
+      'チャネルのボットを削除します。チェックしない場合は残り、この設定で応答し続けます。',
+    deleteKeepsUsed:
+      'ほかのボットがまだ設定にルーティングしているため、設定は残ります。',
+    makeDedicatedChannels:
+      'コピーへ移すチャネルを選んでください。ほかのチャネルは共有設定を使い続けます。',
+    schedulesTitle: 'スケジュールタスク',
+    schedulesHint:
+      '決まった時刻に実行させたり、チャネルで発言させたりするタスクです。',
+    addSchedule: 'スケジュールタスクを作成',
+    scheduleName: '{{name}} · スケジュールタスク',
+    schedulesChatOnlyChannels:
+      'チャット（旧型の処理器）を使っており、チャットでしか応答できないため、タスクはチャネルで発言します。',
+    schedulesChatNeedsChannel:
+      'チャット（旧型の処理器）を使っているため、タスクはチャネルでしか発言できません。先にチャネルを追加してください。業務システムのワークベンチには自分から送信できません。',
+    noSchedules: 'スケジュールタスクはありません。',
+    eventsTitle: 'イベントトリガー',
+    eventsHint:
+      'グループへの参加など、チャネルのメッセージ以外のイベントを処理させます。',
+    addEventTrigger: 'イベントトリガーを追加',
+    eventsNeedAgent:
+      'メッセージ以外のイベントを処理できるのは Agent だけです。チャットを使っています。',
+    eventsNeedChannel:
+      '先にチャネルを追加してください。業務システムのワークベンチはメッセージしか送りません。',
+    noEventTriggers: 'イベントトリガーはありません。',
+    enableTrigger: '{{name}} を有効にする',
+    removeTrigger: '{{name}} を削除',
+    triggerAdded: 'イベントトリガーを追加しました',
+    triggerRemoved: 'イベントトリガーを削除しました',
+    addEventTriggerDescription:
+      'チャネルと、そのプラットフォームのイベントを選んでください。',
+    triggerChannel: 'チャネル',
+    triggerEvent: 'イベント',
+    chooseEvent: 'イベントを選択',
+    noEventsToAdd: 'このチャネルには追加できるイベントがありません。',
+    eventsPersonaHint:
+      'このイベントの扱い方は「編成」タブのペルソナに書いてください。',
+    addEventTriggerSubmit: '追加',
+    sessionChannel: 'チャネル',
     guide: {
       title: 'デジタル社員を設定',
       description:
@@ -186,7 +261,6 @@ export default {
   },
   chatPreview: {
     empty: 'メッセージを送って、どう応答するか確かめましょう。',
-    starters: '依頼の例',
     message: 'メッセージ',
     placeholder: 'メッセージを入力（Enter で送信、Shift+Enter で改行）',
     send: '送信',

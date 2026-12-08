@@ -5,7 +5,7 @@ import { ChevronRight, Loader2, RotateCcw } from 'lucide-react';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import type { Bot } from '@/app/infra/entities/api';
 import type { IDynamicFormItemSchema } from '@/app/infra/entities/form/dynamic';
-import { extractI18nObject } from '@/i18n/I18nProvider';
+import DynamicFormComponent from '@/app/home/components/dynamic-form/DynamicFormComponent';
 import EmployeeAvatarPicker from '@/components/employee-avatar/EmployeeAvatarPicker';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,6 +33,7 @@ import {
   adapterConfigOf,
   identityTemplate,
   latestDigitalEmployee,
+  pickFields,
 } from './model';
 
 /**
@@ -92,14 +93,10 @@ export default function CreateDigitalEmployeeDialog({
   }, []);
 
   const identityText = identity ?? identityTemplate(t, name);
-  const fieldLabel = (field: string) => {
-    const item = schema.find((entry) => entry.name === field);
-    return item ? extractI18nObject(item.label) : field;
-  };
-  const fieldHint = (field: string) => {
-    const item = schema.find((entry) => entry.name === field);
-    return item?.description ? extractI18nObject(item.description) : '';
-  };
+  const connectionFields = useMemo(
+    () => pickFields(schema, CONNECTION_FIELDS),
+    [schema],
+  );
   const connectionValue = (field: string) => {
     const value = connection[field];
     if (value !== undefined) return String(value ?? '');
@@ -277,57 +274,21 @@ export default function CreateDigitalEmployeeDialog({
                 )}
               </div>
               <CollapsibleContent className="space-y-3 pt-2">
-                {CONNECTION_FIELDS.map((field) => {
-                  const id = `digital-employee-${field}`;
-                  const isKey = field === 'jwt_public_key';
-                  return (
-                    <div key={field} className="space-y-1.5">
-                      <Label htmlFor={id}>
-                        {fieldLabel(field)}
-                        {isKey && <span className="text-destructive">*</span>}
-                      </Label>
-                      {isKey ? (
-                        <Textarea
-                          id={id}
-                          rows={4}
-                          className="font-mono text-xs"
-                          placeholder="-----BEGIN PUBLIC KEY-----"
-                          value={connectionValue(field)}
-                          aria-invalid={keyError}
-                          onChange={(event) => {
-                            setConnection((current) => ({
-                              ...current,
-                              [field]: event.target.value,
-                            }));
-                            setKeyError(false);
-                          }}
-                        />
-                      ) : (
-                        <Input
-                          id={id}
-                          value={connectionValue(field)}
-                          onChange={(event) =>
-                            setConnection((current) => ({
-                              ...current,
-                              [field]: event.target.value,
-                            }))
-                          }
-                        />
-                      )}
-                      {isKey && keyError ? (
-                        <p className="text-xs text-destructive">
-                          {t('asbot.digitalEmployees.keyRequired')}
-                        </p>
-                      ) : (
-                        fieldHint(field) && (
-                          <p className="text-xs text-muted-foreground">
-                            {fieldHint(field)}
-                          </p>
-                        )
-                      )}
-                    </div>
-                  );
-                })}
+                {/* The token settings, as the adapter describes them. */}
+                <DynamicFormComponent
+                  itemConfigList={connectionFields}
+                  initialValues={connection}
+                  onSubmit={(values) => {
+                    setConnection(values as Values);
+                    if (String((values as Values).jwt_public_key ?? '').trim())
+                      setKeyError(false);
+                  }}
+                />
+                {keyError && (
+                  <p className="text-xs text-destructive">
+                    {t('asbot.digitalEmployees.keyRequired')}
+                  </p>
+                )}
               </CollapsibleContent>
             </div>
           </Collapsible>

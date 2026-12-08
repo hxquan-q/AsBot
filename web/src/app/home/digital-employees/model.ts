@@ -1,6 +1,9 @@
 // A digital employee is a Business System bot together with the processor its
-// messages are routed to. These helpers read that pairing from the existing
-// bot and processor records; nothing here is stored on its own.
+// messages are routed to. Other platforms' bots whose messages go to the same
+// processor are its channels; schedules and the channels' other event routes
+// that lead to it are its triggers. These helpers read all of that from the
+// existing bot, processor and schedule records; nothing here is stored on its
+// own.
 import type { TFunction } from 'i18next';
 import type {
   Agent,
@@ -10,9 +13,11 @@ import type {
 } from '@/app/infra/entities/api';
 import type { IDynamicFormItemSchema } from '@/app/infra/entities/form/dynamic';
 import type { PipelineConfigTab } from '@/app/infra/entities/pipeline';
+import type { ScheduledTask } from '@/app/infra/entities/schedule';
 import { appendMessageRoutingTemplate } from '@/app/home/bots/components/bot-form/message-routing-template';
 
 export const BIZSYSTEM_ADAPTER = 'bizsystem';
+export const MESSAGE_EVENT = 'message.received';
 
 export type Values = Record<string, unknown>;
 
@@ -132,12 +137,84 @@ export function routesTo(bot: Bot, processorUuid: string) {
   );
 }
 
-/** The other bots that use the same processor as this one. */
+/** Whether some of the bot's messages go to the processor. */
+export function sendsMessagesTo(bot: Bot, processorUuid: string) {
+  return (bot.event_bindings ?? []).some(
+    (binding) =>
+      binding.event_pattern === MESSAGE_EVENT &&
+      binding.target_type !== 'discard' &&
+      binding.target_uuid === processorUuid,
+  );
+}
+
+/**
+ * The other digital employees that use the same processor as this one, so
+ * that changing its settings changes theirs too.
+ */
 export function sharingBots(bots: Bot[], bot: Bot): Bot[] {
   const processor = primaryProcessor(bot);
   if (!processor) return [];
   return bots.filter(
-    (other) => other.uuid !== bot.uuid && routesTo(other, processor.uuid),
+    (other) =>
+      other.uuid !== bot.uuid &&
+      isDigitalEmployee(other) &&
+      routesTo(other, processor.uuid),
+  );
+}
+
+/**
+ * The digital employee's channels besides the business system: other
+ * platforms' bots whose messages go to its processor.
+ */
+export function channelBots(bots: Bot[], bot: Bot): Bot[] {
+  const processor = primaryProcessor(bot);
+  if (!processor) return [];
+  return bots.filter(
+    (other) =>
+      !isDigitalEmployee(other) && sendsMessagesTo(other, processor.uuid),
+  );
+}
+
+/** The routes of a channel other than messages that lead to the processor. */
+export function eventTriggers(bot: Bot, processorUuid: string): EventBinding[] {
+  return (bot.event_bindings ?? []).filter(
+    (binding) =>
+      binding.event_pattern !== MESSAGE_EVENT &&
+      binding.target_type !== 'discard' &&
+      binding.target_uuid === processorUuid,
+  );
+}
+
+/** The bot's routes without those that lead to the processor. */
+export function withoutRoutesTo(
+  bindings: EventBinding[],
+  processorUuid: string,
+): EventBinding[] {
+  return bindings.filter((binding) => binding.target_uuid !== processorUuid);
+}
+
+/**
+ * Whether a schedule works for the digital employee: it runs its Agent, has
+ * one of its channels act, or delivers through one of them.
+ */
+export function isEmployeeSchedule(
+  task: ScheduledTask,
+  processorUuid: string | null,
+  channelUuids: string[],
+) {
+  const spec = (task.action_spec ?? {}) as Record<string, unknown>;
+  const processor = (spec.processor ?? {}) as Record<string, unknown>;
+  const delivery = (spec.response_delivery ?? {}) as Record<string, unknown>;
+  const isProcessor = (value: unknown) =>
+    Boolean(processorUuid) && value === processorUuid;
+  const isChannel = (value: unknown) =>
+    typeof value === 'string' && channelUuids.includes(value);
+  return (
+    isProcessor(spec.agent_uuid) ||
+    isProcessor(processor.agent_uuid) ||
+    isProcessor(processor.pipeline_uuid) ||
+    isChannel(spec.bot_uuid) ||
+    isChannel(delivery.bot_uuid)
   );
 }
 
@@ -153,14 +230,15 @@ function sameRoute(a: EventBinding, b: EventBinding) {
 
 /**
  * The bot's routes plus a private-chat route and an @-mention group route to
- * the Agent, through the bot form's routing template and its route notes.
+ * the processor, through the bot form's routing template and its route notes.
  */
 export function withMessageRoutes(
   t: TFunction,
   bindings: EventBinding[],
-  agentUuid: string,
+  processorUuid: string,
+  kind: ProcessorKind = 'agent',
 ): EventBinding[] {
-  const target = { target_type: 'agent' as const, target_uuid: agentUuid };
+  const target = { target_type: kind, target_uuid: processorUuid };
   const template = appendMessageRoutingTemplate([], target);
   // The template skips a route the bot already has, also a discarded one;
   // a discarded one is pointed at the Agent instead, keeping its id and policy.
@@ -174,6 +252,29 @@ export function withMessageRoutes(
     person: t('bots.routeNote.templatePerson'),
     group: t('bots.routeNote.templateGroup'),
   });
+}
+
+/**
+ * The bot's message routes pointed at the processor, ids and policies kept;
+ * a bot with none that answer gets the private and @-mention group routes.
+ */
+export function routeMessagesTo(
+  t: TFunction,
+  bindings: EventBinding[],
+  processor: ProcessorRef,
+): EventBinding[] {
+  const retargeted = bindings.map((binding) =>
+    binding.event_pattern === MESSAGE_EVENT && binding.target_type !== 'discard'
+      ? { ...binding, target_type: processor.kind, target_uuid: processor.uuid }
+      : binding,
+  );
+  return retargeted.some(
+    (binding) =>
+      binding.event_pattern === MESSAGE_EVENT &&
+      binding.target_uuid === processor.uuid,
+  )
+    ? retargeted
+    : withMessageRoutes(t, retargeted, processor.uuid, processor.kind);
 }
 
 /** The routes with every target `from` pointed at `to`; ids and policies stay. */

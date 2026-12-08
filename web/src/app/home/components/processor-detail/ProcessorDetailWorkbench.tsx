@@ -29,6 +29,8 @@ export interface ProcessorDetailStatus {
 
 interface ProcessorDetailWorkbenchProps {
   title: string;
+  /** Shown before the title, such as an avatar. */
+  titleIcon?: ReactNode;
   titleBadge?: ReactNode;
   titleAction?: ReactNode;
   titleControls?: ReactNode;
@@ -76,6 +78,7 @@ interface ProcessorDetailWorkbenchProps {
 
 export default function ProcessorDetailWorkbench({
   title,
+  titleIcon,
   titleBadge,
   titleAction,
   titleControls,
@@ -220,7 +223,10 @@ export default function ProcessorDetailWorkbench({
     >
       <CardHeader className="flex h-12 shrink-0 flex-row items-center gap-2 border-b px-4 font-medium [.border-b]:pb-0">
         {configTabs ? (
-          <TabsList aria-label={configTitle}>
+          <TabsList
+            aria-label={configTitle}
+            className="max-w-full min-w-0 justify-start overflow-x-auto"
+          >
             {configTabs.items.map((tab) => (
               <TabsTrigger
                 key={tab.value}
@@ -318,6 +324,7 @@ export default function ProcessorDetailWorkbench({
       ) : (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-4">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {titleIcon}
             <h1 className="truncate text-xl font-semibold">{title}</h1>
             {titleBadge}
             {titleAction}

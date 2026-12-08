@@ -127,6 +127,8 @@ interface LangBotApiMockState {
   skills: SkillMock[];
   withAdapterEvents: boolean;
   withBizSystemAdapter: boolean;
+  withChannelAdapter: boolean;
+  schedules: JsonRecord[];
   withRunnerPrompt: boolean;
   withRunnerToolSelector: boolean;
   workspaces: WorkspaceEntryMock[];
@@ -743,7 +745,59 @@ function bizSystemAdapter() {
   };
 }
 
-function mockAdapters(withAdapterEvents = false, withBizSystem = false) {
+/**
+ * A chat platform a digital employee can add as a channel: credentials, a
+ * webhook or persistent connection, and events besides messages.
+ */
+function demoChatAdapter() {
+  return {
+    name: 'demo-chat',
+    label: { en_US: 'Demo Chat', zh_Hans: '演示聊天' },
+    description: {
+      en_US: 'A fictional chat platform for frontend E2E tests.',
+      zh_Hans: '用于前端 E2E 测试的虚构聊天平台。',
+    },
+    spec: {
+      categories: ['global'],
+      supported_events: [
+        'message.received',
+        'group.member_joined',
+        'group.member_left',
+        'friend.request_received',
+      ],
+      config: [
+        {
+          name: 'app_id',
+          label: { en_US: 'App ID', zh_Hans: 'App ID' },
+          type: 'string',
+          required: true,
+          default: '',
+        },
+        {
+          name: 'enable-webhook',
+          label: { en_US: 'Use webhook', zh_Hans: '使用 Webhook' },
+          type: 'boolean',
+          required: false,
+          default: false,
+        },
+        {
+          name: 'webhook_url',
+          label: { en_US: 'Callback URL', zh_Hans: '回调地址' },
+          type: 'webhook-url',
+          required: false,
+          default: '',
+          show_if: { field: 'enable-webhook', operator: 'eq', value: true },
+        },
+      ],
+    },
+  };
+}
+
+function mockAdapters(
+  withAdapterEvents = false,
+  withBizSystem = false,
+  withChannel = false,
+) {
   return [
     {
       name: 'playwright-adapter',
@@ -772,7 +826,78 @@ function mockAdapters(withAdapterEvents = false, withBizSystem = false) {
       },
     },
     ...(withBizSystem ? [bizSystemAdapter()] : []),
+    ...(withChannel ? [demoChatAdapter()] : []),
   ];
+}
+
+/** The scheduled task routes, keeping tasks in the mock state. */
+async function handleSchedules(
+  route: Route,
+  state: LangBotApiMockState,
+  rest: string,
+  method: string,
+) {
+  const [id, operation] = rest.split('/');
+  if (!id && method === 'GET') {
+    const archived =
+      new URL(route.request().url()).searchParams.get('include_archived') ===
+      'true';
+    return fulfillJson(route, {
+      schedules: state.schedules.filter(
+        (task) => archived || task.status !== 'archived',
+      ),
+    });
+  }
+  if (!id && method === 'POST') {
+    const created = {
+      ...parseJsonBody(route),
+      uuid: nextId(state, 'schedule'),
+      owner_type: 'user',
+      enabled: true,
+      status: 'active',
+      recent_runs_json: [],
+    };
+    state.schedules.push(created);
+    return fulfillJson(route, created);
+  }
+  if (id === 'preview' && method === 'POST') {
+    return fulfillJson(route, {
+      next_runs: ['2030-01-07T09:00:00Z', '2030-01-08T09:00:00Z'],
+      warning: null,
+    });
+  }
+  const task = state.schedules.find((item) => item.uuid === id);
+  if (!task) return fulfillError(route, 404, 'not_found', 'No such task.');
+  if (!operation && method === 'GET') return fulfillJson(route, task);
+  if (!operation && method === 'PUT') {
+    Object.assign(task, parseJsonBody(route));
+    return fulfillJson(route, task);
+  }
+  if (!operation && method === 'DELETE') {
+    state.schedules = state.schedules.filter((item) => item !== task);
+    return fulfillJson(route, { deleted: true });
+  }
+  if (method === 'POST' && ['pause', 'resume', 'archive'].includes(operation)) {
+    task.status =
+      operation === 'pause'
+        ? 'paused'
+        : operation === 'resume'
+          ? 'active'
+          : 'archived';
+    task.enabled = operation === 'resume';
+    return fulfillJson(route, task);
+  }
+  if (method === 'POST' && operation === 'trigger') {
+    return fulfillJson(route, {
+      uuid: 'run-1',
+      task_uuid: id,
+      status: 'running',
+    });
+  }
+  if (method === 'GET' && operation === 'runs') {
+    return fulfillJson(route, { runs: [] });
+  }
+  return fulfillError(route, 404, 'not_found', 'Unknown schedule route.');
 }
 
 async function fulfillError(
@@ -1076,11 +1201,21 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
     });
   }
 
+  if (path === '/api/v1/schedules' || path.startsWith('/api/v1/schedules/')) {
+    return handleSchedules(
+      route,
+      state,
+      path.slice('/api/v1/schedules/'.length),
+      method,
+    );
+  }
+
   if (path === '/api/v1/platform/adapters') {
     return fulfillJson(route, {
       adapters: mockAdapters(
         state.withAdapterEvents,
         state.withBizSystemAdapter,
+        state.withChannelAdapter,
       ),
     });
   }
@@ -1088,9 +1223,11 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
   const adapterMatch = path.match(/^\/api\/v1\/platform\/adapters\/([^/]+)$/);
   const adapter =
     adapterMatch &&
-    mockAdapters(state.withAdapterEvents, state.withBizSystemAdapter).find(
-      (item) => item.name === decodeURIComponent(adapterMatch[1]),
-    );
+    mockAdapters(
+      state.withAdapterEvents,
+      state.withBizSystemAdapter,
+      state.withChannelAdapter,
+    ).find((item) => item.name === decodeURIComponent(adapterMatch[1]));
   if (adapter) {
     return fulfillJson(route, { adapter });
   }
@@ -1823,6 +1960,10 @@ export async function installLangBotApiMocks(
     withAdapterEvents?: boolean;
     /** Adds the Business System adapter used by digital employees. */
     withBizSystemAdapter?: boolean;
+    /** Adds the Demo Chat adapter, a platform to add as a channel. */
+    withChannelAdapter?: boolean;
+    /** Scheduled tasks that exist from the start, each with its `uuid`. */
+    schedules?: (JsonRecord & { uuid: string })[];
     /** Adds a prompt-editor field to the runner settings. */
     withRunnerPrompt?: boolean;
     withRunnerToolSelector?: boolean;
@@ -1844,6 +1985,8 @@ export async function installLangBotApiMocks(
     storage = {},
     withAdapterEvents = false,
     withBizSystemAdapter = false,
+    withChannelAdapter = false,
+    schedules = [],
     withRunnerPrompt = false,
     withRunnerToolSelector = false,
     workspaces = [defaultWorkspaceEntry()],
@@ -1871,6 +2014,8 @@ export async function installLangBotApiMocks(
     skills: [],
     withAdapterEvents,
     withBizSystemAdapter,
+    withChannelAdapter,
+    schedules: schedules.map((task) => structuredClone(task)),
     withRunnerPrompt,
     withRunnerToolSelector,
     workspaces,

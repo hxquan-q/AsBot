@@ -315,7 +315,7 @@ export default function RolesTab() {
                       role.bots.map((bot) => (
                         <Link
                           key={bot.uuid}
-                          to={`${detailRoute(bot.uuid)}&tab=access`}
+                          to={`${detailRoute(bot.uuid)}&section=access`}
                           className="text-primary hover:underline"
                         >
                           {bot.name}

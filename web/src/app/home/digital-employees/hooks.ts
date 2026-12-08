@@ -1,27 +1,8 @@
-import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
 import type { WorkbenchRole } from '@/app/infra/http/BackendClient';
 import type { Bot } from '@/app/infra/entities/api';
-import { isDigitalEmployee, isRestricted, sharingBots } from './model';
-
-// The Design tab has three columns from this width; below it the preview
-// opens in a sheet.
-const WIDE_QUERY = '(min-width: 1281px)';
-
-function subscribeWide(callback: () => void) {
-  const query = window.matchMedia(WIDE_QUERY);
-  query.addEventListener('change', callback);
-  return () => query.removeEventListener('change', callback);
-}
-
-export function useWideScreen() {
-  return useSyncExternalStore(
-    subscribeWide,
-    () => window.matchMedia(WIDE_QUERY).matches,
-    () => true,
-  );
-}
+import { isRestricted, sharingBots } from './model';
 
 /** Whether the member may read employee roles (the Employees page's rule). */
 export function useCanSeeRoles() {
@@ -53,16 +34,15 @@ export function useAccessLabel() {
   };
 }
 
-/** "Shares its settings with N …", or nothing when the processor is its own. */
+/** "Shares its settings with N digital employees", or nothing. */
 export function useSharedLabel() {
   const { t } = useTranslation();
   return (bots: Bot[], bot: Bot): string | null => {
     const others = sharingBots(bots, bot);
-    if (!others.length) return null;
-    return others.every(isDigitalEmployee)
+    return others.length
       ? t('asbot.digitalEmployees.sharedWithEmployees', {
           count: others.length,
         })
-      : t('asbot.digitalEmployees.sharedWithBots', { count: others.length });
+      : null;
   };
 }

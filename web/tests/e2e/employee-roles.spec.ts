@@ -57,7 +57,7 @@ test('an employee role grants its digital employees to the employees who have it
     }),
   ).toHaveAttribute(
     'href',
-    '/home/digital-employees?id=bot-quality&tab=access',
+    '/home/digital-employees?id=bot-quality&section=access',
   );
   await page.keyboard.press('Escape');
 
@@ -78,7 +78,7 @@ test('an employee role grants its digital employees to the employees who have it
     row.getByRole('link', { name: 'Quality Assistant' }),
   ).toHaveAttribute(
     'href',
-    '/home/digital-employees?id=bot-quality&tab=access',
+    '/home/digital-employees?id=bot-quality&section=access',
   );
   await expect(
     row.getByRole('button', { name: 'Employee roles of Demo Employee A' }),

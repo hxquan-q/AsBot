@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next';
 import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { showBotError } from '@/app/home/bots/bot-error';
-import type { Bot } from '@/app/infra/entities/api';
+import type { Bot, EventBinding } from '@/app/infra/entities/api';
 import type { IDynamicFormItemSchema } from '@/app/infra/entities/form/dynamic';
 import { getDefaultValues } from '@/app/home/components/dynamic-form/DynamicFormItemConfig';
 import { groupRunnerFields } from '@/app/home/components/runner-layout/RunnerConfigLayout';
@@ -245,14 +245,16 @@ export async function copyDigitalEmployee(
 }
 
 /**
- * Deletes the bot, then its processor when asked to; the processor can only
- * be deleted once no bot routes to it. Returns whether that second step
- * failed, with its error.
+ * Deletes the channels asked for, then the bot, then its processor when asked
+ * to; the processor can only be deleted once no bot routes to it. Returns
+ * whether that last step failed, with its error.
  */
 export async function deleteDigitalEmployee(
   botUuid: string,
+  channelUuids: string[],
   processorUuid: string | null,
 ): Promise<{ processorError: unknown } | null> {
+  for (const channel of channelUuids) await httpClient.deleteBot(channel);
   await httpClient.deleteBot(botUuid);
   if (!processorUuid) return null;
   try {
@@ -260,5 +262,40 @@ export async function deleteDigitalEmployee(
     return null;
   } catch (error) {
     return { processorError: error };
+  }
+}
+
+/**
+ * Rewrites a bot's routes from the bot as saved now, so routes others added
+ * meanwhile are kept. Returns false when the backend saved them but could not
+ * apply them to the running bot.
+ */
+export async function changeRoutes(
+  botUuid: string,
+  change: (bindings: EventBinding[]) => EventBinding[],
+): Promise<boolean> {
+  const { bot } = await httpClient.getBot(botUuid);
+  try {
+    await httpClient.updateBot(botUuid, {
+      event_bindings: change(bot.event_bindings ?? []),
+    });
+    return true;
+  } catch (error) {
+    if (isApplyFailure(error)) return false;
+    throw error;
+  }
+}
+
+/** Switches a bot on or off; false when saved but not applied. */
+export async function setBotEnabled(
+  botUuid: string,
+  enable: boolean,
+): Promise<boolean> {
+  try {
+    await httpClient.updateBot(botUuid, { enable });
+    return true;
+  } catch (error) {
+    if (isApplyFailure(error)) return false;
+    throw error;
   }
 }

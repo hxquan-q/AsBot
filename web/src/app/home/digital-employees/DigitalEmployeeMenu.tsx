@@ -7,13 +7,11 @@ import {
   Copy,
   Loader2,
   MoreHorizontal,
-  Power,
-  PowerOff,
   Trash2,
   Workflow,
 } from 'lucide-react';
-import { httpClient } from '@/app/infra/http/HttpClient';
 import type { Bot } from '@/app/infra/entities/api';
+import { BotOption } from '@/app/home/components/entity-select/EntityOptions';
 import { showBotError } from '@/app/home/bots/bot-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -40,29 +38,28 @@ import {
   showFailure,
 } from './actions';
 import {
+  channelBots,
   detailRoute,
   errorMessage,
   primaryProcessor,
   quoteNames,
+  routesTo,
   sharingBots,
 } from './model';
 
 /**
- * The more menu of a digital employee, on its card and on its page: switch it
- * on or off, copy, delete, or open its bot or processor in the advanced pages.
+ * The more menu of a digital employee's page: copy, delete, or open its bot
+ * or processor in the advanced pages.
  */
 export default function DigitalEmployeeMenu({
   bot,
   bots,
-  withToggle = false,
   onChanged,
   onDeleted,
 }: {
   bot: Bot;
-  /** Every bot of the workspace, to tell whether the processor is shared. */
+  /** Every bot of the workspace, for its channels and shared settings. */
   bots: Bot[];
-  /** Adds the enable switch (the page header has its own). */
-  withToggle?: boolean;
   onChanged: () => void;
   onDeleted: () => void;
 }) {
@@ -72,21 +69,6 @@ export default function DigitalEmployeeMenu({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const processor = primaryProcessor(bot);
   const uuid = bot.uuid!;
-
-  async function toggle() {
-    setBusy(true);
-    try {
-      await httpClient.updateBot(uuid, { enable: !bot.enable });
-      toast.success(
-        t(bot.enable ? 'bots.disableConfirmed' : 'bots.enableConfirmed'),
-      );
-      onChanged();
-    } catch (error) {
-      showBotError(error, t('bots.setBotEnableError'), t);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function copy() {
     setBusy(true);
@@ -112,7 +94,7 @@ export default function DigitalEmployeeMenu({
             type="button"
             variant="ghost"
             size="icon"
-            className="relative z-10 size-8"
+            className="size-9"
             disabled={busy}
             aria-label={t('asbot.digitalEmployees.more')}
             title={t('asbot.digitalEmployees.more')}
@@ -125,16 +107,6 @@ export default function DigitalEmployeeMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          {withToggle && (
-            <DropdownMenuItem onSelect={() => void toggle()}>
-              {bot.enable ? <PowerOff /> : <Power />}
-              {t(
-                bot.enable
-                  ? 'asbot.digitalEmployees.disable'
-                  : 'asbot.digitalEmployees.enable',
-              )}
-            </DropdownMenuItem>
-          )}
           <DropdownMenuItem onSelect={() => void copy()}>
             <Copy />
             {t('asbot.digitalEmployees.copy')}
@@ -197,20 +169,35 @@ function DeleteDigitalEmployeeDialog({
   const { t } = useTranslation();
   const processor = primaryProcessor(bot);
   const sharers = sharingBots(bots, bot);
-  const shared = sharers.length > 0;
-  // Only an Agent no other bot uses may go with it. A Chat is never deleted
-  // here: it can be the workspace default or a schedule's target, which the
-  // backend does not check before deleting it.
-  const ownAgent = processor?.kind === 'agent' && !shared;
+  const channels = channelBots(bots, bot);
+  const [withChannels, setWithChannels] = useState(true);
   const [withProcessor, setWithProcessor] = useState(true);
   const [deleting, setDeleting] = useState(false);
+  // Bots besides its channels that still send something to the processor.
+  const otherUsers = processor
+    ? bots.filter(
+        (other) =>
+          other.uuid !== bot.uuid &&
+          !channels.includes(other) &&
+          routesTo(other, processor.uuid),
+      )
+    : [];
+  // Only an Agent no other bot uses may go with it, and only when its
+  // channels go too: the backend refuses to delete a processor still routed
+  // to. A Chat is never deleted here: it can be the workspace default or a
+  // schedule's target, which the backend does not check before deleting it.
+  const offerProcessor =
+    processor?.kind === 'agent' &&
+    otherUsers.length === 0 &&
+    (channels.length === 0 || withChannels);
 
   async function confirm() {
     setDeleting(true);
     try {
       const result = await deleteDigitalEmployee(
         bot.uuid!,
-        processor && ownAgent && withProcessor ? processor.uuid : null,
+        withChannels ? channels.map((channel) => channel.uuid!) : [],
+        processor && offerProcessor && withProcessor ? processor.uuid : null,
       );
       if (result) {
         toast.warning(t('asbot.digitalEmployees.deletedKeptProcessor'), {
@@ -244,8 +231,28 @@ function DeleteDigitalEmployeeDialog({
             {t('asbot.digitalEmployees.deleteDescription')}
           </DialogDescription>
         </DialogHeader>
+        {channels.length > 0 && (
+          <div className="space-y-2">
+            <CheckOption
+              id="delete-channels"
+              checked={withChannels}
+              onChange={setWithChannels}
+              title={t('asbot.digitalEmployees.deleteChannels', {
+                count: channels.length,
+              })}
+              hint={t('asbot.digitalEmployees.deleteChannelsHint')}
+            />
+            <ul className="ml-6 space-y-1 text-sm">
+              {channels.map((channel) => (
+                <li key={channel.uuid}>
+                  <BotOption bot={channel} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {processor &&
-          (shared ? (
+          (sharers.length > 0 ? (
             <p className="text-sm text-muted-foreground">
               {t('asbot.digitalEmployees.deleteKeepsShared', {
                 names: quoteNames(
@@ -254,31 +261,22 @@ function DeleteDigitalEmployeeDialog({
                 ),
               })}
             </p>
-          ) : !ownAgent ? (
+          ) : processor.kind !== 'agent' ? (
             <p className="text-sm text-muted-foreground">
               {t('asbot.digitalEmployees.deleteKeepsChat')}
             </p>
+          ) : offerProcessor ? (
+            <CheckOption
+              id="delete-processor"
+              checked={withProcessor}
+              onChange={setWithProcessor}
+              title={t('asbot.digitalEmployees.deleteProcessor')}
+              hint={t('asbot.digitalEmployees.deleteProcessorHint')}
+            />
           ) : (
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id="delete-processor"
-                checked={withProcessor}
-                onCheckedChange={(checked) =>
-                  setWithProcessor(checked === true)
-                }
-              />
-              <Label
-                htmlFor="delete-processor"
-                className="flex-col items-start gap-0.5 font-normal"
-              >
-                <span className="text-sm font-medium">
-                  {t('asbot.digitalEmployees.deleteProcessor')}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {t('asbot.digitalEmployees.deleteProcessorHint')}
-                </span>
-              </Label>
-            </div>
+            <p className="text-sm text-muted-foreground">
+              {t('asbot.digitalEmployees.deleteKeepsUsed')}
+            </p>
           ))}
         <DialogFooter>
           <Button
@@ -301,5 +299,34 @@ function DeleteDigitalEmployeeDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A checkbox with a title and a line of explanation. */
+export function CheckOption({
+  id,
+  checked,
+  onChange,
+  title,
+  hint,
+}: {
+  id: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  title: string;
+  hint?: string;
+}) {
+  return (
+    <div className="flex items-start gap-2">
+      <Checkbox
+        id={id}
+        checked={checked}
+        onCheckedChange={(value) => onChange(value === true)}
+      />
+      <Label htmlFor={id} className="flex-col items-start gap-0.5 font-normal">
+        <span className="text-sm font-medium">{title}</span>
+        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      </Label>
+    </div>
   );
 }

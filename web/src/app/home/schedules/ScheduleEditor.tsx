@@ -111,10 +111,11 @@ export default function ScheduleEditor({
     Promise.all([backendClient.getAgents(), backendClient.getBots()])
       .then(([agentResponse, botResponse]) => {
         if (cancelled) return;
-        setAgents(
-          (agentResponse.agents || []).filter(limits?.agents ?? (() => true)),
-        );
-        setBots((botResponse.bots || []).filter(limits?.bots ?? (() => true)));
+        // Limits shape new tasks; an existing one keeps all its choices.
+        const offered = <T,>(items: T[], keep?: (item: T) => boolean) =>
+          task || !keep ? items : items.filter(keep);
+        setAgents(offered(agentResponse.agents || [], limits?.agents));
+        setBots(offered(botResponse.bots || [], limits?.bots));
       })
       .catch(() => undefined);
     return () => {
@@ -215,7 +216,7 @@ export default function ScheduleEditor({
                     set={set}
                     agents={agents}
                     bots={bots}
-                    kinds={limits?.actionTypes}
+                    kinds={task ? undefined : limits?.actionTypes}
                   />
                 )}
               </Section>
