@@ -31,7 +31,7 @@ In the AsBot WebUI, open **Bots > Create Bot**, choose `Business System` as the 
 | Token Audience | No | When set, only tokens whose `aud` contains this value are accepted. |
 | User ID Claim | No | Claim that holds the user ID. Defaults to `sub`. |
 | User Name Claim | No | Claim that holds the display name. Defaults to `name`; the user ID is shown when it is missing. |
-| Who Can Use This Bot | No | `All signed-in users` (default) or `Assigned employees only`. See [Employees and assignment](#employees-and-assignment). |
+| Who Can Use This Bot | No | `All signed-in users` (default) or `Employees whose role grants it`. See [Employees and roles](#employees-and-roles). |
 | Personal Assistants | No | Lets employees set up their own personal assistant. Off by default. See [Personal assistants](#personal-assistants). |
 | Monthly Tokens per Assistant | No | Shown when personal assistants are on. Tokens each assistant may use per calendar month. Defaults to 1000000; `0` means no limit. |
 | Workbench Category (`workbench_category`) | No | The category of this digital employee in the [employee workbench](#employee-workbench), such as `Quality` or `Purchasing`. The workbench's **Digital employees** page groups by it. |
@@ -41,22 +41,24 @@ In the AsBot WebUI, open **Bots > Create Bot**, choose `Business System` as the 
 
 After you save and enable the bot, its page shows the **Chat API Address**, such as `https://your-langbot/bots/<bot_uuid>`. The user's browser must be able to reach it.
 
-## Employees and assignment
+## Employees and roles
 
-The first time a user of your system calls any `Business System` bot with a valid token, they are registered as an employee of the Workspace. Every later call refreshes their name and last visit time.
+The first time a user of your system calls any `Business System` bot with a valid token, they are registered as an employee of the Workspace, with no role. Every later call refreshes their name and last visit time.
 
-The **Employees** tab on the bot's page lists every registered employee. Switch on an employee's row to assign the bot to them. Assignments take effect only when the bot's **Who Can Use This Bot** is `Assigned employees only`:
+**Employee roles** decide which digital employees an employee may use. Roles are managed in the **Roles** tab of the **Employees** page (see [Roles](#roles)): each role grants some digital employees, and an employee can hold several roles. Roles matter only when the bot's **Who Can Use This Bot** is `Employees whose role grants it`:
 
-- `All signed-in users` (default): every user with a valid token can chat; assignments change nothing.
-- `Assigned employees only`: only employees the bot is assigned to can chat, either individually or through their department. Anyone else gets 403 `not_assigned` from `/session`, `/messages` and `/reset`, and the embedded chat page tells them the assistant is not assigned to them.
+- `All signed-in users` (default): every user with a valid token can chat; roles change nothing.
+- `Employees whose role grants it`: only employees holding a role that grants the bot can chat. Anyone else gets 403 `not_assigned` from `/session`, `/messages` and `/reset`, and the embedded chat page tells them the assistant is not assigned to them.
 
-**Assign by department**, above the employee table, lists every department with a switch and its head count. Turning a department on lets all its employees, including those who join later, use the bot. The **Department** column shows each employee's department, and when that department is assigned the bot, the switch is marked "Via department". Turning a department off leaves the employees' own assignments in place. Departments are managed in the **Departments** tab of the **Employees** page; see [Departments](#departments).
+An employee's usable digital employees are therefore the bots set to `All signed-in users` plus the bots their roles grant. Departments are for grouping, filtering and usage by department only; they grant nothing.
 
-Employees appear in the list only after their first visit. When you roll out, you can keep `All signed-in users` until your employees are registered and switch afterwards.
+The **Employees** tab on the bot's page is read-only. It lists every registered employee with their department, whether they may use the bot and through which roles, and, above the table, the roles that grant the bot with their head count. To change who may use the bot, change roles on the **Employees** page.
+
+Employees appear in the list only after their first visit. When you roll out, you can keep `All signed-in users` until your employees are registered and have their roles, and switch afterwards.
 
 All `Business System` bots of a Workspace share one employee list, keyed by user ID. Connect them to the same business system and the same user ID claim: the same user ID coming from two systems counts as one employee.
 
-Viewing the list requires the resource view permission; changing assignments requires the resource manage permission.
+Viewing the bot's Employees tab requires the resource view permission; managing roles requires the member invite permission, as the **Employees** page does.
 
 ## Token requirements
 
@@ -68,7 +70,7 @@ Viewing the list requires the resource view permission; changing assignments req
 { "iss": "mes", "sub": "1001", "name": "张三", "exp": 1796313900 }
 ```
 
-Access control lists name a user as `person_<user ID>`, for example `person_1001`. To assign bots to employees, see [Employees and assignment](#employees-and-assignment).
+Access control lists name a user as `person_<user ID>`, for example `person_1001`. To limit bots to employees by role, see [Employees and roles](#employees-and-roles).
 
 ## Embedded chat page
 
@@ -125,14 +127,14 @@ All routes are under the Chat API Address and take `Authorization: Bearer <token
 | `POST /reset` | Starts a new conversation. Returns `{reset: false}` for a user who has not asked anything yet. |
 | `GET /available-bots` | The bots the user may open: `data.bots` lists `{uuid, name, description}` items. |
 
-`GET /available-bots` can be called under the address of any `Business System` bot in the Workspace, and that bot's assignments do not block it. It lists the enabled `Business System` bots of the Workspace that accept the same token and let the user in. Whether a bot lets the user in follows [Employees and assignment](#employees-and-assignment) only; access control lists are not considered. Your system can use it to decide which assistants to offer, then build each embedded chat page address from its `uuid`.
+`GET /available-bots` can be called under the address of any `Business System` bot in the Workspace, and that bot's role restriction does not block it. It lists the enabled `Business System` bots of the Workspace that accept the same token and let the user in. Whether a bot lets the user in follows [Employees and roles](#employees-and-roles) only; access control lists are not considered. Your system can use it to decide which assistants to offer, then build each embedded chat page address from its `uuid`.
 
 JSON responses have the form `{code, msg, data}`; `code` is `0` on success.
 
 | HTTP status | `code` | Meaning |
 |-------------|----------|---------|
 | 401 | `unauthorized` | The token is missing or expired, or its signature or issuer is wrong. |
-| 403 | `not_assigned` | The bot admits assigned employees only, and it is not assigned to this user. |
+| 403 | `not_assigned` | The bot admits only employees whose role grants it, and no role of this user does. |
 | 400 | `bad_request` | The body is not valid JSON, `text` is missing, or `limit` is out of range. |
 | 413 | `too_large` | The body exceeds 64 KB or `text` exceeds 8000 characters. |
 | 409 | `busy` | `/reset` was called while a reply was still being generated. |
@@ -205,7 +207,7 @@ With **Personal Assistants** on, every employee who may use the bot can set up a
 Each employee has at most one assistant per Business System bot. Assistants use the company's models and count toward **Monthly Tokens per Assistant**. Once the tokens are used up, the assistant replies in WeChat that the monthly limit is reached, until the next month. An assistant also stops answering, and says why in WeChat, when:
 
 - an administrator turns **Personal Assistants** off;
-- the bot admits assigned employees only and the assistant's owner is not one of them. It answers again once the owner is assigned.
+- the bot admits only employees whose role grants it and no role of the assistant's owner does. It answers again once the owner holds such a role.
 
 ### Assistant page
 
@@ -250,22 +252,22 @@ To build your own assistant page, call these routes. They sit under the Chat API
 
 ## Employee workbench
 
-The employee workbench is a standalone web page. Employees sign in with a workbench account and use the digital employees assigned to them and their own personal assistant outside the business system's iframe:
+The employee workbench is a standalone web page. Employees sign in with a workbench account and use the digital employees they may use and their own personal assistant outside the business system's iframe:
 
 ```
 https://your-langbot/workbench
 ```
 
-- **Digital employees**: the enabled `Business System` bots of the Workspace that the employee may use (see [Employees and assignment](#employees-and-assignment)). Their name and description come from the bot; the Chat or Agent the bot routes to answers.
+- **Digital employees**: the enabled `Business System` bots of the Workspace that the employee may use (see [Employees and roles](#employees-and-roles)). Their name and description come from the bot; the Chat or Agent the bot routes to answers.
 - **Personal assistant**: shown when the employee has saved settings on the [assistant page](#assistant-page), the bot is still enabled with **Personal Assistants** on, and the employee may still use the bot.
 
 Workbench tasks and embedded chat page conversations are separate; they do not share history. Each workbench reply is an agent run: it appears in the **Executions** list of monitoring (type Agents) and counts toward the token and tool call statistics, but not in the session and message lists. Administrators read employees' tasks and conversations on the **Employees** page; see [Viewing an employee's tasks](#viewing-an-employees-tasks).
 
 ### Accounts
 
-An employee is registered automatically the first time they call any `Business System` bot with a token (see [Employees and assignment](#employees-and-assignment)); they then appear in the employee list, where an administrator can create their workbench account. Employees who are not registered yet can be registered and given an account at once through bulk creation.
+An employee is registered automatically the first time they call any `Business System` bot with a token (see [Employees and roles](#employees-and-roles)); they then appear in the employee list, where an administrator can create their workbench account. Employees who are not registered yet can be registered and given an account at once through bulk creation.
 
-In the AsBot WebUI, open **Employees** in the sidebar. The **Employees** tab lists every registered employee of the Workspace with name, employee ID, department, account status (`No account`, `Active`, `Disabled`), usable digital employees and last activity. Usable digital employees include those assigned individually and through the department; bots set to `All signed-in users` serve everyone and are not listed under each employee. Assignments are still made in the **Employees** tab on the bot's page. The department column is a drop-down that changes the employee's department directly, and the department filter next to the search box shows only the employees of one department or those without one.
+In the AsBot WebUI, open **Employees** in the sidebar. The **Employees** tab lists every registered employee of the Workspace with name, employee ID, department, roles, account status (`No account`, `Active`, `Disabled`), usable digital employees and last activity. Usable digital employees are those the employee's roles grant; bots set to `All signed-in users` serve everyone and are not listed under each employee. Set an employee's roles here; an employee can hold several. The department column is a drop-down that changes the employee's department directly, and the department filter next to the search box shows only the employees of one department or those without one.
 
 | Action | Description |
 |--------|-------------|
@@ -280,13 +282,24 @@ To create accounts for several employees at once, click **Create accounts in bul
 - The **Employees** page requires the permission to invite members (by default only the Owner and Admin roles have it) and is available in local deployments only.
 - Employees and administrators sign in on the same login page. A browser keeps one session at a time; to try the workbench as an employee, an administrator uses another browser or a private window.
 
+### Roles
+
+The **Roles** tab of the **Employees** page lists the Workspace's employee roles with name, granted digital employees and head count. A role decides only which digital employees its holders may use; it switches no other feature on or off and sets no quota.
+
+- **New** and **Rename**: names follow the department rules: 1 to 100 characters, no line breaks, control or zero-width characters, unique within the Workspace.
+- **Granted digital employees**: chosen from the Workspace's `Business System` bots and saved as a whole set. Bots set to `All signed-in users` serve everyone whether a role grants them or not.
+- **Delete**: the role is taken from every employee, who then lose the digital employees no other role of theirs grants.
+- Set an employee's roles in the **Employees** tab; an employee can hold several.
+
+When you upgrade from an earlier version, the existing assignments become roles and every employee keeps the same digital employees: each department that had digital employees becomes a role of the same name held by its employees, and digital employees assigned individually beyond the department's become one role per identical set of digital employees, named after them joined with " + " (cut when too long, numbered when the name is taken). Rename or merge these roles afterwards as you need.
+
 ### Departments
 
-The **Departments** tab of the **Employees** page lists the Workspace's departments with name, head count and the digital employees assigned to each. Departments have a single level, and an employee belongs to at most one department.
+The **Departments** tab of the **Employees** page lists the Workspace's departments with name and head count. Departments have a single level, and an employee belongs to at most one department. Departments are for grouping, filtering and usage by department; they grant no digital employee.
 
 - **New** and **Rename**: a name has 1 to 100 characters, holds no line breaks, control or zero-width characters, and must be unique within the Workspace.
-- **Delete**: the department's employees are left without a department and the department's bot assignments are removed; the employees' own assignments are not affected.
-- Set an employee's department in the department column of the **Employees** tab or in bulk account creation. Assign digital employees to a department in the **Employees** tab on the bot's page; see [Employees and assignment](#employees-and-assignment).
+- **Delete**: the department's employees are left without a department; their roles are not affected.
+- Set an employee's department in the department column of the **Employees** tab or in bulk account creation.
 
 Departments are maintained in AsBot only and are not read from the business system's token.
 
@@ -353,7 +366,7 @@ The **Scheduled tasks** page lets a digital employee handle recurring work at se
 - The time zone is the Workspace's time zone when the scheduled task is created, or UTC when none is set.
 - Each scheduled task has a task of its own. At each set time the instruction is sent into that task as a message, and the reply shows there like any other turn.
 - Each employee can have up to 10 scheduled tasks and can edit, pause, resume and delete them. A deleted one stops running; its task and the replies it produced stay. **Run history** shows the last 20 runs.
-- A missed time (for example, while AsBot was not running) is skipped, not made up. When the task is still handling the previous run, the task was deleted, or the digital employee is no longer assigned to the employee, that run is recorded as failed.
+- A missed time (for example, while AsBot was not running) is skipped, not made up. When the task is still handling the previous run, the task was deleted, or the employee may no longer use the digital employee, that run is recorded as failed.
 - Only the employee manages their scheduled tasks, in the workbench; they do not appear in the WebUI's default scheduled task list. Workspace members with view permission, plugins and the Workspace assistant can still read the instructions, so do not put passwords or other credentials in them.
 
 ### Capabilities and limits
