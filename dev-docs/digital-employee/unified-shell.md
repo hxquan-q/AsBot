@@ -19,12 +19,13 @@
 管理页只用下面几种页面零件，新页面照此拼装，不再各写一套：
 
 - `PageHeader`：页面标题、说明和整页操作（如新建）。
-- `CollectionToolbar` + `ToolbarSearch`：列表上方的筛选、搜索和工具按钮。
+- `PageSearch` + `PageFilters`（`components/page/page-controls.tsx`）：列表上方的搜索和筛选。
 - `EntityGrid` + `EntityCard`：实体卡片网格，整张卡片是一个链接。
-- `EmptyState`：没有数据或搜索无结果。
+- `EmptyState`（`components/page/empty-state.tsx`，基于 shadcn `empty`）：没有数据、搜索无结果和读取失败，管理端和工作台共用这一个；`compact` 用在标签页和对话框里。
+- `EntityLoadState`：列表和标签页的加载中状态。
 - `NavGroup`：侧栏分组，条目都是链接，可折叠的条目收起侧栏时变成图标和下拉。
 
-这些零件改编自成熟开源项目，来源、提交和许可证记在 `web/src/components/third_party/README.md`：shadcn-admin（MIT）的导航分组、页头和卡片网格，paperclip（MIT）的工具栏、搜索和空状态。LinkSense（CPAL）和 Dify（附加 logo 条款）只作设计参照，不复制代码、文案或图标。
+这些零件改编自成熟开源项目，来源、提交和许可证记在 `web/src/components/third_party/README.md`：shadcn-admin（MIT）的导航分组、页头和卡片网格；搜索、筛选和空状态是 AsBot 在 shadcn/ui 原件上自写的。LinkSense（CPAL）和 Dify（附加 logo 条款）只作设计参照，不复制代码、文案或图标。
 
 ## 取舍
 

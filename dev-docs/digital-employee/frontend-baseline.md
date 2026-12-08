@@ -1,6 +1,6 @@
 # 前端体验基线对齐：计划与验收记录
 
-读者：维护 AsBot 前端的开发者和代码代理。状态：实施中（2026-12-07 起）。本文是任务单《AsBot 前端体验基线对齐》的交付物 A（页面计划表），并按批次追加验收记录。`unified-shell.md` 记录已完成的统一登录和设置整页；本文接着把整套界面对齐到参照产品。
+读者：维护 AsBot 前端的开发者和代码代理。状态：第 1–5 批完成（2026-12-07 起，2026-12-09 第 5 批）。本文是任务单《AsBot 前端体验基线对齐》的交付物 A（页面计划表），并按批次追加验收记录。`unified-shell.md` 记录已完成的统一登录和设置整页；本文接着把整套界面对齐到参照产品。
 
 ## 摘要
 
@@ -274,7 +274,7 @@ WorkBuddy 截图带系统缩放，只取比例和顺序：任务页消息列约�
 改动文件（均在 `web/src/`，另注明的除外）：
 
 - token 和字体：`app/global.css`、`main.tsx`、`web/package.json`、`web/pnpm-lock.yaml`、`app/workbench/third_party/README.md`（StaffDeck 对照表补齐；新增字体和预置头像两节）、`app/workbench/third_party/inter/LICENSE`。
-- 共用组件：`components/ui/empty.tsx`（shadcn new-york-v4 `empty`，改为浅底卡片和 48px 浅钴蓝图标块），`app/workbench/components/empty-state.tsx`（工作台空态：图标、标题、一句说明、操作；失败态红色图标并以 `role="alert"` 播报），`components/ui/tabs.tsx`（line 页签选中为钴蓝字和钴蓝下划线；横排高度改为无条件 36px，调用方给的高度不再被覆盖），`components/page/page-controls.tsx`（筛选胶囊 32px，选中为浅钴蓝底），`components/shell/shell-header.tsx`（侧栏按钮带翻译后的名称和悬停提示）。
+- 共用组件：`components/ui/empty.tsx`（shadcn new-york-v4 `empty`，改为浅底卡片和 48px 浅钴蓝图标块），`app/workbench/components/empty-state.tsx`（第 5 批起移到 `components/page/empty-state.tsx`，管理端共用；工作台空态：图标、标题、一句说明、操作；失败态红色图标并以 `role="alert"` 播报），`components/ui/tabs.tsx`（line 页签选中为钴蓝字和钴蓝下划线；横排高度改为无条件 36px，调用方给的高度不再被覆盖），`components/page/page-controls.tsx`（筛选胶囊 32px，选中为浅钴蓝底），`components/shell/shell-header.tsx`（侧栏按钮带翻译后的名称和悬停提示）。
 - 头像：`lib/employee-avatar.ts`、`components/employee-avatar/EmployeeAvatarPicker.tsx`、`app/assets/employee-avatars/*.webp`、`app/home/components/dynamic-form/DynamicFormItemComponent.tsx`、`DynamicFormSaveValues.ts`、`app/infra/entities/form/dynamic.ts`；后端 `src/langbot/pkg/api/http/controller/groups/workbench.py`、`service/workbench_account.py`、`service/workbench_task.py`、`src/langbot/pkg/platform/adapters/bizsystem/manifest.yaml`；测试 `tests/unit_tests/api/test_workbench_avatar.py`；文档 `docs/{zh,en,ja}/usage/platforms/bizsystem.mdx`、`dev-docs/digital-employee/workbench.md`。
 - 首页 `app/workbench/page.tsx`：问候语 36px（手机 34px、均衡换行）；输入卡 2px 实色钴蓝边框（`components/chat-composer.tsx`）；开场建议改为带图标块的卡片（`starter-prompts.tsx`）。
 - 任务页 `app/workbench/tasks/page.tsx`：标题行 40px 员工头像加任务名和员工名；用户消息为钴蓝浅底气泡加用户头像；回复左侧 32px 员工头像，正文为浅灰块；文件卡（`artifact-card.tsx`）整卡浅钴蓝、按类型着色的实心图标块、"点击查看"；宽度 ≥1024 时点文件卡在右侧面板预览（`side-panel.tsx` 新增预览态，关闭后回到页签），窄屏仍用弹窗；面板头与任务头同为 64px；执行记录（`task-turn.tsx`、`tool-row.tsx`、`fold.ts`）为浅灰底托盘和钴蓝时间线（wb5 已改为 assistant-ui 的思考、工具分组和工具调用部件，见下节）。`sidebar-shell.tsx` 让面板宽度过渡。
@@ -317,7 +317,7 @@ WorkBuddy 截图带系统缩放，只取比例和顺序：任务页消息列约�
 - 上传的头像在 `storage.use` 不是 persistent 时，会按存储维护任务的保留期（7 天）被清理，头像退回默认预置。默认配置是 persistent。
 - 新建机器人和创建向导里还没有 uuid，选择器的预览显示占位图，保存后才显示按 uuid 选出的默认头像。
 - 更换头像会让该机器人的运行时重启（任何适配器设置变更都会）。
-- 管理端和工作台各有一个空态组件（管理端 `components/page/empty-state.tsx` 来自 paperclip），第 5 批统一。
+- 管理端和工作台各有一个空态组件（管理端 `components/page/empty-state.tsx` 来自 paperclip），第 5 批统一（已完成，见第 5 批记录）。
 - `web/index.html` 的 `<title>` 仍是 LangBot，属于去品牌化范围（`branding.md`），本轮未改。
 
 与定妆图的偏差：
@@ -449,5 +449,25 @@ WorkBuddy 截图带系统缩放，只取比例和顺序：任务页消息列约�
 - 运行中的状态（含减弱动效下）来自回放，没有用真实模型跑新任务。
 - 暗色主题的对比度只测了执行记录页的徽标、原因文字和侧栏分组标题，其余页面未测。
 - Toast 移到顶部、未写时长的过渡改用 `ease-standard` 对管理端是全站变化，管理端只靠 e2e 覆盖，没有逐页截图。
+
+### 第 5 批：全局清理和窄屏适配（2026-12-09）
+
+范围：删除旧组件和重复实现，统一主题 token，修窄屏布局。扩展市场页不改版：去品牌后 `space.enabled` 默认关闭，客户看不到上游市场（见 `branding.md`）。
+
+改动：
+
+- 死代码：删除旧卡片 `bot-card/`、`kb-card/`、`pipeline-card/`、`PluginCardComponent.tsx` 和它们的 css，页面级旧 css（`botConfig`、`knowledgeBase`、`pipelineConfig`、`createCartComponent`），Next.js 残留 `app/page.tsx`、`app/home/loading.tsx`，以及 `FeedbackPopover`、`N8nAuthFormComponent`、`MessageDetailsCard`、`kb-form/ChooseEntity.ts`、`TagsFilter`、`infra/entities/workflow/index.ts`、`QrCodeLoginDialog.tsx.back`。只有测试还在引用的 `BoxScopeContext.ts`、`monitoring/utils/callLinks.ts`、`N8nAuthFieldVisibility.ts` 保留，要删需连同对应测试一起删。
+- 一个空态：`components/page/empty-state.tsx` 换成原工作台基于 shadcn `empty` 的组件（图标、标题可选，`failed`、`compact`），工作台副本删除；实体列表、插件列表、定时任务页、员工各标签页和工作台都用它。定时任务页的搜索、加载和空态改用 `PageSearch`、`EntityLoadState`、`EmptyState`，工具栏在窄屏换行；员工各标签页的加载和空文字同样替换。
+- 主题 token：上游蓝 `#2288ee` 改为 `primary`（选中态为 `border-primary/50 bg-primary/5`），Select 触发器等写死的白底和深色底删除，流水线监控页的灰色系、插件市场卡片、安装进度对话框改用 `card`、`muted`、`foreground`；仪表盘图表改用 `--chart-*` 和 `--destructive`：令牌用量的输入为钴蓝、输出为石板灰（两种蓝相邻难分），反馈卡的"成功"和上升趋势取执行记录徽标的成功色 `--info-foreground`（主题不设绿色 token）。复查后补：上传文件卡片原为近黑底（浅色主题下文件名看不清）改为 `bg-muted`，知识库上传区、MCP 日志、插件说明、技能表单、文档状态徽标、图片预览关闭按钮、表情选择器和注册、重置密码、邀请、选择工作区、Space 回调等入口页的灰色系改为 token。保留的固定颜色：二维码白底、图片预览里给透明图片垫底的白色、创建向导进度条的 `bg-white/20`、artifact iframe、云套餐 logo 底板、仿微信预览、表示状态的红绿琥珀与"已取消"的石板色、工作流 DATA 分类的 zinc 配色、引导浮层暗色底、`ui/toggle` 原件。`workflows/lib/ports.ts` 的端口色保留十六进制：代码在颜色后拼接透明度后缀。
+- 窄屏：`ui/alert-dialog` 在手机上两侧留边；`ui/dialog` 基础样式限高并可滚动；写了 `max-w-2xl` 的 8 个对话框改为 `sm:max-w-2xl`，调试对话框改为 `sm:` 起限宽；MCP、技能表单和插件详情的左右分栏改用容器查询（`@container/<name>`），助手面板打开时也按内容区宽度切换；两处页面去掉与布局重复的内边距，手写页头改用 `PageHeader`；机器人管理员表格改用 `ui/table`。
+- 数字员工页（同日先行合入 `5e2ccf406`）：配置栏 `Pane` 是尺寸容器，定时任务行、角色和工具统计网格按容器宽度排版；渠道页按钮可换行。
+
+检查结果（开发容器）：`tsc` 通过；`check-i18n` 一致；单元测试全部通过；改动文件 prettier 通过、eslint 0 错；全量 e2e 507/507。截图 `AsBot-handoff/design/baseline/b5/`：`pages/` 下 11 个管理页 × 1440/1024/390 共 33 张，每张测得页面横向溢出为 0；`channels-fix/` 下数字员工三个标签页 1024/390 的截图，按钮无裁切。
+
+未验证项：
+
+- 暗色主题只靠 token 推断，没有逐页截图核对对比度。
+- 对话框基础样式可滚动后，内容超长的对话框右上角关闭按钮会随内容滚走；大多数长对话框自带内部滚动，不受影响。
+- 插件市场主体（`PluginMarketComponent.tsx`）仍有 `container mx-auto px-3` 和写死的"加载中..."，市场默认关闭，本批未改。
 
 待确认：`components/third_party/README.md` 记录的 nav-group、page-header、entity-card 来自 shadcn-admin（satnaing，MIT），自第 1 批起使用。任务单列出的源码来源是 assistant-ui、paperclip、StaffDeck、shadcn 四个，shadcn-admin 许可明确但不在其中；保留还是换成四个来源内的实现，需要确认。
