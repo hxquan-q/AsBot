@@ -461,7 +461,7 @@ test("localized static search shards fit Cloudflare Pages and return localized r
 
 test("deployment pages render only the source-based installation commands", async () => {
   for (const locale of ["en", "zh", "ja"]) {
-    for (const [page, command] of [["docker", "cd docker\ndocker compose up -d --build"], ["manual", "uv run main.py"]]) {
+    for (const [page, command] of [["docker", "cd docker\ndocker compose --profile all up -d --build"], ["manual", "uv run main.py"]]) {
       const html = await readFile(path.join(publicRoot, locale, "deploy/langbot", page, "index.html"), "utf8");
       const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/)?.[1];
       assert.ok(article, `${locale}/${page} has a rendered article`);
