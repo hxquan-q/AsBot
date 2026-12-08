@@ -52,8 +52,9 @@ The page is laid out like a processor's page. The header shows the avatar, the n
 
 The more menu duplicates or deletes it, and opens its bot or processor in Advanced. Duplicating copies the processor and the bot; its channels, triggers and role grants are not copied. When it is deleted:
 
-- Its channels are deleted with it by default (**Also delete its channels (N)**). Unchecked, they stay and keep answering with its settings.
+- Its channels are deleted with it by default (**Also delete its channels (N)**). Unchecked, they stay and keep answering with its settings. When another digital employee shares its settings, its channels are always kept, since they may answer for that one too.
 - **Also delete its own settings** deletes its Agent too. It is offered only when no other bot sends anything to the Agent, which requires deleting its channels as well. A Chat is always kept.
+- Scheduled tasks that run the Agent being deleted or act through a channel being deleted are listed, and deleted first. When one of them cannot be deleted, what it uses is kept and the task is named.
 
 When another digital employee uses the same processor, the page says "These settings are also used by …". After you save your changes, **Make its own copy** copies the processor for this digital employee and moves this bot's routes to the copy; when it has channels, choose which of them move along (none by default). The other digital employees keep the original processor. When its messages are not routed to any Agent or Chat, **Create its own settings** makes one.
 
@@ -67,7 +68,7 @@ The **Channels** tab lists the business system workbench first, which every digi
 2. Enter the bot name, the connection mode and the platform's credentials, then click **Create (switched off)**. The bot is created switched off, with its private messages and the group messages that mention it routed to this digital employee.
 3. Finish the platform's setup with what is shown, such as the callback address or a QR code login, then click **Enable**, or **Enable later**.
 
-**Use an existing bot** routes the messages of a bot the workspace already has to this digital employee; its routes for other events stay. When its messages went to another digital employee, the dialog says they will move here.
+**Use an existing bot** routes the messages of a bot the workspace already has to this digital employee; its routes for other events stay. When its messages go somewhere else now, the dialog lists where: another digital employee, a processor or a workflow. The moved message routes are switched on.
 
 Each channel can be switched on or off, and **Settings** opens its bot page. In its more menu, **Remove** deletes only its routes to this digital employee, event triggers included, and keeps the bot; **Delete channel** deletes the bot.
 
