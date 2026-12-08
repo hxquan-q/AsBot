@@ -4,6 +4,7 @@ export default {
     people: 'บุคลากร',
     digitalEmployees: 'พนักงานดิจิทัล',
     capabilities: 'ความสามารถ',
+    advanced: 'การตั้งค่าขั้นสูง',
     system: 'ระบบ',
   },
   list: {

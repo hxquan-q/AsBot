@@ -6,6 +6,7 @@ import {
   CalendarClock,
   Server,
   Sparkles,
+  SquareUserRound,
   Store,
   Workflow,
 } from 'lucide-react';
@@ -17,7 +18,14 @@ import {
 
 export interface CreateOption {
   id:
-    'bot' | 'agent' | 'knowledge' | 'schedule' | 'extension' | 'mcp' | 'skill';
+    | 'digital-employee'
+    | 'bot'
+    | 'agent'
+    | 'knowledge'
+    | 'schedule'
+    | 'extension'
+    | 'mcp'
+    | 'skill';
   /** Primary objects get large tiles; extension kinds get a compact row. */
   tier: 'primary' | 'extension';
   label: string;
@@ -42,6 +50,14 @@ export function useCreateOptions(): {
   const iconClass = 'size-4';
 
   const options: CreateOption[] = [
+    {
+      id: 'digital-employee',
+      tier: 'primary',
+      label: t('asbot.digitalEmployees.title'),
+      icon: <SquareUserRound className={iconClass} />,
+      route: '/home/digital-employees?action=create',
+      quota: quota.bots,
+    },
     {
       id: 'bot',
       tier: 'primary',

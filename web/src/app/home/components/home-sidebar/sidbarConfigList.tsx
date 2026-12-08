@@ -10,6 +10,7 @@ import {
   PlusCircle,
   CalendarClock,
   Settings,
+  SquareUserRound,
   Users,
 } from 'lucide-react';
 
@@ -51,6 +52,18 @@ export const sidebarConfigList = [
     icon: <CalendarClock className="text-blue-500" />,
     route: '/home/schedules',
     description: t('schedules.description'),
+    helpLink: {
+      en_US: '',
+      zh_Hans: '',
+    },
+    section: 'home',
+  }),
+  new SidebarChildVO({
+    id: 'digital-employees',
+    name: t('asbot.digitalEmployees.title'),
+    icon: <SquareUserRound className="text-blue-500" />,
+    route: '/home/digital-employees',
+    description: t('asbot.digitalEmployees.description'),
     helpLink: {
       en_US: '',
       zh_Hans: '',

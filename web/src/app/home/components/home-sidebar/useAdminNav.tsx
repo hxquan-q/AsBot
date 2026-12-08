@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   PlusCircle,
   Puzzle,
+  SquareUserRound,
   Users,
   Workflow,
 } from 'lucide-react';
@@ -125,7 +126,7 @@ export function useAdminNav({
     },
     {
       title: t('adminNav.groups.digitalEmployees'),
-      items: [page('bots', <Bot />), page('pipelines', <Workflow />)],
+      items: [page('digital-employees', <SquareUserRound />)],
     },
     {
       title: t('adminNav.groups.capabilities'),
@@ -137,6 +138,12 @@ export function useAdminNav({
           ? [page('add-extension', <PlusCircle />)]
           : []),
       ],
+    },
+    {
+      // The bots and processors a digital employee is made of, and every
+      // other channel, for setups the digital employee page does not cover.
+      title: t('adminNav.groups.advanced'),
+      items: [page('bots', <Bot />), page('pipelines', <Workflow />)],
     },
     {
       title: t('adminNav.groups.system'),

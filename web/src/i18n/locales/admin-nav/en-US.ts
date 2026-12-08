@@ -4,6 +4,7 @@ export default {
     people: 'People',
     digitalEmployees: 'Digital employees',
     capabilities: 'Capabilities',
+    advanced: 'Advanced',
     system: 'System',
   },
   list: {
