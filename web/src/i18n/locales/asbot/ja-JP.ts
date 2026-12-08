@@ -256,6 +256,10 @@ export default {
     attachTargetEmployee: 'デジタル社員{{names}}',
     deleteKeepsSharedChannels:
       'チャネル（{{count}} 件）は残します。設定を共有しているため、他のデジタル社員の応答にも使われている可能性があります。',
+    deleteKeepsBusyChannels:
+      '{{names}}はほかの対象にも使われている（ほかのルート、プラグイン、スケジュール）ため、残します。',
+    deleteChannelBusy:
+      'ほかの対象にも使われている（ほかのルート、プラグイン、または別のプロセッサーを実行するスケジュール）ため、ここでは削除できません。先にこのデジタル社員から外すか、詳細設定のボットページで対応してください。',
     deleteSchedules:
       '次のスケジュールタスクは削除するものを使っているため、一緒に削除します：',
     deleteSchedulesUnchecked:

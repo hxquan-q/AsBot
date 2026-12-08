@@ -1,8 +1,33 @@
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
+import { httpClient } from '@/app/infra/http/HttpClient';
 import type { WorkbenchRole } from '@/app/infra/http/BackendClient';
 import type { Bot } from '@/app/infra/entities/api';
+import type { ScheduledTask } from '@/app/infra/entities/schedule';
 import { isRestricted, sharingBots } from './model';
+
+/**
+ * The workspace's schedules, read each time `active` turns on, so that a
+ * deletion knows which schedules it would break. `tasks` stays null until a
+ * read succeeds.
+ */
+export function useSchedulesWhile(active: boolean) {
+  const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const reload = useCallback(async () => {
+    setFailed(false);
+    try {
+      setTasks((await httpClient.getSchedules()).schedules ?? []);
+    } catch {
+      setFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (active) void reload();
+  }, [active, reload]);
+  return { tasks, failed, reload };
+}
 
 /** Whether the member may read employee roles (the Employees page's rule). */
 export function useCanSeeRoles() {

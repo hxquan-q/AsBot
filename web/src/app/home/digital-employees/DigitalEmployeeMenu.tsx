@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -39,6 +39,7 @@ import {
   deleteDigitalEmployee,
   showFailure,
 } from './actions';
+import { useSchedulesWhile } from './hooks';
 import {
   channelBots,
   detailRoute,
@@ -47,6 +48,7 @@ import {
   quoteNames,
   routesTo,
   scheduleUses,
+  servesOthers,
   sharingBots,
 } from './model';
 
@@ -173,28 +175,30 @@ function DeleteDigitalEmployeeDialog({
   const processor = primaryProcessor(bot);
   const sharers = sharingBots(bots, bot);
   const channels = channelBots(bots, bot);
-  // With shared settings a channel may answer for another digital employee
-  // as well, so its channels are never deleted with it.
-  const offerChannels = channels.length > 0 && sharers.length === 0;
   const [withChannels, setWithChannels] = useState(true);
   const [withProcessor, setWithProcessor] = useState(true);
   const [deleting, setDeleting] = useState(false);
   // Schedules that would fail once what they use is deleted.
-  const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
-  const [tasksFailed, setTasksFailed] = useState(false);
+  const {
+    tasks,
+    failed: tasksFailed,
+    reload: loadTasks,
+  } = useSchedulesWhile(open);
 
-  const loadTasks = useCallback(async () => {
-    setTasksFailed(false);
-    try {
-      setTasks((await httpClient.getSchedules()).schedules ?? []);
-    } catch {
-      setTasksFailed(true);
-    }
-  }, []);
-  useEffect(() => {
-    if (open) void loadTasks();
-  }, [open, loadTasks]);
-
+  // With shared settings a channel may answer for another digital employee
+  // as well, so no channel is deleted with it then. Otherwise a channel goes
+  // only when it works for nothing else; the rest are kept.
+  const removable =
+    processor && sharers.length === 0 && tasks !== null
+      ? channels.filter(
+          (channel) => !servesOthers(channel, processor.uuid, tasks),
+        )
+      : [];
+  const busyChannels =
+    sharers.length === 0 && tasks !== null
+      ? channels.filter((channel) => !removable.includes(channel))
+      : [];
+  const offerChannels = removable.length > 0;
   // Bots besides its channels that still send something to the processor.
   const otherUsers = processor
     ? bots.filter(
@@ -211,10 +215,11 @@ function DeleteDigitalEmployeeDialog({
   const offerProcessor =
     processor?.kind === 'agent' &&
     otherUsers.length === 0 &&
-    (channels.length === 0 || (offerChannels && withChannels));
+    (channels.length === 0 ||
+      (removable.length === channels.length && withChannels));
   const deletedChannels =
     offerChannels && withChannels
-      ? channels.map((channel) => channel.uuid!)
+      ? removable.map((channel) => channel.uuid!)
       : [];
   const deletedProcessor =
     processor && offerProcessor && withProcessor ? processor.uuid : null;
@@ -302,18 +307,31 @@ function DeleteDigitalEmployeeDialog({
               checked={withChannels}
               onChange={setWithChannels}
               title={t('asbot.digitalEmployees.deleteChannels', {
-                count: channels.length,
+                count: removable.length,
               })}
               hint={t('asbot.digitalEmployees.deleteChannelsHint')}
             />
             <ul className="ml-6 space-y-1 text-sm">
-              {channels.map((channel) => (
+              {removable.map((channel) => (
                 <li key={channel.uuid}>
                   <BotOption bot={channel} />
                 </li>
               ))}
             </ul>
           </div>
+        )}
+        {busyChannels.length > 0 && (
+          <p
+            className="text-sm text-muted-foreground"
+            data-testid="delete-keeps-busy-channels"
+          >
+            {t('asbot.digitalEmployees.deleteKeepsBusyChannels', {
+              names: quoteNames(
+                t,
+                busyChannels.map((channel) => channel.name),
+              ),
+            })}
+          </p>
         )}
         {channels.length > 0 && sharers.length > 0 && (
           <p className="text-sm text-muted-foreground">
@@ -409,7 +427,7 @@ export function CheckOption({
   id: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
-  title: string;
+  title: ReactNode;
   hint?: string;
 }) {
   return (

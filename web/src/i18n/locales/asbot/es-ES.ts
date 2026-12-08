@@ -257,6 +257,10 @@ export default {
     attachTargetEmployee: 'Empleado digital {{names}}',
     deleteKeepsSharedChannels:
       'Sus canales ({{count}}) se conservan: con la configuración compartida pueden responder también por los otros empleados digitales.',
+    deleteKeepsBusyChannels:
+      '{{names}} también trabajan para otros destinos (otras rutas, plugins o tareas programadas) y se conservan.',
+    deleteChannelBusy:
+      'También trabaja para otros destinos (otras rutas, plugins o tareas programadas que ejecutan otro procesador), así que no se puede eliminar aquí. Quítalo primero de este empleado digital o gestiónalo en la página del bot en Configuración avanzada.',
     deleteSchedules:
       'Estas tareas programadas usan lo que se elimina, así que también se eliminan:',
     deleteSchedulesUnchecked:

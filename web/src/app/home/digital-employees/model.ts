@@ -185,6 +185,50 @@ export function eventTriggers(bot: Bot, processorUuid: string): EventBinding[] {
   );
 }
 
+/**
+ * Every platform bot with events besides messages routed to the processor,
+ * also one whose messages now go elsewhere: its triggers still work for this
+ * processor and must show where the processor is edited.
+ */
+export function triggerBots(bots: Bot[], processorUuid: string): Bot[] {
+  return bots.filter(
+    (other) =>
+      !isDigitalEmployee(other) &&
+      eventTriggers(other, processorUuid).length > 0,
+  );
+}
+
+/**
+ * Whether a channel also works for something besides the processor: a route
+ * or plugin subscription to another target, or a schedule that runs another
+ * processor through it. Such a channel is never deleted with the processor's
+ * digital employee.
+ */
+export function servesOthers(
+  bot: Bot,
+  processorUuid: string,
+  tasks: ScheduledTask[],
+) {
+  return (
+    (bot.event_bindings ?? []).some(
+      (binding) =>
+        binding.target_type !== 'discard' &&
+        Boolean(binding.target_uuid) &&
+        binding.target_uuid !== processorUuid,
+    ) ||
+    (bot.plugin_processors ?? []).some(
+      (subscription) => subscription.processor_uuid !== processorUuid,
+    ) ||
+    tasks.some((task) => {
+      const uses = scheduleUses(task);
+      return (
+        uses.bots.includes(bot.uuid ?? '') &&
+        uses.processors.some((uuid) => uuid !== processorUuid)
+      );
+    })
+  );
+}
+
 /** The bot's routes without those that lead to the processor. */
 export function withoutRoutesTo(
   bindings: EventBinding[],

@@ -113,11 +113,17 @@ function processorUpdate(processor: LoadedProcessor, config: Values) {
     : { config };
 }
 
-/** A config tab's content, scrolling on its own on wide screens. */
+/**
+ * A config tab's content, scrolling on its own on wide screens. It is a
+ * size container: the tabs lay out by the pane's width, which beside the
+ * chat preview is much narrower than the window.
+ */
 function Pane({ children }: { children: ReactNode }) {
   return (
     <div className="h-full min-h-0 min-w-0 overflow-x-clip lg:overflow-y-auto">
-      <div className="mx-auto w-full max-w-4xl space-y-6 pb-6">{children}</div>
+      <div className="@container mx-auto w-full max-w-4xl space-y-6 pb-6">
+        {children}
+      </div>
     </div>
   );
 }

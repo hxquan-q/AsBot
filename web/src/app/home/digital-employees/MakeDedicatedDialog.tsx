@@ -4,7 +4,6 @@ import { Copy, Loader2 } from 'lucide-react';
 import type { Bot } from '@/app/infra/entities/api';
 import { BotOption } from '@/app/home/components/entity-select/EntityOptions';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -13,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+import { CheckOption } from './DigitalEmployeeMenu';
 
 /**
  * Before copying shared settings: which channels move along to the copy. A
@@ -50,27 +49,22 @@ export default function MakeDedicatedDialog({
           </DialogDescription>
         </DialogHeader>
         <ul className="space-y-2">
-          {channels.map((channel) => {
-            const id = `move-${channel.uuid}`;
-            return (
-              <li key={channel.uuid} className="flex items-center gap-2">
-                <Checkbox
-                  id={id}
-                  checked={moved.includes(channel.uuid!)}
-                  onCheckedChange={(checked) =>
-                    setMoved((current) =>
-                      checked === true
-                        ? [...current, channel.uuid!]
-                        : current.filter((uuid) => uuid !== channel.uuid),
-                    )
-                  }
-                />
-                <Label htmlFor={id} className="font-normal">
-                  <BotOption bot={channel} />
-                </Label>
-              </li>
-            );
-          })}
+          {channels.map((channel) => (
+            <li key={channel.uuid}>
+              <CheckOption
+                id={`move-${channel.uuid}`}
+                checked={moved.includes(channel.uuid!)}
+                onChange={(checked) =>
+                  setMoved((current) =>
+                    checked
+                      ? [...current, channel.uuid!]
+                      : current.filter((uuid) => uuid !== channel.uuid),
+                  )
+                }
+                title={<BotOption bot={channel} />}
+              />
+            </li>
+          ))}
         </ul>
         <DialogFooter>
           <Button

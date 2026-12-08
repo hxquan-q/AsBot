@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { AlertTriangle, ChevronRight, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -94,13 +94,31 @@ export function SettingGroup({
 }) {
   return (
     <section className="space-y-2" aria-label={title}>
-      <div>
-        <h3 className="text-sm font-semibold">{title}</h3>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      </div>
+      <SectionHeader title={title} hint={hint} />
       <div className="divide-y overflow-hidden rounded-lg border bg-card">
         {children}
       </div>
     </section>
+  );
+}
+
+/** A section's title and hint, with its actions beside them. */
+export function SectionHeader({
+  title,
+  hint,
+  action,
+}: {
+  title: string;
+  hint?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      {action}
+    </div>
   );
 }

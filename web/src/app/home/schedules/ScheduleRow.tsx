@@ -7,7 +7,9 @@ import TaskActions, { type TaskOperations } from './TaskActions';
 
 /**
  * One schedule in a list: what it does and when, its next run, its recent
- * runs and state, and its actions. Clicking the row opens it.
+ * runs and state, and its actions. Clicking the row opens it. The row lays
+ * itself out by its own width (a container query), so it also fits a narrow
+ * pane such as a digital employee's Triggers tab.
  */
 export default function ScheduleRow({
   task,
@@ -24,7 +26,7 @@ export default function ScheduleRow({
   return (
     <li
       data-testid="schedule-row"
-      className="group flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-muted/40"
+      className="group @container flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-muted/40"
       onClick={() => onOpen(task)}
     >
       <ActionTile type={task.action_type} />
@@ -46,12 +48,12 @@ export default function ScheduleRow({
           {t(`schedules.actions.${task.action_type}`)}
         </p>
       </div>
-      <div className="flex w-full items-center gap-3 pl-13 sm:w-auto sm:gap-4 sm:pl-0">
+      <div className="flex w-full flex-wrap items-center gap-3 @sm:pl-13 @2xl:w-auto @2xl:flex-nowrap @2xl:gap-4 @2xl:pl-0">
         <div
-          className="text-xs sm:w-32"
+          className="text-xs @2xl:w-32"
           title={formatDateTime(task.next_run_at)}
         >
-          <div className="hidden text-muted-foreground sm:block">
+          <div className="hidden text-muted-foreground @2xl:block">
             {t('schedules.nextRun')}
           </div>
           <div className="tabular-nums">
@@ -60,10 +62,10 @@ export default function ScheduleRow({
               : '—'}
           </div>
         </div>
-        <div className="hidden sm:block">
+        <div className="hidden @2xl:block">
           <RunDots task={task} />
         </div>
-        <div className="sm:w-24">
+        <div className="@2xl:w-24">
           <StateBadge task={task} />
         </div>
         <div className="ml-auto">

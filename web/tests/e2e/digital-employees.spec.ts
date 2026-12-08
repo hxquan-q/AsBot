@@ -177,6 +177,43 @@ const SCHEDULES = [
   },
 ];
 
+/**
+ * Chat Bot, Purchase Helper's channel, also hands members joining to Equipment
+ * Repair's Agent: it works for another digital employee as well.
+ */
+const BOTS_WITH_BUSY_CHANNEL = BOTS.map((bot) =>
+  bot.uuid === 'bot-chat'
+    ? {
+        ...bot,
+        event_bindings: [
+          ...routes('agent-own'),
+          eventRoute('route-chat-join', 'group.member_joined', 'agent-shared'),
+        ],
+      }
+    : bot,
+);
+
+/** A task that speaks through the channel Chat Bot. */
+const CHANNEL_SCHEDULE = {
+  uuid: 'sched-chat',
+  name: 'Morning order reminder',
+  enabled: true,
+  owner_type: 'user',
+  status: 'active',
+  schedule_type: 'cron',
+  cron_expression: '0 8 * * 1-5',
+  timezone: 'UTC',
+  action_type: 'conversation',
+  action_spec: {
+    type: 'conversation',
+    bot_uuid: 'bot-chat',
+    target: { target_type: 'group', target_id: 'demo-group' },
+    processor: { mode: 'route' },
+    instruction: 'Remind the team of late orders.',
+  },
+  recent_runs_json: [],
+};
+
 async function open(
   page: Page,
   path: string,
@@ -724,32 +761,11 @@ test.describe('deleting a digital employee', () => {
     await expect(cards(page)).toHaveCount(0);
   });
 
-  // A task that speaks through the channel Chat Bot.
-  const CHAT_SCHEDULE = {
-    uuid: 'sched-chat',
-    name: 'Morning order reminder',
-    enabled: true,
-    owner_type: 'user',
-    status: 'active',
-    schedule_type: 'cron',
-    cron_expression: '0 8 * * 1-5',
-    timezone: 'UTC',
-    action_type: 'conversation',
-    action_spec: {
-      type: 'conversation',
-      bot_uuid: 'bot-chat',
-      target: { target_type: 'group', target_id: 'demo-group' },
-      processor: { mode: 'route' },
-      instruction: 'Remind the team of late orders.',
-    },
-    recent_runs_json: [],
-  };
-
   test('deletes its channels first unless unchecked, then its Agent and the tasks using them', async ({
     page,
   }) => {
     await open(page, '/home/digital-employees', {
-      schedules: [...SCHEDULES, CHAT_SCHEDULE],
+      schedules: [...SCHEDULES, CHANNEL_SCHEDULE],
     });
     const dialog = await openDelete(page, 'emp-purchase', 'Purchase Helper');
     const withChannels = dialog.getByRole('checkbox', {
@@ -862,6 +878,34 @@ test.describe('deleting a digital employee', () => {
     await deleteBot;
     await expect(dialog).toHaveCount(0);
     expect(deletes).toEqual(['/api/v1/platform/bots/emp-repair']);
+  });
+
+  test('keeps a channel that also works for another digital employee, and so its Agent', async ({
+    page,
+  }) => {
+    await open(page, '/home/digital-employees', {
+      bots: BOTS_WITH_BUSY_CHANNEL,
+    });
+    const dialog = await openDelete(page, 'emp-purchase', 'Purchase Helper');
+    await expect(dialog.getByTestId('delete-keeps-busy-channels')).toHaveText(
+      '"Chat Bot" also work for something else (other routes, plugins or schedules) and are kept.',
+    );
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+    await expect(dialog).toContainText(
+      'Its settings are kept because other bots still route to them.',
+    );
+    await expect(dialog.getByTestId('delete-schedules')).toHaveCount(0);
+
+    const deletes = recordRequests(page, 'DELETE');
+    const deleteBot = nextRequest(
+      page,
+      'DELETE',
+      '/api/v1/platform/bots/emp-purchase',
+    );
+    await dialog.getByRole('button', { name: 'Confirm Delete' }).click();
+    await deleteBot;
+    await expect(dialog).toHaveCount(0);
+    expect(deletes).toEqual(['/api/v1/platform/bots/emp-purchase']);
   });
 
   test('keeps a Chat even when only it uses one', async ({ page }) => {
@@ -1322,26 +1366,58 @@ test.describe('channels', () => {
     expect(deletes).toEqual([]);
   });
 
-  test('deletes a channel bot', async ({ page }) => {
+  test('deletes a channel bot after the tasks that speak through it', async ({
+    page,
+  }) => {
     await open(
       page,
       '/home/digital-employees?id=emp-purchase&section=channels',
+      { schedules: [...SCHEDULES, CHANNEL_SCHEDULE] },
     );
     await channelRow(page, 'Chat Bot')
       .getByRole('button', { name: 'More actions for Chat Bot' })
       .click({ timeout: 15_000 });
     await page.getByRole('menuitem', { name: 'Delete channel' }).click();
+    const dialog = page.getByRole('alertdialog', {
+      name: 'Delete the channel "Chat Bot"?',
+    });
+    await expect(
+      dialog.getByTestId('delete-schedules').getByRole('listitem'),
+    ).toHaveText(['Morning order reminder']);
+    const deletes = recordRequests(page, 'DELETE');
     const remove = nextRequest(
       page,
       'DELETE',
       '/api/v1/platform/bots/bot-chat',
     );
-    await page
-      .getByRole('alertdialog', { name: 'Delete the channel "Chat Bot"?' })
-      .getByRole('button', { name: 'Delete channel' })
-      .click();
+    await dialog.getByRole('button', { name: 'Delete channel' }).click();
     await remove;
     await expect(channelRow(page, 'Chat Bot')).toHaveCount(0);
+    expect(deletes).toEqual([
+      '/api/v1/schedules/sched-chat',
+      '/api/v1/platform/bots/bot-chat',
+    ]);
+  });
+
+  test('a channel that also works for another digital employee can only be removed', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=channels',
+      { bots: BOTS_WITH_BUSY_CHANNEL },
+    );
+    await channelRow(page, 'Chat Bot')
+      .getByRole('button', { name: 'More actions for Chat Bot' })
+      .click({ timeout: 15_000 });
+    await page.getByRole('menuitem', { name: 'Delete channel' }).click();
+    const dialog = page.getByRole('alertdialog', {
+      name: 'Delete the channel "Chat Bot"?',
+    });
+    await expect(dialog).toContainText('It also works for something else');
+    await expect(
+      dialog.getByRole('button', { name: 'Delete channel' }),
+    ).toHaveCount(0);
   });
 
   test('adding a channel creates the bot switched off, then switches it on', async ({
@@ -1706,6 +1782,20 @@ test.describe('triggers', () => {
       ),
     ).toEqual(['message.received', 'group.member_left']);
     await expect(rows).toHaveCount(1);
+  });
+
+  test('a trigger on a bot whose messages went to another employee still shows', async ({
+    page,
+  }) => {
+    // Chat Bot answers for Purchase Helper but hands members joining to
+    // Equipment Repair's Agent.
+    await open(page, '/home/digital-employees?id=emp-repair&section=triggers', {
+      bots: BOTS_WITH_BUSY_CHANNEL,
+    });
+    const rows = page.getByTestId('event-trigger-row');
+    await expect(rows).toHaveCount(1, { timeout: 15_000 });
+    await expect(rows).toContainText('group.member_joined');
+    await expect(rows).toContainText('Chat Bot');
   });
 
   test('a Chat-bound digital employee only speaks in its channels and takes no events', async ({

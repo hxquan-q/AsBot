@@ -17,7 +17,11 @@ import type { Adapter, Bot } from '@/app/infra/entities/api';
 import { SYSTEM_FIELD_PREFIX } from '@/app/infra/entities/form/dynamic';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import { showBotError } from '@/app/home/bots/bot-error';
-import { detectConnectionMode } from '@/app/home/bots/components/bot-form/adapter-connection';
+import {
+  detectConnectionMode,
+  fieldShown,
+} from '@/app/home/bots/components/bot-form/adapter-connection';
+import type { ScheduledTask } from '@/app/infra/entities/schedule';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -40,12 +44,17 @@ import {
 import { Switch } from '@/components/ui/switch';
 import AddChannelDialog from './AddChannelDialog';
 import AttachBotDialog from './AttachBotDialog';
+import { SectionHeader } from '@/app/home/components/setting-row/SettingRow';
 import { changeRoutes, setBotEnabled } from './actions';
+import { useSchedulesWhile } from './hooks';
 import {
   type ProcessorRef,
   type Values,
   adapterConfigOf,
   channelBots,
+  quoteNames,
+  scheduleUses,
+  servesOthers,
   withoutRoutesTo,
 } from './model';
 
@@ -65,20 +74,7 @@ function missingSetting(bot: Bot, adapter: Adapter | undefined) {
   return adapter.spec.config.some((item) => {
     if (!item.required || DISPLAY_TYPES.has(item.type)) return false;
     if (item.name.startsWith(SYSTEM_FIELD_PREFIX)) return false;
-    const condition = item.show_if;
-    if (condition) {
-      const value =
-        values[condition.field] ??
-        adapter.spec.config.find((other) => other.name === condition.field)
-          ?.default;
-      const shown =
-        condition.operator === 'eq'
-          ? value === condition.value
-          : condition.operator === 'neq'
-            ? value !== condition.value
-            : Array.isArray(condition.value) && condition.value.includes(value);
-      if (!shown) return false;
-    }
+    if (!fieldShown(adapter.spec.config, values, item)) return false;
     const value = values[item.name];
     return (
       value === undefined ||
@@ -117,10 +113,8 @@ export default function ChannelsTab({
   const [addOpen, setAddOpen] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<{
-    kind: 'detach' | 'delete';
-    channel: Bot;
-  } | null>(null);
+  const [detaching, setDetaching] = useState<Bot | null>(null);
+  const [deleting, setDeleting] = useState<Bot | null>(null);
 
   const adapterOf = (name: string) =>
     adapters.find((adapter) => adapter.name === name);
@@ -139,28 +133,15 @@ export default function ChannelsTab({
     }
   }
 
-  async function confirmAction() {
-    if (!confirm || !processor) return;
-    const { kind, channel } = confirm;
-    setConfirm(null);
-    if (kind === 'detach') {
-      await run(channel, () =>
-        changeRoutes(channel.uuid!, (bindings) =>
-          withoutRoutesTo(bindings, processor.uuid),
-        ),
-      );
-      return;
-    }
-    setPending(channel.uuid!);
-    try {
-      await httpClient.deleteBot(channel.uuid!);
-      toast.success(t('bots.deleteSuccess'));
-    } catch (error) {
-      showBotError(error, t('bots.deleteError'), t);
-    } finally {
-      setPending(null);
-      onChanged();
-    }
+  async function detach() {
+    if (!detaching || !processor) return;
+    const channel = detaching;
+    setDetaching(null);
+    await run(channel, () =>
+      changeRoutes(channel.uuid!, (bindings) =>
+        withoutRoutesTo(bindings, processor.uuid),
+      ),
+    );
   }
 
   return (
@@ -173,39 +154,35 @@ export default function ChannelsTab({
       </Alert>
 
       <section className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-semibold">
-              {t('asbot.digitalEmployees.channelsTitle')}
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {t('asbot.digitalEmployees.channelsHint')}
-            </p>
-          </div>
-          {canManage && (
-            <div className="flex shrink-0 items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!processor}
-                onClick={() => setAttachOpen(true)}
-              >
-                <Link2 />
-                {t('asbot.digitalEmployees.attachBot')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={!processor}
-                onClick={() => setAddOpen(true)}
-              >
-                <Plus />
-                {t('asbot.digitalEmployees.addChannel')}
-              </Button>
-            </div>
-          )}
-        </div>
+        <SectionHeader
+          title={t('asbot.digitalEmployees.channelsTitle')}
+          hint={t('asbot.digitalEmployees.channelsHint')}
+          action={
+            canManage ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!processor}
+                  onClick={() => setAttachOpen(true)}
+                >
+                  <Link2 />
+                  {t('asbot.digitalEmployees.attachBot')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!processor}
+                  onClick={() => setAddOpen(true)}
+                >
+                  <Plus />
+                  {t('asbot.digitalEmployees.addChannel')}
+                </Button>
+              </div>
+            ) : undefined
+          }
+        />
         <ul
           className="divide-y overflow-hidden rounded-lg border bg-card"
           aria-label={t('asbot.digitalEmployees.channelsTitle')}
@@ -277,18 +254,14 @@ export default function ChannelsTab({
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem
-                          onSelect={() =>
-                            setConfirm({ kind: 'detach', channel })
-                          }
+                          onSelect={() => setDetaching(channel)}
                         >
                           <Unlink />
                           {t('asbot.digitalEmployees.detachChannel')}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           variant="destructive"
-                          onSelect={() =>
-                            setConfirm({ kind: 'delete', channel })
-                          }
+                          onSelect={() => setDeleting(channel)}
                         >
                           <Trash2 />
                           {t('asbot.digitalEmployees.deleteChannel')}
@@ -335,53 +308,172 @@ export default function ChannelsTab({
         />
       )}
       <AlertDialog
-        open={!!confirm}
-        onOpenChange={(open) => !open && setConfirm(null)}
+        open={!!detaching}
+        onOpenChange={(open) => !open && setDetaching(null)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirm &&
-                t(
-                  confirm.kind === 'detach'
-                    ? 'asbot.digitalEmployees.detachTitle'
-                    : 'asbot.digitalEmployees.deleteChannelTitle',
-                  { name: confirm.channel.name },
-                )}
+              {detaching &&
+                t('asbot.digitalEmployees.detachTitle', {
+                  name: detaching.name,
+                })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {confirm &&
-                t(
-                  confirm.kind === 'detach'
-                    ? 'asbot.digitalEmployees.detachDescription'
-                    : 'asbot.digitalEmployees.deleteChannelDescription',
-                )}
+              {t('asbot.digitalEmployees.detachDescription')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              className={
-                confirm?.kind === 'delete'
-                  ? 'bg-destructive text-white hover:bg-destructive/90'
-                  : undefined
-              }
               onClick={(event) => {
                 event.preventDefault();
-                void confirmAction();
+                void detach();
               }}
             >
-              {confirm &&
-                t(
-                  confirm.kind === 'detach'
-                    ? 'asbot.digitalEmployees.detachChannel'
-                    : 'asbot.digitalEmployees.deleteChannel',
-                )}
+              {t('asbot.digitalEmployees.detachChannel')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {processor && deleting && (
+        <DeleteChannelDialog
+          channel={deleting}
+          processor={processor}
+          onClose={() => setDeleting(null)}
+          onDeleted={onChanged}
+        />
+      )}
     </>
+  );
+}
+
+/**
+ * Deletes one channel's bot with the schedules that act or deliver through
+ * it. A channel that also works for something else (another route target, a
+ * plugin subscription, a schedule running another processor) is not deleted
+ * here: it can only be moved out.
+ */
+function DeleteChannelDialog({
+  channel,
+  processor,
+  onClose,
+  onDeleted,
+}: {
+  channel: Bot;
+  processor: ProcessorRef;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const { t } = useTranslation();
+  const [deleting, setDeleting] = useState(false);
+  const { tasks, failed, reload } = useSchedulesWhile(true);
+  // Routes and plugins are known at once; schedules only once they are read.
+  const busy = servesOthers(channel, processor.uuid, tasks ?? []);
+  const doomed = (tasks ?? []).filter((task) =>
+    scheduleUses(task).bots.includes(channel.uuid!),
+  );
+
+  async function confirm() {
+    setDeleting(true);
+    try {
+      const failedTasks: ScheduledTask[] = [];
+      for (const task of doomed) {
+        try {
+          await httpClient.deleteSchedule(task.uuid);
+        } catch {
+          failedTasks.push(task);
+        }
+      }
+      // A schedule left behind would point at a deleted bot: keep the bot.
+      if (failedTasks.length > 0) {
+        toast.warning(t('asbot.digitalEmployees.schedulesNotDeleted'), {
+          description: quoteNames(
+            t,
+            failedTasks.map((task) => task.name),
+          ),
+        });
+      } else {
+        await httpClient.deleteBot(channel.uuid!);
+        toast.success(t('bots.deleteSuccess'));
+      }
+      onClose();
+    } catch (error) {
+      showBotError(error, t('bots.deleteError'), t);
+    } finally {
+      setDeleting(false);
+      onDeleted();
+    }
+  }
+
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !deleting) onClose();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('asbot.digitalEmployees.deleteChannelTitle', {
+              name: channel.name,
+            })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t(
+              busy
+                ? 'asbot.digitalEmployees.deleteChannelBusy'
+                : 'asbot.digitalEmployees.deleteChannelDescription',
+            )}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {failed ? (
+          <div className="flex items-center gap-3 text-sm text-destructive">
+            {t('asbot.digitalEmployees.deleteSchedulesUnchecked')}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void reload()}
+            >
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : (
+          !busy &&
+          doomed.length > 0 && (
+            <div className="space-y-1 text-sm" data-testid="delete-schedules">
+              <p>{t('asbot.digitalEmployees.deleteSchedules')}</p>
+              <ul className="ml-6 list-disc text-muted-foreground">
+                {doomed.map((task) => (
+                  <li key={task.uuid}>{task.name}</li>
+                ))}
+              </ul>
+            </div>
+          )
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={deleting}>
+            {t('common.cancel')}
+          </AlertDialogCancel>
+          {!busy && (
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              // Deleting waits until it is known which schedules it would break.
+              disabled={deleting || tasks === null}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirm();
+              }}
+            >
+              {deleting && <Loader2 className="animate-spin" />}
+              {t('asbot.digitalEmployees.deleteChannel')}
+            </AlertDialogAction>
+          )}
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

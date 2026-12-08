@@ -253,6 +253,10 @@ export default {
     attachTargetEmployee: 'Nhân viên số {{names}}',
     deleteKeepsSharedChannels:
       'Các kênh của nó ({{count}}) được giữ lại: với thiết lập dùng chung, chúng có thể đang trả lời cho cả các nhân viên số khác.',
+    deleteKeepsBusyChannels:
+      '{{names}} còn phục vụ mục đích khác (tuyến khác, plugin hoặc tác vụ định kỳ) nên được giữ lại.',
+    deleteChannelBusy:
+      'Kênh này còn phục vụ mục đích khác (tuyến khác, plugin hoặc tác vụ định kỳ chạy bộ xử lý khác) nên không thể xóa ở đây. Hãy gỡ nó khỏi nhân viên số này trước, hoặc xử lý trong trang bot ở phần Cấu hình nâng cao.',
     deleteSchedules:
       'Các tác vụ định kỳ này dùng những gì bị xóa nên cũng bị xóa:',
     deleteSchedulesUnchecked:

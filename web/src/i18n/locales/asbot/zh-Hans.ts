@@ -231,6 +231,10 @@ export default {
     attachTargetEmployee: '数字员工{{names}}',
     deleteKeepsSharedChannels:
       '它的 {{count}} 个渠道会保留：设定是共用的，这些渠道也可能在为其他数字员工回复。',
+    deleteKeepsBusyChannels:
+      '{{names}}还在为其他对象工作（其他路由、插件或定时任务），会保留。',
+    deleteChannelBusy:
+      '它还在为其他对象工作（其他路由、插件，或运行其他处理器的定时任务），不能在这里删除。请先「移出」，或在高级配置的机器人页面中处理。',
     deleteSchedules: '以下定时任务用到了要删除的内容，会一并删除：',
     deleteSchedulesUnchecked: '无法确认哪些定时任务用到了它。',
     schedulesNotDeleted: '部分定时任务未能删除，它们用到的内容已保留',

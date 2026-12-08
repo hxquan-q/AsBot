@@ -231,6 +231,10 @@ export default {
     attachTargetEmployee: '數位員工{{names}}',
     deleteKeepsSharedChannels:
       '它的 {{count}} 個渠道會保留：設定是共用的，這些渠道也可能在為其他數位員工回覆。',
+    deleteKeepsBusyChannels:
+      '{{names}}還在為其他對象工作（其他路由、外掛或定時任務），會保留。',
+    deleteChannelBusy:
+      '它還在為其他對象工作（其他路由、外掛，或執行其他處理器的定時任務），不能在這裡刪除。請先「移出」，或在進階設定的機器人頁面中處理。',
     deleteSchedules: '以下排程任務用到了要刪除的內容，會一併刪除：',
     deleteSchedulesUnchecked: '無法確認哪些排程任務用到了它。',
     schedulesNotDeleted: '部分排程任務未能刪除，它們用到的內容已保留',

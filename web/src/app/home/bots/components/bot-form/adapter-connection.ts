@@ -47,6 +47,21 @@ function conditionMatches(
   return Array.isArray(condition.value) && condition.value.includes(value);
 }
 
+/** Whether a setting's `show_if` holds for the values, defaults filled in. */
+export function fieldShown(
+  config: IDynamicFormItemSchema[],
+  values: Record<string, unknown>,
+  item: IDynamicFormItemSchema,
+) {
+  const condition = item.show_if;
+  if (!condition) return true;
+  return conditionMatches(
+    condition,
+    values[condition.field] ??
+      config.find((other) => other.name === condition.field)?.default,
+  );
+}
+
 export function applyConnectionMode(
   config: IDynamicFormItemSchema[],
   values: Record<string, unknown>,
@@ -84,14 +99,7 @@ export function detectConnectionMode(
     (item) => item.type === DynamicFormItemType.WEBHOOK_URL,
   );
   if (!webhookField) return 'persistent';
-  if (!webhookField.show_if) return 'webhook';
-  return conditionMatches(
-    webhookField.show_if,
-    values[webhookField.show_if.field] ??
-      config.find((item) => item.name === webhookField.show_if?.field)?.default,
-  )
-    ? 'webhook'
-    : 'persistent';
+  return fieldShown(config, values, webhookField) ? 'webhook' : 'persistent';
 }
 
 /** The field that switches between the modes, which the mode picker sets. */

@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -38,6 +38,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { SectionHeader } from '@/app/home/components/setting-row/SettingRow';
 import { changeRoutes } from './actions';
 import {
   type LoadedProcessor,
@@ -45,6 +46,7 @@ import {
   channelBots,
   eventTriggers,
   isEmployeeSchedule,
+  triggerBots,
 } from './model';
 
 /**
@@ -79,32 +81,13 @@ export default function TriggersTab({
       />
       <EventsSection
         processor={processor}
+        bots={bots}
         channels={channels}
         adapters={adapters}
         canManage={canManage}
         onChanged={onChanged}
       />
     </>
-  );
-}
-
-function SectionHeader({
-  title,
-  hint,
-  action,
-}: {
-  title: string;
-  hint: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h3 className="text-sm font-semibold">{title}</h3>
-        <p className="text-xs text-muted-foreground">{hint}</p>
-      </div>
-      {action}
-    </div>
   );
 }
 
@@ -293,12 +276,14 @@ function SchedulesSection({
 
 function EventsSection({
   processor,
+  bots,
   channels,
   adapters,
   canManage,
   onChanged,
 }: {
   processor: LoadedProcessor | null;
+  bots: Bot[];
   channels: Bot[];
   adapters: Adapter[];
   canManage: boolean;
@@ -309,8 +294,9 @@ function EventsSection({
   const [pending, setPending] = useState<string | null>(null);
   // Only an Agent takes events other than messages.
   const agent = processor?.ref.kind === 'agent' ? processor : null;
+  // Also triggers on a bot whose messages went to another employee since.
   const rows = agent
-    ? channels.flatMap((channel) =>
+    ? triggerBots(bots, agent.ref.uuid).flatMap((channel) =>
         eventTriggers(channel, agent.ref.uuid).map((binding) => ({
           channel,
           binding,
@@ -378,13 +364,13 @@ function EventsSection({
             )}
           </AlertDescription>
         </Alert>
-      ) : channels.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          {t('asbot.digitalEmployees.eventsNeedChannel')}
-        </p>
       ) : rows.length === 0 ? (
         <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          {t('asbot.digitalEmployees.noEventTriggers')}
+          {t(
+            channels.length === 0
+              ? 'asbot.digitalEmployees.eventsNeedChannel'
+              : 'asbot.digitalEmployees.noEventTriggers',
+          )}
         </p>
       ) : (
         <ul

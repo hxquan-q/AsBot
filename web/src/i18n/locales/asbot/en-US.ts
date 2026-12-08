@@ -254,6 +254,10 @@ export default {
     attachTargetEmployee: 'Digital employee {{names}}',
     deleteKeepsSharedChannels:
       'Its channels ({{count}}) are kept: with shared settings they may answer for the other digital employees too.',
+    deleteKeepsBusyChannels:
+      '{{names}} also work for something else (other routes, plugins or schedules) and are kept.',
+    deleteChannelBusy:
+      'It also works for something else (other routes, plugins, or schedules that run another processor), so it cannot be deleted here. Remove it from this digital employee first, or handle it on its bot page under Advanced.',
     deleteSchedules:
       'These scheduled tasks use what is deleted, so they are deleted too:',
     deleteSchedulesUnchecked: 'Could not check which scheduled tasks use it.',

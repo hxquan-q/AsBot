@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { SectionHeader } from '@/app/home/components/setting-row/SettingRow';
 import { useCanSeeRoles } from './hooks';
 
 /**
@@ -99,21 +100,17 @@ export default function AccessTab({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 pb-6">
+    <>
       <section className="space-y-3">
-        <div>
-          <h2 className="text-sm font-semibold">
-            {t('asbot.digitalEmployees.accessTitle')}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t('asbot.digitalEmployees.accessDescription')}
-          </p>
-        </div>
+        <SectionHeader
+          title={t('asbot.digitalEmployees.accessTitle')}
+          hint={t('asbot.digitalEmployees.accessDescription')}
+        />
         <RadioGroup
           value={access === 'assigned' ? 'assigned' : access ? 'all' : ''}
           onValueChange={(next) => void changeAccess(next)}
           disabled={!canManage || changingAccess}
-          className="grid gap-2 sm:grid-cols-2"
+          className="grid gap-2 @md:grid-cols-2"
           aria-label={t('asbot.digitalEmployees.accessTitle')}
         >
           {(
@@ -155,14 +152,10 @@ export default function AccessTab({
 
       {access === 'assigned' && (
         <section className="space-y-3" aria-busy={roles === null}>
-          <div>
-            <h2 className="text-sm font-semibold">
-              {t('asbot.digitalEmployees.grantingRoles')}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {t('asbot.digitalEmployees.grantingRolesHint')}
-            </p>
-          </div>
+          <SectionHeader
+            title={t('asbot.digitalEmployees.grantingRoles')}
+            hint={t('asbot.digitalEmployees.grantingRolesHint')}
+          />
           {!canSeeRoles ? (
             <p className="text-sm text-muted-foreground">
               {t('asbot.digitalEmployees.rolesNoPermission')}
@@ -182,7 +175,7 @@ export default function AccessTab({
             </p>
           ) : (
             <ul
-              className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+              className="grid gap-2 @md:grid-cols-2 @2xl:grid-cols-3"
               data-testid="digital-employee-roles"
             >
               {roles.map((role) => {
@@ -224,14 +217,10 @@ export default function AccessTab({
       )}
 
       <section className="space-y-3">
-        <div>
-          <h2 className="text-sm font-semibold">
-            {t('asbot.digitalEmployees.employeesTitle')}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t('asbot.digitalEmployees.employeesHint')}
-          </p>
-        </div>
+        <SectionHeader
+          title={t('asbot.digitalEmployees.employeesTitle')}
+          hint={t('asbot.digitalEmployees.employeesHint')}
+        />
         <BotEmployeesPanel
           key={revision}
           botId={botUuid}
@@ -240,6 +229,6 @@ export default function AccessTab({
           emptyText={t('asbot.digitalEmployees.employeesEmpty')}
         />
       </section>
-    </div>
+    </>
   );
 }

@@ -26,6 +26,7 @@ import {
   isDigitalEmployee,
   isEmployeeSchedule,
   primaryProcessor,
+  triggerBots,
 } from './model';
 import { useAccessLabel, useCanSeeRoles, useSharedLabel } from './hooks';
 
@@ -90,7 +91,7 @@ export default function DigitalEmployeeList() {
           isEmployeeSchedule(task, processor, channelUuids),
       ).length;
       const activeEvents = processor
-        ? channels.flatMap((channel) =>
+        ? triggerBots(all, processor).flatMap((channel) =>
             eventTriggers(channel, processor).filter(
               (binding) => binding.enabled !== false,
             ),

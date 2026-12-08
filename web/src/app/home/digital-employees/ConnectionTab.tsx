@@ -4,6 +4,9 @@ import { ArrowRight, ExternalLink } from 'lucide-react';
 import type { Agent, Bot, EventBinding } from '@/app/infra/entities/api';
 import type { IDynamicFormItemSchema } from '@/app/infra/entities/form/dynamic';
 import { SubsetForm } from '@/app/home/components/runner-layout/RunnerConfigLayout';
+import { SectionHeader } from '@/app/home/components/setting-row/SettingRow';
+import EventSelectOptionContent from '@/app/home/components/event-patterns/EventSelectOptionContent';
+import { eventPatternLabel } from '@/app/home/components/event-patterns/event-pattern-groups';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import type { Values } from './model';
@@ -34,28 +37,26 @@ export default function ConnectionTab({
   const routes = bot.event_bindings ?? [];
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 pb-6">
-      <section className="space-y-3 rounded-lg border bg-card p-4">
-        <div>
-          <h2 className="text-sm font-semibold">
-            {t('asbot.digitalEmployees.connectionTitle')}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t('asbot.digitalEmployees.connectionHint')}
-          </p>
-        </div>
+    <>
+      <section className="space-y-3">
+        <SectionHeader
+          title={t('asbot.digitalEmployees.connectionTitle')}
+          hint={t('asbot.digitalEmployees.connectionHint')}
+        />
         {/* The settings are masked for members without manage rights. */}
         {canManage ? (
-          <SubsetForm
-            items={fields}
-            read={read}
-            write={write}
-            systemContext={{
-              bot_uuid: bot.uuid,
-              webhook_url: String(runtime.webhook_full_url ?? ''),
-              extra_webhook_url: String(runtime.extra_webhook_full_url ?? ''),
-            }}
-          />
+          <div className="rounded-lg border bg-card p-4">
+            <SubsetForm
+              items={fields}
+              read={read}
+              write={write}
+              systemContext={{
+                bot_uuid: bot.uuid,
+                webhook_url: String(runtime.webhook_full_url ?? ''),
+                extra_webhook_url: String(runtime.extra_webhook_full_url ?? ''),
+              }}
+            />
+          </div>
         ) : (
           <p
             className="text-sm text-muted-foreground"
@@ -66,32 +67,28 @@ export default function ConnectionTab({
         )}
       </section>
 
-      <section className="space-y-3 rounded-lg border bg-card p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold">
-              {t('asbot.digitalEmployees.routesTitle')}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {t('asbot.digitalEmployees.routesHint')}
-            </p>
-          </div>
-          <Button variant="outline" size="sm" asChild>
-            <Link
-              to={`/home/bots?id=${encodeURIComponent(bot.uuid!)}&tab=config`}
-            >
-              <ExternalLink />
-              {t('asbot.digitalEmployees.editRoutes')}
-            </Link>
-          </Button>
-        </div>
+      <section className="space-y-3">
+        <SectionHeader
+          title={t('asbot.digitalEmployees.routesTitle')}
+          hint={t('asbot.digitalEmployees.routesHint')}
+          action={
+            <Button variant="outline" size="sm" asChild>
+              <Link
+                to={`/home/bots?id=${encodeURIComponent(bot.uuid!)}&tab=config`}
+              >
+                <ExternalLink />
+                {t('asbot.digitalEmployees.editRoutes')}
+              </Link>
+            </Button>
+          }
+        />
         {routes.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t('asbot.digitalEmployees.noRoutes')}
           </p>
         ) : (
           <ul
-            className="divide-y rounded-md border"
+            className="divide-y overflow-hidden rounded-lg border bg-card"
             data-testid="digital-employee-routes"
           >
             {routes.map((route, index) => (
@@ -104,7 +101,7 @@ export default function ConnectionTab({
           </ul>
         )}
       </section>
-    </div>
+    </>
   );
 }
 
@@ -133,9 +130,10 @@ function RouteRow({
         route.target_uuid);
   return (
     <li className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-      <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-        {route.event_pattern}
-      </code>
+      <EventSelectOptionContent
+        event={route.event_pattern}
+        label={eventPatternLabel(route.event_pattern, t)}
+      />
       {conditions.map((condition) => (
         <Badge key={condition} variant="secondary" className="font-normal">
           {condition}
@@ -143,7 +141,7 @@ function RouteRow({
       ))}
       <ArrowRight className="size-3.5 text-muted-foreground" />
       <span className="min-w-0 truncate font-medium">{target}</span>
-      {!route.enabled && (
+      {route.enabled === false && (
         <Badge variant="outline" className="font-normal">
           {t('asbot.digitalEmployees.routeOff')}
         </Badge>
