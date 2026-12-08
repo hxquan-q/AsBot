@@ -74,7 +74,8 @@ async def _read_callback_xml(client, req):
         if code != 0:
             raise ValueError('Official Account callback decryption failed')
         return xml.decode('utf-8') if isinstance(xml, bytes) else xml
-    digest = hashlib.sha1(
+    # The WeChat signature protocol mandates SHA1.
+    digest = hashlib.sha1(  # nosec B324
         ''.join(
             sorted(
                 [
@@ -218,7 +219,8 @@ class OAClient(_InstantReplyMixin):
 
                 # Plaintext callback verification.
                 check_str = ''.join(sorted([self.token, timestamp, nonce]))
-                check_signature = hashlib.sha1(check_str.encode('utf-8')).hexdigest()
+                # The WeChat signature protocol mandates SHA1.
+                check_signature = hashlib.sha1(check_str.encode('utf-8')).hexdigest()  # nosec B324
 
                 if check_signature == signature:
                     return echostr  # 验证成功返回echostr
@@ -471,7 +473,8 @@ class OAClientForLongerResponse(_InstantReplyMixin):
                     )
 
                 check_str = ''.join(sorted([self.token, timestamp, nonce]))
-                check_signature = hashlib.sha1(check_str.encode('utf-8')).hexdigest()
+                # The WeChat signature protocol mandates SHA1.
+                check_signature = hashlib.sha1(check_str.encode('utf-8')).hexdigest()  # nosec B324
                 if check_signature == signature:
                     return echostr
                 await self.logger.error(
