@@ -33,7 +33,8 @@ def sweep_app(monkeypatch):
     mock_db_res.scalar_one_or_none = Mock(return_value=None)
 
     ap = SimpleNamespace(
-        instance_config=SimpleNamespace(data={'database': {'use': 'sqlite'}}),
+        # AsBot: the sweep covers the upstream marketplace operations, so Space is on.
+        instance_config=SimpleNamespace(data={'database': {'use': 'sqlite'}, 'space': {'enabled': True}}),
         logger=Mock(),
         persistence_mgr=SimpleNamespace(tenant_scope=tenant_scope, execute_async=AsyncMock(return_value=mock_db_res)),
         workspace_service=SimpleNamespace(
