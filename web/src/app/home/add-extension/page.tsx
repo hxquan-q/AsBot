@@ -30,10 +30,8 @@ import {
   Search,
   Tag,
   Globe,
-  Store,
   Zap,
 } from 'lucide-react';
-import { EmptyState } from '@/components/page/empty-state';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -175,18 +173,8 @@ enum PluginInstallStatus {
 }
 
 export default function AddExtensionPage() {
-  const { t } = useTranslation();
-
-  if (!systemInfo?.enable_marketplace) {
-    return (
-      <EmptyState
-        icon={Store}
-        title={t('plugins.marketplace')}
-        message={t('plugins.marketplaceDisabled')}
-      />
-    );
-  }
-
+  // AsBot: with the upstream marketplace off the page keeps local upload,
+  // GitHub install and the bundled plugins, and hides the marketplace only.
   return <AddExtensionContent />;
 }
 
@@ -233,6 +221,7 @@ function AddExtensionContent() {
 
   // Marketplace icon URL for the extension being installed, by type.
   const installIconURL = (() => {
+    if (!systemInfo.enable_marketplace) return undefined;
     const cloud = getCloudServiceClientSync();
     const a = installInfo.plugin_author || '';
     const n = installInfo.plugin_name || '';
@@ -325,6 +314,7 @@ function AddExtensionContent() {
   // Opens the install confirm dialog directly, then strips the params.
   useEffect(() => {
     if (searchParams.get('install') !== '1') return;
+    if (!systemInfo.enable_marketplace) return;
     const author = searchParams.get('author');
     const name = searchParams.get('name');
     if (!author || !name) return;
@@ -1777,12 +1767,18 @@ function AddExtensionContent() {
     <>
       <div className="h-full flex flex-col">
         <div className="flex-1 overflow-y-auto">
-          <MarketPage
-            installPlugin={handleInstallPlugin}
-            headerActions={extensionActions}
-            installDisabled={extensionsReached}
-            installDisabledTooltip={extensionQuotaTooltip}
-          />
+          {systemInfo.enable_marketplace ? (
+            <MarketPage
+              installPlugin={handleInstallPlugin}
+              headerActions={extensionActions}
+              installDisabled={extensionsReached}
+              installDisabledTooltip={extensionQuotaTooltip}
+            />
+          ) : (
+            <div className="container mx-auto space-y-4 px-3 py-2 sm:px-4 sm:py-4">
+              <div className="flex justify-end">{extensionActions}</div>
+            </div>
+          )}
         </div>
       </div>
 

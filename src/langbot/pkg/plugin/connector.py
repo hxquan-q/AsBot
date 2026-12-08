@@ -47,7 +47,7 @@ from .github import (
     validate_github_plugin_install_info,
     validate_github_release_asset_url,
 )
-from ..utils import bounded_executor, constants, httpclient, platform
+from ..utils import bounded_executor, brand, constants, httpclient, platform
 from ..utils.managed_runtime import ManagedRuntimeConnector
 from langbot_plugin.runtime.io.controllers.stdio import (
     client as stdio_client_controller,
@@ -1434,7 +1434,11 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
                     await runtime_handler.ping()
                     if self.runtime_identity is None or self.worker_policy is None:  # pragma: no cover
                         raise RuntimeError('Plugin Runtime identity or worker policy was not loaded')
-                    space_url = self.ap.instance_config.data.get('space', {}).get('url', '').rstrip('/')
+                    space_url = (
+                        self.ap.instance_config.data.get('space', {}).get('url', '').rstrip('/')
+                        if brand.space_enabled(self.ap.instance_config.data)
+                        else ''
+                    )
                     await runtime_handler.set_runtime_config(
                         runtime_identity=self.runtime_identity,
                         worker_policy=self.worker_policy,
@@ -2457,6 +2461,8 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
     ) -> tuple[bytes | None, str | None]:
         """Return a plugin package, or install an MCP/skill and return none."""
 
+        if not brand.space_enabled(self.ap.instance_config.data):
+            raise ValueError('The plugin marketplace is disabled on this instance')
         space_url = self.ap.instance_config.data.get('space', {}).get('url', 'https://space.langbot.app').rstrip('/')
         async with httpx.AsyncClient(
             trust_env=True,

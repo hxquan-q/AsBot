@@ -77,7 +77,9 @@ export default function ExtensionCardComponent({
   }, [iconSrc]);
   // Debug plugins can always be uploaded to LangBot Space; surface the same
   // persistent red-dot reminder as an available plugin update.
-  const hasSpaceUpload = cardVO.type === 'plugin' && !!cardVO.debug;
+  // AsBot: Space uploads and marketplace links follow the upstream services switch.
+  const spaceOn = systemInfo.space_enabled;
+  const hasSpaceUpload = spaceOn && cardVO.type === 'plugin' && !!cardVO.debug;
 
   const getTypeLabel = (type: ExtensionType) => {
     switch (type) {
@@ -261,7 +263,7 @@ export default function ExtensionCardComponent({
             </div>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {cardVO.type === 'plugin' && cardVO.debug && (
+            {cardVO.type === 'plugin' && cardVO.debug && spaceOn && (
               <DropdownMenuItem
                 className="relative flex cursor-pointer flex-row items-center justify-start gap-[0.4rem]"
                 onClick={(e) => {
@@ -277,6 +279,7 @@ export default function ExtensionCardComponent({
               </DropdownMenuItem>
             )}
             {cardVO.type === 'plugin' &&
+              spaceOn &&
               !cardVO.debug &&
               (cardVO.install_source === 'local' ||
                 cardVO.install_source === 'github') &&
@@ -294,7 +297,8 @@ export default function ExtensionCardComponent({
                 </DropdownMenuItem>
               )}
             {cardVO.type === 'plugin' &&
-              cardVO.install_source === 'marketplace' && (
+              cardVO.install_source === 'marketplace' &&
+              systemInfo.enable_marketplace && (
                 <DropdownMenuItem
                   className="flex cursor-pointer flex-row items-center justify-start gap-[0.4rem]"
                   onClick={(e) => {
@@ -316,7 +320,7 @@ export default function ExtensionCardComponent({
               )}
             {cardVO.type === 'plugin' &&
               (cardVO.install_source === 'github' ||
-                cardVO.install_source === 'marketplace') && (
+                (cardVO.install_source === 'marketplace' && spaceOn)) && (
                 <DropdownMenuItem
                   className="flex cursor-pointer flex-row items-center justify-start gap-[0.4rem]"
                   onClick={(e) => {

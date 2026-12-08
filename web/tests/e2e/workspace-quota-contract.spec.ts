@@ -89,6 +89,7 @@ async function installQuotaFixtures(
       debug: false,
       version: 'quota-contract',
       edition: 'community',
+      space_enabled: true,
       cloud_service_url: 'https://space.langbot.app',
       enable_marketplace: true,
       allow_modify_login_info: true,

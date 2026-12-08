@@ -5,7 +5,7 @@ import ExtensionCardComponent from './ExtensionCardComponent';
 import PluginSpaceUploadDialog from './PluginSpaceUploadDialog';
 import { Badge } from '@/components/ui/badge';
 import { httpClient } from '@/app/infra/http/HttpClient';
-import { getCloudServiceClientSync } from '@/app/infra/http';
+import { getCloudServiceClientSync, systemInfo } from '@/app/infra/http';
 import { isNewerVersion } from '@/app/utils/versionCompare';
 import {
   Dialog,
@@ -120,11 +120,14 @@ const PluginInstalledComponent = forwardRef<
   async function getExtensionList(silent = false) {
     if (!silent) setLoading(true);
     try {
-      const client = getCloudServiceClientSync();
-
       const [extensionsResp, marketplacePlugins] = await Promise.all([
         httpClient.getExtensions().catch(() => ({ extensions: [] })),
-        client.getAllMarketplacePlugins().catch(() => []),
+        // AsBot: update checks need the upstream marketplace.
+        systemInfo.enable_marketplace
+          ? getCloudServiceClientSync()
+              .getAllMarketplacePlugins()
+              .catch(() => [])
+          : Promise.resolve([]),
       ]);
 
       const marketplacePluginMap = new Map<string, any>();

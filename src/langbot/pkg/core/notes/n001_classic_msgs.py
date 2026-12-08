@@ -3,6 +3,7 @@ from __future__ import annotations
 import typing
 
 from .. import note
+from ...utils import brand
 
 
 @note.note_class('ClassicNotes', 1)
@@ -10,6 +11,9 @@ class ClassicNotes(note.LaunchNote):
     """Classic launch information"""
 
     async def need_show(self) -> bool:
+        # AsBot: the release list is an upstream Space service.
+        if not brand.space_enabled(self.ap.instance_config.data):
+            return False
         # Restricted/offline deployments can opt out of the startup network call.
         disabled = self.ap.instance_config.data.get('space', {}).get('disable_release_check', False)
         return not (

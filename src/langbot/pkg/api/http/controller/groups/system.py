@@ -4,7 +4,7 @@ import quart
 import sqlalchemy
 
 from .. import group
-from .....utils import constants
+from .....utils import brand, constants
 from .....cloud.banner import resolve_cloud_banner
 from .....entity.persistence.metadata import WorkspaceMetadata
 from ...authz import Permission
@@ -240,6 +240,8 @@ class SystemRouterGroup(group.RouterGroup):
 
             # Detect Cloud deployment mode
             is_cloud = getattr(getattr(self.ap, 'deployment', None), 'mode', 'oss') == 'cloud'
+            config = self.ap.instance_config.data
+            space_on = brand.space_enabled(config)
 
             return self.success(
                 data={
@@ -251,21 +253,21 @@ class SystemRouterGroup(group.RouterGroup):
                     # Cloud-only instance notice. None on OSS deployments so a
                     # self-hosted copy of config.yaml can never surface it.
                     'cloud_banner': resolve_cloud_banner(self.ap),
-                    'enable_marketplace': self.ap.instance_config.data.get('plugin', {}).get(
-                        'enable_marketplace', True
-                    ),
+                    # AsBot: with space.enabled off the WebUI hides every Space entry.
+                    'space_enabled': space_on,
+                    'enable_marketplace': brand.marketplace_enabled(config),
                     'cloud_service_url': (
-                        self.ap.instance_config.data.get('space', {}).get(
+                        config.get('space', {}).get(
                             'web_url',
-                            self.ap.instance_config.data.get('space', {}).get('url', 'https://space.langbot.app'),
+                            config.get('space', {}).get('url', 'https://space.langbot.app'),
                         )
+                        if space_on
+                        else ''
                     ),
                     'allow_modify_login_info': self.ap.instance_config.data.get('system', {}).get(
                         'allow_modify_login_info', True
                     ),
-                    'disable_models_service': self.ap.instance_config.data.get('space', {}).get(
-                        'disable_models_service', False
-                    ),
+                    'disable_models_service': not brand.models_service_enabled(config),
                     # Exposed independently of Box status so the WebUI cannot
                     # infer stdio permission from sandbox availability.
                     'mcp_stdio_enabled': stdio_mcp_enabled(self.ap),

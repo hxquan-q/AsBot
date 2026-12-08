@@ -1,6 +1,6 @@
 import type { KnowledgeEngine } from '@/app/infra/entities/api';
 import { installableVersion, type PluginV4 } from '@/app/infra/entities/plugin';
-import { getCloudServiceClient } from '@/app/infra/http';
+import { getCloudServiceClient, systemInfo } from '@/app/infra/http';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { getActiveWorkspaceUuid } from '@/app/infra/http/workspaceContext';
 
@@ -133,6 +133,19 @@ export function subscribePendingKnowledgeEngineInstall(
 }
 
 export async function loadKnowledgeEngineCatalog(): Promise<KnowledgeEngineCatalog> {
+  // AsBot: without the upstream marketplace only installed plugins are listed.
+  if (!systemInfo.enable_marketplace) {
+    const installed = await httpClient
+      .getPlugins()
+      .catch(() => ({ plugins: [] }));
+    return {
+      marketplaceEngines: [],
+      installedPluginIds: installed.plugins.map((plugin) => {
+        const metadata = plugin.manifest.manifest.metadata;
+        return `${metadata.author ?? ''}/${metadata.name}`;
+      }),
+    };
+  }
   const cloudClient = await getCloudServiceClient();
   const [firstResult, installedResult] = await Promise.all([
     cloudClient.searchMarketplaceExtensions({

@@ -1,6 +1,7 @@
 import GuidedTour, {
   type GuidedTourStep,
 } from '@/app/home/components/guided-tour/GuidedTour';
+import { systemInfo } from '@/app/infra/http';
 import EntityLoadState from '@/components/EntityLoadState';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -119,10 +120,14 @@ export default function PluginProcessorDetailContent({
         title: t('guidedTour.pluginProcessor.select.title'),
         description: t('guidedTour.pluginProcessor.select.description'),
         onEnter: () => setActiveTab('config'),
-        action: {
-          href: 'https://space.langbot.app/market?type=plugin&component=Runner&runner_usage=event',
-          label: t('guidedTour.runner.select.action'),
-        },
+        ...(systemInfo.enable_marketplace
+          ? {
+              action: {
+                href: 'https://space.langbot.app/market?type=plugin&component=Runner&runner_usage=event',
+                label: t('guidedTour.runner.select.action'),
+              },
+            }
+          : {}),
       },
       ...(hasParameters
         ? [

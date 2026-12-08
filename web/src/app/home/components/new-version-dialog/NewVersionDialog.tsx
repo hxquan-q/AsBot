@@ -196,8 +196,6 @@ export default function NewVersionDialog({
       : current;
   const showUpdateHeader = hasUpdate || useFallback;
 
-  const updateDocsUrl = `https://langbot.app/docs/${locale}/deploy/update`;
-
   return (
     <Dialog
       open={open}
@@ -299,15 +297,6 @@ export default function NewVersionDialog({
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.close')}
             </Button>
-            {showUpdateHeader && (
-              <Button
-                onClick={() => window.open(updateDocsUrl, '_blank')}
-                className="gap-2"
-              >
-                {t('version.viewUpdateGuide')}
-                <ExternalLink className="size-4" />
-              </Button>
-            )}
           </div>
         </DialogFooter>
       </DialogContent>

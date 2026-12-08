@@ -12,7 +12,7 @@ from ..core import app as core_app
 from ..core import entities as core_entities
 from ..entity.persistence.metadata import Metadata
 from ..persistence.tenant_uow import CrossScopeTransactionError
-from ..utils import constants, httpclient
+from ..utils import brand, constants, httpclient
 
 SURVEY_TRIGGERED_KEY = 'survey_triggered_events'
 BOT_RESPONSE_COUNT_KEY = 'survey_bot_response_count'
@@ -97,6 +97,8 @@ class SurveyManager:
 
     def _is_space_configured(self) -> bool:
         space_config = self.ap.instance_config.data.get('space', {})
+        if not brand.space_enabled(self.ap.instance_config.data):
+            return False
         if space_config.get('disable_telemetry', True):
             return False
         return bool(self._space_url)

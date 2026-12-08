@@ -10,7 +10,11 @@ import {
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
-import { getCloudServiceClientSync, httpClient } from '@/app/infra/http';
+import {
+  getCloudServiceClientSync,
+  httpClient,
+  systemInfo,
+} from '@/app/infra/http';
 import { useInstalledPluginIcon } from '@/app/infra/hooks/useInstalledPluginIcon';
 import type { IDynamicFormItemOption } from '@/app/infra/entities/form/dynamic';
 import type { PluginV4 } from '@/app/infra/entities/plugin';
@@ -416,8 +420,6 @@ export default function RunnerSelect({
           marketUrl:
             'https://space.langbot.app/market?type=plugin&component=Command',
           noMarketplace: 'agents.commandProcessor.noMarketplace',
-          docs: 'agents.commandProcessor.docs',
-          docsUrl: 'https://langbot.app/docs/zh/plugin/dev/components/command',
           loadingCatalog: 'agents.commandProcessor.loadingCatalog',
           catalogUnavailable: 'agents.commandProcessor.catalogUnavailable',
           diagnosis: 'agents.commandProcessor.diagnosis',
@@ -439,11 +441,6 @@ export default function RunnerSelect({
               : 'agents.marketplaceRunners',
           marketUrl: `https://space.langbot.app/market?type=plugin&component=Runner&runner_usage=${usage}`,
           noMarketplace: 'wizard.aiEngine.noMarketplaceRunners',
-          docs:
-            usage === 'event'
-              ? 'bots.routingHelp.docs'
-              : 'bots.routingHelp.runnerDocs',
-          docsUrl: 'https://langbot.app/docs/zh/plugin/dev/components/runner',
           loadingCatalog: 'wizard.aiEngine.loadingCatalog',
           catalogUnavailable: 'wizard.aiEngine.catalogUnavailable',
           diagnosis: 'agents.runnerDiagnosis',
@@ -589,72 +586,68 @@ export default function RunnerSelect({
             )}
           </SelectGroup>
 
-          <SelectSeparator />
+          {/* AsBot: without the upstream marketplace the catalog group only
+              appears when there is something to install. */}
+          {(systemInfo.enable_marketplace || marketplaceOptions.length > 0) && (
+            <>
+              <SelectSeparator />
 
-          <SelectGroup>
-            <SelectLabel className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] font-medium">
-              <span className="inline-flex min-w-0 items-center gap-1.5">
-                <Store className="size-3.5" />
-                {t(copy.marketplace)}
-              </span>
-              <a
-                href={copy.marketUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:bg-accent"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => event.stopPropagation()}
-              >
-                {t('agents.viewMarketplace')}
-                <ExternalLink className="size-3" />
-              </a>
-            </SelectLabel>
-            {catalogLoading && marketplaceOptions.length === 0 ? (
-              <div className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin" />
-                {t(copy.loadingCatalog)}
-              </div>
-            ) : catalogError ? (
-              <div className="px-2 py-1.5 text-xs text-destructive">
-                {t(copy.catalogUnavailable)}
-              </div>
-            ) : marketplaceOptions.length > 0 ? (
-              marketplaceOptions.map((plugin) => {
-                const pluginId = marketplacePluginId(plugin);
-                const pluginLabel =
-                  extractI18nObject(plugin.label) || plugin.name;
-                return (
-                  <MarketplaceRunnerContent
-                    key={pluginId}
-                    plugin={plugin}
-                    installing={activePluginId === pluginId}
-                    progress={installProgress}
-                    installDisabled={
-                      activePluginId !== null && activePluginId !== pluginId
-                    }
-                    installLabel={`${t('plugins.install')} ${pluginLabel}`}
-                    onInstall={() => void handleInstall(plugin)}
-                  />
-                );
-              })
-            ) : (
-              <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                {t(copy.noMarketplace)}
-              </div>
-            )}
-          </SelectGroup>
-          <SelectSeparator />
-          <a
-            href={copy.docsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 rounded-sm px-2 py-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => event.stopPropagation()}
-          >
-            {t(copy.docs)}
-            <ExternalLink className="size-3" />
-          </a>
+              <SelectGroup>
+                <SelectLabel className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] font-medium">
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <Store className="size-3.5" />
+                    {t(copy.marketplace)}
+                  </span>
+                  {systemInfo.enable_marketplace && (
+                    <a
+                      href={copy.marketUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:bg-accent"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {t('agents.viewMarketplace')}
+                      <ExternalLink className="size-3" />
+                    </a>
+                  )}
+                </SelectLabel>
+                {catalogLoading && marketplaceOptions.length === 0 ? (
+                  <div className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
+                    <Loader2 className="size-3.5 animate-spin" />
+                    {t(copy.loadingCatalog)}
+                  </div>
+                ) : catalogError ? (
+                  <div className="px-2 py-1.5 text-xs text-destructive">
+                    {t(copy.catalogUnavailable)}
+                  </div>
+                ) : marketplaceOptions.length > 0 ? (
+                  marketplaceOptions.map((plugin) => {
+                    const pluginId = marketplacePluginId(plugin);
+                    const pluginLabel =
+                      extractI18nObject(plugin.label) || plugin.name;
+                    return (
+                      <MarketplaceRunnerContent
+                        key={pluginId}
+                        plugin={plugin}
+                        installing={activePluginId === pluginId}
+                        progress={installProgress}
+                        installDisabled={
+                          activePluginId !== null && activePluginId !== pluginId
+                        }
+                        installLabel={`${t('plugins.install')} ${pluginLabel}`}
+                        onInstall={() => void handleInstall(plugin)}
+                      />
+                    );
+                  })
+                ) : (
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                    {t(copy.noMarketplace)}
+                  </div>
+                )}
+              </SelectGroup>
+            </>
+          )}
         </SelectContent>
       </Select>
       {!diagnosing && runnerProblem && (

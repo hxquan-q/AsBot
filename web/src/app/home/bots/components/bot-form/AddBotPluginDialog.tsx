@@ -9,7 +9,11 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PluginV4 } from '@/app/infra/entities/plugin';
-import { getCloudServiceClientSync, httpClient } from '@/app/infra/http';
+import {
+  getCloudServiceClientSync,
+  httpClient,
+  systemInfo,
+} from '@/app/infra/http';
 import { isNewerVersion } from '@/app/utils/versionCompare';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import {
@@ -151,7 +155,11 @@ export default function AddBotPluginDialog({
     setSelected([]);
     setQuery('');
     setFilter('all');
-    setTab(!marketplaceOnly && addable.length ? 'installed' : 'marketplace');
+    setTab(
+      !marketplaceOnly && (addable.length || !systemInfo.enable_marketplace)
+        ? 'installed'
+        : 'marketplace',
+    );
     if (catalog === null) void loadCatalog();
     // Only reset when the dialog opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -350,7 +358,10 @@ export default function AddBotPluginDialog({
             <TabsTrigger value="installed">
               {t('bots.pluginHooks.add.installed')}
             </TabsTrigger>
-            <TabsTrigger value="marketplace">
+            <TabsTrigger
+              value="marketplace"
+              className={systemInfo.enable_marketplace ? undefined : 'hidden'}
+            >
               {t('bots.pluginHooks.add.marketplace')}
             </TabsTrigger>
           </TabsList>
@@ -510,21 +521,23 @@ export default function AddBotPluginDialog({
                 );
               })
             )}
-            <Button
-              asChild
-              variant="link"
-              size="sm"
-              className="w-full text-xs text-muted-foreground hover:text-foreground"
-            >
-              <a
-                href="https://space.langbot.app/market?type=plugin"
-                target="_blank"
-                rel="noopener noreferrer"
+            {systemInfo.enable_marketplace && (
+              <Button
+                asChild
+                variant="link"
+                size="sm"
+                className="w-full text-xs text-muted-foreground hover:text-foreground"
               >
-                {t('bots.pluginHooks.add.viewMarketplace')}
-                <ExternalLink className="size-3" />
-              </a>
-            </Button>
+                <a
+                  href="https://space.langbot.app/market?type=plugin"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t('bots.pluginHooks.add.viewMarketplace')}
+                  <ExternalLink className="size-3" />
+                </a>
+              </Button>
+            )}
           </TabsContent>
         </Tabs>
         <DialogFooter>

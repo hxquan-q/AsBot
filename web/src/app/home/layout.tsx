@@ -372,8 +372,13 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
           </div>
         </main>
 
-        <SurveyWidget />
-        <GitHubStarPrompt />
+        {/* AsBot: surveys and the GitHub star prompt are upstream services. */}
+        {systemInfo.space_enabled && (
+          <>
+            <SurveyWidget />
+            <GitHubStarPrompt />
+          </>
+        )}
       </SidebarInset>
     </AppShell>
   );

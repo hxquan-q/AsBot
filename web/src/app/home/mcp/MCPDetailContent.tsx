@@ -30,7 +30,7 @@ import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataCo
 import { useTranslation } from 'react-i18next';
 import { KeyRound, Server, Share2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useCurrentWorkspace } from '@/app/infra/http';
+import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
 import { useWorkspaceQuotaStatus } from '@/app/home/components/workspace-quota/useWorkspaceQuotaStatus';
 
 type MCPRuntimeState = 'connected' | 'connecting' | 'error';
@@ -384,21 +384,23 @@ export default function MCPDetailContent({ id }: { id: string }) {
                 {t('common.test')}
               </Button>
             )}
-            {canManage && ['remote', 'http', 'sse'].includes(serverMode) && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowShare(true)}
-                title={
-                  detailRuntimeStatus === 'connected'
-                    ? undefined
-                    : t('spaceShare.mcpNeedsConnection')
-                }
-              >
-                <Share2 className="mr-1.5 size-4" />
-                {t('spaceShare.shareToSpace')}
-              </Button>
-            )}
+            {canManage &&
+              systemInfo.space_enabled &&
+              ['remote', 'http', 'sse'].includes(serverMode) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowShare(true)}
+                  title={
+                    detailRuntimeStatus === 'connected'
+                      ? undefined
+                      : t('spaceShare.mcpNeedsConnection')
+                  }
+                >
+                  <Share2 className="mr-1.5 size-4" />
+                  {t('spaceShare.shareToSpace')}
+                </Button>
+              )}
             {canManage && (
               <Button
                 type="submit"

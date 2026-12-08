@@ -18,6 +18,7 @@ from ...core import app
 from ...discover import engine
 from ...entity.errors import provider as provider_errors
 from ...entity.persistence import model as persistence_model
+from ...utils import brand
 from ...workspace.entities import WorkspaceExecutionBinding
 from ...workspace.errors import WorkspaceError, WorkspaceInvariantError, WorkspaceNotFoundError
 from . import requester, token
@@ -346,7 +347,7 @@ class ModelManager:
         await self.load_models_from_db()
 
         space_config = self.ap.instance_config.data.get('space', {})
-        if space_config.get('disable_models_service', False):
+        if not brand.models_service_enabled(self.ap.instance_config.data):
             self.ap.logger.info('LangBot Space Models service is disabled, skipping sync.')
             return
 

@@ -87,13 +87,8 @@ function Section({
  * alert emails: signing in with a LangBot Account is the zero-config path.
  */
 function SignInCta() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
-  const docsLanguage = i18n.language?.startsWith('zh')
-    ? 'zh'
-    : i18n.language?.startsWith('ja')
-      ? 'ja'
-      : 'en';
 
   const signIn = async () => {
     setBusy(true);
@@ -148,17 +143,6 @@ function SignInCta() {
           {t('common.loginWithSpace')}
           {!busy && <ArrowRight className="size-4" />}
         </Button>
-      </div>
-      <div className="border-t border-primary/15 bg-background/60 px-4 py-2 text-xs text-muted-foreground">
-        {t('alerts.cta.selfHosted')}{' '}
-        <a
-          href={`https://langbot.app/docs/${docsLanguage}/deploy/alerts`}
-          target="_blank"
-          rel="noreferrer"
-          className="font-medium text-primary hover:underline"
-        >
-          {t('alerts.cta.selfHostedLink')}
-        </a>
       </div>
     </div>
   );
@@ -542,7 +526,7 @@ export default function AlertsPanel({ active }: AlertsPanelProps) {
                   <Badge variant="outline" className="text-[10px]">
                     {t(`workspace.roles.${recipient.role}`, recipient.role)}
                   </Badge>
-                  {recipient.space_linked && (
+                  {recipient.space_linked && systemInfo.space_enabled && (
                     <Badge variant="secondary" className="text-[10px]">
                       LangBot Space
                     </Badge>

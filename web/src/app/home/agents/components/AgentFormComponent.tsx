@@ -1,4 +1,5 @@
 import { useSnapshotDirty } from '@/app/infra/hooks/useSnapshotDirty';
+import { systemInfo } from '@/app/infra/http';
 import EntityLoadState from '@/components/EntityLoadState';
 import {
   forwardRef,
@@ -620,10 +621,14 @@ function AgentFormComponent(
         target: '[data-guide="runner-selector"]',
         title: t('guidedTour.runner.select.title'),
         description: t('guidedTour.runner.select.description'),
-        action: {
-          href: 'https://space.langbot.app/market?type=plugin&component=Runner&runner_usage=agent',
-          label: t('guidedTour.runner.select.action'),
-        },
+        ...(systemInfo.enable_marketplace
+          ? {
+              action: {
+                href: 'https://space.langbot.app/market?type=plugin&component=Runner&runner_usage=agent',
+                label: t('guidedTour.runner.select.action'),
+              },
+            }
+          : {}),
       },
     ];
 

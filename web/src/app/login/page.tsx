@@ -7,7 +7,7 @@
 // button; the account field takes an email (administrator login, with the
 // TOTP step) or an employee ID (workbench login), validated by react-hook-form
 // with its messages shown under the fields; the forgot-password link, the
-// LangBot Account and passkey buttons, the terms notice, the account-info
+// upstream account and passkey buttons, the account-info
 // loading and load-error states and the already-signed-in check are AsBot's;
 // the header holds AsBot's brand, the language selector and the theme toggle;
 // the product preview image is dropped; colours come from theme tokens, icons
@@ -88,7 +88,6 @@ const SUBMIT_CLASS =
   'mt-[24px] flex h-[40px] min-w-[120px] items-center justify-center gap-[6px] self-center rounded-[10px] bg-primary px-[24px] text-[16px] font-normal text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60';
 const METHOD_BUTTON_CLASS =
   'flex h-[44px] w-full items-center justify-center gap-[8px] rounded-[10px] text-[14px] transition-colors disabled:cursor-not-allowed disabled:opacity-60';
-const NOTICE_LINK_CLASS = 'underline transition-colors hover:text-foreground';
 
 /** Red on error, dark once filled, light while empty and not focused. */
 function fieldBorder(error: boolean, filled: boolean) {
@@ -711,36 +710,6 @@ export default function Login() {
                 )}
               </div>
             )}
-
-            <p className="mt-[24px] text-center text-[12px] leading-[18px] text-muted-foreground">
-              {t('common.agreementNotice')}{' '}
-              <a
-                href="https://langbot.app/terms"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={NOTICE_LINK_CLASS}
-              >
-                {t('common.termsOfService')}
-              </a>
-              {'、'}
-              <a
-                href="https://langbot.app/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={NOTICE_LINK_CLASS}
-              >
-                {t('common.privacyPolicy')}
-              </a>{' '}
-              {t('common.and')}{' '}
-              <a
-                href={t('common.dataCollectionPolicyUrl')}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={NOTICE_LINK_CLASS}
-              >
-                {t('common.dataCollectionPolicy')}
-              </a>
-            </p>
           </>
         )}
       </div>

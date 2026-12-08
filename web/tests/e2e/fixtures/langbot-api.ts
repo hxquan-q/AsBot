@@ -690,6 +690,7 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
       debug: false,
       version: 'frontend-smoke',
       edition: 'community',
+      space_enabled: true,
       cloud_service_url: 'https://space.langbot.app',
       enable_marketplace: true,
       allow_modify_login_info: true,

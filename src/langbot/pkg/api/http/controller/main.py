@@ -200,6 +200,10 @@ class HTTPController:
                 'resources': (get_resource_stats() if callable(get_resource_stats) else {}),
             }
 
+        from . import space_gate
+
+        space_gate.install(self.quart_app, self.ap)
+
         for g in group.preregistered_groups:
             ginst = g(self.ap, self.quart_app)
             await ginst.initialize()

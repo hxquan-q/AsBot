@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import {
   Copy,
   Check,
-  Download,
   KeyRound,
   SquareTerminal,
   Trash2,
@@ -79,17 +78,6 @@ interface Webhook {
   created_at: string;
 }
 
-// Official LangBot CLI (lbctl) download page on langbot.app (zh / en / ja).
-export function getCliDownloadUrl(language: string | undefined): string {
-  const lang = (language || '').toLowerCase();
-  const locale = lang.startsWith('zh')
-    ? 'zh'
-    : lang.startsWith('ja')
-      ? 'ja'
-      : 'en';
-  return `https://langbot.app/${locale}/cli`;
-}
-
 interface ApiIntegrationPanelProps {
   // True when this panel is the active section and the dialog is open.
   active: boolean;
@@ -98,7 +86,7 @@ interface ApiIntegrationPanelProps {
 export default function ApiIntegrationPanel({
   active,
 }: ApiIntegrationPanelProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState('apikeys');
   const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
@@ -127,7 +115,6 @@ export default function ApiIntegrationPanel({
     typeof window !== 'undefined' ? `${window.location.origin}/mcp` : '/mcp';
 
   // LangBot CLI quick start: the Service API lives on the backend base URL.
-  const cliDownloadUrl = getCliDownloadUrl(i18n.language);
   const cliEndpoint =
     typeof window !== 'undefined'
       ? getBackendBaseUrl()
@@ -396,18 +383,6 @@ lbctl --endpoint ${cliEndpoint} bot list`;
           <SettingsGroup
             title={t('common.cliTitle')}
             description={t('common.cliHint')}
-            actions={
-              <Button variant="outline" size="sm" className="gap-2" asChild>
-                <a
-                  href={cliDownloadUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Download className="size-4" />
-                  {t('common.cliDownload')}
-                </a>
-              </Button>
-            }
           >
             <div className="space-y-2 px-4 py-3.5">
               <div className="flex items-center gap-2">
@@ -650,15 +625,7 @@ Authorization: Bearer <your-api-key>`}
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              {t('common.cliCreatedKeyHint')}{' '}
-              <a
-                href={cliDownloadUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-primary underline-offset-4 hover:underline"
-              >
-                {t('common.cliDownload')}
-              </a>
+              {t('common.cliCreatedKeyHint')}
             </p>
           </div>
           <DialogFooter>

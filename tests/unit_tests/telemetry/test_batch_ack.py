@@ -6,6 +6,10 @@ import pytest
 from langbot.pkg.telemetry.telemetry import TelemetryManager
 
 
+# These tests cover the upstream Space services, which AsBot keeps off by default.
+pytestmark = pytest.mark.usefixtures('space_enabled')
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     'ack,expected',

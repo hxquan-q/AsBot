@@ -16,7 +16,7 @@ from .....cloud.launch import SpaceLaunchError
 from ...service.user import ControlPlaneDirectoryRequiredError, PublicRegistrationClosedError
 from ...service import totp as totp_module
 from ...service.workbench_account import is_employee_account, password_problem
-from .....utils import constants
+from .....utils import brand, constants
 from .....workspace.space_dedicated import space_dedicated_members_enabled
 
 # Fixed-window admission quota for the unauthenticated reset-password endpoint (#2392).
@@ -603,6 +603,8 @@ class UserRouterGroup(group.RouterGroup):
                 # even when the owner initialized the instance with a password,
                 # so members invited on LangBot Space can sign in.
                 capabilities['space_login_enabled'] = True
+            if not brand.space_enabled(self.ap.instance_config.data):
+                capabilities['space_login_enabled'] = False
             passkey_supported = self._passkey_supported()
             capabilities['passkey_login_enabled'] = passkey_supported
             capabilities['passkey_supported'] = passkey_supported

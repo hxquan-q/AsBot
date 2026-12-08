@@ -33,6 +33,7 @@ from ..entity.persistence.workspace import MembershipStatus, WorkspaceMembership
 from ..notification.email import EmailService
 from ..telemetry import usage
 from ..telemetry.execution import redact_text
+from ..utils import brand
 from . import render, rules
 
 if typing.TYPE_CHECKING:
@@ -671,6 +672,8 @@ class AlertService:
     def _space_available(self) -> bool:
         if getattr(getattr(self.ap, 'deployment', None), 'mode', 'oss') == 'cloud':
             # Multi-tenant Cloud mails through the platform-configured service.
+            return False
+        if not brand.space_enabled(self.ap.instance_config.data):
             return False
         return getattr(self.ap, 'space_service', None) is not None
 

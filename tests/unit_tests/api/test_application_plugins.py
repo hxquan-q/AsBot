@@ -16,6 +16,10 @@ from langbot.pkg.api.context import ExecutionContext
 from langbot.pkg.workspace.errors import WorkspaceGenerationMismatchError, WorkspaceNotFoundError
 
 
+# These tests cover the upstream Space services, which AsBot keeps off by default.
+pytestmark = pytest.mark.usefixtures('space_enabled')
+
+
 CONTEXT = SimpleNamespace(instance_uuid='instance-a', workspace_uuid='workspace-a', placement_generation=3)
 
 

@@ -151,7 +151,7 @@ export default function ModelsPanel({
 
   useEffect(() => {
     if (active) {
-      loadWorkspaceBilling();
+      if (!systemInfo.disable_models_service) loadWorkspaceBilling();
       loadProviders();
       loadRequesterSupportTypes();
     }

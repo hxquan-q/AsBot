@@ -7,6 +7,10 @@ from langbot.pkg.persistence.tenant_uow import CrossScopeTransactionError
 from langbot.pkg.survey import manager as survey_module
 
 
+# These tests cover the upstream Space services, which AsBot keeps off by default.
+pytestmark = pytest.mark.usefixtures('space_enabled')
+
+
 def make_app(*, configured=True):
     return SimpleNamespace(
         logger=Mock(),

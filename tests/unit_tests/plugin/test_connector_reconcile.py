@@ -27,6 +27,10 @@ from langbot.pkg.plugin.connector import (
 )
 
 
+# These tests cover the upstream Space services, which AsBot keeps off by default.
+pytestmark = pytest.mark.usefixtures('space_enabled')
+
+
 def connection_result_connector(execute_async: AsyncMock) -> PluginRuntimeConnector:
     app = SimpleNamespace(
         instance_config=SimpleNamespace(data={'plugin': {'enable': True}}),

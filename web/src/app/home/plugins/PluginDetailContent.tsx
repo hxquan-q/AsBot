@@ -42,7 +42,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { getCloudServiceClient } from '@/app/infra/http';
+import { getCloudServiceClient, systemInfo } from '@/app/infra/http';
 import { isNewerVersion } from '@/app/utils/versionCompare';
 import {
   pluginTaskKey,
@@ -122,6 +122,7 @@ export default function PluginDetailContent({ id }: { id: string }) {
   // Same rule as the installed-plugin card menu: debug, local and GitHub
   // installs can be uploaded to the marketplace as-is.
   const canUploadToSpace =
+    systemInfo.space_enabled &&
     !!plugin &&
     (plugin.debug ||
       plugin.installSource === 'local' ||
@@ -216,8 +217,11 @@ export default function PluginDetailContent({ id }: { id: string }) {
 
   const installedVersion = pluginInfo?.manifest.manifest.metadata.version ?? '';
   const installSource = pluginInfo?.install_source ?? plugin?.installSource;
+  // AsBot: updates come from the upstream marketplace only when it is enabled.
   const isMarketplaceInstall =
-    !pluginInfo?.debug && installSource === 'marketplace';
+    systemInfo.enable_marketplace &&
+    !pluginInfo?.debug &&
+    installSource === 'marketplace';
   const hasUpdate =
     isMarketplaceInstall &&
     !!latestVersion &&

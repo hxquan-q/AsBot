@@ -1,5 +1,5 @@
 import { httpClient } from '@/app/infra/http/HttpClient';
-import { getCloudServiceClient } from '@/app/infra/http';
+import { getCloudServiceClient, systemInfo } from '@/app/infra/http';
 import { getActiveWorkspaceUuid } from '@/app/infra/http/workspaceContext';
 import type { IDynamicFormItemOption } from '@/app/infra/entities/form/dynamic';
 import type { PipelineConfigTab } from '@/app/infra/entities/pipeline';
@@ -159,6 +159,13 @@ export function subscribePendingRunnerInstall(
 export async function loadRunnerCatalog(
   usage: CatalogUsage,
 ): Promise<RunnerCatalog> {
+  // AsBot: without the upstream marketplace only installed plugins are listed.
+  if (!systemInfo.enable_marketplace) {
+    return installedCatalog(
+      [],
+      await httpClient.getPlugins().catch(() => ({ plugins: [] })),
+    );
+  }
   const cloudClient = await getCloudServiceClient();
   const componentFilter =
     usage === 'command' ? COMMAND_COMPONENT_FILTER : RUNNER_COMPONENT_FILTER;
@@ -228,6 +235,13 @@ export async function loadRunnerCatalog(
       return right.install_count - left.install_count;
     });
 
+  return installedCatalog(marketplaceRunners, installedResult);
+}
+
+function installedCatalog(
+  marketplaceRunners: PluginV4[],
+  installedResult: Awaited<ReturnType<typeof httpClient.getPlugins>>,
+): RunnerCatalog {
   const installedPluginDescriptions: Record<string, I18nObject> = {};
   const installedPluginLabels: Record<string, I18nObject> = {};
   const installedPluginIds = installedResult.plugins.map((plugin) => {
@@ -461,7 +475,10 @@ async function finishCommandProcessorInstall(
 /** Component kinds a bot enables per plugin: commands and chat event hooks. */
 export const BOT_PLUGIN_COMPONENT_FILTERS = ['Command', 'EventListener'];
 
-async function searchAllMarketplacePlugins(componentFilter: string) {
+async function searchAllMarketplacePlugins(
+  componentFilter: string,
+): Promise<PluginV4[]> {
+  if (!systemInfo.enable_marketplace) return [];
   const cloudClient = await getCloudServiceClient();
   const search = (page: number) =>
     cloudClient.searchMarketplaceExtensions({

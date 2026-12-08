@@ -20,6 +20,10 @@ from tests.unit_tests.api.test_assistant_runs import assistant as assistant_fixt
 from tests.unit_tests.api.test_assistant_runs import begin, call, ended, script
 from tests.unit_tests.api.test_management_assistant import context
 
+# These tests cover the upstream Space services, which AsBot keeps off by default.
+pytestmark = pytest.mark.usefixtures('space_enabled')
+
+
 assistant = assistant_fixture
 
 

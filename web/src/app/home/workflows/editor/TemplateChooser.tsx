@@ -22,7 +22,7 @@ import { startsOf } from '../lib/flow';
 import { layout } from '../lib/layout';
 import { useEditor } from './EditorContext';
 import { useDefaultAgent } from './useDefaultAgent';
-import { backendClient } from '@/app/infra/http';
+import { backendClient, systemInfo } from '@/app/infra/http';
 import type { LibraryWorkflow } from '@/app/infra/entities/space-share';
 import MarketWorkflowCard from '../market/MarketWorkflowCard';
 import WorkflowLibraryDialog from '../market/WorkflowLibraryDialog';
@@ -67,6 +67,8 @@ export default function TemplateChooser({
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [picked, setPicked] = useState<LibraryWorkflow | null>(null);
   useEffect(() => {
+    // AsBot: the workflow library is an upstream Space service.
+    if (!systemInfo.space_enabled) return;
     let alive = true;
     backendClient
       .listLibraryWorkflows({ sort: 'popular', page_size: 3 })

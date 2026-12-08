@@ -101,6 +101,8 @@ _RUNTIME_POLICY_DEFAULTS = {
             'max_workspace_entries': 100000,
         }
     },
+    # AsBot: upstream Space services stay off unless SPACE__ENABLED=true.
+    'space': {'enabled': False},
 }
 
 

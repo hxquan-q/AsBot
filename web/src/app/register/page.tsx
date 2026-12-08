@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/form';
 import { useEffect, useState } from 'react';
 import { httpClient } from '@/app/infra/http/HttpClient';
+import { initializeSystemInfo, systemInfo } from '@/app/infra/http';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Lock, Loader2, Info, Layers } from 'lucide-react';
 import {
@@ -44,6 +45,8 @@ export default function Register() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [spaceLoading, setSpaceLoading] = useState(false);
+  // AsBot: upstream Space account sign-up only when the instance enables it.
+  const [spaceEnabled, setSpaceEnabled] = useState(false);
   const [passwordRegistrationEnabled, setPasswordRegistrationEnabled] =
     useState(true);
 
@@ -63,6 +66,9 @@ export default function Register() {
         setPasswordRegistrationEnabled(info.password_login_enabled !== false),
       )
       .catch(() => setPasswordRegistrationEnabled(true));
+    void initializeSystemInfo().then(() =>
+      setSpaceEnabled(systemInfo.space_enabled === true),
+    );
   }, []);
 
   function getIsInitialized() {
@@ -136,49 +142,53 @@ export default function Register() {
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Space Login - Recommended */}
-          <div className="space-y-3">
-            <Button
-              type="button"
-              className="w-full cursor-pointer"
-              onClick={handleSpaceLoginClick}
-              disabled={spaceLoading}
-            >
-              {spaceLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Layers className="mr-2 h-4 w-4" />
-              )}
-              {t('register.initWithSpace')}
-            </Button>
-            <p className="text-xs text-center text-muted-foreground flex items-center justify-center gap-1">
-              {t('register.spaceRecommended')}
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Info className="h-3.5 w-3.5 cursor-pointer hover:text-foreground transition-colors" />
-                </PopoverTrigger>
-                <PopoverContent side="right" className="w-80 text-sm">
-                  <ul className="space-y-2 list-disc list-inside text-muted-foreground">
-                    <li>{t('register.spaceInfoTip1')}</li>
-                    <li>{t('register.spaceInfoTip2')}</li>
-                    <li>{t('register.spaceInfoTip3')}</li>
-                  </ul>
-                </PopoverContent>
-              </Popover>
-            </p>
-          </div>
+          {spaceEnabled && (
+            <div className="space-y-3">
+              <Button
+                type="button"
+                className="w-full cursor-pointer"
+                onClick={handleSpaceLoginClick}
+                disabled={spaceLoading}
+              >
+                {spaceLoading ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Layers className="mr-2 h-4 w-4" />
+                )}
+                {t('register.initWithSpace')}
+              </Button>
+              <p className="text-xs text-center text-muted-foreground flex items-center justify-center gap-1">
+                {t('register.spaceRecommended')}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Info className="h-3.5 w-3.5 cursor-pointer hover:text-foreground transition-colors" />
+                  </PopoverTrigger>
+                  <PopoverContent side="right" className="w-80 text-sm">
+                    <ul className="space-y-2 list-disc list-inside text-muted-foreground">
+                      <li>{t('register.spaceInfoTip1')}</li>
+                      <li>{t('register.spaceInfoTip2')}</li>
+                      <li>{t('register.spaceInfoTip3')}</li>
+                    </ul>
+                  </PopoverContent>
+                </Popover>
+              </p>
+            </div>
+          )}
 
           {passwordRegistrationEnabled && (
             <>
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t" />
+              {spaceEnabled && (
+                <div className="relative">
+                  <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t" />
+                  </div>
+                  <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-white dark:bg-card px-2 text-muted-foreground">
+                      {t('common.or')}
+                    </span>
+                  </div>
                 </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-white dark:bg-card px-2 text-muted-foreground">
-                    {t('common.or')}
-                  </span>
-                </div>
-              </div>
+              )}
 
               {/* Local Account Registration */}
               <Form {...form}>
@@ -240,27 +250,6 @@ export default function Register() {
               </Form>
             </>
           )}
-
-          <p className="text-xs text-center text-muted-foreground">
-            {t('common.agreementNotice')}{' '}
-            <a
-              href="https://langbot.app/privacy"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:text-foreground transition-colors"
-            >
-              {t('common.privacyPolicy')}
-            </a>{' '}
-            {t('common.and')}{' '}
-            <a
-              href={t('common.dataCollectionPolicyUrl')}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:text-foreground transition-colors"
-            >
-              {t('common.dataCollectionPolicy')}
-            </a>
-          </p>
         </CardContent>
       </Card>
     </div>

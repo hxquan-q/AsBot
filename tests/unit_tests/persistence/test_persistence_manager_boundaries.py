@@ -67,6 +67,7 @@ async def _sqlite_manager(tmp_path) -> tuple[PersistenceManager, object]:
 @pytest.mark.asyncio
 async def test_initialize_bootstraps_sqlite_schema_and_updates_compatibility_provider(tmp_path) -> None:
     ap = _application(tmp_path)
+    ap.instance_config.data['space'] = {'enabled': True}
     manager = PersistenceManager(ap)
     ap.persistence_mgr = manager
     try:
@@ -84,7 +85,10 @@ async def test_initialize_bootstraps_sqlite_schema_and_updates_compatibility_pro
         ).scalar_one()
         assert row == 'https://api.langbot.cloud/v1'
 
-        ap.instance_config.data['space'] = {'models_gateway_api_url': 'https://models.example.invalid/v1'}
+        ap.instance_config.data['space'] = {
+            'enabled': True,
+            'models_gateway_api_url': 'https://models.example.invalid/v1',
+        }
         await manager.write_space_model_providers()
         updated = (
             await manager.execute_async(
@@ -94,7 +98,10 @@ async def test_initialize_bootstraps_sqlite_schema_and_updates_compatibility_pro
         assert updated == 'https://models.example.invalid/v1'
 
         ap.deployment = SimpleNamespace(multi_workspace_enabled=True)
-        ap.instance_config.data['space'] = {'models_gateway_api_url': 'https://ignored.example.invalid/v1'}
+        ap.instance_config.data['space'] = {
+            'enabled': True,
+            'models_gateway_api_url': 'https://ignored.example.invalid/v1',
+        }
         await manager.write_space_model_providers()
         untouched = (
             await manager.execute_async(
@@ -104,7 +111,10 @@ async def test_initialize_bootstraps_sqlite_schema_and_updates_compatibility_pro
         assert untouched == 'https://models.example.invalid/v1'
 
         ap.deployment = SimpleNamespace()
-        ap.instance_config.data['space'] = {'models_gateway_api_url': 'https://final.example.invalid/v1'}
+        ap.instance_config.data['space'] = {
+            'enabled': True,
+            'models_gateway_api_url': 'https://final.example.invalid/v1',
+        }
         await manager.write_space_model_providers()
         final = (
             await manager.execute_async(
@@ -112,6 +122,28 @@ async def test_initialize_bootstraps_sqlite_schema_and_updates_compatibility_pro
             )
         ).scalar_one()
         assert final == 'https://final.example.invalid/v1'
+    finally:
+        await manager.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_initialize_skips_the_space_model_provider_when_space_is_disabled(tmp_path) -> None:
+    ap = _application(tmp_path)
+    manager = PersistenceManager(ap)
+    ap.persistence_mgr = manager
+    try:
+        await manager.initialize()
+
+        rows = (
+            (
+                await manager.execute_async(
+                    sa.select(model.ModelProvider.uuid).where(model.ModelProvider.requester == 'space-chat-completions')
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert rows == []
     finally:
         await manager.shutdown()
 

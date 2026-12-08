@@ -62,7 +62,6 @@ import BotMessagePolicyPanel from './BotMessagePolicyPanel';
 import { BOT_SCOPE } from './PolicyScopeSelect';
 import { normalizeRouteOverride } from './message-policy';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Button } from '@/components/ui/button';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
@@ -1547,21 +1546,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
                   </TabsContent>
                   <TabsContent value="plugins" className="min-w-0">
                     <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-                      {t('bots.pluginHooks.tabDescription')}{' '}
-                      {t('bots.pluginHooks.devDocsHint')}{' '}
-                      <Button
-                        asChild
-                        variant="link"
-                        className="h-auto p-0 text-xs font-medium text-foreground underline underline-offset-4"
-                      >
-                        <a
-                          href={t('bots.pluginHooks.devDocsUrl')}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {t('bots.pluginHooks.devDocs')} ↗
-                        </a>
-                      </Button>
+                      {t('bots.pluginHooks.tabDescription')}
                     </p>
                     <BotPluginsPanel
                       botId={initBotId}
@@ -1592,24 +1577,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
                       <RoutingLayer
                         icon={Puzzle}
                         title={t('bots.routingLayers.processors')}
-                        description={
-                          <>
-                            {t('bots.pluginSubscriptions.description')}{' '}
-                            <Button
-                              asChild
-                              variant="link"
-                              className="h-auto p-0 text-xs font-medium text-foreground underline underline-offset-4"
-                            >
-                              <a
-                                href={t('bots.pluginSubscriptions.docsUrl')}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                {t('bots.pluginSubscriptions.docs')} ↗
-                              </a>
-                            </Button>
-                          </>
-                        }
+                        description={t('bots.pluginSubscriptions.description')}
                         count={pluginProcessorCount}
                       >
                         <PluginProcessorBindings

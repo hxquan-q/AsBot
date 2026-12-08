@@ -14,6 +14,7 @@ from ....entity.persistence import model as persistence_model
 from ....entity.persistence import pipeline as persistence_pipeline
 from ....provider.modelmgr import requester as model_requester
 from ....provider.modelmgr import reasoning as model_reasoning
+from ....utils import brand
 from ....workspace.errors import WorkspaceNotFoundError
 from . import provider as provider_service
 from .secrets import redact_secrets, restore_secret_placeholders
@@ -348,7 +349,7 @@ class LLMModelsService:
         starred = await self.get_starred_model(context)
         if starred:
             return starred
-        if self.ap.instance_config.data.get('space', {}).get('disable_models_service', False):
+        if not brand.models_service_enabled(self.ap.instance_config.data):
             return None
         owner = await self.ap.user_service.get_workspace_owner(require_workspace_uuid(context))
         cloud = getattr(getattr(self.ap, 'deployment', None), 'mode', 'oss') == 'cloud'

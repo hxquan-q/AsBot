@@ -16,6 +16,10 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 
+# These tests cover the upstream Space services, which AsBot keeps off by default.
+pytestmark = pytest.mark.usefixtures('space_enabled')
+
+
 def get_persistence_module():
     return import_module('langbot.pkg.persistence.mgr')
 

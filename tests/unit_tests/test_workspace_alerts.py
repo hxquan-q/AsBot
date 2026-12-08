@@ -26,7 +26,8 @@ from langbot.pkg.entity.persistence.workspace import WorkspaceMembership
 from langbot.pkg.notification.email import EmailSendResult
 from langbot.pkg.telemetry import heartbeat, usage
 
-pytestmark = pytest.mark.asyncio
+# These tests cover the upstream Space services, which AsBot keeps off by default.
+pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures('space_enabled')]
 
 WS = '00000000-0000-0000-0000-0000000000a1'
 OWNER = '00000000-0000-0000-0000-0000000000b1'

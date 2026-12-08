@@ -152,6 +152,7 @@ async def test_cloud_rejects_unresolvable_declaration_before_storage() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures('space_enabled')
 @pytest.mark.parametrize('requested_version', [None, '1.0.0'])
 @pytest.mark.parametrize('archive_kind', ['signed_shared', 'legacy'])
 async def test_marketplace_version_selection_keeps_certificate_gate_and_single_apply(

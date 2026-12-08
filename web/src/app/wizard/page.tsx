@@ -2445,18 +2445,20 @@ function StepAIEngine({
           </div>
         )}
 
-      <div className="flex justify-center">
-        <Button variant="outline" size="sm" asChild>
-          <a
-            href="https://space.langbot.app/market?type=plugin&component=Runner"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('wizard.aiEngine.browseRunners')}
-            <ExternalLink className="size-4" />
-          </a>
-        </Button>
-      </div>
+      {systemInfo.enable_marketplace && (
+        <div className="flex justify-center">
+          <Button variant="outline" size="sm" asChild>
+            <a
+              href="https://space.langbot.app/market?type=plugin&component=Runner"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('wizard.aiEngine.browseRunners')}
+              <ExternalLink className="size-4" />
+            </a>
+          </Button>
+        </div>
+      )}
     </div>
   );
 

@@ -1,4 +1,5 @@
 import EntityLoadState from '@/components/EntityLoadState';
+import { systemInfo } from '@/app/infra/http';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -399,10 +400,14 @@ export default function KBForm({
         target: '[data-guide="knowledge-engine"] [role="combobox"]',
         title: t('guidedTour.knowledge.engine.title'),
         description: t('guidedTour.knowledge.engine.description'),
-        action: {
-          href: KNOWLEDGE_ENGINE_MARKETPLACE_URL,
-          label: t('guidedTour.knowledge.engine.action'),
-        },
+        ...(systemInfo.enable_marketplace
+          ? {
+              action: {
+                href: KNOWLEDGE_ENGINE_MARKETPLACE_URL,
+                label: t('guidedTour.knowledge.engine.action'),
+              },
+            }
+          : {}),
       },
     ];
 

@@ -8,7 +8,7 @@ import typing
 import httpx
 
 from ..core import app as core_app
-from ..utils import httpclient
+from ..utils import brand, httpclient
 from .execution import ExecutionCounters
 
 
@@ -61,6 +61,8 @@ class TelemetryManager:
         try:
             cfg = self.telemetry_config
             if not cfg:
+                return
+            if not brand.space_enabled(self.ap.instance_config.data):
                 return
             if cfg.get('disable_telemetry', True):
                 return

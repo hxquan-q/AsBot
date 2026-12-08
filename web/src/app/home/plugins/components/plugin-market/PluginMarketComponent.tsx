@@ -906,15 +906,6 @@ function MarketPageContent({
         ) : plugins.length === 0 ? (
           <div className="text-center text-muted-foreground py-12">
             {searchQuery ? t('market.noResults') : t('market.noPlugins')}
-            {' · '}
-            <a
-              href="https://github.com/langbot-app/LangBot/issues/new?template=plugin-request.yml"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary hover:underline"
-            >
-              {t('market.requestPlugin')}
-            </a>
           </div>
         ) : (
           <>
@@ -950,15 +941,6 @@ function MarketPageContent({
                 {searchQuery
                   ? t('market.allLoadedCount', { count: total })
                   : t('market.allLoaded')}
-                {' · '}
-                <a
-                  href="https://github.com/langbot-app/LangBot/issues/new?template=plugin-request.yml"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline"
-                >
-                  {t('market.requestPlugin')}
-                </a>
               </div>
             )}
           </>

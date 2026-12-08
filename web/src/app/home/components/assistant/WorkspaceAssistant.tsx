@@ -209,13 +209,15 @@ function AssistantEntry({ storageKey }: { storageKey: string }) {
                 </Button>
               ) : available === false ? (
                 <>
-                  <Button
-                    size="sm"
-                    disabled={loginBusy}
-                    onClick={() => void login()}
-                  >
-                    {t('assistant.loginAccount')}
-                  </Button>
+                  {systemInfo.space_enabled && (
+                    <Button
+                      size="sm"
+                      disabled={loginBusy}
+                      onClick={() => void login()}
+                    >
+                      {t('assistant.loginAccount')}
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"

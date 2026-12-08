@@ -13,7 +13,7 @@ from ....context import ExecutionContext, RequestContext
 from ......core import taskmgr
 from ......entity.persistence import metadata as persistence_metadata
 from ......workspace.errors import WorkspaceError, WorkspaceNotFoundError
-from ......utils import httpclient
+from ......utils import brand, httpclient
 from ......telemetry import usage
 from langbot_plugin.runtime.plugin.mgr import PluginInstallSource
 
@@ -137,6 +137,8 @@ class KnowledgeMigrationRouterGroup(group.RouterGroup):
         request_context: RequestContext | None = None,
     ) -> None:
         """Install a single plugin from the marketplace and confirm its declared permissions."""
+        if not brand.space_enabled(self.ap.instance_config.data):
+            raise ValueError('The plugin marketplace is disabled on this instance')
         p_author, p_name = plugin_id.split('/', 1)
         self.ap.logger.info(f'RAG migration: installing plugin {plugin_id} from marketplace...')
         task_context.trace(f'Installing plugin {plugin_id} from marketplace...')

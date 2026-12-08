@@ -16,6 +16,10 @@ from langbot.pkg.api.http.context import ExecutionContext
 from langbot.pkg.workspace.entities import WorkspaceExecutionBinding
 
 
+# These tests cover the upstream Space services, which AsBot keeps off by default.
+pytestmark = pytest.mark.usefixtures('space_enabled')
+
+
 def test_runtime_llm_model_data_preserves_uuid_after_update_payload_uuid_removed():
     update_payload = {
         'name': 'Qwen3.5-27B',

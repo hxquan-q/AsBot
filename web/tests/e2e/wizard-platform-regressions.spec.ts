@@ -164,6 +164,7 @@ test.describe('wizard and QR platform regressions', () => {
           version: 'frontend-smoke',
           edition: 'community',
           wizard_status: 'none',
+          space_enabled: true,
           cloud_service_url: 'https://space.langbot.app',
           enable_marketplace: true,
           wizard_progress: {

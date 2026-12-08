@@ -272,7 +272,7 @@ function WebhookUrlField({
           {description}
         </p>
       )}
-      {systemInfo.edition === 'community' && (
+      {systemInfo.edition === 'community' && systemInfo.space_enabled && (
         <div className="mt-1 flex max-w-full min-w-0 items-start gap-2.5 rounded-md border border-border/60 bg-muted/40 px-3 py-2.5">
           <Globe className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
           <p className="text-sm leading-relaxed break-words text-muted-foreground">

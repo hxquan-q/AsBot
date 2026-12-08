@@ -31,7 +31,7 @@ from ...plugin.management import (
     redact_plugin_secrets,
     restore_plugin_secret_placeholders,
 )
-from ...utils import httpclient
+from ...utils import brand, httpclient
 from ...workspace.errors import WorkspaceNotFoundError
 from ..authz import Permission
 from ..context import PrincipalType
@@ -448,9 +448,15 @@ _MARKETPLACE_RESULT_FIELDS = (
 
 def _marketplace_url(ap) -> str:
     data = ap.instance_config.data
-    if not data.get('plugin', {}).get('enable_marketplace', True):
+    if not brand.marketplace_enabled(data):
         _fail('marketplace_disabled', 'The plugin marketplace is disabled on this instance', 503)
     return data.get('space', {}).get('url', 'https://space.langbot.app').rstrip('/')
+
+
+def _require_space(ap) -> None:
+    # AsBot: marketplace installs and upgrades download from upstream Space.
+    if not brand.space_enabled(ap.instance_config.data):
+        _fail('marketplace_disabled', 'The plugin marketplace is disabled on this instance', 503)
 
 
 async def marketplace_search(ap, context, payload):
@@ -564,6 +570,7 @@ async def _queue(ap, context, name, label, task, operation):
 
 
 async def upgrade(ap, context, payload):
+    _require_space(ap)
     task = taskmgr.TaskContext.new()
     task.metadata.update(
         {
@@ -686,6 +693,7 @@ async def _check_agent_marketplace_install(ap, context, payload):
 
 
 async def install_marketplace(ap, context, payload):
+    _require_space(ap)
     await _check_limit(ap, context)
     await _check_agent_marketplace_install(ap, context, payload)
     identity = f'{payload.plugin_author}/{payload.plugin_name}'

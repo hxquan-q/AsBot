@@ -52,6 +52,7 @@ const { default: MigrationInstallProgress } = loadTs(
     },
     'lucide-react': icons,
     '@/app/infra/http': {
+      systemInfo: { enable_marketplace: true },
       getCloudServiceClientSync: () => ({
         resolveMarketplaceIconURL: () => undefined,
       }),
