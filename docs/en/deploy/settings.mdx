@@ -1,9 +1,9 @@
 ---
 title: "System Environment Settings"
-description: "Complete reference for LangBot config.yaml: API, concurrency, databases, storage, plugins, MCP, monitoring, and Box."
+description: "Complete reference for AsBot config.yaml: API, concurrency, databases, storage, plugins, MCP, monitoring, and Box."
 ---
 
-LangBot runtime configuration lives in `data/config.yaml`. The first startup generates it from the default template. The example below is kept aligned with [`src/langbot/templates/config.yaml`](https://github.com/langbot-app/LangBot/blob/master/src/langbot/templates/config.yaml).
+AsBot runtime configuration lives in `data/config.yaml`. The first startup generates it from the default template. The example below is kept aligned with `src/langbot/templates/config.yaml` in the repository; only the upstream Space service addresses are omitted.
 
 <Info>
 Most self-hosted deployments only need to change public URLs, databases/vector stores, object storage, and Box Runtime. Keep capacity and Cloud safety limits at their defaults unless you understand their operational impact.
@@ -11,9 +11,9 @@ Most self-hosted deployments only need to change public URLs, databases/vector s
 
 ## Workspace sandbox overrides
 
-Workspace sandbox settings override deployment defaults. With a matching Core and `lbctl`, use `lbctl sandbox config reset --dry-run` to check prerequisites, then `lbctl sandbox config reset --yes` to clear the Workspace backend, E2B connection credentials and resource limits. New tasks inherit deployment defaults. Existing tasks retain their configuration snapshots.
+Workspace sandbox settings override deployment defaults. The reset API below clears the Workspace backend, E2B connection credentials and resource limits. New tasks inherit deployment defaults. Existing tasks retain their configuration snapshots.
 
-The API is `DELETE /api/v1/workspaces/current/sandbox`, with operation `workspace.sandbox.reset` and permission `workspace.update`. The response acknowledges the committed reset with `{reset: true}`. Read the inherited settings separately with GET. Repeating reset is supported. CLI readback also requires `workspace.view`.
+The API is `DELETE /api/v1/workspaces/current/sandbox`, with operation `workspace.sandbox.reset` and permission `workspace.update`. The response acknowledges the committed reset with `{reset: true}`. Read the inherited settings separately with GET. Repeating reset is supported. Readback requires `workspace.view`.
 
 ## Complete default configuration
 
@@ -60,7 +60,7 @@ email:
         password: ''
         starttls: true
         ssl: false
-# Workspace failure alerts (in-app, email, LangBot Space, webhooks).
+# Workspace failure alerts (in-app, email, webhooks).
 alerts:
     # false stops evaluating rules and sending notifications instance-wide.
     enabled: true
@@ -423,13 +423,11 @@ box:
         api_key: ''  # Can also be set via E2B_API_KEY env var.
         api_url: ''  # Custom API URL for self-hosted deployments.
         template: ''  # Default template ID (e.g. 'base', 'python-3.11').
+# Upstream Space services (account, plugin marketplace, model service, sharing, release check). Off by default in AsBot.
 space:
-    # Space service URL for OAuth and API
-    url: 'https://space.langbot.app'
-    # Space API URL for model requests (MaaS)
-    models_gateway_api_url: 'https://api.langbot.cloud/v1'
-    # OAuth authorization page URL (user will be redirected here)
-    oauth_authorize_url: 'https://space.langbot.app/auth/authorize'
+    # Master switch. While false the keys below have no effect; SPACE__ENABLED=true turns it on.
+    enabled: false
+    # The template's url, models_gateway_api_url and oauth_authorize_url point at the upstream service and are omitted here.
     disable_models_service: false
     disable_telemetry: true
 ```
@@ -462,7 +460,7 @@ Treat the global API key, JWT secret, database credentials, S3 credentials, emai
 - `database.use` selects SQLite or PostgreSQL. A non-empty `database.postgresql.url` overrides the structured connection fields and preserves TLS/query options.
 - PostgreSQL pool and timeout settings bound shared runtime resources. `database.cloud_migration.operator_dsn_env` names the environment variable containing the operator-only migration DSN; keep that role separate from the runtime role.
 - `vdb.use` selects the vector backend. Configure only the selected backend. `runtime_cache_limit` bounds process-local collection/index handles.
-- SeekDB, Milvus and Valkey Search are optional dependencies that neither the default installation nor the default image includes. For `vdb.use: seekdb` / `milvus` / `valkey_search`, run `lbctl install --extra seekdb` (or `milvus`, `valkey`) for the one-line (lbctl native) install, `uv sync --extra seekdb` (or `milvus`, `valkey`) for a source deployment, `uvx --from 'langbot[seekdb]@latest' langbot` (or `[milvus]`, `[valkey]`) for a package deployment, and switch the `langbot` service to the matching image tag for Docker/Kubernetes, such as `rockchin/langbot:latest-seekdb`, `latest-milvus` or `latest-valkey`. Chroma, Qdrant and pgvector need nothing extra.
+- SeekDB, Milvus and Valkey Search are optional dependencies that neither the default installation nor the default image includes. For `vdb.use: seekdb` / `milvus` / `valkey_search`, run `uv sync --extra seekdb` (or `milvus`, `valkey`) for a source deployment; for Docker, build your own image from the `langbot-extra` target of the repository's `Dockerfile` (build argument `LANGBOT_EXTRA`), see [Docker Deployment](/en/deploy/langbot/docker#optional-vector-databases). Chroma, Qdrant and pgvector need nothing extra.
 - `vdb.pgvector.use_business_database` reuses `database.postgresql`; `allowed_dimensions` controls the partial ANN indexes created by release migrations.
 - Valkey Search requires a Valkey server with the Search module, such as `valkey/valkey-bundle:9.1.0`.
 
@@ -483,9 +481,11 @@ Treat the global API key, JWT secret, database credentials, S3 credentials, emai
 - `box.local` controls the security profile, custom image, and optional workspace disk quota. Box Runtime manages private session workspaces internally and exchanges files with Core over authenticated RPC.
 - `box.default_memory_mb` is the default nsjail cgroup limit for each stdio MCP process. Node.js MCP servers usually need more memory than Python servers; too little commonly produces exit code `137`.
 
-### LangBot Space
+### Upstream Space services
 
-`space.url`, `models_gateway_api_url`, and `oauth_authorize_url` control Space OAuth/API and MaaS endpoints. The two `disable_*` flags independently disable model service use and telemetry.
+`space.enabled` is the master switch for the upstream Space services and defaults to `false`; set the environment variable `SPACE__ENABLED=true` to turn it back on. While it is off, account sign-in and binding, the plugin marketplace, the model service, sharing and uploads, the prompt and workflow libraries and the release check are all off and their entry points are hidden. The per-service settings below only apply once the switch is on.
+
+`space.url`, `models_gateway_api_url`, and `oauth_authorize_url` control Space OAuth/API and model-service endpoints. The two `disable_*` flags independently disable model service use and telemetry.
 
 ## Environment-variable overrides
 
@@ -501,24 +501,24 @@ Convert a nested key to uppercase and join levels with double underscores:
 - `MCP__STDIO__ENABLED` → `mcp.stdio.enabled`
 - `BOX__DEFAULT_MEMORY_MB` → `box.default_memory_mb`
 
-At startup, LangBot applies these overrides and writes the resulting configuration to `data/config.yaml`.
+At startup, AsBot applies these overrides and writes the resulting configuration to `data/config.yaml`.
 
 <Note>
-In Docker deployments, set unified `BOX__*` variables on the `langbot` service. LangBot sends Box configuration to `langbot_box` through INIT RPC; variables set directly on `langbot_box` are not read.
+In Docker deployments, set unified `BOX__*` variables on the `langbot` service. AsBot sends Box configuration to `langbot_box` through INIT RPC; variables set directly on `langbot_box` are not read.
 </Note>
 
 ## Optional telemetry
 
-Telemetry is disabled by default and can be enabled.
+Telemetry is disabled by default. It reports to the upstream Space service and only applies when `space.enabled: true`.
 
-This switch controls product telemetry (including heartbeats and execution records) and survey fetching. To enable telemetry, set the following in the existing `space` section of `data/config.yaml`, preserve other settings, and restart LangBot:
+This switch controls product telemetry (including heartbeats and execution records) and survey fetching. To enable telemetry, set the following in the existing `space` section of `data/config.yaml`, preserve other settings, and restart AsBot:
 
 ```yaml
 space:
   disable_telemetry: false
 ```
 
-Use an unquoted YAML boolean. Setting it to `true` or omitting the key disables telemetry. Configuration files generated by earlier releases may already contain `disable_telemetry: false` and keep reporting after an upgrade; set it to `true` and restart to disable telemetry. Cloud Plugin Runtime operational health reporting is controlled separately by `plugin.runtime_ops.enabled`.
+Use an unquoted YAML boolean. Setting it to `true` or omitting the key disables telemetry. While `space.enabled` is off (the AsBot default) nothing is reported, whatever this key says. With `space.enabled` on, a configuration file generated by an earlier release that contains `disable_telemetry: false` reports; set it to `true` and restart to disable telemetry. Cloud Plugin Runtime operational health reporting is controlled separately by `plugin.runtime_ops.enabled`.
 
 If `SPACE__DISABLE_TELEMETRY` is set in your deployment, it overrides the file at startup; update or remove it too. Recreate containers when changing their environment. In Cloud, the instance operator controls this setting for every Workspace in the instance. It does not disable the bot or change privacy settings of messaging platforms, model providers or plugins.
 
@@ -550,4 +550,3 @@ WebUI debug runs are retained with a debug flag in `all`, `sampled` and `failure
 
 Each flush sends at most 128 records and the buffer holds at most 512. Failed sends remain buffered for retries; a full buffer drops the oldest records, so full reporting does not guarantee complete delivery. Active Workspaces first send a heartbeat about 30 seconds after startup, then daily in ordinary deployments or every 5 minutes in Cloud runtime. Raw execution records are cleaned up in batches using a 30-day window; backlogs can delay deletion.
 
-See [Data Collection Policy](../insight/data-collection-policy).

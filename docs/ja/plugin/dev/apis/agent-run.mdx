@@ -15,7 +15,7 @@ title: "コンテキスト API"
 | Parser | `parse(context)` | `ParseContext` |
 | Page | `handle_api(request)` | `PageRequest` |
 
-このページでは、コンテキストのデータとメソッドのみを説明します。モデル、ナレッジベース、ストレージなどの LangBot 機能には `self.plugin` を使用します。詳細は [LangBot API](/ja/plugin/dev/apis/common) を参照してください。プラットフォーム操作は[プラットフォーム API](/ja/plugin/dev/apis/platform)に記載しています。
+このページでは、コンテキストのデータとメソッドのみを説明します。モデル、ナレッジベース、ストレージなどの AsBot 機能には `self.plugin` を使用します。詳細は [AsBot API](/ja/plugin/dev/apis/common) を参照してください。プラットフォーム操作は[プラットフォーム API](/ja/plugin/dev/apis/platform)に記載しています。
 
 `EventContext`、`ExecuteContext`、`Session` には `instance_uuid`、`workspace_uuid`、`placement_generation` も含まれます。これらは現在の実行に対応するインスタンスとワークスペースを示すためのもので、プラグイン側の認可情報として使用しないでください。
 
@@ -118,7 +118,7 @@ sender_id = session.sender_id
 | --- | --- |
 | `params` | ツールの JSON Schema に基づいてモデルまたは呼び出し元が生成した引数 |
 | `session` | 現在のセッションデータ |
-| `query_id` | 現在のリクエスト ID。リクエストコンテキストが必要な LangBot API にそのまま渡します |
+| `query_id` | 現在のリクエスト ID。リクエストコンテキストが必要な AsBot API にそのまま渡します |
 
 `Session` の主なプロパティは次のとおりです。
 
@@ -133,7 +133,7 @@ sender_id = session.sender_id
 | `use_prompt_name` | 使用中のプロンプト名 |
 | `create_time`、`update_time` | Session の作成時刻と更新時刻 |
 
-`session` はデータオブジェクトであり、`reply()` などのコンテキストメソッドはありません。ツールの戻り値は呼び出し元へ返され、チャットプラットフォームには自動送信されません。LangBot とプラットフォームの機能には `self.plugin` を使用します。API が `session` と `query_id` を要求する場合は、現在の呼び出しで受け取った値を渡してください。
+`session` はデータオブジェクトであり、`reply()` などのコンテキストメソッドはありません。ツールの戻り値は呼び出し元へ返され、チャットプラットフォームには自動送信されません。AsBot とプラットフォームの機能には `self.plugin` を使用します。API が `session` と `query_id` を要求する場合は、現在の呼び出しで受け取った値を渡してください。
 
 ## Runner
 
@@ -160,7 +160,7 @@ event_type = ctx.event.event_type
 | `resources` | `AgentResources` | 今回の実行で許可されたモデル、ツール、ナレッジベース、スキル、ストレージ |
 | `context` | `ContextAccess` | 会話カーソル、インライン方針、利用可能なコンテキスト API |
 | `state` | `AgentRunState` | 実行開始時に読み込まれたスコープ別状態のスナップショット |
-| `runtime` | `AgentRuntimeContext` | LangBot バージョン、トレース ID、期限 |
+| `runtime` | `AgentRuntimeContext` | AsBot バージョン、トレース ID、期限 |
 | `config` | `dict[str, Any]` | 現在の Agent またはプラグインプロセッサーの設定 |
 | `adapter` | `AdapterContext \| None` | エントリーアダプターの追加データ |
 | `variables` | `dict[str, Any]` | Runner テンプレートで使える公開リクエスト変数 |
@@ -240,11 +240,11 @@ spec:
 
 | メソッド | 戻り値 | 説明 |
 | --- | --- | --- |
-| `await ctx.read_input_attachment(attachment)` | `InputAttachmentData \| None` | `ref` で添付ファイルのバイト列を読み取り、`data`、`name`、`mime_type`、`size` を返します。引数には `ref` 文字列も指定できます。LangBot がこの API を提供しない場合は `None` を返します |
+| `await ctx.read_input_attachment(attachment)` | `InputAttachmentData \| None` | `ref` で添付ファイルのバイト列を読み取り、`data`、`name`、`mime_type`、`size` を返します。引数には `ref` 文字列も指定できます。AsBot がこの API を提供しない場合は `None` を返します |
 
 添付ファイル 1 件あたりの上限は 10 MiB、1 回の実行で読み取れる合計は 50 MiB です。内容読み取りAPIは初回に元データをrun専用の一時Artifactとして保存します。バイナリは会話履歴やツールイベントに保存しません。この API が使えるかどうかは `ctx.context.available_apis.input_attachments` で確認できます。steering で現在の実行に取り込まれた後続メッセージの添付ファイルはメタデータのみで、`ref` を持ちません。
 
-このメソッドには `langbot-plugin` 0.7.23 以降が必要です。古い LangBot や SDK にも対応する場合は、メソッドの有無を確認してから従来の処理にフォールバックします：
+このメソッドには `langbot-plugin` 0.7.23 以降が必要です。古い AsBot や SDK にも対応する場合は、メソッドの有無を確認してから従来の処理にフォールバックします：
 
 ```python
 data = None
@@ -260,7 +260,7 @@ if data is None:
 
 ### Box と添付ファイル
 
-Box の有効化、取得、再利用方針は Runner が決めます。リソースの取得には [LangBot API](/ja/plugin/dev/apis/common#box-サンドボックス)、実行中の操作には以下を使います。
+Box の有効化、取得、再利用方針は Runner が決めます。リソースの取得には [AsBot API](/ja/plugin/dev/apis/common#box-サンドボックス)、実行中の操作には以下を使います。
 
 | メソッド | 戻り値 | 説明 |
 | --- | --- | --- |
@@ -342,7 +342,7 @@ Runner の実行中に `self.plugin` から呼び出すモデル、ツール、�
 
 次のメソッドも実行中に `self.plugin` または `ctx.api` から呼び出せます。これらは特定の実行に紐づかないため、インストールに付与された[プラグインの機能](/ja/plugin/dev/permissions#機能)で認可され、`ctx.resources` の制限は受けません：`get_bots`、`get_bot_info`、`get_config_file`、`list_plugins_manifest`、`list_commands`、`vector_upsert`、`vector_search`、`vector_delete`、`vector_list`、`get_knowledge_file_stream`、`list_parsers`、`invoke_parser`。実行中の `send_message` も `timeout` を受け付けますが、実行の期限を超えることはありません。省略時の既定は 180 秒です。`langbot-plugin` 0.7.31 以降が必要です。それ以前のバージョンでは、実行中にこれらのメソッドを呼ぶと `AttributeError` になります。
 
-`ctx.api` は低レベルの実行スコーププロキシです。通常のコンポーネントコードでは、このページに記載した `ctx` メソッドと、LangBot API 用の `self.plugin` を使用してください。このほか同期メソッド `ctx.api.get_allowed_models()`、`ctx.api.get_allowed_tools()`、`ctx.api.get_allowed_knowledge_bases()` があり、この実行に許可されたリソースのコピーを返します。内容は `ctx.resources.models`、`ctx.resources.tools`、`ctx.resources.knowledge_bases` と同じです。
+`ctx.api` は低レベルの実行スコーププロキシです。通常のコンポーネントコードでは、このページに記載した `ctx` メソッドと、AsBot API 用の `self.plugin` を使用してください。このほか同期メソッド `ctx.api.get_allowed_models()`、`ctx.api.get_allowed_tools()`、`ctx.api.get_allowed_knowledge_bases()` があり、この実行に許可されたリソースのコピーを返します。内容は `ctx.resources.models`、`ctx.resources.tools`、`ctx.resources.knowledge_bases` と同じです。
 
 ## データ専用コンテキスト
 
@@ -358,7 +358,7 @@ Runner の実行中に `self.plugin` から呼び出すモデル、ツール、�
 
 ## ACP daemon のファイル返信
 
-ACP daemon は LangBot の既存の run-scoped MCP ブリッジを使用します。Box が利用可能で `event_reply` が許可されている場合、Box をバインドしてファイルを生成し、`langbot_export_box_files` で選択した絶対パスをエクスポートしてから、返された ID を `langbot_reply_files` に渡します。メディアのアップロードと配信はプラットフォームアダプターが担当し、ACP Agent にプラットフォーム認証情報は不要です。
+ACP daemon は AsBot の既存の run-scoped MCP ブリッジを使用します。Box が利用可能で `event_reply` が許可されている場合、Box をバインドしてファイルを生成し、`langbot_export_box_files` で選択した絶対パスをエクスポートしてから、返された ID を `langbot_reply_files` に渡します。メディアのアップロードと配信はプラットフォームアダプターが担当し、ACP Agent にプラットフォーム認証情報は不要です。
 
 ファイル ID はエクスポート元の run の中でのみ有効です。フィルターが処理中のテキストを書き換えても、返信先は元の受信メッセージのままです。
 

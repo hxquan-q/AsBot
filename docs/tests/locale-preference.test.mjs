@@ -38,9 +38,9 @@ test("manual selection persists; invalid and blocked storage remain safe", () =>
   assert.match(b.location.destination, /^\/docs\/ja\//);
 });
 test("language changes use translated API alternates and safe missing-locale fallback", () => {
-  const links = [{language: "zh-CN", href: "https://langbot.app/docs/zh/api-reference/系统/获取系统信息"}];
+  const links = [{language: "zh-CN", href: "https://asbot.example.com/docs/zh/api-reference/系统/获取系统信息"}];
   assert.equal(localeDestination("zh", links, "http://localhost"), "/docs/zh/api-reference/%E7%B3%BB%E7%BB%9F/%E8%8E%B7%E5%8F%96%E7%B3%BB%E7%BB%9F%E4%BF%A1%E6%81%AF");
   assert.equal(localeDestination("en", links, "http://localhost"), "/docs/en/insight/guide");
   for (const href of ["https://evil.example/docs/en/attack", "/docs/zh/attack", "javascript:alert(1)"])
-    assert.equal(localeDestination("en", [{language: "en", href}], "https://langbot.app"), "/docs/en/insight/guide");
+    assert.equal(localeDestination("en", [{language: "en", href}], "https://asbot.example.com"), "/docs/en/insight/guide");
 });

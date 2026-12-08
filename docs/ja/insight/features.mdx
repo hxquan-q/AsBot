@@ -1,13 +1,9 @@
 ---
 title: "機能"
-description: "LangBot は、オープンソースで本番運用に耐える LLM ネイティブのインスタントメッセージングボット開発プラットフォームです。LINE、Slack、Discord、Telegram、QQ、WeChat、企業微信、Lark、DingTalk などに対応し、Agent・RAG ナレッジベース・MCP・スキル（Skills）・コードサンドボックスを内蔵。Dify、Coze、n8n、Langflow などの Agent プラットフォームと深く統合します。"
+description: "AsBot は、オープンソースで本番運用に耐える LLM ネイティブのインスタントメッセージングボット開発プラットフォームです。LINE、Slack、Discord、Telegram、QQ、WeChat、企業微信、Lark、DingTalk などに対応し、Agent・RAG ナレッジベース・MCP・スキル（Skills）・コードサンドボックスを内蔵。Dify、Coze、n8n、Langflow などの Agent プラットフォームと深く統合します。"
 ---
 
-LangBot は、**オープンソースで本番運用に耐える**、LLM ネイティブのインスタントメッセージングボット開発プラットフォームです。単一のコードベースで AI エージェントを LINE、Slack、Discord、Telegram、QQ、WeChat、企業微信、Lark、DingTalk などに導入でき、**Agent・RAG ナレッジベース・MCP・スキル（Skills）・コードサンドボックス**を内蔵。Dify・Coze・n8n・Langflow などの Agent プラットフォームと深く統合し、設定と監視はすべてブラウザの Web 管理パネルから行えます——設定ファイルを手書きする必要はありません。
-
-<Tip>
-**自分でデプロイしたくない？** [LangBot Cloud](https://space.langbot.app/cloud) をお試しください — サーバー不要、登録すればすぐに使い始められます。
-</Tip>
+AsBot は、**オープンソースで本番運用に耐える**、LLM ネイティブのインスタントメッセージングボット開発プラットフォームです。単一のコードベースで AI エージェントを LINE、Slack、Discord、Telegram、QQ、WeChat、企業微信、Lark、DingTalk などに導入でき、**Agent・RAG ナレッジベース・MCP・スキル（Skills）・コードサンドボックス**を内蔵。Dify・Coze・n8n・Langflow などの Agent プラットフォームと深く統合し、設定と監視はすべてブラウザの Web 管理パネルから行えます——設定ファイルを手書きする必要はありません。
 
 ## コア機能の概要
 
@@ -24,7 +20,7 @@ LangBot は、**オープンソースで本番運用に耐える**、LLM ネイ�
 
 ## インスタントメッセージングプラットフォームのサポート
 
-LangBot は統一されたアダプター層を通じて世界の主要 IM プラットフォームをカバーします。一度開発すれば、どこへでも届きます。
+AsBot は統一されたアダプター層を通じて世界の主要 IM プラットフォームをカバーします。一度開発すれば、どこへでも届きます。
 
 | プラットフォーム | ステータス | 備考 |
 | --- | --- | --- |
@@ -54,7 +50,7 @@ LangBot は統一されたアダプター層を通じて世界の主要 IM プ�
 
 ## モデルと Agent プラットフォームのサポート
 
-LangBot は **LiteLLM を統一的なモデルリクエストバックエンド**として採用しています。そのため、下表の内蔵プロバイダーに加え、任意の OpenAI / Anthropic API 形式または LiteLLM 対応モデルにも接続できます。
+AsBot は **LiteLLM を統一的なモデルリクエストバックエンド**として採用しています。そのため、下表の内蔵プロバイダーに加え、任意の OpenAI / Anthropic API 形式または LiteLLM 対応モデルにも接続できます。
 
 ### LLM・集約・GPU プラットフォーム
 
@@ -79,8 +75,8 @@ LangBot は **LiteLLM を統一的なモデルリクエストバックエンド*
 | [ModelScope](https://modelscope.cn/docs/model-service/API-Inference/intro) | ✅ | LLM ゲートウェイ(MaaS) |
 | [GiteeAI](https://ai.gitee.com/) | ✅ | LLM インターフェースゲートウェイ(MaaS) |
 | [ShengSuanYun](https://www.shengsuanyun.com/?from=CH_KYIPP758) | ✅ | グローバル LLM 集約（推奨） |
-| [CompShare](https://www.compshare.cn/?ytag=GPU_YY-gh_langbot) | ✅ | LLM および GPU リソースプラットフォーム |
-| [PPIO](https://ppio.com/user/register?invited_by=QJKFYD&utm_source=github_langbot) | ✅ | LLM および GPU リソースプラットフォーム |
+| [CompShare](https://www.compshare.cn/) | ✅ | LLM および GPU リソースプラットフォーム |
+| [PPIO](https://ppio.com/) | ✅ | LLM および GPU リソースプラットフォーム |
 | [302.AI](https://share.302ai.cn/SuTG99) | ✅ | LLM ゲートウェイ(MaaS) |
 | [Jiekou AI](https://jiekou.ai/) | ✅ | LLM ゲートウェイ(MaaS) |
 | [TokenPony](https://www.tokenpony.cn/453z1) | ✅ | LLM ゲートウェイ(MaaS) |
@@ -110,7 +106,7 @@ LangBot は **LiteLLM を統一的なモデルリクエストバックエンド*
 
 ## LLM アプリケーションパラダイムの実装
 
-LangBot は主流の LLM アプリケーションパラダイムをすぐに使える機能として実装し、「会話できる」から「作業をこなせる」までの全パスをカバーします。
+AsBot は主流の LLM アプリケーションパラダイムをすぐに使える機能として実装し、「会話できる」から「作業をこなせる」までの全パスをカバーします。
 
 | パラダイム | ステータス | 説明 |
 | --- | --- | --- |
@@ -125,33 +121,30 @@ LangBot は主流の LLM アプリケーションパラダイムをすぐに使�
 
 ## システムの拡張性
 
-LangBot は二次開発とエンタープライズ統合のための完全な拡張面を提供します。
+AsBot は二次開発とエンタープライズ統合のための完全な拡張面を提供します。
 
-- **HTTP Service API**：API キー認証付きの HTTP インターフェースを通じて LangBot の各種エンティティにアクセスでき、既存システムとの統合が容易。
-- **Outgoing Webhook**：LangBot の内部イベントを外部システムにリアルタイムでプッシュし、イベント駆動の自動化を構築。
-- **本番グレードのプラグインシステム**：クロスプロセス通信と非同期技術に基づき、さまざまなコンポーネント拡張をサポート。安全・安定・ホットプラグ可能で、数百のコミュニティプラグインを[拡張マーケットプレイス](https://space.langbot.app)からワンクリックでインストール可能。
+- **HTTP Service API**：API キー認証付きの HTTP インターフェースを通じて AsBot の各種エンティティにアクセスでき、既存システムとの統合が容易。
+- **Outgoing Webhook**：AsBot の内部イベントを外部システムにリアルタイムでプッシュし、イベント駆動の自動化を構築。
+- **本番グレードのプラグインシステム**：クロスプロセス通信と非同期技術に基づき、さまざまなコンポーネント拡張をサポート。安全・安定・ホットプラグ可能で、よく使う公式プラグインは AsBot に同梱されています。
 - **Web 管理パネル**：ボット、モデル、チャット、ナレッジベース、プラグインのすべての設定と監視を視覚的に実行。
 
 ## デプロイ方法
 
-LangBot は 1 行のコマンドから Kubernetes クラスターまで、さまざまなデプロイ方法をサポートします。
+AsBot はこのリポジトリのソースからデプロイします。
 
-- **LangBot Cloud（推奨）**：[デプロイ不要、すぐに使えるホスト版](https://space.langbot.app/cloud)。
-- **ワンラインインストール**：`curl -fsSL https://langbot.app/install.sh | bash`（Windows：`irm https://langbot.app/install.ps1 | iex`）を実行し、`http://localhost:5300` にアクセス。
-- **Docker Compose**、**aaPanel（宝塔パネル）**、**Kubernetes**、**Zeabur / Railway でのワンクリッククラウドデプロイ**など。
+- **[Docker Compose](/ja/deploy/langbot/docker)（推奨）**：ソースからイメージをビルドして起動し、`http://localhost:5300` にアクセス。
+- **[ソースから実行](/ja/deploy/langbot/manual)**：依存関係をインストールし、管理画面をビルドしてから直接実行。
 
-詳細は[デプロイドキュメント](/ja/deploy/langbot/kubernetes)と[クイックスタート](/ja/insight/guide)をご覧ください。
+詳細は[クイックスタート](/ja/insight/guide)をご覧ください。
 
 ## ケーススクリーンショット
 
-![LangBot ボット設定ページ：Web 管理画面でウェブページボットのメッセージをチャットにルーティング](/images/zh/insight/features/bot-page.png)
+![AsBot ボット設定ページ：Web 管理画面でウェブページボットのメッセージをチャットにルーティング](/images/zh/insight/features/bot-page.png)
 
-![LangBot モデル設定：OpenAI / Anthropic API 形式に対応した任意の LLM を接続](/images/zh/insight/features/create-model.png)
+![AsBot モデル設定：OpenAI / Anthropic API 形式に対応した任意の LLM を接続](/images/zh/insight/features/create-model.png)
 
-![LangBot チャット AI 設定：内蔵エージェントランナーとメインモデルを選択](/images/zh/insight/features/edit-pipeline.png)
+![AsBot チャット AI 設定：内蔵エージェントランナーとメインモデルを選択](/images/zh/insight/features/edit-pipeline.png)
 
-![LangBot 拡張機能マーケットプレイス：数百のコミュニティプラグインと MCP ツールをワンクリックでインストール](/images/zh/insight/features/plugin-market.png)
+![AsBot 内蔵エージェントがコードサンドボックスを呼び出し、Python をリアルタイム実行して正確に計算](/images/zh/insight/features/agent-sandbox.png)
 
-![LangBot 内蔵エージェントがコードサンドボックスを呼び出し、Python をリアルタイム実行して正確に計算](/images/zh/insight/features/agent-sandbox.png)
-
-![LangBot スキル駆動エージェント：事前定義したスキルに従って構造化された結果を出力](/images/zh/insight/features/agent-skill.png)
+![AsBot スキル駆動エージェント：事前定義したスキルに従って構造化された結果を出力](/images/zh/insight/features/agent-skill.png)

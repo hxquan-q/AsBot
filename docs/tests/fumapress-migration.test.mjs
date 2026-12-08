@@ -12,14 +12,11 @@ import {
   prepareFumapress,
   renderCloudflareRedirects,
 } from "../scripts/prepare-fumapress.mjs";
-import { LANGS, PLATFORMS, SOURCES } from "../scripts/recipes-data.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
-const articleManifest = JSON.parse(await readFile(path.join(root, "scripts/blog-articles-manifest.json"), "utf8"));
-// Generated integration recipes: one index plus one page per source/platform, per locale.
-const recipeDocuments = LANGS.length * (1 + SOURCES.length * PLATFORMS.length);
-// The fixed documentation baseline excludes synchronized Blog pages and recipes.
-const expectedDocuments = 332 + articleManifest.articles.length + recipeDocuments;
+// Canonical MDX pages per locale; update when pages are added or removed.
+const documentsByLocale = { en: 88, ja: 88, zh: 96 };
+const expectedDocuments = Object.values(documentsByLocale).reduce((sum, count) => sum + count, 0);
 
 
 test("Mintlify locales are mapped to public URL locales", () => {
@@ -178,7 +175,7 @@ test("canonical MDX and nested OpenAPI sources are discovered", async () => {
   const docs = JSON.parse(await readFile(path.join(root, "docs.json"), "utf8"));
   const pages = await collectMdxDocuments(root);
   assert.equal(pages.length, expectedDocuments);
-  assert.deepEqual(Object.fromEntries([...pages.reduce((acc, page) => acc.set(page.split("/", 1)[0], (acc.get(page.split("/", 1)[0]) ?? 0) + 1), new Map()).entries()]), Object.fromEntries(Object.entries({ en: 105, zh: 122, ja: 105 }).map(([locale, count]) => [locale, count + recipeDocuments / LANGS.length + articleManifest.articles.filter((article) => article.locale === locale).length])));
+  assert.deepEqual(Object.fromEntries([...pages.reduce((acc, page) => acc.set(page.split("/", 1)[0], (acc.get(page.split("/", 1)[0]) ?? 0) + 1), new Map()).entries()]), documentsByLocale);
   for (const locale of ["en", "zh", "ja"]) {
     assert.ok(pages.includes(`${locale}/develop/artifacts.mdx`));
   }
@@ -196,11 +193,10 @@ test("canonical MDX and nested OpenAPI sources are discovered", async () => {
 test("Cloudflare redirects preserve localized routes without overriding negotiated root", async () => {
   const docs = JSON.parse(await readFile(path.join(root, "docs.json"), "utf8"));
   const lines = renderCloudflareRedirects(docs).trim().split("\n");
-  assert.equal(lines.length, docs.redirects.length + 2);
+  assert.equal(lines.length, docs.redirects.length + 1);
   assert.ok(!lines.some((line) => line.startsWith("/ ")));
   assert.ok(lines.includes("/README_EN /en/insight/guide 308"));
   assert.ok(lines.includes("/zh/develop/adapter/discord /zh/develop/adapter/discord/README 308"));
-  assert.ok(lines.includes("/scripts/README-blog-articles /en/articles 308"));
   assert.ok(lines.some((line) => line.startsWith("/en/deploy/platforms/* /en/usage/platforms/:splat ")));
   assert.ok(lines.includes("/en/api-reference/system/获取系统信息 /en/api-reference/system/get-system-information 308"));
   assert.ok(lines.includes("/en/api-reference/model-providers/创建供应商 /en/api-reference/model-providers/create-a-model-provider 308"));
@@ -232,8 +228,9 @@ test("prebuild is deterministic and preserves local assets and SEO files", async
     assert.deepEqual(first, second);
     assert.equal(first.documents, expectedDocuments);
     assert.equal(first.fallbackDefaults, 0);
-    assert.equal(first.localeOnlyDocuments, 17);
-    assert.equal(first.redirects, 103);
+    assert.equal(first.localeOnlyDocuments, 8);
+    const docs = JSON.parse(await readFile(path.join(root, "docs.json"), "utf8"));
+    assert.equal(first.redirects, docs.redirects.length + 1);
     assert.deepEqual(first.locales, ["en", "zh", "ja"]);
     await readFile(path.join(temp, "content/docs/insight/guide.mdx"), "utf8");
     await readFile(path.join(temp, "content/docs/insight/guide.zh.mdx"), "utf8");

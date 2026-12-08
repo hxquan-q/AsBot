@@ -1,15 +1,11 @@
 ---
 title: "故障排查"
-description: "收集 LangBot 本地部署和使用过程中的常见故障、症状、原因与解决办法；当前包含 Docker 部署问题。"
+description: "收集 AsBot 本地部署和使用过程中的常见故障、症状、原因与解决办法；当前包含 Docker 部署问题。"
 ---
 
 本文用于集中记录常见故障的排查路径。当前先覆盖 Docker 部署时容易遇到的问题，后续可以继续补充模型、机器人适配器、MCP、Skill 等章节。
 
-<Tip>
-用一行命令安装或已[接入 lbctl](/zh/deploy/lbctl) 的部署，先运行 `lbctl doctor` 自动检查环境（Docker、端口、磁盘、网络、沙箱等），再用 `lbctl logs` 查看日志（Docker 部署可加 `--service langbot_box` 或 `--service langbot_plugin_runtime`）。
-</Tip>
-
-以下命令默认在 `LangBot/docker` 目录执行。
+以下命令默认在 `AsBot/docker` 目录执行。
 
 ## Docker 部署
 
@@ -59,7 +55,7 @@ Get-NetTCPConnection -LocalPort 5300,5401 | Select-Object LocalPort,OwningProces
 Get-Process -Id <PID>
 ```
 
-如果确认是旧的 LangBot、插件运行时或测试进程，可以停止该进程后重新启动：
+如果确认是旧的 AsBot、插件运行时或测试进程，可以停止该进程后重新启动：
 
 ```bash
 docker compose --profile all up -d
@@ -125,7 +121,7 @@ docker compose --profile all up -d --force-recreate
 
 #### 处理方式
 
-在 `LangBot/docker/.env` 中设置一个 Docker 能挂载的绝对路径：
+在 `AsBot/docker/.env` 中设置一个 Docker 能挂载的绝对路径：
 
 ```env
 LANGBOT_BOX_ROOT=/var/lib/langbot/box
@@ -134,7 +130,7 @@ LANGBOT_BOX_ROOT=/var/lib/langbot/box
 Windows Docker Desktop 可以使用 Docker VM 可识别的路径，例如：
 
 ```env
-LANGBOT_BOX_ROOT=/host_mnt/c/Users/<user>/code/projects/langbot/LangBot/docker/data/box
+LANGBOT_BOX_ROOT=/host_mnt/c/Users/<user>/code/projects/AsBot/docker/data/box
 ```
 
 确保目录存在后重建容器：
@@ -167,7 +163,7 @@ box:
     profile: network_extended
 ```
 
-然后停止 LangBot 和 Box，删除旧共享沙箱，让新配置生效。
+然后停止 AsBot 和 Box，删除旧共享沙箱，让新配置生效。
 
 Linux/macOS：
 
@@ -204,7 +200,7 @@ docker compose --profile all up -d --force-recreate
 
 #### 处理方式
 
-优先在 LangBot Space 中选择无需密钥或已正确配置密钥的 MCP。对于需要密钥的 MCP，请在安装配置中补齐环境变量、请求头或 URL 参数。
+优先选择无需密钥或已正确配置密钥的 MCP。对于需要密钥的 MCP，请在安装配置中补齐环境变量、请求头或 URL 参数。
 
 查看运行时日志：
 
@@ -225,11 +221,11 @@ docker logs langbot_box --tail 200
 
 #### 处理方式
 
-保持三个 LangBot 服务的镜像标签一致，然后重新拉取并重建：
+保持三个 AsBot 服务使用同一个镜像，然后在仓库的 `docker/` 目录重新构建并重建容器：
 
 ```bash
-docker pull rockchin/langbot:latest
-docker compose --profile all up -d --force-recreate
+cd docker
+docker compose --profile all up -d --build --force-recreate
 ```
 
 如果你明确需要部署其他标签，请确保 `docker-compose.yaml` 中 `langbot`、`langbot_plugin_runtime`、`langbot_box` 三处镜像同时修改。

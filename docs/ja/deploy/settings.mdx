@@ -1,9 +1,9 @@
 ---
 title: "システム環境設定"
-description: "LangBot config.yaml の API、並行処理、DB、ストレージ、プラグイン、MCP、監視、Box の完全リファレンス。"
+description: "AsBot config.yaml の API、並行処理、DB、ストレージ、プラグイン、MCP、監視、Box の完全リファレンス。"
 ---
 
-LangBot の実行設定は `data/config.yaml` にあります。初回起動時に既定テンプレートから生成されます。以下の例は [`src/langbot/templates/config.yaml`](https://github.com/langbot-app/LangBot/blob/master/src/langbot/templates/config.yaml) と同期しています。
+AsBot の実行設定は `data/config.yaml` にあります。初回起動時に既定テンプレートから生成されます。以下の例はリポジトリの `src/langbot/templates/config.yaml` と同期しています。上流 Space サービスのアドレス項目のみ省略しています。
 
 <Info>
 通常のセルフホストで変更が必要なのは主に公開 URL、DB/ベクトルストア、オブジェクトストレージ、Box Runtime です。用途を理解していない容量・Cloud 安全上限は既定値を維持してください。
@@ -11,9 +11,9 @@ LangBot の実行設定は `data/config.yaml` にあります。初回起動時�
 
 ## Workspace のサンドボックス設定
 
-Workspace のサンドボックス設定はデプロイの既定値を上書きします。対応する Core と `lbctl` で `lbctl sandbox config reset --dry-run` を実行して前提条件を確認し、`lbctl sandbox config reset --yes` で Workspace のバックエンド、E2B 接続情報・認証情報、リソース制限を削除します。新しいタスクはデプロイの既定値を継承し、既存タスクは設定スナップショットを保持します。
+Workspace のサンドボックス設定はデプロイの既定値を上書きします。下記のリセット API で Workspace のバックエンド、E2B 接続情報・認証情報、リソース制限を削除できます。新しいタスクはデプロイの既定値を継承し、既存タスクは設定スナップショットを保持します。
 
-API は `DELETE /api/v1/workspaces/current/sandbox`、操作 ID は `workspace.sandbox.reset`、必要な権限は `workspace.update` です。応答は `{reset: true}` で保存完了を示します。継承した設定は GET で別途確認でき、繰り返し実行できます。CLI の保存後確認には `workspace.view` も必要です。
+API は `DELETE /api/v1/workspaces/current/sandbox`、操作 ID は `workspace.sandbox.reset`、必要な権限は `workspace.update` です。応答は `{reset: true}` で保存完了を示します。継承した設定は GET で別途確認でき、繰り返し実行できます。確認には `workspace.view` が必要です。
 
 ## 完全なデフォルト設定
 
@@ -49,7 +49,7 @@ email:
         password: ''
         starttls: true
         ssl: false
-# ワークスペースの障害アラート（画面内、メール、LangBot Space、Webhook）です。
+# ワークスペースの障害アラート（画面内、メール、Webhook）です。
 alerts:
     # false にするとインスタンス全体でルール判定と通知を停止します。
     enabled: true
@@ -329,11 +329,11 @@ box:
         api_key: ''
         api_url: ''
         template: ''
-# LangBot Space の OAuth、モデルゲートウェイ、テレメトリ設定です。
+# 上流 Space サービス（アカウント、プラグインマーケット、モデルサービス、共有、バージョン確認など）です。AsBot では既定で無効です。
 space:
-    url: 'https://space.langbot.app'
-    models_gateway_api_url: 'https://api.langbot.cloud/v1'
-    oauth_authorize_url: 'https://space.langbot.app/auth/authorize'
+    # マスタースイッチです。false の間は以下の項目は効果がなく、環境変数 SPACE__ENABLED=true で有効にできます。
+    enabled: false
+    # テンプレートの url、models_gateway_api_url、oauth_authorize_url は上流サービスを指すため、ここでは省略しています。
     disable_models_service: false
     disable_telemetry: true
 ```
@@ -366,7 +366,7 @@ space:
 - `database.use` で SQLite または PostgreSQL を選択します。`database.postgresql.url` が空でなければ分割された接続項目より優先され、TLS/クエリオプションも保持できます。
 - PostgreSQL のプールとタイムアウトは共有ランタイム資源を制限します。`database.cloud_migration.operator_dsn_env` は運用者専用のマイグレーション DSN を格納する環境変数名で、ランタイムロールとは分離してください。
 - `vdb.use` で利用するベクトルバックエンドを選びます。実際に選択したバックエンドだけを設定します。
-- SeekDB、Milvus、Valkey Search はオプション依存関係で、デフォルトのインストールにもデフォルトイメージにも含まれません。`vdb.use: seekdb` / `milvus` / `valkey_search` を使う場合、ワンラインインストール（lbctl ネイティブ）では `lbctl install --extra seekdb`（または `milvus`、`valkey`）、ソースデプロイでは `uv sync --extra seekdb`（または `milvus`、`valkey`）、パッケージデプロイでは `uvx --from 'langbot[seekdb]@latest' langbot`（または `[milvus]`、`[valkey]`）を使用し、Docker/Kubernetes では `langbot` サービスのイメージを対応するタグ（例：`rockchin/langbot:latest-seekdb`、`latest-milvus`、`latest-valkey`）に変更してください。Chroma、Qdrant、pgvector は追加の依存関係が不要です。
+- SeekDB、Milvus、Valkey Search はオプション依存関係で、デフォルトのインストールにもデフォルトイメージにも含まれません。`vdb.use: seekdb` / `milvus` / `valkey_search` を使う場合、ソースデプロイでは `uv sync --extra seekdb`（または `milvus`、`valkey`）を実行します。Docker ではリポジトリの `Dockerfile` の `langbot-extra` ターゲット（ビルド引数 `LANGBOT_EXTRA`）で独自のイメージをビルドしてください。[Docker デプロイ](/ja/deploy/langbot/docker#任意のベクトルデータベース)を参照してください。Chroma、Qdrant、pgvector は追加の依存関係が不要です。
 - `vdb.pgvector.use_business_database` は `database.postgresql` を再利用します。`allowed_dimensions` はリリースマイグレーションが作成する ANN インデックスの次元を制御します。
 - Valkey Search には Search モジュール入りの Valkey（例: `valkey/valkey-bundle:9.1.0`）が必要です。
 
@@ -387,9 +387,11 @@ space:
 - `box.local` はセキュリティプロファイル、カスタムイメージ、任意のディスククォータを制御します。Box Runtime はセッション専用の非公開ワークスペースを内部管理し、認証済み RPC で Core とファイルを送受信します。
 - `box.default_memory_mb` は各 stdio MCP プロセスの nsjail cgroup メモリ既定値です。Node.js MCP は Python MCP より多く必要になりやすく、低すぎる場合は終了コード `137` がよく発生します。
 
-### LangBot Space
+### 上流 Space サービス
 
-`space.url`、`models_gateway_api_url`、`oauth_authorize_url` は Space OAuth/API と MaaS の接続先です。2 つの `disable_*` でモデルサービスとテレメトリーを個別に無効化できます。
+`space.enabled` は上流 Space サービスのマスタースイッチで、既定値は `false` です。環境変数 `SPACE__ENABLED=true` で再び有効にできます。無効の間は、アカウントのログインと連携、プラグインマーケット、モデルサービス、共有とアップロード、プロンプトライブラリとワークフローライブラリ、バージョン確認がすべて無効になり、関連する入口も非表示になります。以下の個別設定はマスタースイッチを有効にした場合にのみ適用されます。
+
+`space.url`、`models_gateway_api_url`、`oauth_authorize_url` は Space OAuth/API とモデルサービスの接続先です。2 つの `disable_*` でモデルサービスとテレメトリーを個別に無効化できます。
 
 ## 環境変数による上書き
 
@@ -405,24 +407,24 @@ space:
 - `MCP__STDIO__ENABLED` → `mcp.stdio.enabled`
 - `BOX__DEFAULT_MEMORY_MB` → `box.default_memory_mb`
 
-起動時に LangBot が環境変数を適用し、結果を `data/config.yaml` に書き込みます。
+起動時に AsBot が環境変数を適用し、結果を `data/config.yaml` に書き込みます。
 
 <Note>
-Docker では統一された `BOX__*` 環境変数を `langbot` サービスに設定してください。LangBot は INIT RPC で Box 設定を `langbot_box` へ渡すため、`langbot_box` に直接設定した変数は読み取られません。
+Docker では統一された `BOX__*` 環境変数を `langbot` サービスに設定してください。AsBot は INIT RPC で Box 設定を `langbot_box` へ渡すため、`langbot_box` に直接設定した変数は読み取られません。
 </Note>
 
 ## 任意のテレメトリ
 
-既定で無効ですが、有効にできます。
+既定で無効です。テレメトリは上流 Space サービスへ送信され、`space.enabled: true` の場合にのみ有効です。
 
-このスイッチは製品テレメトリ（ハートビートと実行記録を含む）およびアンケート取得を制御します。テレメトリを有効にするには、`data/config.yaml` の既存の `space` セクションで次を設定し、他の設定を保持したうえで LangBot を再起動します。
+このスイッチは製品テレメトリ（ハートビートと実行記録を含む）およびアンケート取得を制御します。テレメトリを有効にするには、`data/config.yaml` の既存の `space` セクションで次を設定し、他の設定を保持したうえで AsBot を再起動します。
 
 ```yaml
 space:
   disable_telemetry: false
 ```
 
-引用符を付けず YAML の真偽値を使用してください。`true` にするかキーを省略すると無効になります。以前のリリースで生成された設定ファイルには `disable_telemetry: false` が既に書かれている場合があり、アップグレード後も送信が続きます。無効にするには `true` に変更し、再起動します。Cloud の Plugin Runtime 運用状態の送信は、別の設定 `plugin.runtime_ops.enabled` で制御します。
+引用符を付けず YAML の真偽値を使用してください。`true` にするかキーを省略すると無効になります。`space.enabled` が無効のとき（AsBot の既定）は、このキーに関係なく送信しません。`space.enabled` を有効にした場合、以前のリリースで生成された設定ファイルに `disable_telemetry: false` があると送信されます。無効にするには `true` に変更し、再起動します。Cloud の Plugin Runtime 運用状態の送信は、別の設定 `plugin.runtime_ops.enabled` で制御します。
 
 環境変数 `SPACE__DISABLE_TELEMETRY` が設定されている場合、起動時にファイルの設定を上書きするため、併せて変更または削除してください。コンテナの環境変数を変更する場合はコンテナを再作成します。Cloud ではインスタンスの運用者が設定し、そのインスタンスの全ワークスペースに適用されます。Bot の動作や、メッセージングプラットフォーム、モデル提供者、プラグイン自体のプライバシー設定は変更しません。
 
@@ -454,4 +456,3 @@ WebUI のデバッグ実行は `all`、`sampled`、`failures` ではデバッグ
 
 1 回の送信は最大 128 件、バッファは最大 512 件です。送信失敗時は記録を保持して再試行し、満杯になると最も古い記録を破棄するため、全件記録でも完全な到達は保証されません。アクティブなワークスペースは起動約 30 秒後に最初のハートビートを送信し、その後、通常のデプロイでは毎日、Cloud runtime では 5 分ごとに送信します。実行の生データは 30 日の保持期間に基づきバッチで削除しますが、滞留で削除が遅れる場合があります。
 
-[データ収集ポリシー](../insight/data-collection-policy)も参照してください。

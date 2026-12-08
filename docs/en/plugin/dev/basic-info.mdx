@@ -4,7 +4,7 @@ title: "Completing Plugin Configuration Information"
 
 ## Modifying the Manifest File
 
-The `manifest.yaml` file in the plugin directory declares the basic information about the plugin, which will be displayed in the LangBot UI or plugin marketplace interfaces.
+The `manifest.yaml` file in the plugin directory declares the basic information about the plugin, which will be displayed in the AsBot UI or plugin marketplace interfaces.
 
 The plugin-level `spec.permissions` lists the capabilities and Workspace operations the plugin needs. A Workspace member confirms them after installation; see [Plugin permissions](/en/plugin/dev/permissions).
 
@@ -14,7 +14,7 @@ kind: Plugin  # Do not modify
 metadata:
   author: RockChinQ  # Author, must match regex ^[a-zA-Z0-9_-]+$
   name: HelloPlugin  # Plugin name, used to distinguish plugins, must match regex ^[a-zA-Z0-9-]+$
-  repository: 'https://github.com/langbot-app/HelloPlugin'  # Plugin repository URL
+  repository: 'https://github.com/your-name/HelloPlugin'  # Plugin repository URL
   version: 0.1.0  # Plugin version
   description:
     en_US: 'Hello LangBot Plugin'  # Plugin description, multilingual
@@ -35,7 +35,7 @@ execution:
     attr: HelloPlugin  # Do not modify
 ```
 
-To certify your plugin and let several installations share one runtime, also declare `sharedRuntime` and `componentModel` under `execution`; see [Certified plugins and shared runtime](/en/plugin/certified-plugins).
+To certify your plugin and let several installations share one runtime, also declare `sharedRuntime` and `componentModel` under `execution`.
 
 Plugin multilingual support follows the [RFC 4646](https://datatracker.ietf.org/doc/html/rfc4646) standard. Currently supported languages include:
 
@@ -47,9 +47,9 @@ Plugin multilingual support follows the [RFC 4646](https://datatracker.ietf.org/
 - `th_TH` Thai
 - `es_ES` Spanish
 
-## LangBot Version Compatibility
+## AsBot Version Compatibility
 
-Plugins can declare their compatible LangBot version range under `metadata.compatibility.langbot` in `manifest.yaml`:
+Plugins can declare their compatible AsBot version range under `metadata.compatibility.langbot` in `manifest.yaml`:
 
 ```yaml
 metadata:
@@ -61,7 +61,7 @@ metadata:
 
 ### Fields and Shorthand Rules
 
-- **Optional & Omission**: `compatibility` or `langbot` can be omitted or set to `null` (equivalent to undeclared). To leave `min` or `max` unrestricted, **omit that key**—setting `min: null` or `max: null` is treated as a non-string value and rejected as an invalid declaration. If no compatibility range is declared, the plugin is treated as compatible with all LangBot versions.
+- **Optional & Omission**: `compatibility` or `langbot` can be omitted or set to `null` (equivalent to undeclared). To leave `min` or `max` unrestricted, **omit that key**—setting `min: null` or `max: null` is treated as a non-string value and rejected as an invalid declaration. If no compatibility range is declared, the plugin is treated as compatible with all AsBot versions.
 - **Inclusive Bounds**: Both `min` and `max` are inclusive (`min <= Core version <= max`). An optional `v` prefix is allowed (e.g., `"v4.12.0"`).
 - **`min` Shorthand**: Supports `4`, `4.12`, and `4.12.3`. Missing segments are zero-padded (e.g., `"4"` equals `4.0.0`, `"4.12"` equals `4.12.0`). Wildcards (`x` or `*`) are not allowed in `min`.
 - **`max` Shorthand**: Supports `4`, `4.x`, `4.x.x`, `4.*`, `4.12`, `4.12.x`, and `4.12.3`. Missing segments or `x` / `*` mean that segment has no upper limit (e.g., `"4"` and `"4.x"` both equal `4.∞.∞`; `"4.12"` and `"4.12.x"` both equal `4.12.∞`). A wildcard must follow a numeric segment and cannot be followed by further numbers (e.g., `"4.x.5"` is invalid).
@@ -72,8 +72,8 @@ Both `min` and `max` values **must be strings**—always wrap version numbers in
 
 ### Version Comparison & Marketplace Selection
 
-- **Core Prerelease Comparison**: When comparing against the LangBot Core version, only the first three numeric segments `X.Y.Z` are used (stripping any `v` prefix and ignoring prerelease or dev suffixes). For example, `4.12.0b1`, `4.12.0rc1`, and `4.12.0.dev0+g123` are all treated as `4.12.0`, so prerelease builds satisfy `min: "4.12.0"`.
-- **Selecting the Latest Compatible Release**: When the plugin marketplace selects the "latest compatible version" (`compatible_version`) for the current LangBot, it orders compatible releases by semver descending:
+- **Core Prerelease Comparison**: When comparing against the AsBot Core version, only the first three numeric segments `X.Y.Z` are used (stripping any `v` prefix and ignoring prerelease or dev suffixes). For example, `4.12.0b1`, `4.12.0rc1`, and `4.12.0.dev0+g123` are all treated as `4.12.0`, so prerelease builds satisfy `min: "4.12.0"`.
+- **Selecting the Latest Compatible Release**: When the plugin marketplace selects the "latest compatible version" (`compatible_version`) for the current AsBot, it orders compatible releases by semver descending:
   - Plugin version parsing accepts an optional `v` prefix, pads `1.2` to `1.2.0`, and supports both SemVer prereleases (e.g., `1.2.0-beta.1`) and PEP 440 style prereleases (e.g., `1.2.0a1`, `1.2.0b1`, `1.2.0rc1`).
   - **Stable releases first**: If any compatible stable release exists, the highest stable release is selected; prereleases are only selected when no compatible stable release is available.
   - Unparseable version strings rank after all parseable versions in reverse publication order; versions with equal semver (such as `1.2` and `1.2.0`) also fall back to reverse publication order.
@@ -97,11 +97,11 @@ $ lbp build
 metadata.compatibility.langbot.min: invalid version '4.x'
 ```
 
-Invalid declarations are also rejected during plugin submission to the marketplace (Space). During non-marketplace installation in LangBot Core (local upload or GitHub), an invalid declaration is treated as `invalid` and requires explicit user confirmation.
+Invalid declarations are also rejected during plugin submission to the marketplace (Space). During non-marketplace installation in AsBot Core (local upload or GitHub), an invalid declaration is treated as `invalid` and requires explicit user confirmation.
 
 ### Recommended Configuration
 
-Declare only the tested minimum version `min`, and omit `max` unless you have confirmed that a future LangBot release breaks compatibility:
+Declare only the tested minimum version `min`, and omit `max` unless you have confirmed that a future AsBot release breaks compatibility:
 
 ```yaml
 metadata:
@@ -112,7 +112,7 @@ metadata:
 
 ## Plugin Configuration Item Format
 
-In the `manifest.yaml` file, fields declared in `spec.config` will be rendered by LangBot as configuration item forms for users to fill out. Plugins can retrieve user-filled configuration items through APIs provided by the SDK (see later sections).
+In the `manifest.yaml` file, fields declared in `spec.config` will be rendered by AsBot as configuration item forms for users to fill out. Plugins can retrieve user-filled configuration items through APIs provided by the SDK (see later sections).
 
 For example:
 
@@ -153,7 +153,7 @@ All types of configuration items support conditional rendering using the `show_i
     value: advanced      # The value to check against
 ```
 
-> **Note:** Cross-form cascading relationships (e.g. `creation_schema` values reading from `retrieval_schema` values and vice versa in a Knowledge Engine) are supported in the latest LangBot frontend.
+> **Note:** Cross-form cascading relationships (e.g. `creation_schema` values reading from `retrieval_schema` values and vice versa in a Knowledge Engine) are supported in the latest AsBot frontend.
 
 ### type: string
 

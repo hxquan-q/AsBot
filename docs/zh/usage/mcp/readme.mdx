@@ -1,21 +1,19 @@
 ---
 title: "MCP 服务器"
-description: "为 LangBot 接入 MCP（Model Context Protocol）服务器，用外部工具与数据源扩展 AI 机器人能力。"
+description: "为 AsBot 接入 MCP（Model Context Protocol）服务器，用外部工具与数据源扩展 AI 机器人能力。"
 ---
 
-LangBot 支持调用来自 MCP 服务器的工具。添加 MCP 后，启用了工具使用能力的内置 Agent 即可在对话中调用这些工具。
+AsBot 支持调用来自 MCP 服务器的工具。添加 MCP 后，启用了工具使用能力的内置 Agent 即可在对话中调用这些工具。
 
 <Info title="MCP 支持本地（stdio）和远程两种模式。">
-  首选从 [LangBot Space](https://space.langbot.app) 安装：已上架的 MCP 服务器配置好、开箱即用。
-
-  也可以从 [ModelScope](https://modelscope.cn/mcp)、[mcp.so](https://mcp.so)、[composio.dev](https://composio.dev/toolkits) 等渠道获取，再按下文手动添加。
+  可以从 [ModelScope](https://modelscope.cn/mcp)、[mcp.so](https://mcp.so)、[composio.dev](https://composio.dev/toolkits) 等渠道获取，再按下文手动添加。
 </Info>
 
 ## 两种运行模式
 
 | 模式 | 适合场景 | 备注 |
 |------|----------|------|
-| 远程 (`mode: "remote"`) | 远程 MCP 服务，粘贴 URL 即可 | LangBot 直接连接远程 URL，自动探测传输协议（先试 Streamable HTTP，失败回退 SSE），无需手动选 |
+| 远程 (`mode: "remote"`) | 远程 MCP 服务，粘贴 URL 即可 | AsBot 直接连接远程 URL，自动探测传输协议（先试 Streamable HTTP，失败回退 SSE），无需手动选 |
 | 本地 / stdio (`mode: "stdio"`) | 本地命令启动的 MCP Server | 仅在 Box Runtime 可用时支持 |
 
 <Note>
@@ -27,12 +25,6 @@ MCP 工具需要聊天使用**内置 Agent**，并选择**已开启工具使用�
 </Note>
 
 ## 安装 MCP 服务器
-
-### 从 LangBot Space（首选）
-
-[LangBot Space](https://space.langbot.app) 是 LangBot 的官方市场，已上架多种 MCP 服务器。在 WebUI 的 `插件管理` → `MCP 管理` 页面浏览并一键安装，URL、命令、运行模式等参数由市场提供，无需手动填写。
-
-适合大多数场景；接入未上架的服务再走下面的方式。
 
 ### 手动添加
 
@@ -59,7 +51,7 @@ MCP 服务器添加后，还要在聊天的扩展配置里决定 Agent 能看到
 
 ## stdio MCP 高级配置
 
-stdio MCP 由 Box Runtime 托管，连接前 LangBot 会：
+stdio MCP 由 Box Runtime 托管，连接前 AsBot 会：
 
 1. 创建或复用共享的 MCP Box session
 2. 在 Box 工作区（`/workspace`）内启动基于包管理器的 stdio 命令（如 `npx` 或 `uvx`）
@@ -98,7 +90,7 @@ stdio MCP 运行在纯网络 Box 模式下，不再支持通过 `box.host_path` 
 
 ## 把调用者身份传给 MCP 服务器
 
-读写业务数据的 MCP 服务器（查单据、建草稿）要按“谁在问”决定能看什么、能做什么。在远程 MCP 服务器的配置里打开**传递调用者身份**后，LangBot 在每次工具调用的 `_meta` 里带上当前用户：
+读写业务数据的 MCP 服务器（查单据、建草稿）要按“谁在问”决定能看什么、能做什么。在远程 MCP 服务器的配置里打开**传递调用者身份**后，AsBot 在每次工具调用的 `_meta` 里带上当前用户：
 
 ```json
 {
@@ -124,17 +116,6 @@ stdio MCP 运行在纯网络 Box 模式下，不再支持通过 `box.host_path` 
 - 只对你信任的服务器打开：拿到令牌的服务器可以在业务系统里代表该用户操作。
 
 通过 API 配置时，对应 `extra_args.forward_caller_identity: true`。
-
-## 分享到 LangBot Space
-
-远程 MCP 服务器可以在详情页点击「分享到 Space」投稿到扩展市场，目前只支持远程模式。
-
-- 需要先连接成功，工具列表会随投稿一起发布。
-- 凭据不会上传：疑似密钥的请求头、URL 参数和路径片段会被替换为 `${VAR}` 占位符，弹窗中会展示最终发布的配置。
-- 其他用户从市场安装后，该 MCP 默认处于停用状态，详情页会提示需要填写的占位符，替换为自己的值并保存后再启用。
-- 投稿经过审核后才会公开。
-
-投稿时可以附上图标（PNG、JPEG、WebP 或 GIF，不超过 2 MB），审核通过后生效。发布后也可以在 LangBot Space「个人中心 → 我的投稿」中更换，立即生效。
 
 ## 常见问题
 

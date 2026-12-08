@@ -120,8 +120,8 @@ git merge upstream/master
 
 | 改动 | 涉及的上游文件 |
 | --- | --- |
-| 关闭遥测和问卷 | `pkg/telemetry/`、`pkg/survey/manager.py`、`templates/config.yaml`、`docs/*/deploy/settings.mdx`、`docs/*/insight/data-collection-policy.mdx`、`packaging/fnos/LICENSE` 和相关单测 |
-| 业务系统内嵌适配器的登记 | `pkg/platform/proactive.py`、`docs/docs.json`、`docs/*/usage/platforms/readme.mdx`、`docs/sitemap-alternates.xml`、适配器索引 |
+| 关闭遥测和问卷 | `pkg/telemetry/`、`pkg/survey/manager.py`、`templates/config.yaml`、`docs/*/deploy/settings.mdx`、`packaging/fnos/LICENSE` 和相关单测 |
+| 业务系统内嵌适配器的登记 | `pkg/platform/proactive.py`、`docs/docs.json`、`docs/*/usage/platforms/readme.mdx`、适配器索引 |
 | MCP 传调用者身份 | `pkg/provider/tools/loaders/mcp.py`、`pkg/plugin/handler.py`、WebUI `MCPForm.tsx`、`web/src/app/infra/entities/api/index.ts`、`docs/*/usage/mcp/readme.mdx` |
 | 内嵌对话页的入口 | `web/src/router.tsx`、`web/src/main.tsx`、`web/src/i18n/locales/` 的 8 个文件 |
 | 员工登记和分配 | `pkg/api/http/service/bot.py`、`pkg/api/http/controller/groups/platform/bots.py`、`pkg/api/application/service_operations.py` 和 `operation_docs.py`、`pkg/persistence/tenant_uow.py` 和 `mgr.py`、WebUI `BotDetailContent.tsx`、`BackendClient.ts`、`web/src/app/infra/entities/api/index.ts`、`web/src/i18n/locales/` 的 8 个文件 |
@@ -129,6 +129,16 @@ git merge upstream/master
 | 统一外壳（见 [unified-shell.md](unified-shell.md)） | WebUI `HomeSidebar.tsx`、`sidbarConfigList.tsx`、`SettingsDialog.tsx`、`home/layout.tsx`、`login/page.tsx`、`router.tsx`，`home/` 下 `bots`、`agents`、`knowledge`、`plugin-pages`、`pipelines`、`workflows`、`mcp`、`plugins`、`monitoring`、`schedules` 的 `page.tsx`，`web/src/i18n/locales/` 的 8 个文件，`web/tests/e2e/` 里依赖侧栏的用例 |
 | 依赖升级 | `web/package.json`、`web/pnpm-lock.yaml` |
 | 公众号签名的 SHA1 标注 `# nosec B324`（微信协议规定 SHA1；上游改到这个文件时，CI 的 bandit 会扫到它） | `src/langbot/libs/official_account_api/api.py` |
+| 产品去品牌（见 [branding.md](branding.md) 的 A 部分；界面文案只在覆盖层里改，上游 locale 文件不动） | 后端：`pkg/core/stages/load_config.py`、`templates/config.yaml`、`pkg/api/` 下约 19 个文件（system、user、plugins、space、model、知识库迁移、`plugin_operations.py`、`web_operations.py`、`operation_docs.py` 等）、`pkg/plugin/connector.py`、`pkg/persistence/mgr.py`、`pkg/telemetry/`、`pkg/survey/manager.py`、`pkg/alerts/`、`pkg/cloud/quota_warning.py`、`pkg/workspace/invitation_delivery.py`、`pkg/i18n/`（含 8 个语言包）、`pkg/discover/engine.py`、`pkg/provider/`、`pkg/command/`、`pkg/platform/` 和 `libs/dingtalk_api/` 的卡片、`__main__.py`、`templates/embed/`、`pyproject.toml`。前端：`web/index.html`、`useDocumentTitle.ts`、`web/src/i18n/index.ts`、登录、注册、向导、侧栏、插件页、设置、告警和助手等页面。部署：`docker/docker-compose.yaml`、`.dockerignore`。内置插件：`plugins/KnowledgeEngine/LangRAG/` 的 `manifest.yaml` 和 `langrag.yaml`。以及相关单测和 e2e 用例。上游新增含 LangBot 的界面文案时，前端 locale 归类单测会失败，按 branding.md 的 A3 归类 |
+| 文档站和仓库首页去品牌（见 [branding.md](branding.md) 的 B 部分，`docs/` 按下文处理） | `docs/` 整个目录、`README.md`；删除的 `README_*.md`、`CLA.md`、`context7.json`、`.github/workflows/cla.yml`、`.github/ISSUE_TEMPLATE/`、`res/` 里只给 README 用的图片和公告文件 |
+
+`docs/` 是 AsBot 自有的文档，合并上游时不跟随上游：
+
+- 冲突一律保留我们的版本（`git checkout --ours -- docs/`）；上游改了、我们已删除的页面会报 modify/delete 冲突，用 `git rm` 保持删除。
+- 上游新增的文档文件不会冲突、会直接出现在合并结果里，合并后用 `git diff --name-status --diff-filter=A master -- docs/` 找出来，默认删除。
+- 确实需要的上游文档改动（例如新功能的配置说明）手工移植到对应页面，按 AsBot 的口径改写，zh/en/ja 同步，新页面同时加进 `docs/docs.json`。
+- 移植后运行 `python3 scripts/gates/check_brand.py`，它检查 `docs/{zh,en,ja}` 和 `README.md` 里正文的 LangBot 和上游网址。
+- 仓库首页文件同理：`README.md` 保留我们的版本；我们删除的 `README_*.md`、`CLA.md` 等文件被上游改动时，用 `git rm` 保持删除。
 
 我们新增的部分上游没有，不会冲突：`pkg/platform/adapters/bizsystem/`、`pkg/entity/persistence/bizsystem.py`、`pkg/api/http/service/bizsystem_assistant.py`、`pkg/pipeline/ratelimit/assistant_quota.py`、`docs/*/usage/platforms/bizsystem.mdx`、`web/src/app/embed/`、`web/src/app/home/bots/components/bot-employees/`、`web/tests/unit/`、`examples/bizsystem/`、`dev-docs/digital-employee/`。
 

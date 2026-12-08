@@ -2,7 +2,7 @@
 title: "Component: Parser"
 ---
 
-The Parser component allows plugins to provide document parsing capabilities for LangBot. When a user uploads a document to a knowledge base, LangBot invokes the parser before the Knowledge Engine's `ingest` step, extracting structured text from binary files such as PDF, Word, Markdown, etc.
+The Parser component allows plugins to provide document parsing capabilities for AsBot. When a user uploads a document to a knowledge base, AsBot invokes the parser before the Knowledge Engine's `ingest` step, extracting structured text from binary files such as PDF, Word, Markdown, etc.
 
 Relationship between Parser and KnowledgeEngine:
 - **Parser** is responsible for converting files to text (file → text)
@@ -154,9 +154,9 @@ class TextSection(pydantic.BaseModel):
 
 ## Integration with KnowledgeEngine
 
-When a user uploads a document, LangBot determines the parsing flow as follows:
+When a user uploads a document, AsBot determines the parsing flow as follows:
 
-- If the user selects an external Parser plugin, LangBot first calls the Parser's `parse` method, then passes the result to the Knowledge Engine's `ingest` method via `IngestionContext.parsed_content`.
+- If the user selects an external Parser plugin, AsBot first calls the Parser's `parse` method, then passes the result to the Knowledge Engine's `ingest` method via `IngestionContext.parsed_content`.
 - If the Knowledge Engine declares `DOC_PARSING` capability and the user does not select an external parser, the Knowledge Engine handles document parsing on its own.
 
 KnowledgeEngine can check `IngestionContext.parsed_content` to determine whether pre-parsed content is available:
@@ -209,11 +209,9 @@ A single Parser is used by **several knowledge bases** (different knowledge base
 - A parse failure affects only that upload of the current knowledge base; it must not make parsing unavailable for the other knowledge bases.
 - If you cache models, parsers or temporary directories per installation, release them in `on_installation_revoked(binding)` and make sure temporary files can be cleaned up.
 
-See [Certified plugins and shared runtime](/en/plugin/certified-plugins) for the full specification.
-
 ## Testing the Parser
 
-After creation, execute the command `lbp run` in the plugin directory to start debugging. Then in LangBot:
+After creation, execute the command `lbp run` in the plugin directory to start debugging. Then in AsBot:
 
 1. Go to the "Knowledge Base" page
 2. Select a knowledge base and enter document management

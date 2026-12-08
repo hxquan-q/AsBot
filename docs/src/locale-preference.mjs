@@ -34,7 +34,8 @@ export function localeDestination(locale, alternates, origin) {
       const url = new URL(alternate.href, origin);
       // Exported canonicals point to production even on previews. Only accept
       // our canonical host or the current origin, and an exact locale prefix.
-      if ((url.origin === origin || url.origin === "https://langbot.app") &&
+      // The canonical host is a placeholder until the docs domain is decided.
+      if ((url.origin === origin || url.origin === "https://asbot.example.com") &&
           url.pathname.startsWith(`/docs/${locale}/`)) return url.pathname;
     } catch { /* Ignore malformed alternate metadata. */ }
   }

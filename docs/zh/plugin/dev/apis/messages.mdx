@@ -2,7 +2,7 @@
 title: "消息平台实体"
 ---
 
-LangBot 支持多种消息平台，每个消息平台的`消息实体`格式均不相同。为了屏蔽这些差异，我们实现了一套统一的标准。插件开发者只需要掌握并在插件中使用此页所述的消息实体，LangBot 内部的消息处理逻辑能够自动完成消息的解析和转换。
+AsBot 支持多种消息平台，每个消息平台的`消息实体`格式均不相同。为了屏蔽这些差异，我们实现了一套统一的标准。插件开发者只需要掌握并在插件中使用此页所述的消息实体，AsBot 内部的消息处理逻辑能够自动完成消息的解析和转换。
 
 ## 消息链
 
@@ -24,7 +24,7 @@ from langbot_plugin.api.entities.builtin.platform.message import *
 # 构建一个包含文字 Hello LangBot 和图片（从URL获取）的消息
 msg_chain = MessageChain([
     Plain(text="Hello LangBot"),
-    Image(url='https://qchatgpt.rockchin.top/langbot-logo.png')
+    Image(url='https://example.com/image.png')
 ])
 
 # 构建一个包含 @全体成员 和文字 Hello LangBot 的消息

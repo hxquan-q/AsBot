@@ -1,21 +1,17 @@
 ---
 title: "Troubleshooting"
-description: "Common LangBot local deployment and runtime issues, with symptoms, causes, and fixes. Currently covers Docker deployment issues."
+description: "Common AsBot local deployment and runtime issues, with symptoms, causes, and fixes. Currently covers Docker deployment issues."
 ---
 
 This page collects practical troubleshooting paths for common issues. It currently covers Docker deployment problems. More sections for models, bot adapters, MCP, and Skills can be added later.
 
-<Tip>
-If you installed with the one-line installer or [brought your deployment under lbctl](/en/deploy/lbctl), run `lbctl doctor` first to check the environment automatically (Docker, ports, disk, network, sandbox and more), then read logs with `lbctl logs` (on Docker add `--service langbot_box` or `--service langbot_plugin_runtime`).
-</Tip>
-
-The commands below assume you are running them from `LangBot/docker`.
+The commands below assume you are running them from `AsBot/docker`.
 
 ## Docker Deployment
 
 ### Preflight Checks
 
-If you need the sandbox, stdio MCP hosting, or Skill add/edit features, start LangBot with the `all` profile:
+If you need the sandbox, stdio MCP hosting, or Skill add/edit features, start AsBot with the `all` profile:
 
 ```bash
 docker compose --profile all up -d
@@ -59,7 +55,7 @@ Get-NetTCPConnection -LocalPort 5300,5401 | Select-Object LocalPort,OwningProces
 Get-Process -Id <PID>
 ```
 
-If it is an old LangBot, plugin runtime, or test process, stop it and start LangBot again:
+If it is an old AsBot, plugin runtime, or test process, stop it and start AsBot again:
 
 ```bash
 docker compose --profile all up -d
@@ -77,7 +73,7 @@ If the process cannot be stopped, change the matching port mapping in `docker-co
 
 #### Common Causes
 
-- LangBot was not started with `--profile all` or `--profile box`.
+- AsBot was not started with `--profile all` or `--profile box`.
 - `langbot_box` is not running.
 - Docker Desktop or the current user cannot access Docker.
 - On Linux, the current user does not have permission to access the Docker socket.
@@ -125,7 +121,7 @@ docker compose --profile all up -d --force-recreate
 
 #### Fix
 
-Set an absolute path that Docker can mount in `LangBot/docker/.env`:
+Set an absolute path that Docker can mount in `AsBot/docker/.env`:
 
 ```env
 LANGBOT_BOX_ROOT=/var/lib/langbot/box
@@ -134,7 +130,7 @@ LANGBOT_BOX_ROOT=/var/lib/langbot/box
 On Windows Docker Desktop, use a path visible to the Docker VM, for example:
 
 ```env
-LANGBOT_BOX_ROOT=/host_mnt/c/Users/<user>/code/projects/langbot/LangBot/docker/data/box
+LANGBOT_BOX_ROOT=/host_mnt/c/Users/<user>/code/projects/AsBot/docker/data/box
 ```
 
 Make sure the directory exists, then recreate the containers:
@@ -167,7 +163,7 @@ box:
     profile: network_extended
 ```
 
-Then stop LangBot and Box, remove the old shared sandbox, and recreate the containers.
+Then stop AsBot and Box, remove the old shared sandbox, and recreate the containers.
 
 Linux/macOS:
 
@@ -204,7 +200,7 @@ After the MCP servers finish cold starting, check the MCP management page. Targe
 
 #### Fix
 
-Prefer MCP servers from LangBot Space that do not require credentials, or make sure credentials are configured correctly. For credentialed MCP servers, fill in the required environment variables, headers, or URL parameters during installation.
+Prefer MCP servers that do not require credentials, or make sure credentials are configured correctly. For credentialed MCP servers, fill in the required environment variables, headers, or URL parameters during installation.
 
 Check runtime logs:
 
@@ -225,11 +221,11 @@ If a server cannot connect in the current environment, disable or delete it from
 
 #### Fix
 
-Keep the three LangBot service image tags consistent, then pull and recreate:
+Keep the three AsBot services on the same image, then rebuild and recreate from the repository's `docker/` directory:
 
 ```bash
-docker pull rockchin/langbot:latest
-docker compose --profile all up -d --force-recreate
+cd docker
+docker compose --profile all up -d --build --force-recreate
 ```
 
 If you intentionally deploy a non-default tag, update all three image entries in `docker-compose.yaml`: `langbot`, `langbot_plugin_runtime`, and `langbot_box`.

@@ -13,7 +13,10 @@ import { parse as parseYaml } from "yaml";
 import { collectMdxDocuments, normalizeMdxContent } from "./prepare-fumapress.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-export const BASE = "https://langbot.app/docs";
+// Placeholder until the documentation domain is decided; keep in step with
+// SITE_URL in press.config.tsx.
+export const BASE = "https://asbot.example.com/docs";
+const ORIGIN = new URL(BASE).origin;
 export const LOCALES = ["en", "zh", "ja"];
 const METHODS = /^(get|put|post|delete|patch|options|head|trace)$/;
 const encode = (value) => value.split("/").map(encodeURIComponent).join("/");
@@ -35,13 +38,12 @@ export function canonicalLink(value, document, routes, redirects = [], seen = ne
   let local = value;
   const absolute = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(value);
   if (absolute) {
-    // Example URLs can contain prose punctuation; only parse our docs hosts.
-    if (!/^(?:https?:)?\/\/(?:docs\.langbot\.app|langbot\.app)(?:\/|$)/i.test(value)) return value;
+    // Example URLs can contain prose punctuation; only parse our docs host.
+    if (!value.toLowerCase().startsWith(`${ORIGIN}/docs`)) return value;
     const url = new URL(value, BASE);
-    if (url.hostname === "docs.langbot.app") local = `${url.pathname}${url.search}${url.hash}`;
-    else if (url.origin === "https://langbot.app" && (url.pathname === "/docs" || url.pathname.startsWith("/docs/"))) {
+    if (url.origin === ORIGIN && (url.pathname === "/docs" || url.pathname.startsWith("/docs/"))) {
       local = `${url.pathname.slice(5) || "/"}${url.search}${url.hash}`;
-    } else return value; // Marketing, API hosts, mailto and other external links.
+    } else return value; // Other paths, mailto and other external links.
   }
   local = local.replace(/^\/docs(?=\/|$)/, "");
   const suffixAt = local.search(/[?#]/);
@@ -163,7 +165,7 @@ export function renderOperation(spec, apiPath, method, locale) {
   const bundle = operationBundle(spec, apiPath, method);
   const auth = bundle.security.length === 0 ? "No authentication required." :
     `Authentication (OpenAPI security alternatives; OR between entries, AND within each entry): ${JSON.stringify(bundle.security)}. See components.securitySchemes below for header names, schemes and scopes.`;
-  const markdown = `# ${operation.summary}\n\nSource: ${url}\n\n## ${method.toUpperCase()} ${apiPath}\n\n${operation.description ?? ""}\n\n${auth}\n\nServers: ${bundle.servers.map((server) => server.url).join(", ") || "Relative to your LangBot instance"}. Use your own LangBot instance, not the documentation host.\n\n[Complete ${locale} OpenAPI specification](${BASE}/openapi/service-api-${locale}.json)\n\n## Operation contract\n\nThe OpenAPI subset below preserves path/operation parameters, request bodies, response codes, media types, examples and schemas. All referenced components are included transitively; resolve local JSON pointers against this document. The operation is preserved verbatim, including security overrides.\n\n\`\`\`json\n${JSON.stringify(bundle, null, 2)}\n\`\`\`\n`;
+  const markdown = `# ${operation.summary}\n\nSource: ${url}\n\n## ${method.toUpperCase()} ${apiPath}\n\n${operation.description ?? ""}\n\n${auth}\n\nServers: ${bundle.servers.map((server) => server.url).join(", ") || "Relative to your AsBot instance"}. Use your own AsBot instance, not the documentation host.\n\n[Complete ${locale} OpenAPI specification](${BASE}/openapi/service-api-${locale}.json)\n\n## Operation contract\n\nThe OpenAPI subset below preserves path/operation parameters, request bodies, response codes, media types, examples and schemas. All referenced components are included transitively; resolve local JSON pointers against this document. The operation is preserved verbatim, including security overrides.\n\n\`\`\`json\n${JSON.stringify(bundle, null, 2)}\n\`\`\`\n`;
   return { route, title: operation.summary, description: `${method.toUpperCase()} ${apiPath}`, url, markdown };
 }
 
@@ -172,7 +174,7 @@ import { deploymentGuidance } from "./deployment-guidance.mjs";
 function indexText(pages, locale) {
   const languages = locale ? [locale] : LOCALES;
   const prefix = locale ? `${locale}/` : "";
-  const lines = ["# LangBot Documentation", "", "> Canonical documentation for LangBot: deployment, messaging integrations, plugins, development and HTTP API reference.", "", "## Agent resources", "", `- [Complete documentation text](${BASE}/${prefix}llms-full.txt)`, `- [All-language index](${BASE}/llms.txt)`, ""];
+  const lines = ["# AsBot Documentation", "", "> Canonical documentation for AsBot: deployment, messaging integrations, plugins, development and HTTP API reference.", "", "## Agent resources", "", `- [Complete documentation text](${BASE}/${prefix}llms-full.txt)`, `- [All-language index](${BASE}/llms.txt)`, ""];
   lines.push(deploymentGuidance(locale), "");
   for (const language of languages) {
     lines.push(`## ${language}`, "", `- [${language} documentation index](${BASE}/${language}/llms.txt)`, `- [${language} complete documentation text](${BASE}/${language}/llms-full.txt)`, `- [${language} OpenAPI specification](${BASE}/openapi/service-api-${language}.json)`, "");

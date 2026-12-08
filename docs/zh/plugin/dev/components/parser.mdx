@@ -2,7 +2,7 @@
 title: "组件：解析器"
 ---
 
-解析器（Parser）组件允许插件为 LangBot 提供文档解析能力。在用户上传文档到知识库时，LangBot 会在 RAG 引擎摄取（`ingest`）之前调用解析器，将 PDF、Word、Markdown 等二进制文件提取为结构化文本。
+解析器（Parser）组件允许插件为 AsBot 提供文档解析能力。在用户上传文档到知识库时，AsBot 会在 RAG 引擎摄取（`ingest`）之前调用解析器，将 PDF、Word、Markdown 等二进制文件提取为结构化文本。
 
 Parser 与 KnowledgeEngine 的关系：
 - **Parser** 负责将文件转换为文本（file → text）
@@ -155,9 +155,9 @@ class TextSection(pydantic.BaseModel):
 
 ## 与 KnowledgeEngine 的协作
 
-当用户上传文档时，LangBot 会根据以下逻辑决定解析流程：
+当用户上传文档时，AsBot 会根据以下逻辑决定解析流程：
 
-- 若用户选择了外部 Parser 插件，LangBot 会先调用 Parser 的 `parse` 方法，然后将解析结果通过 `IngestionContext.parsed_content` 传递给 RAG 引擎的 `ingest` 方法。
+- 若用户选择了外部 Parser 插件，AsBot 会先调用 Parser 的 `parse` 方法，然后将解析结果通过 `IngestionContext.parsed_content` 传递给 RAG 引擎的 `ingest` 方法。
 - 若 RAG 引擎声明了 `DOC_PARSING` 能力且用户未选择外部解析器，则由 RAG 引擎自行处理文档解析。
 
 KnowledgeEngine 可通过检查 `IngestionContext.parsed_content` 来判断是否存在预解析内容：
@@ -210,11 +210,9 @@ result = await self.plugin.invoke_parser(
 - 解析失败只影响当前知识库的这次上传，不要让其他知识库的解析不可用。
 - 如果按安装缓存了模型、解析器或临时目录，请在 `on_installation_revoked(binding)` 中释放，并确保临时文件可被清理。
 
-以上约束的完整说明见[认证插件与共享运行](/zh/plugin/certified-plugins)。
-
 ## 测试解析器
 
-创建完成后，在插件目录执行命令 `lbp run`，启动调试。然后在 LangBot 中：
+创建完成后，在插件目录执行命令 `lbp run`，启动调试。然后在 AsBot 中：
 
 1. 进入"知识库"页面
 2. 选择一个知识库并进入文档管理

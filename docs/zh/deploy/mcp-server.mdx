@@ -1,9 +1,9 @@
 ---
 title: "MCP 服务"
-description: "在 Claude、Cursor 或其他 MCP 客户端里管理 LangBot 工作区：地址、鉴权和工具。"
+description: "在 Claude、Cursor 或其他 MCP 客户端里管理 AsBot 工作区：地址、鉴权和工具。"
 ---
 
-LangBot 自带 MCP 服务。外部的 AI 助手或 Agent 连上之后，可以管理一个工作区：机器人、处理器、工作流、知识库、定时任务和监控。（想让机器人使用其他 MCP 服务的工具，请看 [MCP](/zh/usage/mcp/readme)。）
+AsBot 自带 MCP 服务。外部的 AI 助手或 Agent 连上之后，可以管理一个工作区：机器人、处理器、工作流、知识库、定时任务和监控。（想让机器人使用其他 MCP 服务的工具，请看 [MCP](/zh/usage/mcp/readme)。）
 
 ## 连接
 
@@ -32,9 +32,8 @@ LangBot 自带 MCP 服务。外部的 AI 助手或 Agent 连上之后，可以�
 | 监控 | `get_monitoring_executions`、`get_inflight_executions`、`get_monitoring_errors`、`get_monitoring_llm_calls` 等 |
 | 工作区和沙箱 | `get_system_info`、`get_workspace_timezone`、`get_sandbox_status` 等 |
 
-工作流的图结构、步骤类型和触发方式写在技能 [`langbot-mcp-ops`](https://github.com/langbot-app/LangBot/blob/master/skills/skills/langbot-mcp-ops/SKILL.md) 里，让 Agent 搭建工作流之前先读它。`get_workflow_options` 会返回当前实例可用的步骤类型和操作。
+工作流的图结构、步骤类型和触发方式写在技能 `skills/skills/langbot-mcp-ops/SKILL.md` 里，让 Agent 搭建工作流之前先读它。`get_workflow_options` 会返回当前实例可用的步骤类型和操作。
 
 ## 相关
 
-- [`lbctl`](/zh/deploy/lbctl)：在终端里管理同一个工作区。
 - [配置文件](/zh/deploy/settings)：`api.global_api_key`。

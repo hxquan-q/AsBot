@@ -1,25 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
 const repoRoot = new URL("../", import.meta.url);
 const cjk = /[\u3400-\u4DBF\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/u;
-
-test("repository-only English README is excluded from Mintlify publishing", async () => {
-  const mintignore = await readFile(new URL(".mintignore", repoRoot), "utf8");
-  const patterns = mintignore
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#"));
-
-  let ignored = false;
-  for (const pattern of patterns) {
-    if (pattern === "README_EN.md") ignored = true;
-    if (pattern === "!README_EN.md") ignored = false;
-  }
-
-  assert.equal(ignored, true);
-});
 
 test("the historical README_EN URL keeps its permanent canonical redirect", async () => {
   const docs = JSON.parse(await readFile(new URL("docs.json", repoRoot), "utf8"));
@@ -32,26 +16,18 @@ test("the historical README_EN URL keeps its permanent canonical redirect", asyn
   assert.notEqual(redirects[0].permanent, false);
 });
 
-test("navbar keeps only the localized LangBot site link and GitHub", async () => {
+test("site metadata carries the AsBot name and no external navbar or footer links", async () => {
   const docs = JSON.parse(await readFile(new URL("docs.json", repoRoot), "utf8"));
-  const languages = Object.fromEntries(
-    docs.navigation.languages.map((item) => [item.language, item.navbar]),
-  );
-  const expected = {
-    en: "https://langbot.app/en",
-    cn: "https://langbot.app/zh",
-    jp: "https://langbot.app/ja",
-  };
-
-  for (const [language, navbar] of Object.entries({ ...languages, root: docs.navbar })) {
-    const home = language === "root" ? expected.en : expected[language];
-    assert.ok(home, `unexpected language: ${language}`);
-    assert.deepEqual(navbar.links, [{ label: "LangBot", href: home, icon: "langbot" }]);
-    assert.equal(navbar.primary.type, "button");
-    assert.equal(navbar.primary.label, "GitHub");
-    assert.equal(navbar.primary.icon, "github");
-    assert.equal(navbar.primary.href, "https://github.com/langbot-app/LangBot");
+  assert.equal(docs.name, "AsBot");
+  assert.equal(docs.seo.metatags["og:site_name"], "AsBot Docs");
+  assert.equal(docs.navbar, undefined);
+  assert.equal(docs.footer, undefined);
+  for (const language of docs.navigation.languages) {
+    assert.equal(language.navbar, undefined, `${language.language} navbar`);
   }
+  const config = await readFile(new URL("press.config.tsx", repoRoot), "utf8");
+  assert.match(config, /name:\s*"AsBot Docs"/);
+  assert.doesNotMatch(config, /\blinks:/);
 });
 
 test("docs theme follows the device and loads no third-party fonts", async () => {
@@ -67,54 +43,15 @@ test("docs theme follows the device and loads no third-party fonts", async () =>
   assert.match(config, /themeSwitch:\s*\{\s*mode:\s*"light-dark-system"/);
 });
 
-test("custom robots policy is served from the Mintlify project root", async () => {
+test("robots policy advertises no sitemap and no search-engine verification files remain", async () => {
   const robots = await readFile(new URL("robots.txt", repoRoot), "utf8");
   assert.match(robots, /^User-agent: \*$/m);
   assert.match(robots, /^Allow: \/_next\/$/m);
-  assert.match(
-    robots,
-    /^Sitemap: https:\/\/langbot\.app\/docs\/sitemap\.xml$/m,
-  );
-  assert.match(
-    robots,
-    /^Sitemap: https:\/\/langbot\.app\/docs\/sitemap-alternates\.xml$/m,
-  );
-  assert.doesNotMatch(robots, /https:\/\/docs\.langbot\.app/);
-});
-
-test("alternate sitemap declares reciprocal en, zh-CN, ja and x-default links", async () => {
-  const sitemap = await readFile(
-    new URL("sitemap-alternates.xml", repoRoot),
-    "utf8",
-  );
-  const blocks = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(
-    (match) => match[1],
-  );
-  assert.ok(blocks.length > 0);
-  assert.match(sitemap, /https:\/\/langbot\.app\/docs\//);
-  assert.doesNotMatch(sitemap, /https:\/\/docs\.langbot\.app\//);
-
-  const groups = new Map();
-  for (const block of blocks) {
-    const loc = block.match(/<loc>([^<]+)<\/loc>/)?.[1];
-    assert.ok(loc);
-    const links = Object.fromEntries(
-      [...block.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)].map(
-        (match) => [match[1], match[2]],
-      ),
-    );
-    assert.ok(links.en);
-    assert.ok(links["zh-CN"]);
-    assert.equal(links["x-default"], links.en);
-    const reciprocalUrls = [links.en, links["zh-CN"], links.ja].filter(Boolean);
-    const key = reciprocalUrls.join("\n");
-    groups.set(key, [...(groups.get(key) ?? []), loc]);
-  }
-
-  assert.ok(groups.size > 0);
-  for (const [key, locations] of groups) {
-    assert.deepEqual(locations.sort(), key.split("\n").sort());
-  }
+  assert.doesNotMatch(robots, /^Sitemap:/m);
+  const config = await readFile(new URL("press.config.tsx", repoRoot), "utf8");
+  assert.match(config, /robotsPlugin\(\{[\s\S]*sitemap:\s*false/);
+  const rootFiles = await readdir(repoRoot);
+  assert.deepEqual(rootFiles.filter((name) => /^google[0-9a-f]+\.html$|^[0-9a-f]{32}\.txt$|^sitemap-alternates\.xml$/.test(name)), []);
 });
 
 test("English Service API specification contains no CJK copy", async () => {
@@ -191,7 +128,7 @@ test("localized config examples use locale-appropriate YAML comments", async () 
 test("guide preserves the introduction and adds ordered navigation plus a copyable AI prompt", async () => {
   const sections = {
     zh: ["能用它做什么", "从这里开始", "让 AI Agent 帮你部署和使用"],
-    en: ["What You Can Build", "Start Here", "Let an AI agent help you deploy and use LangBot"],
+    en: ["What You Can Build", "Start Here", "Let an AI agent help you deploy and use AsBot"],
     ja: ["何ができるか", "はじめに", "AI エージェントに導入・利用を手伝ってもらう"],
   };
   for (const [locale, [useCases, start, title]] of Object.entries(sections)) {
@@ -206,9 +143,9 @@ test("guide preserves the introduction and adds ordered navigation plus a copyab
     assert.doesNotMatch(guide, /^### \d+\.|127\.0\.0\.1:5300|<Steps>/m);
     const prompt = guide.slice(assistant).match(/```text\n([\s\S]*?)\n```/);
     assert.ok(prompt, `${locale}: missing copyable prompt`);
-    assert.ok(prompt[1].includes("https://langbot.app/llms.txt"));
-    assert.ok(prompt[1].includes("CLI"));
-    assert.doesNotMatch(prompt[1], /https:\/\/langbot.app\/docs\//);
+    assert.ok(prompt[1].includes("/docs/llms.txt"));
+    assert.ok(prompt[1].includes("AsBot"));
+    assert.doesNotMatch(prompt[1], /langbot\.app|LangBot/);
     for (const page of ["insight/features", "insight/platform-features", "usage/platforms/readme", "usage/models/readme", "usage/pipelines/readme"]) {
       await readFile(new URL(`${locale}/${page}.mdx`, repoRoot), "utf8");
     }
