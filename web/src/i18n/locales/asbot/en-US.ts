@@ -47,6 +47,8 @@ export default {
     deleteDescription: 'Employees can no longer use it. This cannot be undone.',
     deleteKeepsShared:
       'Its settings are kept because {{names}} still use them.',
+    deleteKeepsChat:
+      'The Chat it uses is kept. If it is no longer needed, delete it on its processor page in Advanced.',
     deleteProcessor: 'Also delete its own settings',
     deleteProcessorHint:
       'The processor that holds its identity, model and tools. No other bot uses it.',
@@ -120,6 +122,14 @@ export default {
     makeDedicated: 'Make its own copy',
     madeDedicated: 'This digital employee now has its own settings',
     makeDedicatedFailed: 'Could not copy the settings',
+    saveFirst: 'Save your changes first',
+    savedNotApplied: 'The routes were saved, but the bot could not apply them.',
+    rollbackFailed:
+      'The processor just created could not be removed. Delete it on the processor pages in Advanced.',
+    unsupportedProcessor: 'Only an Agent or a Chat can be copied.',
+    otherTargetBanner:
+      'Its messages go to a workflow or a plugin processor; that kind is managed in Advanced.',
+    needsManage: 'Viewing this needs the manage permission.',
     chatBanner:
       'This digital employee uses a Chat (the earlier processor type). Its extensions and tools are managed on the processor page.',
     legacyChatBanner:
@@ -165,6 +175,11 @@ export default {
     routeMentioned: 'When mentioned',
     routeDiscard: 'Discarded',
     routeOff: 'Off',
+    guide: {
+      title: 'Set up digital employees',
+      description:
+        'Create digital employees, give each an identity, a model, knowledge and tools, and choose who may use it.',
+    },
   },
   chatPreview: {
     empty: 'Send a message to see how it replies.',

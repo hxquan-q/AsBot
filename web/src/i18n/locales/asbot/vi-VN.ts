@@ -46,6 +46,8 @@ export default {
     deleteDescription:
       'Sau khi xóa, nhân viên không thể dùng nó nữa. Không thể hoàn tác.',
     deleteKeepsShared: 'Cài đặt được giữ lại vì {{names}} vẫn đang dùng.',
+    deleteKeepsChat:
+      'Chat mà nó dùng được giữ lại. Nếu không cần nữa, hãy xóa trên trang bộ xử lý trong Cấu hình nâng cao.',
     deleteProcessor: 'Xóa luôn cài đặt riêng của nó',
     deleteProcessorHint:
       'Bộ xử lý lưu danh tính, mô hình và công cụ. Không bot nào khác dùng nó.',
@@ -120,6 +122,14 @@ export default {
     makeDedicated: 'Tạo bản sao riêng',
     madeDedicated: 'Nhân viên số này đã có cài đặt riêng',
     makeDedicatedFailed: 'Không thể sao chép cài đặt',
+    saveFirst: 'Hãy lưu thay đổi trước',
+    savedNotApplied: 'Đã lưu tuyến, nhưng bot không áp dụng được cài đặt mới.',
+    rollbackFailed:
+      'Không xóa được bộ xử lý vừa tạo. Hãy tự xóa trên trang bộ xử lý trong Cấu hình nâng cao.',
+    unsupportedProcessor: 'Chỉ có thể sao chép Agent hoặc Chat.',
+    otherTargetBanner:
+      'Tin nhắn của nhân viên số này do quy trình hoặc bộ xử lý plugin xử lý; loại này được quản lý trong Cấu hình nâng cao.',
+    needsManage: 'Cần quyền quản lý để xem mục này.',
     chatBanner:
       'Nhân viên số này dùng một Chat (loại bộ xử lý trước đây). Tiện ích mở rộng và công cụ được quản lý trên trang bộ xử lý.',
     legacyChatBanner:
@@ -165,6 +175,11 @@ export default {
     routeMentioned: 'Khi được nhắc đến',
     routeDiscard: 'Bỏ qua',
     routeOff: 'Đang tắt',
+    guide: {
+      title: 'Thiết lập nhân viên số',
+      description:
+        'Tạo nhân viên số, đặt danh tính, mô hình, tri thức và công cụ, rồi chọn ai được dùng.',
+    },
   },
   chatPreview: {
     empty: 'Gửi một tin nhắn để xem nó trả lời thế nào.',

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { useCurrentWorkspace } from '@/app/infra/http';
-import type { Agent, Bot } from '@/app/infra/entities/api';
+import type { Agent, Bot, EventBinding } from '@/app/infra/entities/api';
 import type { IDynamicFormItemSchema } from '@/app/infra/entities/form/dynamic';
 import EntityLoadState from '@/components/EntityLoadState';
 import { Badge } from '@/components/ui/badge';
@@ -38,15 +38,21 @@ import DigitalEmployeeMenu from './DigitalEmployeeMenu';
 import EmployeeAvatar from './EmployeeAvatar';
 import OrchestrationTab from './OrchestrationTab';
 import { useWideScreen } from './hooks';
-import { copyProcessor, createIdentityAgent } from './actions';
+import {
+  copyProcessor,
+  createIdentityAgent,
+  isApplyFailure,
+  rollBack,
+  showFailure,
+} from './actions';
 import {
   ACCESS_SETTINGS_FIELDS,
   BIZSYSTEM_ADAPTER,
   type LoadedProcessor,
   type Values,
   adapterConfigOf,
+  errorMessage,
   identityTemplate,
-  messageRoutes,
   pickFields,
   primaryProcessor,
   retargetRoutes,
@@ -54,6 +60,8 @@ import {
   runnerIdOf,
   sharingBots,
   stableStringify,
+  unsupportedTarget,
+  withMessageRoutes,
   withRunnerConfig,
 } from './model';
 
@@ -143,18 +151,18 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
           httpClient.getBot(id),
           httpClient.getBots(),
           httpClient.getAdapter(BIZSYSTEM_ADAPTER).catch(() => null),
-          httpClient.getAgents().catch(() => ({ agents: [] as Agent[] })),
+          httpClient.getAgents(),
         ]);
       const loadedBot = botResponse.bot;
       const ref = primaryProcessor(loadedBot);
       let loaded: LoadedProcessor | null = null;
-      // A route to a processor that was deleted leaves `loaded` empty.
-      const agent = ref
-        ? await httpClient
-            .getAgent(ref.uuid)
-            .then((response) => response.agent)
-            .catch(() => null)
-        : null;
+      // A route to a processor missing from the workspace's list leads to a
+      // deleted one. Any failure to read a listed one is a load error.
+      const listed =
+        ref !== null &&
+        agentsResponse.agents.some((item) => item.uuid === ref.uuid);
+      const agent =
+        ref && listed ? (await httpClient.getAgent(ref.uuid)).agent : null;
       if (ref && agent) {
         if (agent.kind === 'pipeline') {
           const metadata = await httpClient.getGeneralPipelineMetadata();
@@ -184,7 +192,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       setProcessors(agentsResponse.agents);
       setAdapterSchema(adapterResponse?.adapter.spec.config ?? []);
       setProcessor(loaded);
-      setMissingProcessor(Boolean(ref && !agent));
+      setMissingProcessor(Boolean(ref && !listed));
       const adapterConfig = adapterConfigOf(loadedBot);
       applyAdapterDraft(adapterConfig);
       setAdapterSaved(stableStringify(adapterConfig));
@@ -335,35 +343,44 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   }
 
   /**
-   * Gives this digital employee its own copy of a shared processor. Unsaved
-   * edits go to the copy, so the other bots keep the settings they had; only
-   * this bot's routes to the shared processor are moved.
+   * Points this bot's routes at a processor just made for it. When the
+   * backend saved the routes but could not apply them to the running bot, the
+   * new processor is in use and stays; any other failure removes it.
+   */
+  async function rebind(
+    eventBindings: EventBinding[],
+    created: string,
+    success: string,
+  ) {
+    try {
+      await httpClient.updateBot(id, { event_bindings: eventBindings });
+      toast.success(success);
+    } catch (error) {
+      if (!isApplyFailure(error)) await rollBack(created, error);
+      toast.warning(t('asbot.digitalEmployees.savedNotApplied'), {
+        description: errorMessage(error),
+      });
+    }
+    reload();
+  }
+
+  /**
+   * Gives this digital employee its own copy of a shared processor; only this
+   * bot's routes to the shared one are moved. Offered with no unsaved edits,
+   * since the page reloads afterwards.
    */
   async function makeDedicated() {
-    if (!bot || !processor) return;
+    if (!bot || !processor || dirty) return;
     setBusy(true);
-    let copied: string | null = null;
     try {
-      copied = await copyProcessor(processor.ref, bot.name);
-      if (processorDirty && processorRef.current) {
-        await httpClient.updateAgent(
-          copied,
-          processorUpdate(processor, processorRef.current),
-        );
-      }
-      await httpClient.updateBot(id, {
-        event_bindings: retargetRoutes(
-          bot.event_bindings ?? [],
-          processor.ref.uuid,
-          copied,
-        ),
-        ...(adapterDirty ? { adapter_config: adapterRef.current } : {}),
-      });
-      toast.success(t('asbot.digitalEmployees.madeDedicated'));
-      reload();
+      const copied = await copyProcessor(processor.ref, bot.name);
+      await rebind(
+        retargetRoutes(bot.event_bindings ?? [], processor.ref.uuid, copied),
+        copied,
+        t('asbot.digitalEmployees.madeDedicated'),
+      );
     } catch (error) {
-      if (copied) await httpClient.deleteAgent(copied).catch(() => undefined);
-      showBotError(error, t('asbot.digitalEmployees.makeDedicatedFailed'), t);
+      showFailure(error, t('asbot.digitalEmployees.makeDedicatedFailed'), t);
     } finally {
       setBusy(false);
     }
@@ -371,37 +388,31 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
 
   /** Creates an Agent for a digital employee whose routes lead nowhere. */
   async function createDedicated() {
-    if (!bot) return;
+    if (!bot || dirty) return;
     setBusy(true);
-    let created: string | null = null;
     try {
       const agentUuid = await createIdentityAgent(
         bot.name,
         bot.description ?? '',
         identityTemplate(t, bot.name),
       );
-      created = agentUuid;
       // Routes to a deleted processor are pointed at the new Agent.
       const missing = primaryProcessor(bot)?.uuid;
-      await httpClient.updateBot(id, {
-        event_bindings: missing
+      await rebind(
+        missing
           ? (bot.event_bindings ?? []).map((binding) =>
               binding.target_uuid === missing
                 ? { ...binding, target_type: 'agent', target_uuid: agentUuid }
                 : binding,
             )
-          : [
-              ...(bot.event_bindings ?? []),
-              ...messageRoutes('agent', agentUuid),
-            ],
-      });
-      toast.success(t('asbot.digitalEmployees.createdDedicated'));
-      reload();
+          : withMessageRoutes(t, bot.event_bindings ?? [], agentUuid),
+        agentUuid,
+        t('asbot.digitalEmployees.createdDedicated'),
+      );
     } catch (error) {
-      if (created) await httpClient.deleteAgent(created).catch(() => undefined);
       if (error instanceof Error && error.message === 'no_runner')
         toast.error(t('asbot.digitalEmployees.noRunner'));
-      else showBotError(error, t('asbot.digitalEmployees.createFailed'), t);
+      else showFailure(error, t('asbot.digitalEmployees.createFailed'), t);
     } finally {
       setBusy(false);
     }
@@ -578,6 +589,8 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
             busy={busy}
             onMakeDedicated={() => void makeDedicated()}
             onCreateDedicated={() => void createDedicated()}
+            dirty={dirty}
+            unsupportedTarget={unsupportedTarget(bot)}
             previewOpen={previewOpen}
             onPreviewOpenChange={setPreviewOpen}
           />
@@ -640,15 +653,14 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
           value="connection"
           className="mt-4 min-h-0 min-w-0 flex-1 overflow-y-auto"
         >
-          <fieldset className="contents" disabled={!canManage}>
-            <ConnectionTab
-              bot={bot}
-              fields={pickFields(adapterSchema, ACCESS_SETTINGS_FIELDS)}
-              read={readAdapter}
-              write={writeAdapter}
-              processors={processors}
-            />
-          </fieldset>
+          <ConnectionTab
+            bot={bot}
+            fields={pickFields(adapterSchema, ACCESS_SETTINGS_FIELDS)}
+            read={readAdapter}
+            write={writeAdapter}
+            processors={processors}
+            canManage={canManage}
+          />
         </TabsContent>
       </Tabs>
 

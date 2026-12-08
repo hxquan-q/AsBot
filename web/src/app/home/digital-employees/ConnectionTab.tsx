@@ -19,6 +19,7 @@ export default function ConnectionTab({
   read,
   write,
   processors,
+  canManage,
 }: {
   bot: Bot;
   fields: IDynamicFormItemSchema[];
@@ -26,6 +27,7 @@ export default function ConnectionTab({
   write: (next: Values) => void;
   /** Processor names for the route summary. */
   processors: Agent[];
+  canManage: boolean;
 }) {
   const { t } = useTranslation();
   const runtime = (bot.adapter_runtime_values ?? {}) as Values;
@@ -42,16 +44,26 @@ export default function ConnectionTab({
             {t('asbot.digitalEmployees.connectionHint')}
           </p>
         </div>
-        <SubsetForm
-          items={fields}
-          read={read}
-          write={write}
-          systemContext={{
-            bot_uuid: bot.uuid,
-            webhook_url: String(runtime.webhook_full_url ?? ''),
-            extra_webhook_url: String(runtime.extra_webhook_full_url ?? ''),
-          }}
-        />
+        {/* The settings are masked for members without manage rights. */}
+        {canManage ? (
+          <SubsetForm
+            items={fields}
+            read={read}
+            write={write}
+            systemContext={{
+              bot_uuid: bot.uuid,
+              webhook_url: String(runtime.webhook_full_url ?? ''),
+              extra_webhook_url: String(runtime.extra_webhook_full_url ?? ''),
+            }}
+          />
+        ) : (
+          <p
+            className="text-sm text-muted-foreground"
+            data-testid="digital-employee-masked"
+          >
+            {t('asbot.digitalEmployees.needsManage')}
+          </p>
+        )}
       </section>
 
       <section className="space-y-3 rounded-lg border bg-card p-4">

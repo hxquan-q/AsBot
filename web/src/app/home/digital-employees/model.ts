@@ -10,6 +10,7 @@ import type {
 } from '@/app/infra/entities/api';
 import type { IDynamicFormItemSchema } from '@/app/infra/entities/form/dynamic';
 import type { PipelineConfigTab } from '@/app/infra/entities/pipeline';
+import { appendMessageRoutingTemplate } from '@/app/home/bots/components/bot-form/message-routing-template';
 
 export const BIZSYSTEM_ADAPTER = 'bizsystem';
 
@@ -85,22 +86,35 @@ export function starterPromptsOf(config: Values): string[] {
     : [];
 }
 
+/** The route that answers the bot's messages, else its first routed event. */
+function primaryRoute(bot: Bot): EventBinding | undefined {
+  const routes = (bot.event_bindings ?? []).filter(
+    (binding) => binding.target_type !== 'discard' && binding.target_uuid,
+  );
+  return (
+    routes.find((binding) => binding.event_pattern.startsWith('message.')) ??
+    routes[0]
+  );
+}
+
 /**
- * The processor that answers the bot's messages: the target of its first
- * message route to an Agent or a Chat, else of its first route to either.
+ * The processor that answers the bot's messages, when it is an Agent or a
+ * Chat; this page edits no other kind.
  */
 export function primaryProcessor(bot: Bot): ProcessorRef | null {
-  const routes = (bot.event_bindings ?? []).filter(
-    (binding) =>
-      (binding.target_type === 'agent' || binding.target_type === 'pipeline') &&
-      binding.target_uuid,
-  );
-  const chosen =
-    routes.find((binding) => binding.event_pattern.startsWith('message.')) ??
-    routes[0];
-  return chosen
-    ? { uuid: chosen.target_uuid, kind: chosen.target_type as ProcessorKind }
+  const route = primaryRoute(bot);
+  return route &&
+    (route.target_type === 'agent' || route.target_type === 'pipeline')
+    ? { uuid: route.target_uuid, kind: route.target_type }
     : null;
+}
+
+/** The kind of a primary target this page does not edit (a workflow, …). */
+export function unsupportedTarget(
+  bot: Bot,
+): EventBinding['target_type'] | null {
+  const route = primaryRoute(bot);
+  return route && !primaryProcessor(bot) ? route.target_type : null;
 }
 
 /**
@@ -128,38 +142,22 @@ export function sharingBots(bots: Bot[], bot: Bot): Bot[] {
 }
 
 /**
- * The two message routes a new bot gets, as the backend builds them for the
- * default Chat: private messages always, group messages when the bot is @-ed.
+ * The bot's routes plus a private-chat route and an @-mention group route to
+ * the Agent, through the bot form's routing template and its route notes.
  */
-export function messageRoutes(
-  targetType: ProcessorKind,
-  targetUuid: string,
+export function withMessageRoutes(
+  t: TFunction,
+  bindings: EventBinding[],
+  agentUuid: string,
 ): EventBinding[] {
-  return [
+  return appendMessageRoutingTemplate(
+    bindings,
+    { target_type: 'agent', target_uuid: agentUuid },
     {
-      event_pattern: 'message.received',
-      target_type: targetType,
-      target_uuid: targetUuid,
-      filters: [{ field: 'chat_type', operator: 'eq', value: 'person' }],
-      priority: 0,
-      enabled: true,
-      description: 'Private chat: respond directly',
-      order: 0,
+      person: t('bots.routeNote.templatePerson'),
+      group: t('bots.routeNote.templateGroup'),
     },
-    {
-      event_pattern: 'message.received',
-      target_type: targetType,
-      target_uuid: targetUuid,
-      filters: [
-        { field: 'chat_type', operator: 'eq', value: 'group' },
-        { field: 'is_at_bot', operator: 'eq', value: true },
-      ],
-      priority: 0,
-      enabled: true,
-      description: 'Group chat: respond only when the bot is @mentioned',
-      order: 1,
-    },
-  ];
+  );
 }
 
 /** The routes with every target `from` pointed at `to`; ids and policies stay. */

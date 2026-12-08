@@ -44,6 +44,8 @@ export default {
     deleteTitle: '刪除「{{name}}」？',
     deleteDescription: '刪除後員工不能再使用它。此操作無法復原。',
     deleteKeepsShared: '它的設定仍被{{names}}使用，不會刪除。',
+    deleteKeepsChat:
+      '它使用的聊天會保留，如不再需要，可在進階設定的處理器頁面中刪除。',
     deleteProcessor: '同時刪除專屬設定',
     deleteProcessorHint:
       '即保存身分、模型和工具的處理器，沒有其他機器人使用它。',
@@ -112,6 +114,14 @@ export default {
     makeDedicated: '複製為專屬',
     madeDedicated: '已為這個數位員工複製專屬設定',
     makeDedicatedFailed: '複製設定失敗',
+    saveFirst: '請先儲存修改',
+    savedNotApplied: '路由已儲存，但機器人未能套用新設定。',
+    rollbackFailed:
+      '剛建立的處理器未能刪除，請在進階設定的處理器頁面中手動刪除。',
+    unsupportedProcessor: '只能複製 Agent 或聊天。',
+    otherTargetBanner:
+      '這個數位員工的訊息交給工作流或外掛處理器處理，這類設定在進階設定中管理。',
+    needsManage: '需要管理權限才能檢視。',
     chatBanner:
       '這個數位員工使用的是聊天（舊版處理器），擴充和工具在處理器頁面管理。',
     legacyChatBanner:
@@ -152,6 +162,11 @@ export default {
     routeMentioned: '被 @ 時',
     routeDiscard: '捨棄',
     routeOff: '已停用',
+    guide: {
+      title: '設定數位員工',
+      description:
+        '新建數位員工，給它身分、模型、知識和工具，再決定哪些員工可以使用。',
+    },
   },
   chatPreview: {
     empty: '傳一則訊息，看看它怎麼回覆。',

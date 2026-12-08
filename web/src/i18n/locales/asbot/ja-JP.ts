@@ -46,6 +46,8 @@ export default {
     deleteDescription:
       '削除すると従業員は利用できなくなります。この操作は元に戻せません。',
     deleteKeepsShared: '{{names}}がまだ使っているため、設定は削除されません。',
+    deleteKeepsChat:
+      '使用しているチャットは残ります。不要なら詳細設定のプロセッサーのページで削除できます。',
     deleteProcessor: '専用の設定も削除する',
     deleteProcessorHint:
       '役割設定、モデル、ツールを保持するプロセッサーです。他のボットは使っていません。',
@@ -120,6 +122,15 @@ export default {
     makeDedicated: '専用にコピー',
     madeDedicated: 'このデジタル社員に専用の設定をコピーしました',
     makeDedicatedFailed: '設定をコピーできませんでした',
+    saveFirst: '先に変更を保存してください',
+    savedNotApplied:
+      'ルートは保存されましたが、ボットに新しい設定を適用できませんでした。',
+    rollbackFailed:
+      '作成したプロセッサーを削除できませんでした。詳細設定のプロセッサーのページで削除してください。',
+    unsupportedProcessor: 'コピーできるのは Agent かチャットだけです。',
+    otherTargetBanner:
+      'このデジタル社員のメッセージはワークフローまたはプラグインプロセッサーが処理します。この種類の設定は詳細設定で管理します。',
+    needsManage: '表示するには管理権限が必要です。',
     chatBanner:
       'このデジタル社員はチャット（以前のプロセッサー）を使っています。拡張とツールはプロセッサーのページで管理します。',
     legacyChatBanner:
@@ -165,6 +176,11 @@ export default {
     routeMentioned: 'メンション時',
     routeDiscard: '破棄',
     routeOff: '無効',
+    guide: {
+      title: 'デジタル社員を設定',
+      description:
+        'デジタル社員を作成し、役割、モデル、ナレッジ、ツールを設定して、利用できる従業員を決めます。',
+    },
   },
   chatPreview: {
     empty: 'メッセージを送って、どう応答するか確かめましょう。',

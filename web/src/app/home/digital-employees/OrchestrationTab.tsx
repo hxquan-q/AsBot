@@ -102,6 +102,10 @@ export interface OrchestrationProps {
   busy: boolean;
   onMakeDedicated: () => void;
   onCreateDedicated: () => void;
+  /** Unsaved edits on the page, which copying or creating would drop. */
+  dirty: boolean;
+  /** The kind of processor its messages go to when this page cannot edit it. */
+  unsupportedTarget: string | null;
   /** Below the wide layout the preview is a sheet opened from the tabs row. */
   previewOpen: boolean;
   onPreviewOpenChange: (open: boolean) => void;
@@ -142,16 +146,24 @@ export default function OrchestrationTab(props: OrchestrationProps) {
     [kind, processor?.ref.uuid],
   );
   const editable = Boolean(processor && stage && !processor.legacy);
+  // Only the fields are read-only without manage rights: sections still
+  // expand, and the preview follows its own permission.
   const runnerForm = (items: IDynamicFormItemSchema[], render?: RenderItem) => (
-    <SubsetForm
-      key={`${runnerId}:${items.map((item) => item.name).join(',')}`}
-      items={items}
-      read={readRunner}
-      write={writeRunner}
-      systemContext={systemContext}
-      renderItem={render}
-    />
+    <fieldset className="contents" disabled={!canManage}>
+      <SubsetForm
+        key={`${runnerId}:${items.map((item) => item.name).join(',')}`}
+        items={items}
+        read={readRunner}
+        write={writeRunner}
+        systemContext={systemContext}
+        renderItem={render}
+      />
+    </fieldset>
   );
+  // Copying or creating reloads the page, which would drop unsaved edits.
+  const saveFirst = props.dirty ? (
+    <span className="text-xs">{t('asbot.digitalEmployees.saveFirst')}</span>
+  ) : null;
   const processorLink = processor
     ? `/home/agents?id=${encodeURIComponent(processor.ref.uuid)}`
     : '';
@@ -188,15 +200,18 @@ export default function OrchestrationTab(props: OrchestrationProps) {
               })}
             </span>
             {canManage && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={props.onMakeDedicated}
-              >
-                {busy ? <Loader2 className="animate-spin" /> : <Copy />}
-                {t('asbot.digitalEmployees.makeDedicated')}
-              </Button>
+              <span className="flex items-center gap-2">
+                {saveFirst}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || props.dirty}
+                  onClick={props.onMakeDedicated}
+                >
+                  {busy ? <Loader2 className="animate-spin" /> : <Copy />}
+                  {t('asbot.digitalEmployees.makeDedicated')}
+                </Button>
+              </span>
             )}
           </AlertDescription>
         </Alert>
@@ -221,7 +236,21 @@ export default function OrchestrationTab(props: OrchestrationProps) {
           </AlertDescription>
         </Alert>
       )}
-      {!processor && (
+      {!processor && props.unsupportedTarget && (
+        <Alert data-testid="digital-employee-other-target">
+          <Info />
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{t('asbot.digitalEmployees.otherTargetBanner')}</span>
+            <Button size="sm" variant="outline" asChild>
+              <Link to={`/home/bots?id=${encodeURIComponent(bot.uuid!)}`}>
+                <ExternalLink />
+                {t('asbot.digitalEmployees.openBot')}
+              </Link>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {!processor && !props.unsupportedTarget && (
         <Alert data-testid="digital-employee-no-processor">
           <Info />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
@@ -233,15 +262,18 @@ export default function OrchestrationTab(props: OrchestrationProps) {
               )}
             </span>
             {canManage && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={props.onCreateDedicated}
-              >
-                {busy ? <Loader2 className="animate-spin" /> : <Plus />}
-                {t('asbot.digitalEmployees.createDedicated')}
-              </Button>
+              <span className="flex items-center gap-2">
+                {saveFirst}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || props.dirty}
+                  onClick={props.onCreateDedicated}
+                >
+                  {busy ? <Loader2 className="animate-spin" /> : <Plus />}
+                  {t('asbot.digitalEmployees.createDedicated')}
+                </Button>
+              </span>
             )}
           </AlertDescription>
         </Alert>
@@ -277,51 +309,48 @@ export default function OrchestrationTab(props: OrchestrationProps) {
             : 'lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]',
         )}
       >
-        {/* The settings are read-only without manage rights; the preview is not. */}
-        <fieldset className="contents" disabled={!canManage}>
-          <section
-            aria-label={t('asbot.digitalEmployees.persona')}
-            className="flex min-h-0 flex-col gap-3 rounded-lg border bg-card p-4 lg:overflow-y-auto"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">
-                {t('asbot.digitalEmployees.persona')}
-              </h2>
-              {editable && canManage && groups.prompt.length > 0 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={insertIdentity}
-                >
-                  <Sparkles />
-                  {t('asbot.digitalEmployees.insertIdentity')}
-                </Button>
-              )}
-            </div>
-            {editable && groups.prompt.length > 0 ? (
-              runnerForm(groups.prompt, renderPrompt)
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {t('asbot.digitalEmployees.noPromptField')}
-              </p>
+        <section
+          aria-label={t('asbot.digitalEmployees.persona')}
+          className="flex min-h-0 flex-col gap-3 rounded-lg border bg-card p-4 lg:overflow-y-auto"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">
+              {t('asbot.digitalEmployees.persona')}
+            </h2>
+            {editable && canManage && groups.prompt.length > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={insertIdentity}
+              >
+                <Sparkles />
+                {t('asbot.digitalEmployees.insertIdentity')}
+              </Button>
             )}
-          </section>
+          </div>
+          {editable && groups.prompt.length > 0 ? (
+            runnerForm(groups.prompt, renderPrompt)
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {t('asbot.digitalEmployees.noPromptField')}
+            </p>
+          )}
+        </section>
 
-          <section
-            aria-label={t('asbot.digitalEmployees.capabilities')}
-            className="flex min-h-0 flex-col gap-4 lg:overflow-y-auto"
-          >
-            <Capabilities
-              {...props}
-              groups={groups}
-              editable={editable}
-              runnerForm={runnerForm}
-              processorLink={processorLink}
-            />
-          </section>
-        </fieldset>
+        <section
+          aria-label={t('asbot.digitalEmployees.capabilities')}
+          className="flex min-h-0 flex-col gap-4 lg:overflow-y-auto"
+        >
+          <Capabilities
+            {...props}
+            groups={groups}
+            editable={editable}
+            runnerForm={runnerForm}
+            processorLink={processorLink}
+          />
+        </section>
 
         {wide && (
           <section
@@ -357,6 +386,7 @@ function Capabilities({
   writeAdapter,
   processor,
   processorDraft,
+  canManage,
   groups,
   editable,
   runnerForm,
@@ -537,7 +567,18 @@ function Capabilities({
         </SettingGroup>
       )}
 
-      {adapterSchema.length > 0 && (
+      {/* The bot's settings are masked for members without manage rights. */}
+      {!canManage && (
+        <SettingGroup title={t('asbot.digitalEmployees.experience')}>
+          <p
+            className="px-4 py-3 text-sm text-muted-foreground"
+            data-testid="digital-employee-masked"
+          >
+            {t('asbot.digitalEmployees.needsManage')}
+          </p>
+        </SettingGroup>
+      )}
+      {canManage && adapterSchema.length > 0 && (
         <SettingGroup title={t('asbot.digitalEmployees.experience')}>
           <SettingRow
             id="workbench"

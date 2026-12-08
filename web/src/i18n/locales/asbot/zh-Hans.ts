@@ -44,6 +44,8 @@ export default {
     deleteTitle: '删除「{{name}}」？',
     deleteDescription: '删除后员工不能再使用它。此操作不可撤销。',
     deleteKeepsShared: '它的设定仍被{{names}}使用，不会删除。',
+    deleteKeepsChat:
+      '它使用的聊天会保留，如不再需要，可在高级配置的处理器页面中删除。',
     deleteProcessor: '同时删除专属设定',
     deleteProcessorHint:
       '即保存身份、模型和工具的处理器，没有其他机器人使用它。',
@@ -112,6 +114,14 @@ export default {
     makeDedicated: '复制为专属',
     madeDedicated: '已为这个数字员工复制专属设定',
     makeDedicatedFailed: '复制设定失败',
+    saveFirst: '请先保存修改',
+    savedNotApplied: '路由已保存，但机器人未能应用新设置。',
+    rollbackFailed:
+      '刚创建的处理器未能删除，请在高级配置的处理器页面中手动删除。',
+    unsupportedProcessor: '只能复制 Agent 或聊天。',
+    otherTargetBanner:
+      '这个数字员工的消息交给工作流或插件处理器处理，这类设定在高级配置中管理。',
+    needsManage: '需要管理权限才能查看。',
     chatBanner:
       '这个数字员工使用的是聊天（旧版处理器），扩展和工具在处理器页面管理。',
     legacyChatBanner:
@@ -152,6 +162,11 @@ export default {
     routeMentioned: '被 @ 时',
     routeDiscard: '丢弃',
     routeOff: '已停用',
+    guide: {
+      title: '设置数字员工',
+      description:
+        '新建数字员工，给它身份、模型、知识和工具，再决定哪些员工可以使用。',
+    },
   },
   chatPreview: {
     empty: '发一条消息，看看它怎么回复。',

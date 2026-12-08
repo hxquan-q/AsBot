@@ -37,6 +37,7 @@ import {
   copyDigitalEmployee,
   createdBotUuid,
   deleteDigitalEmployee,
+  showFailure,
 } from './actions';
 import {
   detailRoute,
@@ -94,7 +95,7 @@ export default function DigitalEmployeeMenu({
       toast.success(t('asbot.digitalEmployees.copied'));
       navigate(detailRoute(copied));
     } catch (error) {
-      showBotError(error, t('asbot.digitalEmployees.copyFailed'), t);
+      showFailure(error, t('asbot.digitalEmployees.copyFailed'), t);
       const created = createdBotUuid(error);
       if (created) navigate(detailRoute(created));
       else onChanged();
@@ -197,6 +198,10 @@ function DeleteDigitalEmployeeDialog({
   const processor = primaryProcessor(bot);
   const sharers = sharingBots(bots, bot);
   const shared = sharers.length > 0;
+  // Only an Agent no other bot uses may go with it. A Chat is never deleted
+  // here: it can be the workspace default or a schedule's target, which the
+  // backend does not check before deleting it.
+  const ownAgent = processor?.kind === 'agent' && !shared;
   const [withProcessor, setWithProcessor] = useState(true);
   const [deleting, setDeleting] = useState(false);
 
@@ -205,7 +210,7 @@ function DeleteDigitalEmployeeDialog({
     try {
       const result = await deleteDigitalEmployee(
         bot.uuid!,
-        processor && !shared && withProcessor ? processor.uuid : null,
+        processor && ownAgent && withProcessor ? processor.uuid : null,
       );
       if (result) {
         toast.warning(t('asbot.digitalEmployees.deletedKeptProcessor'), {
@@ -248,6 +253,10 @@ function DeleteDigitalEmployeeDialog({
                   sharers.map((other) => other.name),
                 ),
               })}
+            </p>
+          ) : !ownAgent ? (
+            <p className="text-sm text-muted-foreground">
+              {t('asbot.digitalEmployees.deleteKeepsChat')}
             </p>
           ) : (
             <div className="flex items-start gap-2">

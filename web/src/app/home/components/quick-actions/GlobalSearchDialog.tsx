@@ -11,10 +11,15 @@ import {
   Server,
   Settings,
   Sparkles,
+  SquareUserRound,
   Users,
   Workflow,
   Zap,
 } from 'lucide-react';
+import {
+  BIZSYSTEM_ADAPTER,
+  detailRoute,
+} from '@/app/home/digital-employees/model';
 import {
   Command,
   CommandEmpty,
@@ -176,7 +181,15 @@ export default function GlobalSearchDialog({
         ['wizard', 'quick start'],
       ],
     ];
-    // AsBot: the employee admin page, shown as the sidebar shows it.
+    // AsBot: the digital employee page, and the employee admin page as the
+    // sidebar shows it.
+    pages.push([
+      'digital-employees',
+      t('asbot.digitalEmployees.title'),
+      <SquareUserRound className={ICON} />,
+      '/home/digital-employees',
+      ['digital employees', 'employees', 'bizsystem'],
+    ]);
     if (canManageEmployees)
       pages.push([
         'employees',
@@ -207,7 +220,11 @@ export default function GlobalSearchDialog({
         hint: bot.enabled === false ? t('sidebar.searchDisabled') : undefined,
         target: {
           kind: 'route',
-          route: `/home/bots?id=${encodeURIComponent(bot.id)}`,
+          // AsBot: a Business System bot opens as a digital employee.
+          route:
+            bot.adapter === BIZSYSTEM_ADAPTER
+              ? detailRoute(bot.id)
+              : `/home/bots?id=${encodeURIComponent(bot.id)}`,
         },
       });
     }

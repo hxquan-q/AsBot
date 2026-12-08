@@ -6,7 +6,6 @@ import { httpClient } from '@/app/infra/http/HttpClient';
 import type { Bot } from '@/app/infra/entities/api';
 import type { IDynamicFormItemSchema } from '@/app/infra/entities/form/dynamic';
 import { extractI18nObject } from '@/i18n/I18nProvider';
-import { showBotError } from '@/app/home/bots/bot-error';
 import EmployeeAvatarPicker from '@/components/employee-avatar/EmployeeAvatarPicker';
 import { Button } from '@/components/ui/button';
 import {
@@ -26,7 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { createDigitalEmployee, createdBotUuid } from './actions';
+import { createDigitalEmployee, createdBotUuid, showFailure } from './actions';
 import {
   BIZSYSTEM_ADAPTER,
   CONNECTION_FIELDS,
@@ -131,6 +130,7 @@ export default function CreateDigitalEmployeeDialog({
           ),
         },
         schema,
+        t,
       );
       toast.success(t('asbot.digitalEmployees.created'));
       onOpenChange(false);
@@ -140,7 +140,7 @@ export default function CreateDigitalEmployeeDialog({
         toast.error(t('asbot.digitalEmployees.noRunner'));
         return;
       }
-      showBotError(error, t('asbot.digitalEmployees.createFailed'), t);
+      showFailure(error, t('asbot.digitalEmployees.createFailed'), t);
       const created = createdBotUuid(error);
       if (created) {
         onOpenChange(false);

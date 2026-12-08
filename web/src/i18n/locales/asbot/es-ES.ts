@@ -48,6 +48,8 @@ export default {
       'Los empleados ya no podrán usarlo. Esta acción no se puede deshacer.',
     deleteKeepsShared:
       'Su configuración se conserva porque {{names}} todavía la usan.',
+    deleteKeepsChat:
+      'El Chat que usa se conserva. Si ya no lo necesita, elimínelo en la página del procesador, en Configuración avanzada.',
     deleteProcessor: 'Eliminar también su configuración propia',
     deleteProcessorHint:
       'El procesador que guarda su identidad, modelo y herramientas. Ningún otro bot lo usa.',
@@ -122,6 +124,14 @@ export default {
     makeDedicated: 'Crear una copia propia',
     madeDedicated: 'Este empleado digital ya tiene su propia configuración',
     makeDedicatedFailed: 'No se pudo copiar la configuración',
+    saveFirst: 'Guarde primero los cambios',
+    savedNotApplied: 'Las rutas se guardaron, pero el bot no pudo aplicarlas.',
+    rollbackFailed:
+      'No se pudo eliminar el procesador recién creado. Elimínelo en las páginas de procesadores, en Configuración avanzada.',
+    unsupportedProcessor: 'Solo se puede copiar un Agent o un Chat.',
+    otherTargetBanner:
+      'Sus mensajes van a un flujo de trabajo o a un procesador de plugin; ese tipo se gestiona en Configuración avanzada.',
+    needsManage: 'Para ver esto se necesita el permiso de gestión.',
     chatBanner:
       'Este empleado digital usa un Chat (el tipo de procesador anterior). Sus extensiones y herramientas se gestionan en la página del procesador.',
     legacyChatBanner:
@@ -169,6 +179,11 @@ export default {
     routeMentioned: 'Al ser mencionado',
     routeDiscard: 'Descartado',
     routeOff: 'Desactivada',
+    guide: {
+      title: 'Configurar empleados digitales',
+      description:
+        'Cree empleados digitales, deles una identidad, un modelo, conocimiento y herramientas, y elija quién puede usarlos.',
+    },
   },
   chatPreview: {
     empty: 'Envíe un mensaje para ver cómo responde.',

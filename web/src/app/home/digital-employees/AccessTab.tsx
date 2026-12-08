@@ -62,11 +62,17 @@ export default function AccessTab({
   }
 
   async function toggleRole(role: WorkbenchRole, granted: boolean) {
-    const others = role.bots
-      .map((bot) => bot.uuid)
-      .filter((uuid) => uuid !== botUuid);
     setPendingRole(role.id);
     try {
+      // The write replaces the role's whole set, so it starts from the role
+      // as saved now, not as loaded: others may have changed it meanwhile.
+      const current =
+        (await httpClient.listWorkbenchRoles()).roles.find(
+          (item) => item.id === role.id,
+        ) ?? role;
+      const others = current.bots
+        .map((bot) => bot.uuid)
+        .filter((uuid) => uuid !== botUuid);
       const response = await httpClient.setWorkbenchRoleBots(
         role.id,
         granted ? [...others, botUuid] : others,

@@ -5,7 +5,10 @@ import {
   type Page,
   type Request,
 } from '@playwright/test';
-import { installLangBotApiMocks } from './fixtures/langbot-api';
+import {
+  installLangBotApiMocks,
+  makeWorkspaceEntry,
+} from './fixtures/langbot-api';
 
 // Fictional sample data only.
 const RUNNER = 'plugin:langbot-team/LocalAgent/default';
@@ -116,7 +119,11 @@ const ROLES = [
   { id: 2, name: 'Buyer', bot_uuids: [] },
 ];
 
-async function open(page: Page, path: string) {
+async function open(
+  page: Page,
+  path: string,
+  options: Parameters<typeof installLangBotApiMocks>[1] = {},
+) {
   await installLangBotApiMocks(page, {
     authenticated: true,
     bots: BOTS,
@@ -127,12 +134,81 @@ async function open(page: Page, path: string) {
     ],
     withBizSystemAdapter: true,
     withRunnerPrompt: true,
+    ...options,
   });
   await page.goto(path);
 }
 
 function body(request: Request) {
   return JSON.parse(request.postData() || '{}');
+}
+
+/** The next request with this method whose path is `path`. */
+function nextRequest(page: Page, method: string, path: string) {
+  return page.waitForRequest(
+    (request) =>
+      request.method() === method && new URL(request.url()).pathname === path,
+  );
+}
+
+/** Paths of the requests with this method made from now on. */
+function recordRequests(page: Page, method: string) {
+  const paths: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === method)
+      paths.push(new URL(request.url()).pathname);
+  });
+  return paths;
+}
+
+function bizBot(
+  uuid: string,
+  name: string,
+  eventBindings: ReturnType<typeof routes>,
+) {
+  return {
+    uuid,
+    name,
+    description: '',
+    adapter: 'bizsystem',
+    created_at: '2026-02-01T00:00:00',
+    adapter_config: { ...CONNECTION, employee_access: 'assigned' },
+    event_bindings: eventBindings,
+  };
+}
+
+/** A Chat (pipeline) in the current runner format. */
+function chat(uuid: string, name: string, prompt: string) {
+  return {
+    uuid,
+    name,
+    kind: 'pipeline',
+    config: {
+      ai: {
+        runner: { id: RUNNER, 'expire-time': 0 },
+        runner_config: {
+          [RUNNER]: {
+            model: { primary: 'llm-valid', fallbacks: [] },
+            prompt: [{ role: 'system', content: prompt }],
+          },
+        },
+      },
+      trigger: {},
+      safety: {},
+      output: {},
+    },
+  };
+}
+
+async function openDelete(page: Page, name: string) {
+  const card = page
+    .getByTestId('digital-employee-card')
+    .filter({ hasText: name });
+  await card.getByRole('button', { name: 'More actions' }).click({
+    timeout: 15_000,
+  });
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  return page.getByRole('dialog', { name: `Delete "${name}"?` });
 }
 
 test('the list shows the business system bots with their access and shared settings', async ({
@@ -307,6 +383,15 @@ test('making its own copy moves only this bot off the shared Agent', async ({
     page.locator('[data-policy-setting="model"] [data-policy-summary]'),
   ).toHaveText('Valid Mock Model +1 fallback');
 
+  // Copying reloads the page, so it waits for unsaved edits to be saved.
+  const makeCopy = banner.getByRole('button', { name: 'Make its own copy' });
+  const prompt = page.getByTestId('digital-employee-prompt');
+  await prompt.fill('You repair equipment.');
+  await expect(makeCopy).toBeDisabled();
+  await expect(banner).toContainText('Save your changes first');
+  await prompt.fill('You are a helpful assistant.');
+  await expect(makeCopy).toBeEnabled();
+
   const botUpdates: string[] = [];
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
@@ -364,25 +449,42 @@ test('roles are granted from the access tab without dropping their other digital
   await expect(page.getByRole('cell', { name: 'demo-0001' })).toBeVisible();
   await expect(page.getByText('Granted by employee roles')).toHaveCount(0);
 
-  const grant = page.waitForRequest(
-    (request) =>
-      request.method() === 'PUT' &&
-      new URL(request.url()).pathname ===
-        '/api/v1/workbench/admin/roles/1/bots',
+  // Someone else grants Inspector another digital employee meanwhile, after
+  // this page loaded the roles; the grant starts from the role as saved now.
+  await page.evaluate(async () => {
+    const response = await fetch('/api/v1/workbench/admin/roles/1/bots', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${localStorage.getItem('token') ?? ''}`,
+      },
+      body: JSON.stringify({ bot_uuids: ['emp-repair', 'emp-quality'] }),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  });
+  await expect(inspector).not.toBeChecked();
+
+  const grant = nextRequest(
+    page,
+    'PUT',
+    '/api/v1/workbench/admin/roles/1/bots',
   );
   await inspector.click();
-  expect(body(await grant).bot_uuids).toEqual(['emp-repair', 'emp-purchase']);
+  expect(body(await grant).bot_uuids).toEqual([
+    'emp-repair',
+    'emp-quality',
+    'emp-purchase',
+  ]);
   await expect(inspector).toBeChecked();
   await expect(page.getByText('"Inspector" can now use it')).toBeVisible();
 
-  const revoke = page.waitForRequest(
-    (request) =>
-      request.method() === 'PUT' &&
-      new URL(request.url()).pathname ===
-        '/api/v1/workbench/admin/roles/1/bots',
+  const revoke = nextRequest(
+    page,
+    'PUT',
+    '/api/v1/workbench/admin/roles/1/bots',
   );
   await inspector.click();
-  expect(body(await revoke).bot_uuids).toEqual(['emp-repair']);
+  expect(body(await revoke).bot_uuids).toEqual(['emp-repair', 'emp-quality']);
   await expect(inspector).not.toBeChecked();
 
   // Opening it to everyone is saved at once.
@@ -487,4 +589,340 @@ test('below the wide layout the preview opens from the tabs row', async ({
   await sheet.getByRole('button', { name: 'Send' }).click();
   expect(body(await run).text).toBe('Hello');
   await expect(sheet.getByTestId('chat-preview-message')).toHaveText(['Hello']);
+});
+
+test.describe('deleting a digital employee', () => {
+  const solo = bizBot('emp-solo', 'Shift Planner', routes('agent-solo'));
+  const soloAgent = agent('agent-solo', 'Shift Agent', 'You plan shifts.');
+
+  test('also deletes an Agent only it uses, when asked', async ({ page }) => {
+    await open(page, '/home/digital-employees', {
+      bots: [solo],
+      agents: [soloAgent],
+    });
+    const dialog = await openDelete(page, 'Shift Planner');
+    const withAgent = dialog.getByRole('checkbox', {
+      name: /Also delete its own settings/,
+    });
+    await expect(withAgent).toBeChecked();
+
+    const deleteBot = nextRequest(
+      page,
+      'DELETE',
+      '/api/v1/platform/bots/emp-solo',
+    );
+    const deleteAgent = nextRequest(
+      page,
+      'DELETE',
+      '/api/v1/agents/agent-solo',
+    );
+    await dialog.getByRole('button', { name: 'Confirm Delete' }).click();
+    await deleteBot;
+    await deleteAgent;
+    await expect(page.getByTestId('digital-employee-card')).toHaveCount(0);
+  });
+
+  test('keeps an Agent other bots use and never offers to delete it', async ({
+    page,
+  }) => {
+    await open(page, '/home/digital-employees');
+    const dialog = await openDelete(page, 'Equipment Repair');
+    await expect(dialog).toContainText(
+      'Its settings are kept because "Quality Inspector" still use them.',
+    );
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+
+    const deletes = recordRequests(page, 'DELETE');
+    const deleteBot = nextRequest(
+      page,
+      'DELETE',
+      '/api/v1/platform/bots/emp-repair',
+    );
+    await dialog.getByRole('button', { name: 'Confirm Delete' }).click();
+    await deleteBot;
+    await expect(dialog).toHaveCount(0);
+    expect(deletes).toEqual(['/api/v1/platform/bots/emp-repair']);
+  });
+
+  test('keeps a Chat even when only it uses one', async ({ page }) => {
+    await open(page, '/home/digital-employees', {
+      bots: [bizBot('emp-chat', 'Shift Chat', routes('chat-own', 'pipeline'))],
+      agents: [chat('chat-own', 'Shift Chat', 'You answer shift questions.')],
+    });
+    const dialog = await openDelete(page, 'Shift Chat');
+    await expect(dialog).toContainText('The Chat it uses is kept.');
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+
+    const deletes = recordRequests(page, 'DELETE');
+    const deleteBot = nextRequest(
+      page,
+      'DELETE',
+      '/api/v1/platform/bots/emp-chat',
+    );
+    await dialog.getByRole('button', { name: 'Confirm Delete' }).click();
+    await deleteBot;
+    await expect(dialog).toHaveCount(0);
+    expect(deletes).toEqual(['/api/v1/platform/bots/emp-chat']);
+  });
+
+  test('says so when the backend refuses to delete the Agent', async ({
+    page,
+  }) => {
+    await open(page, '/home/digital-employees', {
+      bots: [solo],
+      agents: [soloAgent],
+    });
+    await page.route('**/api/v1/agents/agent-solo', (route) =>
+      route.request().method() === 'DELETE'
+        ? route.fulfill({
+            status: 409,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              code: 'processor_in_use',
+              msg: 'The processor is still referenced.',
+              data: null,
+            }),
+          })
+        : route.fallback(),
+    );
+    const dialog = await openDelete(page, 'Shift Planner');
+    await dialog.getByRole('button', { name: 'Confirm Delete' }).click();
+    await expect(
+      page.getByText(
+        'The digital employee was deleted, but its settings could not be deleted.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText('The processor is still referenced.'),
+    ).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+  });
+});
+
+test('duplicating a digital employee copies its Agent and routes the copy to it', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees');
+  const card = page
+    .getByTestId('digital-employee-card')
+    .filter({ hasText: 'Purchase Helper' });
+  await card.getByRole('button', { name: 'More actions' }).click({
+    timeout: 15_000,
+  });
+  const agentRequest = nextRequest(page, 'POST', '/api/v1/agents');
+  const botRequest = nextRequest(page, 'POST', '/api/v1/platform/bots');
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+
+  const copiedAgent = body(await agentRequest);
+  expect(copiedAgent).toMatchObject({
+    kind: 'agent',
+    name: 'Purchase Helper (copy)',
+    config: AGENTS[1].config,
+  });
+  const copiedBot = body(await botRequest);
+  const { id: _routeId, ...route } = routes('agent-own')[0];
+  expect(_routeId).toBeTruthy();
+  expect(copiedBot).toMatchObject({
+    name: 'Purchase Helper (copy)',
+    adapter: 'bizsystem',
+    adapter_config: BOTS[2].adapter_config,
+    event_bindings: [{ ...route, target_uuid: 'pipeline-1' }],
+  });
+  expect(copiedBot.event_bindings[0].id).toBeUndefined();
+  await expect(page).toHaveURL(/\/home\/digital-employees\?id=bot-1/);
+});
+
+test('a Chat-bound digital employee copies its Chat and saves only the AI section', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?id=emp-chat-a', {
+    bots: [
+      bizBot('emp-chat-a', 'Shift Chat A', routes('chat-shared', 'pipeline')),
+      bizBot('emp-chat-b', 'Shift Chat B', routes('chat-shared', 'pipeline')),
+    ],
+    agents: [chat('chat-shared', 'Shift Chat', 'You answer shift questions.')],
+  });
+
+  const banner = page.getByTestId('digital-employee-shared-banner');
+  await expect(banner).toBeVisible({ timeout: 15_000 });
+  const copyRequest = nextRequest(
+    page,
+    'POST',
+    '/api/v1/pipelines/chat-shared/copy',
+  );
+  const renameRequest = nextRequest(page, 'PUT', '/api/v1/agents/pipeline-1');
+  const rebindRequest = nextRequest(
+    page,
+    'PUT',
+    '/api/v1/platform/bots/emp-chat-a',
+  );
+  await banner.getByRole('button', { name: 'Make its own copy' }).click();
+  await copyRequest;
+  expect(body(await renameRequest)).toEqual({ name: 'Shift Chat A' });
+  expect(body(await rebindRequest).event_bindings).toEqual([
+    {
+      ...routes('chat-shared', 'pipeline')[0],
+      target_uuid: 'pipeline-1',
+    },
+  ]);
+  await expect(banner).toHaveCount(0);
+
+  const prompt = page.getByTestId('digital-employee-prompt');
+  await expect(prompt).toHaveValue('You answer shift questions.');
+  await prompt.fill('You answer questions about shifts and overtime.');
+  const saveRequest = nextRequest(page, 'PUT', '/api/v1/agents/pipeline-1');
+  await page.getByTestId('digital-employee-save').click();
+  const saved = body(await saveRequest);
+  // A Chat's update merges sections, so the other sections are not sent.
+  expect(Object.keys(saved)).toEqual(['config']);
+  expect(Object.keys(saved.config)).toEqual(['ai']);
+  expect(saved.config.ai.runner_config[RUNNER].prompt).toEqual([
+    {
+      role: 'system',
+      content: 'You answer questions about shifts and overtime.',
+    },
+  ]);
+});
+
+test('a digital employee routed nowhere gets its own Agent', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?id=emp-empty', {
+    bots: [bizBot('emp-empty', 'Empty Helper', [])],
+    agents: [],
+  });
+  const banner = page.getByTestId('digital-employee-no-processor');
+  await expect(banner).toBeVisible({ timeout: 15_000 });
+
+  const agentRequest = nextRequest(page, 'POST', '/api/v1/agents');
+  const bindRequest = nextRequest(
+    page,
+    'PUT',
+    '/api/v1/platform/bots/emp-empty',
+  );
+  await banner.getByRole('button', { name: 'Create its own settings' }).click();
+  const created = body(await agentRequest);
+  expect(created).toMatchObject({ kind: 'agent', name: 'Empty Helper' });
+  expect(created.config.runner_config[RUNNER].prompt[0].content).toContain(
+    'only that you are Empty Helper',
+  );
+  const bindings = body(await bindRequest).event_bindings;
+  expect(bindings).toHaveLength(2);
+  for (const binding of bindings)
+    expect(binding).toMatchObject({
+      event_pattern: 'message.received',
+      target_type: 'agent',
+      target_uuid: 'pipeline-1',
+    });
+  expect(
+    bindings.map((binding: { filters: unknown }) => binding.filters),
+  ).toEqual([
+    [{ field: 'chat_type', operator: 'eq', value: 'person' }],
+    [
+      { field: 'chat_type', operator: 'eq', value: 'group' },
+      { field: 'is_at_bot', operator: 'eq', value: true },
+    ],
+  ]);
+  await expect(banner).toHaveCount(0);
+  await expect(page.getByTestId('digital-employee-prompt')).toHaveValue(
+    /only that you are Empty Helper/,
+  );
+});
+
+test('a failed bot creation removes the Agent made for it', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?action=create');
+  await page.route('**/api/v1/platform/bots', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            code: -1,
+            msg: 'The bot service is unavailable.',
+            data: null,
+          }),
+        })
+      : route.fallback(),
+  );
+  const dialog = page.getByRole('dialog', { name: 'New digital employee' });
+  await dialog.getByLabel('Name').fill('Line Planner', { timeout: 15_000 });
+  const rollback = nextRequest(page, 'DELETE', '/api/v1/agents/pipeline-1');
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await rollback;
+  await expect(
+    page.getByText('Could not create the digital employee'),
+  ).toBeVisible();
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/action=create/);
+});
+
+test('a member without manage rights reads the page and can still preview', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, '/home/digital-employees?id=emp-purchase', {
+    workspaces: [
+      {
+        ...makeWorkspaceEntry('workspace-viewer', 'Viewer Workspace', 'local'),
+        permissions: ['resource.view', 'runtime.operate', 'workspace.view'],
+      },
+    ],
+  });
+
+  const prompt = page.getByTestId('digital-employee-prompt');
+  await expect(prompt).toBeDisabled({ timeout: 15_000 });
+  await expect(page.getByTestId('digital-employee-save')).toHaveCount(0);
+  await expect(page.getByTestId('digital-employee-masked')).toHaveText(
+    'Viewing this needs the manage permission.',
+  );
+  await expect(page.getByText('Uncategorized')).toHaveCount(0);
+
+  // Sections still open to be read.
+  const tools = page.locator('[data-policy-setting="tools"] > button');
+  await tools.click();
+  await expect(tools).toHaveAttribute('data-state', 'open');
+  await expect(page.getByRole('link', { name: 'Manage tools' })).toBeVisible();
+
+  const preview = page.getByRole('region', { name: 'Preview and debug' });
+  const composer = preview.getByRole('textbox', { name: 'Message' });
+  await expect(composer).toBeEnabled();
+  const run = debugRun(page);
+  await composer.fill('Hello');
+  await composer.press('Enter');
+  expect(body(await run).text).toBe('Hello');
+
+  await page.getByRole('tab', { name: 'Connection' }).click();
+  await expect(page.getByTestId('digital-employee-masked')).toHaveText(
+    'Viewing this needs the manage permission.',
+  );
+  await expect(page.getByText('jwt_issuer', { exact: true })).toHaveCount(0);
+});
+
+test('saving the connection sends the whole adapter config', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?id=emp-purchase&tab=connection');
+  // The field labels are not tied to their inputs; each input follows it.
+  const issuer = page
+    .getByText('jwt_issuer', { exact: true })
+    .locator('xpath=following::input[1]');
+  await expect(issuer).toHaveValue('demo-mes', { timeout: 15_000 });
+  await issuer.fill('demo-mes-2');
+
+  const saveRequest = nextRequest(
+    page,
+    'PUT',
+    '/api/v1/platform/bots/emp-purchase',
+  );
+  await page.getByTestId('digital-employee-save').click();
+  const saved = body(await saveRequest);
+  expect(saved.adapter_config).toMatchObject({
+    ...BOTS[2].adapter_config,
+    jwt_issuer: 'demo-mes-2',
+  });
+  await expect(page.getByTestId('digital-employee-save-state')).toHaveText(
+    'All changes saved',
+  );
 });

@@ -11,6 +11,7 @@ export interface SidebarEntityItem {
   // Bot-specific fields
   enabled?: boolean;
   legacyAdapter?: boolean;
+  adapter?: string;
   // MCP-specific fields
   runtimeStatus?: 'connecting' | 'connected' | 'error';
   // Plugin-specific fields

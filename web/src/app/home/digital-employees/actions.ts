@@ -2,7 +2,9 @@
 // backend has no endpoint for either pairing, so each one composes the
 // existing bot and processor APIs.
 import type { TFunction } from 'i18next';
+import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
+import { showBotError } from '@/app/home/bots/bot-error';
 import type { Bot } from '@/app/infra/entities/api';
 import type { IDynamicFormItemSchema } from '@/app/infra/entities/form/dynamic';
 import { getDefaultValues } from '@/app/home/components/dynamic-form/DynamicFormItemConfig';
@@ -11,17 +13,71 @@ import {
   BIZSYSTEM_ADAPTER,
   type ProcessorRef,
   type Values,
-  messageRoutes,
+  errorMessage,
   primaryProcessor,
   retargetRoutes,
+  withMessageRoutes,
 } from './model';
+
+/**
+ * A bot write the backend saved but could not apply to the running bot: the
+ * bot and its routes are stored, so nothing they reference may be removed.
+ */
+export function isApplyFailure(error: unknown) {
+  return (error as { code?: string } | null)?.code === 'bot_apply_failed';
+}
 
 /** A failed bot write that still created the bot; the backend names it. */
 export function createdBotUuid(error: unknown): string | null {
-  const detail = error as { code?: string; data?: { uuid?: string } } | null;
-  return detail?.code === 'bot_apply_failed' && detail.data?.uuid
-    ? detail.data.uuid
-    : null;
+  const detail = error as { data?: { uuid?: string } } | null;
+  return isApplyFailure(error) && detail?.data?.uuid ? detail.data.uuid : null;
+}
+
+/**
+ * A step failed (`original`) and the processor made for it could not be
+ * removed either (`deleteError`), so it is left in the workspace.
+ */
+export class RollbackError extends Error {
+  constructor(
+    readonly original: unknown,
+    readonly deleteError: unknown,
+  ) {
+    super('rollback_failed');
+  }
+}
+
+/** Reports a failed step, and a processor that is left over from it. */
+export function showFailure(error: unknown, message: string, t: TFunction) {
+  if (error instanceof RollbackError) {
+    showBotError(error.original, message, t);
+    toast.error(t('asbot.digitalEmployees.rollbackFailed'), {
+      description: errorMessage(error.deleteError),
+    });
+    return;
+  }
+  if (error instanceof Error && error.message === 'unsupported_processor') {
+    toast.error(message, {
+      description: t('asbot.digitalEmployees.unsupportedProcessor'),
+    });
+    return;
+  }
+  showBotError(error, message, t);
+}
+
+/**
+ * Removes the processor made by a step that failed with `original`, then
+ * rethrows that failure, or a RollbackError when the removal fails too.
+ */
+export async function rollBack(
+  processorUuid: string,
+  original: unknown,
+): Promise<never> {
+  try {
+    await httpClient.deleteAgent(processorUuid);
+  } catch (deleteError) {
+    throw new RollbackError(original, deleteError);
+  }
+  throw original;
 }
 
 /**
@@ -35,10 +91,17 @@ export async function copyProcessor(
 ): Promise<string> {
   if (processor.kind === 'pipeline') {
     const { uuid } = await httpClient.copyPipeline(processor.uuid);
-    await httpClient.updateAgent(uuid, { name });
+    try {
+      await httpClient.updateAgent(uuid, { name });
+    } catch (error) {
+      // A copy that cannot be renamed would pass for the original.
+      await rollBack(uuid, error);
+    }
     return uuid;
   }
   const { agent } = await httpClient.getAgent(processor.uuid);
+  // Copying recreates the processor as an Agent, which fits no other kind.
+  if (agent.kind !== 'agent') throw new Error('unsupported_processor');
   const { uuid } = await httpClient.createAgent({
     kind: 'agent',
     name,
@@ -109,6 +172,7 @@ export async function createIdentityAgent(
 export async function createDigitalEmployee(
   values: NewDigitalEmployee,
   adapterSchema: IDynamicFormItemSchema[],
+  t: TFunction,
 ): Promise<string> {
   const agentUuid = await createIdentityAgent(
     values.name,
@@ -127,15 +191,12 @@ export async function createDigitalEmployee(
         employee_access: 'assigned',
         workbench_avatar: values.avatar,
       },
-      event_bindings: messageRoutes('agent', agentUuid),
+      event_bindings: withMessageRoutes(t, [], agentUuid),
     });
     return uuid;
   } catch (error) {
-    if (!createdBotUuid(error)) {
-      // The bot was not created, so the Agent made for it is removed; the
-      // caller reports the original error either way.
-      await httpClient.deleteAgent(agentUuid).catch(() => undefined);
-    }
+    // Without the bot, the Agent made for it is removed.
+    if (!createdBotUuid(error)) await rollBack(agentUuid, error);
     throw error;
   }
 }
@@ -175,9 +236,8 @@ export async function copyDigitalEmployee(
   try {
     return (await httpClient.createBot(copy)).uuid;
   } catch (error) {
-    if (processorCopy && !createdBotUuid(error)) {
-      await httpClient.deleteAgent(processorCopy).catch(() => undefined);
-    }
+    if (processorCopy && !createdBotUuid(error))
+      await rollBack(processorCopy, error);
     throw error;
   }
 }
