@@ -52,7 +52,7 @@ The page is laid out like a processor's page. The header shows the avatar, the n
 
 The more menu duplicates or deletes it, and opens its bot or processor in Advanced. Duplicating copies the processor and the bot; its channels, triggers and role grants are not copied. When it is deleted:
 
-- Its channels are deleted with it by default (**Also delete its channels (N)**). Unchecked, they stay and keep answering with its settings. When another digital employee shares its settings, its channels are always kept, since they may answer for that one too.
+- Its channels are deleted with it by default (**Also delete its channels (N)**). Unchecked, they stay and keep answering with its settings. When another digital employee shares its settings, its channels are always kept, since they may answer for that one too. Channels that also work for something else (a route or plugin to another processor or workflow, or a scheduled task running another processor through them) are kept as well and listed in the dialog.
 - **Also delete its own settings** deletes its Agent too. It is offered only when no other bot sends anything to the Agent, which requires deleting its channels as well. A Chat is always kept.
 - Scheduled tasks that run the Agent being deleted or act through a channel being deleted are listed, and deleted first. When one of them cannot be deleted, what it uses is kept and the task is named.
 
@@ -70,13 +70,13 @@ The **Channels** tab lists the business system workbench first, which every digi
 
 **Use an existing bot** routes the messages of a bot the workspace already has to this digital employee; its routes for other events stay. When its messages go somewhere else now, the dialog lists where: another digital employee, a processor or a workflow. The moved message routes are switched on.
 
-Each channel can be switched on or off, and **Settings** opens its bot page. In its more menu, **Remove** deletes only its routes to this digital employee, event triggers included, and keeps the bot; **Delete channel** deletes the bot.
+Each channel can be switched on or off, and **Settings** opens its bot page. In its more menu, **Remove** deletes only its routes to this digital employee, event triggers included, and keeps the bot; **Delete channel** deletes the bot after first deleting the scheduled tasks that speak through it, listed in the dialog; if one of those cannot be deleted, the bot is kept. A channel that also works for something else cannot be deleted here, only removed.
 
 ### Triggers
 
 **Scheduled tasks** lists the scheduled tasks that run its Agent or speak in one of its channels. **New scheduled task** starts with its name and its Agent filled in: **Run in the background** runs the Agent, and **Speak in a chat** has one of its channels say something in a chat. The business system workbench is never offered, because nothing can be sent to it first. A digital employee that uses a Chat can only speak in a channel, so it needs a channel first. The tasks are also listed on the **Schedules** page.
 
-**Event triggers** hand events of its channels other than messages, such as a member joining a group, to its Agent. **Add event trigger** chooses a channel and one of the events its platform sends. Describe how to handle the event in the persona on **Design**. Each trigger can be switched on or off or removed. Only an Agent takes events; a digital employee that uses a Chat has no event triggers.
+**Event triggers** hand events of channels other than messages, such as a member joining a group, to its Agent. **Add event trigger** chooses a channel and one of the events its platform sends. Describe how to handle the event in the persona on **Design**. Each trigger can be switched on or off or removed. When a bot's messages have moved to another digital employee, the triggers on it that still lead to this one are listed here too. Only an Agent takes events; a digital employee that uses a Chat has no event triggers.
 
 ## Create the bot
 
