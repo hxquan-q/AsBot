@@ -1,5 +1,10 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from 'react-router-dom';
 import { useCurrentWorkspace } from '@/app/infra/http';
 import { useTranslation } from 'react-i18next';
 import { type LucideIcon, Plus } from 'lucide-react';
@@ -111,7 +116,15 @@ export default function EntityListPage<T extends EntityListItem>({
   const filter: string = view?.filter ?? ALL;
   const [loaded, setLoaded] = useState(false);
 
-  function updateList(nextQuery: string, nextFilter: string) {
+  const pageRef = useRef<HTMLDivElement>(null);
+  const restored = useRef(false);
+  const navigationType = useNavigationType();
+
+  function updateList(
+    nextQuery: string,
+    nextFilter: string,
+    returnLink?: { href: string; action: string },
+  ) {
     // Keep the current entry on Back/Reload without changing the URL or
     // adding history entries as the user types.
     navigate(
@@ -129,6 +142,7 @@ export default function EntityListPage<T extends EntityListItem>({
             accountId,
             query: nextQuery,
             filter: nextFilter,
+            returnLink,
           },
         },
         preventScrollReset: true,
@@ -174,6 +188,37 @@ export default function EntityListPage<T extends EntityListItem>({
       .sort(byRecent);
   }, [items, activeFilter, needle]);
 
+  useEffect(() => {
+    if (restored.current || navigationType !== 'POP' || !view?.returnLink)
+      return;
+    if (!loaded) {
+      const cancelRestore = () => {
+        restored.current = true;
+      };
+      document.addEventListener('focusin', cancelRestore);
+      document.addEventListener('pointerdown', cancelRestore);
+      return () => {
+        document.removeEventListener('focusin', cancelRestore);
+        document.removeEventListener('pointerdown', cancelRestore);
+      };
+    }
+    restored.current = true;
+    if (document.activeElement !== document.body) return;
+    const { href, action } = view.returnLink;
+    const links = pageRef.current?.querySelectorAll<HTMLAnchorElement>(
+      '[data-slot="entity-card"] a[href]',
+    );
+    const origin = Array.from(links ?? []).find(
+      (link) =>
+        link.getAttribute('href') === href &&
+        (link.dataset.listAction ?? 'detail') === action,
+    );
+    (
+      origin ??
+      pageRef.current?.querySelector<HTMLElement>('input[type="search"]')
+    )?.focus();
+  }, [navigationType, loaded, view]);
+
   let createButton: ReactNode = null;
   if (create) {
     const label = t('sidebar.createItem', { name: create.label });
@@ -201,7 +246,10 @@ export default function EntityListPage<T extends EntityListItem>({
   }
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-[848px] flex-col gap-5">
+    <div
+      ref={pageRef}
+      className="mx-auto flex h-full min-h-0 w-full max-w-[848px] flex-col gap-5"
+    >
       {banner}
       <PageHeader title={title} description={description} />
       <div
@@ -232,7 +280,30 @@ export default function EntityListPage<T extends EntityListItem>({
           />
         ) : null}
       </div>
-      <div className="-mx-2 flex min-h-0 flex-1 flex-col overflow-y-auto px-2">
+      <div
+        className="-mx-2 flex min-h-0 flex-1 flex-col overflow-y-auto px-2"
+        onClickCapture={(event) => {
+          if (
+            event.button ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey ||
+            event.shiftKey
+          )
+            return;
+          const link =
+            event.target instanceof Element &&
+            event.target.closest<HTMLAnchorElement>(
+              '[data-slot="entity-card"] a[href]',
+            );
+          if (link && (!link.target || link.target === '_self')) {
+            updateList(query, filter, {
+              href: link.getAttribute('href')!,
+              action: link.dataset.listAction ?? 'detail',
+            });
+          }
+        }}
+      >
         {listHeader}
         {loadNotice}
         {loadFailed ? (

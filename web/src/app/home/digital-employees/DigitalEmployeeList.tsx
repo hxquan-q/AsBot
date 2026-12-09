@@ -386,7 +386,11 @@ function EmployeeActions({
     'inline-flex min-h-9 items-center gap-1.5 rounded px-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
   return (
     <>
-      <Link className={linkClass} to={detail + '&' + channelParams.toString()}>
+      <Link
+        data-list-action="channels"
+        className={linkClass}
+        to={detail + '&' + channelParams.toString()}
+      >
         {t('asbot.digitalEmployees.tabChannels')}
         <span className="sr-only"> · {item.name}</span>
         {item.channels.length > 0 && (
@@ -415,7 +419,11 @@ function EmployeeActions({
           </span>
         )}
       </Link>
-      <Link className={linkClass} to={detail + '&section=triggers'}>
+      <Link
+        data-list-action="triggers"
+        className={linkClass}
+        to={detail + '&section=triggers'}
+      >
         {t('asbot.digitalEmployees.tabTriggers')}
         <span className="sr-only"> · {item.name}</span>
         {item.triggers !== null && (

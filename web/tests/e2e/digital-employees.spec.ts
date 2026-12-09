@@ -638,6 +638,9 @@ for (const width of [390, 1280]) {
       page.getByTestId('channel-row').filter({ hasText: 'Chat Bot' }),
     ).toBeVisible();
     await page.goBack();
+    await expect(
+      purchase.getByRole('link', { name: /Channels.*Purchase Helper/ }),
+    ).toBeFocused();
     const search = page.getByRole('searchbox');
     await search.fill('Chat Bot');
     await purchase
@@ -650,6 +653,9 @@ for (const width of [390, 1280]) {
     ).toHaveValue('Chat Bot');
     await page.goBack();
     await expect(search).toHaveValue('Chat Bot');
+    await expect(
+      purchase.getByRole('link', { name: /Channels.*Purchase Helper/ }),
+    ).toBeFocused();
     const triggers = purchase.getByRole('link', {
       name: /Triggers.*Purchase Helper/,
     });
@@ -661,6 +667,53 @@ for (const width of [390, 1280]) {
     await expect(
       page.getByTestId('event-trigger-row').filter({ hasText: 'Chat Bot' }),
     ).toBeVisible();
+    await page.goBack();
+    await expect(triggers).toBeFocused();
+  });
+}
+
+for (const destination of ['untouched', 'other', 'released']) {
+  test(`returning to a removed employee respects the current keyboard focus (${destination})`, async ({
+    page,
+  }) => {
+    await open(page, '/home/digital-employees');
+    const purchase = card(page, 'Purchase Helper');
+    await purchase.getByRole('heading', { name: 'Purchase Helper' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Purchase Helper', exact: true }),
+    ).toBeVisible();
+    let finish!: () => void;
+    const held = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await page.route('**/api/v1/platform/bots', async (route) => {
+      await held;
+      await route.fulfill({
+        json: {
+          code: 0,
+          data: { bots: BOTS.filter((item) => item.uuid !== 'emp-purchase') },
+        },
+      });
+    });
+    await page.goBack();
+    const search = page.getByRole('searchbox');
+    const create = page.getByRole('toolbar').getByRole('link');
+    try {
+      await expect(search).toBeVisible();
+      if (destination !== 'untouched') await create.focus();
+      if (destination === 'released') await create.blur();
+    } finally {
+      finish();
+    }
+    await expect(card(page, 'Equipment Repair')).toBeVisible();
+    await expect(purchase).toHaveCount(0);
+    await expect(
+      destination === 'released'
+        ? page.locator('body')
+        : destination === 'other'
+          ? create
+          : search,
+    ).toBeFocused();
   });
 }
 
@@ -719,6 +772,11 @@ test('employee search finds linked channels beyond the card preview and keeps ca
   await expect(hit).toBeVisible();
   await expect(channelSearch).toHaveValue('DESK 4');
   await page.goBack();
+  await expect(
+    card(page, 'Purchase Helper')
+      .getByRole('link')
+      .filter({ has: page.getByRole('heading', { name: 'Purchase Helper' }) }),
+  ).toBeFocused();
   await expect(search).toHaveValue('  DESK 4 ');
   await expect(cards(page)).toHaveCount(1);
 });
