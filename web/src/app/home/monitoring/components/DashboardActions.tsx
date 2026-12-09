@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { UsersRound } from 'lucide-react';
+import { ContactRound, UsersRound } from 'lucide-react';
+import { useCurrentWorkspace } from '@/app/infra/http';
 import { Button } from '@/components/ui/button';
 import { useCreateOptions } from '@/app/home/components/quick-actions/useCreateOptions';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
@@ -19,16 +20,28 @@ export default function DashboardActions() {
   const { t } = useTranslation();
   const { options } = useCreateOptions();
   const { refreshBots, refreshKnowledgeBases } = useSidebarData();
+  const canViewEmployees =
+    useCurrentWorkspace()?.permissions.includes('resource.view');
   const canSeeRoles = useCanSeeRoles();
   const actions = options.filter((option) => Object.hasOwn(labels, option.id));
-  if (!actions.length && !canSeeRoles) return null;
+  if (!actions.length && !canSeeRoles && !canViewEmployees) return null;
 
   return (
     <section aria-labelledby="dashboard-actions-heading" className="mb-5">
       <h2 id="dashboard-actions-heading" className="mb-2 text-sm font-semibold">
         {t('adminNav.dashboard.actions')}
       </h2>
-      <ul className="grid grid-cols-2 gap-2 @3xl/monitoring:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-2 @2xl/monitoring:grid-cols-3 @5xl/monitoring:grid-cols-5">
+        {canViewEmployees && (
+          <li className="grid min-w-0 content-start">
+            <Button asChild variant="outline" className={actionClass}>
+              <Link to="/home/digital-employees">
+                <ContactRound aria-hidden="true" />
+                <span>{t('asbot.digitalEmployees.title')}</span>
+              </Link>
+            </Button>
+          </li>
+        )}
         {actions.map((option) => {
           const content = (
             <>

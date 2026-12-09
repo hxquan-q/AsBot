@@ -243,7 +243,15 @@ test('dashboard shortcuts open existing creation and employee access flows', asy
   await installLangBotApiMocks(page, { authenticated: true });
   await page.goto('/home');
   const actions = page.getByRole('region', { name: 'Common tasks' });
-  await expect(actions.getByRole('link')).toHaveCount(4);
+  await expect(actions.getByRole('link')).toHaveCount(5);
+  await actions
+    .getByRole('link', { name: 'Digital employees', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/home\/digital-employees$/);
+  await expect(
+    page.getByRole('toolbar', { name: 'Digital employees' }),
+  ).toBeVisible();
+  await page.goBack();
   await actions.getByRole('link', { name: 'Manage employee access' }).click();
   await expect(
     page.getByRole('tab', { name: 'Employee roles', exact: true }),
@@ -262,6 +270,39 @@ test('dashboard omits shortcuts that a read-only workspace member cannot use', a
       {
         ...makeWorkspaceEntry('dashboard-viewer', 'Read only', 'local'),
         permissions: ['resource.view', 'workspace.view'],
+      },
+    ],
+  });
+  await page.goto('/home');
+  await expect(
+    page.getByRole('heading', { name: 'Dashboard', exact: true }),
+  ).toBeVisible();
+  const actions = page.getByRole('region', { name: 'Common tasks' });
+  await expect(actions.getByRole('link')).toHaveCount(1);
+  await actions
+    .getByRole('link', { name: 'Digital employees', exact: true })
+    .click();
+  await expect(
+    page.getByRole('toolbar', { name: 'Digital employees' }),
+  ).toBeVisible();
+  const toolbar = page.getByRole('toolbar', { name: 'Digital employees' });
+  await expect(toolbar.getByRole('link', { name: /^New / })).toHaveCount(0);
+  await expect(toolbar.getByRole('button', { name: /^New / })).toHaveCount(0);
+});
+
+test('dashboard hides the employee list shortcut without resource view access', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, {
+    authenticated: true,
+    workspaces: [
+      {
+        ...makeWorkspaceEntry(
+          'dashboard-no-resources',
+          'No resource access',
+          'local',
+        ),
+        permissions: ['workspace.view'],
       },
     ],
   });

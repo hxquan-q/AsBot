@@ -110,6 +110,9 @@ test('quota-reached create actions are disabled and explain the current limit', 
     await expect(dashboard.getByRole('link', { name })).toHaveCount(0);
   }
 
+  await expect(
+    dashboard.getByRole('link', { name: 'Digital employees', exact: true }),
+  ).toHaveAttribute('href', '/home/digital-employees');
   const employee = dashboard.getByRole('button', {
     name: 'New digital employee',
   });
