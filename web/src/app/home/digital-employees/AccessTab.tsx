@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
@@ -35,6 +35,8 @@ export default function AccessTab({
   const [roles, setRoles] = useState<WorkbenchRole[] | null>(null);
   const [rolesFailed, setRolesFailed] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const roleSection = useRef<HTMLElement>(null);
+  const emptyRoles = useRef<HTMLParagraphElement>(null);
   const [pendingRole, setPendingRole] = useState<number | null>(null);
   const [changingAccess, setChangingAccess] = useState(false);
   // Reloads the employee list after a grant changes.
@@ -65,6 +67,13 @@ export default function AccessTab({
     );
     return () => controller.abort();
   }, [canSeeRoles, access, attempt]);
+
+  useLayoutEffect(() => {
+    const section = roleSection.current;
+    if (retrying || !section || document.activeElement !== section) return;
+    const next = section.querySelector<HTMLButtonElement>('button:enabled');
+    (next ?? emptyRoles.current)?.focus();
+  }, [retrying]);
 
   async function changeAccess(next: string) {
     if (next !== 'all' && next !== 'assigned') return;
@@ -176,6 +185,9 @@ export default function AccessTab({
       {access === 'assigned' && (
         <section
           className="space-y-3"
+          ref={roleSection}
+          tabIndex={-1}
+          aria-label={t('asbot.digitalEmployees.grantingRoles')}
           aria-busy={canSeeRoles && roles === null && !rolesFailed}
         >
           <SectionHeader
@@ -192,6 +204,8 @@ export default function AccessTab({
               title={t('asbot.digitalEmployees.rolesLoadFailed')}
               busy={retrying}
               onRetry={() => {
+                const section = roleSection.current;
+                if (section?.contains(document.activeElement)) section.focus();
                 setRetrying(true);
                 setAttempt((previous) => previous + 1);
               }}
@@ -208,7 +222,11 @@ export default function AccessTab({
               {t('common.loading')}
             </p>
           ) : roles.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p
+              ref={emptyRoles}
+              tabIndex={-1}
+              className="text-sm text-muted-foreground"
+            >
               {t('asbot.digitalEmployees.noRoles')}
             </p>
           ) : (

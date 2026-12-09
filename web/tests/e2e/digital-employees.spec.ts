@@ -735,6 +735,59 @@ test('role access retries a failed inventory without publishing a grant', async 
   await expect(page.getByTestId('digital-employee-roles')).toBeVisible();
 });
 
+for (const result of ['roles', 'empty', 'moved'] as const) {
+  test(`role access keyboard retry restores focus after a second failure (${result})`, async ({
+    page,
+  }) => {
+    await open(page, '/home');
+    const endpoint = '**/api/v1/workbench/admin/roles';
+    await page.route(endpoint, (route) =>
+      route.fulfill({ status: 503, json: { code: 503 } }),
+    );
+    await page.goto('/home/digital-employees?id=emp-purchase&section=access');
+    const retry = page
+      .getByRole('alert')
+      .getByRole('button', { name: 'Retry' });
+    await retry.focus();
+    const response = page.waitForResponse(
+      (r) => r.url().endsWith('/workbench/admin/roles') && r.status() === 503,
+    );
+    await retry.press('Enter');
+    await response;
+    await expect(retry).toBeFocused();
+    await page.unroute(endpoint);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(endpoint, async (route) => {
+      await held;
+      if (result === 'empty')
+        await route.fulfill({ json: { code: 0, data: { roles: [] } } });
+      else await route.fallback();
+    });
+    const region = page.getByRole('region', { name: 'Roles granted' });
+    const search = page.getByRole('textbox', {
+      name: 'Search by name or user ID',
+    });
+    await retry.press('Enter');
+    try {
+      await expect(region).toBeFocused();
+      if (result === 'moved') await search.focus();
+    } finally {
+      release();
+    }
+    if (result === 'empty') {
+      await expect(
+        region.getByText('No roles yet. Create them under Employees > Roles.'),
+      ).toBeFocused();
+    } else {
+      const first = region.getByRole('checkbox').first();
+      await expect(first).toBeVisible();
+      await expect(result === 'moved' ? search : first).toBeFocused();
+    }
+  });
+}
 test('role access skips a grant already applied by another administrator', async ({
   page,
 }) => {
