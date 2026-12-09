@@ -86,9 +86,17 @@ export default function EntityListPage<T extends EntityListItem>({
   const Icon = icon;
   const location = useLocation();
   const navigate = useNavigate();
-  const workspaceId = useCurrentWorkspace()?.workspace.uuid;
+  const workspace = useCurrentWorkspace();
+  const workspaceId = workspace?.workspace.uuid;
+  const accountId = workspace?.membership.account_uuid;
   const saved = location.state?.entityList;
-  const view = saved?.workspaceId === workspaceId ? saved : undefined;
+  const view =
+    workspaceId &&
+    accountId &&
+    saved?.workspaceId === workspaceId &&
+    saved.accountId === accountId
+      ? saved
+      : undefined;
   const query: string = view?.query ?? '';
   const filter: string = view?.filter ?? ALL;
   const [loaded, setLoaded] = useState(false);
@@ -106,7 +114,12 @@ export default function EntityListPage<T extends EntityListItem>({
         replace: true,
         state: {
           ...location.state,
-          entityList: { workspaceId, query: nextQuery, filter: nextFilter },
+          entityList: {
+            workspaceId,
+            accountId,
+            query: nextQuery,
+            filter: nextFilter,
+          },
         },
         preventScrollReset: true,
         flushSync: true,
@@ -132,6 +145,10 @@ export default function EntityListPage<T extends EntityListItem>({
     [filters, items],
   );
   const activeFilter = usedFilters.find((option) => option.value === filter);
+  const showFilters =
+    usedFilters.length > 1 ||
+    (usedFilters.length === 1 &&
+      items.some((item) => !usedFilters[0].matches(item)));
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -189,7 +206,7 @@ export default function EntityListPage<T extends EntityListItem>({
           />
           {createButton}
         </div>
-        {usedFilters.length > 1 ? (
+        {showFilters ? (
           <PageFilters
             label={title}
             value={activeFilter ? filter : ALL}

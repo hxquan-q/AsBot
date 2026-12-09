@@ -414,6 +414,54 @@ test('the list shows the business system bots with their access, channels and tr
   await expect(repair).toBeVisible();
 });
 
+test('another account in the same workspace opens the list without earlier search conditions', async ({
+  page,
+}) => {
+  const entry = makeWorkspaceEntry(
+    'workspace-playwright',
+    'Workspace',
+    'local',
+  );
+  await open(page, '/home/digital-employees', { workspaces: [entry] });
+  const search = page.getByRole('searchbox');
+  await page.getByRole('radio', { name: 'Maintenance' }).click();
+  await search.fill('Repair');
+  await expect(cards(page)).toHaveCount(1);
+  const other = {
+    ...entry,
+    membership: {
+      ...entry.membership,
+      uuid: 'other-membership',
+      account_uuid: 'other-account',
+    },
+  };
+  await page.route('**/api/v1/workspaces/bootstrap', (route) =>
+    route.fulfill({ json: { code: 0, data: { workspaces: [other] } } }),
+  );
+  await page.route('**/api/v1/workspaces/current', (route) =>
+    route.fulfill({ json: { code: 0, data: other } }),
+  );
+  await page.reload();
+  await expect(cards(page)).toHaveCount(3);
+  await expect(search).toHaveValue('');
+  await expect(
+    page.getByRole('radio', { name: 'All', exact: true }),
+  ).toBeChecked();
+});
+
+test('one category can narrow a list containing uncategorized employees', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees', {
+    bots: BOTS.filter((bot) => bot.uuid !== 'emp-quality'),
+  });
+  await expect(cards(page)).toHaveCount(2);
+  await page.getByRole('radio', { name: 'Maintenance' }).click();
+  await expect(cards(page)).toHaveCount(1);
+  await page.getByRole('radio', { name: 'All', exact: true }).click();
+  await expect(cards(page)).toHaveCount(2);
+});
+
 test('creating a digital employee makes one Agent and one bot routed to it', async ({
   page,
 }) => {
