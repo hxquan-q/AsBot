@@ -5,7 +5,10 @@ for (const reload of [false, true]) {
   test(`knowledge engine installation keeps fields and requires explicit selection${reload ? ' after reload' : ''}`, async ({
     page,
   }) => {
-    await installLangBotApiMocks(page, { authenticated: true });
+    await installLangBotApiMocks(page, {
+      authenticated: true,
+      maxExtensions: 1,
+    });
     let finished = false,
       installs = 0;
     const searches: Record<string, unknown>[] = [];
@@ -103,6 +106,45 @@ for (const reload of [false, true]) {
     expect(
       Math.abs(positions[0]!.width - positions[1]!.width),
     ).toBeLessThanOrEqual(1);
+    let occupied = true;
+    await page.route('**/api/v1/mcp/servers', (route) =>
+      route.fulfill({
+        json: {
+          code: 0,
+          data: { servers: occupied ? [{ name: 'existing' }] : [] },
+        },
+      }),
+    );
+    await first.click();
+    await expect(
+      page.getByText(/Maximum number of extensions \(1\) reached/),
+    ).toBeVisible();
+    await expect(first).toBeEnabled();
+    expect(installs).toBe(0);
+    occupied = false;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      '**/api/v1/mcp/servers',
+      async (route) => {
+        await held;
+        await route.fulfill({ json: { code: 0, data: { servers: [] } } });
+      },
+      { times: 1 },
+    );
+    await first.click();
+    await expect(first).toHaveAttribute('aria-busy', 'true');
+    await expect(second).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(first).toHaveCount(0);
+    const response = page.waitForResponse('**/api/v1/mcp/servers');
+    release();
+    await response;
+    await selector.click();
+    await expect(first).toBeEnabled();
+    expect(installs).toBe(0);
     await first.click();
     await expect(first).toContainText('%');
     await expect(second).toBeDisabled();

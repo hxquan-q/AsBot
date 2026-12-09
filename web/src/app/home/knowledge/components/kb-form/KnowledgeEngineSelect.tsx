@@ -1,3 +1,4 @@
+import { usePickerInstallCapacity } from '@/app/home/components/workspace-quota/usePickerInstallCapacity';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ExternalLink, Loader2, Store } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -108,6 +109,7 @@ function SelectedEngineContent({ engine }: { engine: KnowledgeEngine }) {
 
 function MarketplaceEngineContent({
   plugin,
+  checking,
   installing,
   progress,
   installDisabled,
@@ -115,6 +117,7 @@ function MarketplaceEngineContent({
   onInstall,
 }: {
   plugin: PluginV4;
+  checking: boolean;
   installing: boolean;
   progress: number;
   installDisabled: boolean;
@@ -143,6 +146,7 @@ function MarketplaceEngineContent({
         {extractI18nObject(plugin.label) || plugin.name}
       </span>
       <MarketplaceInstallButton
+        checking={checking}
         installing={installing}
         progress={progress}
         disabled={installDisabled}
@@ -177,6 +181,8 @@ export default function KnowledgeEngineSelect({
   onInstalled: (engine: KnowledgeEngine) => void;
 }) {
   const { t } = useTranslation();
+  const { open, onOpenChange, checkingPluginId, canInstall } =
+    usePickerInstallCapacity(installScope, disabled);
   const { addTask, tasks } = usePluginInstallTasks();
   const [marketplaceEngines, setMarketplaceEngines] = useState<PluginV4[]>([]);
   const [installedPluginIds, setInstalledPluginIds] = useState<string[]>([]);
@@ -299,7 +305,8 @@ export default function KnowledgeEngineSelect({
   const handleInstall = useCallback(
     async (plugin: PluginV4) => {
       const pluginId = knowledgeEnginePluginId(plugin);
-      if (pendingInstall || installingPluginId) return;
+      if (disabled || pendingInstall || installingPluginId) return;
+      if (!(await canInstall(pluginId))) return;
 
       activeInstallRef.current = true;
       setInstallingPluginId(pluginId);
@@ -337,6 +344,8 @@ export default function KnowledgeEngineSelect({
     },
     [
       addTask,
+      canInstall,
+      disabled,
       installScope,
       installingPluginId,
       loadCatalog,
@@ -352,8 +361,10 @@ export default function KnowledgeEngineSelect({
         value={value}
         disabled={disabled}
         onValueChange={handleValueChange}
-        onOpenChange={(open) => {
-          if (open && catalogError && !catalogLoading) void loadCatalog();
+        open={open}
+        onOpenChange={(nextOpen) => {
+          onOpenChange(nextOpen);
+          if (nextOpen && catalogError && !catalogLoading) void loadCatalog();
         }}
       >
         <SelectTrigger
@@ -451,10 +462,13 @@ export default function KnowledgeEngineSelect({
                       <MarketplaceEngineContent
                         key={pluginId}
                         plugin={plugin}
+                        checking={checkingPluginId === pluginId}
                         installing={activePluginId === pluginId}
                         progress={installProgress}
                         installDisabled={
-                          activePluginId !== null && activePluginId !== pluginId
+                          checkingPluginId !== null ||
+                          (activePluginId !== null &&
+                            activePluginId !== pluginId)
                         }
                         installLabel={`${t('plugins.install')} ${pluginLabel}`}
                         onInstall={() => void handleInstall(plugin)}

@@ -41,7 +41,7 @@ export default function PluginLocalPreviewPanel({
   quotaResource = '',
 }: PluginLocalPreviewPanelProps) {
   const { t } = useTranslation();
-  const checkCapacity = useExtensionCapacityCheck(quota, file.name);
+  const { check: checkCapacity } = useExtensionCapacityCheck(quota, file.name);
   const { addTask, setSelectedTaskId } = usePluginInstallTasks();
   const [preview, setPreview] = useState<PluginLocalPreview | null>(null);
   const [previewing, setPreviewing] = useState(false);

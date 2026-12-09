@@ -1035,7 +1035,10 @@ test.describe('agent runner resource selectors', () => {
     test(`installs an Runner from the grouped empty selector and refreshes it in ${kind}`, async ({
       page,
     }) => {
-      await installLangBotApiMocks(page, { authenticated: true });
+      await installLangBotApiMocks(page, {
+        authenticated: true,
+        maxExtensions: 1,
+      });
 
       const runnerId = 'plugin:qa/MarketplaceRunner/default';
       let installed = false;
@@ -1320,6 +1323,22 @@ test.describe('agent runner resource selectors', () => {
       expect(
         Math.abs(positions[0]!.width - positions[1]!.width),
       ).toBeLessThanOrEqual(1);
+      let occupied = true;
+      await page.route('**/api/v1/mcp/servers', (route) =>
+        route.fulfill({
+          json: {
+            code: 0,
+            data: { servers: occupied ? [{ name: 'existing' }] : [] },
+          },
+        }),
+      );
+      await install.click();
+      await expect(
+        page.getByText(/Maximum number of extensions \(1\) reached/),
+      ).toBeVisible();
+      await expect(install).toBeEnabled();
+      expect(installRequests).toBe(0);
+      occupied = false;
       await install.click();
       await expect(install).toContainText('%');
       await expect(otherInstall).toBeDisabled();

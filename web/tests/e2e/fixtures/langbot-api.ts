@@ -112,6 +112,7 @@ export interface WorkbenchRoleMock {
 }
 
 interface LangBotApiMockState {
+  maxExtensions: number;
   authenticated: boolean;
   withAssistant: boolean;
   bots: BotMock[];
@@ -1140,7 +1141,7 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
       limitation: {
         max_bots: -1,
         max_pipelines: -1,
-        max_extensions: -1,
+        max_extensions: state.maxExtensions,
       },
       outbound_ips: [],
       wizard_status: 'completed',
@@ -2034,6 +2035,7 @@ async function handleCloudApi(route: Route) {
 export async function installLangBotApiMocks(
   page: Page,
   options: {
+    maxExtensions?: number;
     authenticated?: boolean;
     withAssistant?: boolean;
     /** Bots that exist from the start, each with its `uuid`. */
@@ -2086,6 +2088,7 @@ export async function installLangBotApiMocks(
     workspaces = [defaultWorkspaceEntry()],
   } = options;
   const state: LangBotApiMockState = {
+    maxExtensions: options.maxExtensions ?? -1,
     authenticated,
     withAssistant,
     bots: [],

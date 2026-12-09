@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { getCurrentWorkspaceSnapshot, httpClient } from '@/app/infra/http';
@@ -11,16 +11,14 @@ export function useExtensionCapacityCheck(
 ) {
   const { t } = useTranslation();
   const pending = useRef<{ restore?: () => void } | null>(null);
-  useLayoutEffect(
-    () => () => {
-      const attempt = pending.current;
-      pending.current = null;
-      attempt?.restore?.();
-    },
-    [form],
-  );
+  const cancel = useCallback(() => {
+    const attempt = pending.current;
+    pending.current = null;
+    attempt?.restore?.();
+  }, []);
+  useLayoutEffect(() => cancel, [form, cancel]);
 
-  return async (restore?: () => void): Promise<boolean> => {
+  const check = async (restore?: () => void): Promise<boolean> => {
     if (!form || pending.current) return false;
     const attempt = { restore };
     pending.current = attempt;
@@ -41,13 +39,15 @@ export function useExtensionCapacityCheck(
         httpClient.getPlugins(),
         httpClient.getMCPServers(),
       ]);
+      if (pending.current !== attempt) return false;
       if (
-        pending.current !== attempt ||
         window.location.href !== location ||
         getCurrentWorkspaceSnapshot()?.workspace.uuid !==
           workspace.workspace.uuid
-      )
+      ) {
+        restore?.();
         return false;
+      }
       if (plugins.length + servers.length >= quota.max) {
         toast.error(t('limitation.maxExtensionsReached', { max: quota.max }));
         restore?.();
@@ -64,4 +64,5 @@ export function useExtensionCapacityCheck(
       if (pending.current === attempt) pending.current = null;
     }
   };
+  return { check, cancel };
 }

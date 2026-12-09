@@ -622,11 +622,11 @@ function AddExtensionContent() {
     setPopoverOpen(false);
   }
 
-  const checkExtensionsLimit = useExtensionCapacityCheck(
+  const { check: checkExtensionsLimit } = useExtensionCapacityCheck(
     extensionQuota,
     popoverOpen ? popoverView : null,
   );
-  const checkMarketLimit = useExtensionCapacityCheck(
+  const { check: checkMarketLimit } = useExtensionCapacityCheck(
     extensionQuota,
     modalOpen
       ? installInfo.plugin_author + '/' + installInfo.plugin_name

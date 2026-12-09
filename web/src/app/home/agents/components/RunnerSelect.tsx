@@ -1,3 +1,4 @@
+import { usePickerInstallCapacity } from '@/app/home/components/workspace-quota/usePickerInstallCapacity';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bot,
@@ -184,6 +185,7 @@ function installedRunnerDescription(
 
 function MarketplaceRunnerContent({
   plugin,
+  checking,
   installing,
   progress,
   installDisabled,
@@ -191,6 +193,7 @@ function MarketplaceRunnerContent({
   onInstall,
 }: {
   plugin: PluginV4;
+  checking: boolean;
   installing: boolean;
   progress: number;
   installDisabled: boolean;
@@ -219,6 +222,7 @@ function MarketplaceRunnerContent({
         {extractI18nObject(plugin.label) || plugin.name}
       </span>
       <MarketplaceInstallButton
+        checking={checking}
         installing={installing}
         progress={progress}
         disabled={installDisabled}
@@ -259,6 +263,8 @@ export default function RunnerSelect({
   onCommandProcessorInstalled?: (component: CommandProcessorDescriptor) => void;
 }) {
   const { t } = useTranslation();
+  const { open, onOpenChange, checkingPluginId, canInstall } =
+    usePickerInstallCapacity(`${installScope}:${usage}`, disabled);
   const { addTask, tasks } = usePluginInstallTasks();
   const [marketplaceRunners, setMarketplaceRunners] = useState<PluginV4[]>([]);
   const [installedPluginIds, setInstalledPluginIds] = useState<string[]>([]);
@@ -471,6 +477,7 @@ export default function RunnerSelect({
     async (plugin: PluginV4) => {
       const pluginId = marketplacePluginId(plugin);
       if (disabled || pendingInstall || installingPluginId) return;
+      if (!(await canInstall(pluginId))) return;
 
       setInstallingPluginId(pluginId);
       setInstallError(null);
@@ -517,6 +524,7 @@ export default function RunnerSelect({
     },
     [
       addTask,
+      canInstall,
       installScope,
       installingPluginId,
       loadCatalog,
@@ -536,8 +544,10 @@ export default function RunnerSelect({
         disabled={disabled}
         value={value}
         onValueChange={handleValueChange}
-        onOpenChange={(open) => {
-          if (open && catalogError && !catalogLoading) void loadCatalog();
+        open={open}
+        onOpenChange={(nextOpen) => {
+          onOpenChange(nextOpen);
+          if (nextOpen && catalogError && !catalogLoading) void loadCatalog();
         }}
       >
         <SelectTrigger aria-label={label} className="w-full">
@@ -633,10 +643,13 @@ export default function RunnerSelect({
                       <MarketplaceRunnerContent
                         key={pluginId}
                         plugin={plugin}
+                        checking={checkingPluginId === pluginId}
                         installing={activePluginId === pluginId}
                         progress={installProgress}
                         installDisabled={
-                          activePluginId !== null && activePluginId !== pluginId
+                          checkingPluginId !== null ||
+                          (activePluginId !== null &&
+                            activePluginId !== pluginId)
                         }
                         installLabel={`${t('plugins.install')} ${pluginLabel}`}
                         onInstall={() => void handleInstall(plugin)}

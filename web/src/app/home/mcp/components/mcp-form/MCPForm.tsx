@@ -577,7 +577,7 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
   const formSchema = getFormSchema(t);
   const isEditMode = !!initServerName;
   const { extensions: extensionQuota } = useWorkspaceQuotaStatus();
-  const checkCreateLimit = useExtensionCapacityCheck(
+  const { check: checkCreateLimit } = useExtensionCapacityCheck(
     extensionQuota,
     isEditMode ? null : 'create',
   );

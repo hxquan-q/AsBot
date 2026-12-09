@@ -1,14 +1,16 @@
-import { Download } from 'lucide-react';
+import { Download, Loader2 } from 'lucide-react';
 
 import { Progress } from '@/components/ui/progress';
 
 export default function MarketplaceInstallButton({
+  checking = false,
   installing,
   progress,
   disabled,
   label,
   onInstall,
 }: {
+  checking?: boolean;
   installing: boolean;
   progress: number;
   disabled: boolean;
@@ -20,6 +22,7 @@ export default function MarketplaceInstallButton({
   return (
     <button
       type="button"
+      aria-busy={checking}
       aria-label={label}
       title={label}
       disabled={disabled}
@@ -34,7 +37,12 @@ export default function MarketplaceInstallButton({
         onInstall();
       }}
     >
-      {installing ? (
+      {checking ? (
+        <Loader2
+          aria-hidden="true"
+          className="size-4 animate-spin motion-reduce:animate-none"
+        />
+      ) : installing ? (
         <span className="flex w-14 flex-col gap-1" aria-live="polite">
           <span className="text-center text-[10px] font-medium leading-none tabular-nums text-primary">
             {normalizedProgress}%
