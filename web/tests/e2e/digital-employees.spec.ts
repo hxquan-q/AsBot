@@ -1156,6 +1156,119 @@ function debugRun(page: Page) {
   );
 }
 
+test('known workflow subscriptions remain visible while catalogs fail and recover independently of schedules', async ({
+  page,
+}) => {
+  const binding = {
+    kind: 'workflow',
+    processor_uuid: 'wf-handoff',
+    enabled: true,
+  };
+  const other = { processor_uuid: binding.processor_uuid, enabled: false };
+  const bots = BOTS.map((b) =>
+    b.uuid === 'emp-purchase'
+      ? { ...b, plugin_processors: [other, binding] }
+      : b,
+  );
+  await open(page, '/home', {
+    bots,
+    workflows: [
+      {
+        uuid: 'wf-handoff',
+        name: 'Shift handoff',
+        event_patterns: ['message.received'],
+      },
+      { uuid: 'wf-next', name: 'Receipt alert', event_patterns: [] },
+    ],
+  });
+  let fail = true,
+    release!: () => void;
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route('**/api/v1/workflows', async (r) => {
+    await held;
+    if (fail) return r.fulfill({ status: 503, json: { code: 503 } });
+    return r.fallback();
+  });
+  await page.route('**/api/v1/schedules', (r) =>
+    r.fulfill({ status: 503, json: { code: 503 } }),
+  );
+  await page.goto('/home/digital-employees?id=emp-purchase&section=triggers');
+  const section = page.getByTestId('employee-workflow-listeners');
+  const toggle = section.getByRole('switch', {
+    name: 'Turn wf-handoff on or off',
+  });
+  try {
+    await expect(toggle).toBeChecked();
+    await expect(section.getByRole('status')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Add event trigger' }),
+    ).toBeEnabled();
+  } finally {
+    release();
+  }
+  const notice = section.getByRole('alert');
+  await expect(notice).toBeVisible();
+  await expect(
+    section.getByRole('button', { name: 'Add a workflow' }),
+  ).toHaveCount(0);
+  const update = nextRequest(page, 'PUT', '/api/v1/platform/bots/emp-purchase');
+  await toggle.click();
+  expect(body(await update).plugin_processors).toEqual([
+    other,
+    { ...binding, enabled: false },
+  ]);
+  await expect(toggle).not.toBeChecked();
+  fail = false;
+  await notice.getByRole('button', { name: 'Retry' }).click();
+  await expect(
+    section.getByRole('switch', { name: 'Turn Shift handoff on or off' }),
+  ).not.toBeChecked();
+  await expect(notice).toHaveCount(0);
+  await section.getByRole('button', { name: 'Add a workflow' }).click();
+  await expect(
+    page.getByRole('option', { name: /Receipt alert/ }),
+  ).toBeVisible();
+  await expect(page.getByRole('option', { name: /Shift handoff/ })).toHaveCount(
+    0,
+  );
+});
+test('a read-only employee viewer sees subscribed workflow IDs during a catalog outage', async ({
+  page,
+}) => {
+  const binding = {
+    kind: 'workflow',
+    processor_uuid: 'wf-retained',
+    enabled: false,
+  };
+  await open(page, '/home', {
+    bots: BOTS.map((b) =>
+      b.uuid === 'emp-purchase' ? { ...b, plugin_processors: [binding] } : b,
+    ),
+    workspaces: [
+      {
+        ...makeWorkspaceEntry('workflow-viewer', 'Read only', 'local'),
+        permissions: ['workspace.view', 'resource.view'],
+      },
+    ],
+  });
+  await page.route('**/api/v1/workflows', (r) =>
+    r.fulfill({ status: 503, json: { code: 503 } }),
+  );
+  await page.goto('/home/digital-employees?id=emp-purchase&section=triggers');
+  const section = page.getByTestId('employee-workflow-listeners');
+  await expect(section.getByRole('alert')).toBeVisible();
+  const toggle = section.getByRole('switch', { name: /wf-retained/ });
+  await expect(toggle).toBeDisabled();
+  await expect(toggle).not.toBeChecked();
+  await expect(
+    section.getByRole('button', { name: 'Remove wf-retained' }),
+  ).toBeDisabled();
+  await expect(
+    section.getByRole('button', { name: 'Add a workflow' }),
+  ).toHaveCount(0);
+});
 test('manages a workflow subscription on one employee channel', async ({
   page,
 }) => {
