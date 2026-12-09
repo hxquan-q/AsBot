@@ -139,6 +139,8 @@ export default {
       'Los cambios se aplican de inmediato. Los roles y sus miembros se gestionan en la página Empleados.',
     rolesNoPermission:
       'No tiene permiso para gestionar los roles de empleados.',
+    rolesChanged:
+      'El rol ha cambiado. Revisa la lista actualizada antes de cambiar el acceso.',
     rolesLoadFailed: 'No se pudieron cargar los roles.',
     noRoles: 'Aún no hay roles. Créelos en Empleados > Roles.',
     roleGranted: '«{{role}}» ya puede usarlo',

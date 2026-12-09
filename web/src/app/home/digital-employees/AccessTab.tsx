@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
@@ -6,7 +6,7 @@ import { httpClient } from '@/app/infra/http/HttpClient';
 import type { WorkbenchRole } from '@/app/infra/http/BackendClient';
 import BotEmployeesPanel from '@/app/home/bots/components/bot-employees/BotEmployeesPanel';
 import { showBotError } from '@/app/home/bots/bot-error';
-import { Button } from '@/components/ui/button';
+import LoadErrorState from '@/components/LoadErrorState';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -34,22 +34,37 @@ export default function AccessTab({
   const canSeeRoles = useCanSeeRoles();
   const [roles, setRoles] = useState<WorkbenchRole[] | null>(null);
   const [rolesFailed, setRolesFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [pendingRole, setPendingRole] = useState<number | null>(null);
   const [changingAccess, setChangingAccess] = useState(false);
   // Reloads the employee list after a grant changes.
   const [revision, setRevision] = useState(0);
 
-  const loadRoles = useCallback(() => {
-    setRolesFailed(false);
-    httpClient
-      .listWorkbenchRoles()
-      .then((response) => setRoles(response.roles))
-      .catch(() => setRolesFailed(true));
-  }, []);
-
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (canSeeRoles) loadRoles();
-  }, [canSeeRoles, loadRoles]);
+    if (!canSeeRoles || access !== 'assigned') {
+      setRoles(null);
+      setRolesFailed(false);
+      setRetrying(false);
+      return;
+    }
+    const controller = new AbortController();
+    setRoles(null);
+    setRolesFailed(false);
+    httpClient.listWorkbenchRoles({ signal: controller.signal }).then(
+      (response) => {
+        if (controller.signal.aborted) return;
+        setRoles(response.roles);
+        setRetrying(false);
+      },
+      () => {
+        if (controller.signal.aborted) return;
+        setRolesFailed(true);
+        setRetrying(false);
+      },
+    );
+    return () => controller.abort();
+  }, [canSeeRoles, access, attempt]);
 
   async function changeAccess(next: string) {
     if (next !== 'all' && next !== 'assigned') return;
@@ -67,10 +82,18 @@ export default function AccessTab({
     try {
       // The write replaces the role's whole set, so it starts from the role
       // as saved now, not as loaded: others may have changed it meanwhile.
-      const current =
-        (await httpClient.listWorkbenchRoles()).roles.find(
-          (item) => item.id === role.id,
-        ) ?? role;
+      const { roles: latest } = await httpClient.listWorkbenchRoles();
+      const current = latest.find((item) => item.id === role.id);
+      setRoles(latest);
+      if (!current || current.name !== role.name) {
+        toast.info(t('asbot.digitalEmployees.rolesChanged'));
+        setRevision((value) => value + 1);
+        return;
+      }
+      if (current.bots.some((bot) => bot.uuid === botUuid) === granted) {
+        setRevision((value) => value + 1);
+        return;
+      }
       const others = current.bots
         .map((bot) => bot.uuid)
         .filter((uuid) => uuid !== botUuid);
@@ -109,7 +132,7 @@ export default function AccessTab({
         <RadioGroup
           value={access === 'assigned' ? 'assigned' : access ? 'all' : ''}
           onValueChange={(next) => void changeAccess(next)}
-          disabled={!canManage || changingAccess}
+          disabled={!canManage || changingAccess || pendingRole !== null}
           className="grid gap-2 @md:grid-cols-2"
           aria-label={t('asbot.digitalEmployees.accessTitle')}
         >
@@ -163,15 +186,27 @@ export default function AccessTab({
             <p className="text-sm text-muted-foreground">
               {t('asbot.digitalEmployees.rolesNoPermission')}
             </p>
-          ) : rolesFailed ? (
-            <div className="flex items-center gap-3 text-sm text-muted-foreground">
-              {t('asbot.digitalEmployees.rolesLoadFailed')}
-              <Button variant="outline" size="sm" onClick={loadRoles}>
-                {t('common.retry')}
-              </Button>
-            </div>
+          ) : roles === null && (rolesFailed || retrying) ? (
+            <LoadErrorState
+              compact
+              title={t('asbot.digitalEmployees.rolesLoadFailed')}
+              busy={retrying}
+              onRetry={() => {
+                setRetrying(true);
+                setAttempt((previous) => previous + 1);
+              }}
+            />
           ) : roles === null ? (
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
+            <p
+              role="status"
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+            >
+              <Loader2
+                aria-hidden="true"
+                className="size-4 animate-spin motion-reduce:animate-none"
+              />
+              {t('common.loading')}
+            </p>
           ) : roles.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t('asbot.digitalEmployees.noRoles')}
@@ -193,7 +228,9 @@ export default function AccessTab({
                       <Checkbox
                         id={id}
                         checked={granted}
-                        disabled={!canManage || pendingRole !== null}
+                        disabled={
+                          !canManage || changingAccess || pendingRole !== null
+                        }
                         onCheckedChange={(checked) =>
                           void toggleRole(role, checked === true)
                         }
@@ -225,7 +262,8 @@ export default function AccessTab({
           hint={t('asbot.digitalEmployees.employeesHint')}
         />
         <BotEmployeesPanel
-          key={revision}
+          key={botUuid}
+          refreshRevision={revision}
           botId={botUuid}
           employeeAccess={access}
           tableOnly

@@ -136,6 +136,8 @@ export default {
     grantingRolesHint:
       'チェックはすぐに反映されます。ロールとメンバーは「従業員」ページで管理します。',
     rolesNoPermission: '従業員ロールを管理する権限がありません。',
+    rolesChanged:
+      'ロールが変更されました。最新の一覧を確認してから権限を変更してください。',
     rolesLoadFailed: 'ロールを読み込めませんでした。',
     noRoles: 'ロールはまだありません。「従業員 > ロール」で作成してください。',
     roleGranted: '「{{role}}」が利用できるようになりました',

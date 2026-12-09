@@ -1172,11 +1172,18 @@ export class BackendClient extends BaseHttpClient {
   }
 
   /** The bot's employees and the employee roles that grant it; read-only. */
-  public getBotEmployees(botId: string): Promise<{
+  public getBotEmployees(
+    botId: string,
+    config?: RequestConfig,
+  ): Promise<{
     employees: BizSystemEmployee[];
     roles: BizSystemGrantingRole[];
   }> {
-    return this.get(`/api/v1/platform/bots/${botId}/employees`);
+    return this.get(
+      `/api/v1/platform/bots/${botId}/employees`,
+      undefined,
+      config,
+    );
   }
 
   public getWorkbenchEmployees(): Promise<{
@@ -1260,8 +1267,10 @@ export class BackendClient extends BaseHttpClient {
     );
   }
 
-  public listWorkbenchRoles(): Promise<{ roles: WorkbenchRole[] }> {
-    return this.get('/api/v1/workbench/admin/roles');
+  public listWorkbenchRoles(
+    config?: RequestConfig,
+  ): Promise<{ roles: WorkbenchRole[] }> {
+    return this.get('/api/v1/workbench/admin/roles', undefined, config);
   }
 
   public createWorkbenchRole(name: string): Promise<{ role: WorkbenchRole }> {

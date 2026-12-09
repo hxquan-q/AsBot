@@ -135,6 +135,8 @@ export default {
     grantingRolesHint:
       'Thay đổi có hiệu lực ngay. Vai trò và thành viên được quản lý trên trang Nhân viên.',
     rolesNoPermission: 'Bạn không có quyền quản lý vai trò nhân viên.',
+    rolesChanged:
+      'Vai trò đã thay đổi. Hãy kiểm tra danh sách mới trước khi thay đổi quyền truy cập.',
     rolesLoadFailed: 'Không thể tải vai trò.',
     noRoles: 'Chưa có vai trò. Hãy tạo trong Nhân viên > Vai trò.',
     roleGranted: '"{{role}}" giờ có thể dùng nó',

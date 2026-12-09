@@ -123,6 +123,7 @@ export default {
     grantingRoles: '授权的角色',
     grantingRolesHint: '勾选立即生效。角色和成员在“员工”页面管理。',
     rolesNoPermission: '你没有管理员工角色的权限。',
+    rolesChanged: '角色已变化，请核对最新列表后再调整授权。',
     rolesLoadFailed: '角色加载失败。',
     noRoles: '还没有角色，请先在“员工 > 角色”中创建。',
     roleGranted: '「{{role}}」现在可以使用它',

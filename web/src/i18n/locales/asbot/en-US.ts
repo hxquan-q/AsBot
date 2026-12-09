@@ -135,6 +135,8 @@ export default {
     grantingRolesHint:
       'Changes apply immediately. Roles and their members are managed on the Employees page.',
     rolesNoPermission: 'You do not have permission to manage employee roles.',
+    rolesChanged:
+      'This role changed. Review the updated list before changing access.',
     rolesLoadFailed: 'Could not load the roles.',
     noRoles: 'No roles yet. Create them under Employees > Roles.',
     roleGranted: '"{{role}}" can now use it',

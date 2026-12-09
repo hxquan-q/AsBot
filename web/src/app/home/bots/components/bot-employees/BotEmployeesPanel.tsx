@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Info, Loader2, ShieldCheck } from 'lucide-react';
@@ -27,6 +27,7 @@ import { showBotError } from '../../bot-error';
 
 interface BotEmployeesPanelProps {
   botId: string;
+  refreshRevision?: number;
   /** The bot's ``employee_access`` setting; undefined when the config is not visible. */
   employeeAccess?: string;
   /**
@@ -45,6 +46,7 @@ interface BotEmployeesPanelProps {
 export default function BotEmployeesPanel({
   botId,
   employeeAccess,
+  refreshRevision = 0,
   tableOnly = false,
   emptyText,
 }: BotEmployeesPanelProps) {
@@ -60,21 +62,25 @@ export default function BotEmployeesPanel({
   // Kept apart from an empty list, which would read as "no employees yet".
   const [loadFailed, setLoadFailed] = useState(false);
 
-  const load = useCallback(() => {
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
     setLoadFailed(false);
     httpClient
-      .getBotEmployees(botId)
+      .getBotEmployees(botId, { signal: controller.signal })
       .then((res) => {
+        if (controller.signal.aborted) return;
         setEmployees(res.employees);
         setRoles(res.roles);
       })
       .catch((error) => {
+        if (controller.signal.aborted) return;
+        setEmployees(null);
         setLoadFailed(true);
         showBotError(error, t('bots.employees.loadError'), t);
       });
-  }, [botId, t]);
-
-  useEffect(load, [load]);
+    return () => controller.abort();
+  }, [botId, t, refreshRevision, attempt]);
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -90,7 +96,11 @@ export default function BotEmployeesPanel({
     return loadFailed ? (
       <div className="flex flex-col items-center gap-3 py-10 text-sm text-muted-foreground">
         {t('bots.employees.loadError')}
-        <Button variant="outline" size="sm" onClick={load}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setAttempt((value) => value + 1)}
+        >
           {t('common.retry')}
         </Button>
       </div>

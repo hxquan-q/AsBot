@@ -647,6 +647,124 @@ test('making its own copy moves only the channels chosen to the copy', async ({
   ]);
 });
 
+test('role access refreshes deleted or renamed roles before writing', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?id=emp-purchase&section=access');
+  const list = page.getByTestId('digital-employee-roles');
+  const inspector = list.getByRole('checkbox', { name: /Inspector/ });
+  await expect(inspector).toBeVisible();
+  const search = page.getByRole('textbox', {
+    name: 'Search by name or user ID',
+  });
+  await search.fill('demo-0001');
+  let current = [{ id: 1, name: 'Site inspection', members: 1, bots: [] }];
+  const writes = recordRequests(page, 'PUT');
+  await page.route('**/api/v1/workbench/admin/roles', (route) =>
+    route.fulfill({ json: { code: 0, data: { roles: current } } }),
+  );
+  await inspector.click();
+  const renamed = list.getByRole('checkbox', { name: /Site inspection/ });
+  await expect(renamed).not.toBeChecked();
+  await expect(list.getByRole('checkbox', { name: /Buyer/ })).toHaveCount(0);
+  current = [];
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/v1/workbench/admin/roles', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await renamed.click();
+  await search.focus();
+  release();
+  await expect(list).toHaveCount(0);
+  await expect(
+    page.getByText('No roles yet. Create them under Employees > Roles.'),
+  ).toBeVisible();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('demo-0001');
+  expect(writes).toEqual([]);
+});
+test('role access retries a failed inventory without publishing a grant', async ({
+  page,
+}) => {
+  await open(page, '/home');
+  const endpoint = '**/api/v1/workbench/admin/roles';
+  await page.route(endpoint, (r) =>
+    r.fulfill({ status: 503, json: { code: 503 } }),
+  );
+  await page.goto('/home/digital-employees?id=emp-purchase&section=access');
+  const notice = page
+    .getByRole('alert')
+    .filter({ hasText: 'Could not load the roles.' });
+  await expect(notice).toBeVisible();
+  await expect(
+    page.getByText('No roles yet. Create them under Employees > Roles.'),
+  ).toHaveCount(0);
+  const writes = recordRequests(page, 'PUT');
+  await page.unroute(endpoint);
+  await notice.getByRole('button', { name: 'Retry' }).click();
+  await expect(
+    page
+      .getByTestId('digital-employee-roles')
+      .getByRole('checkbox', { name: /Buyer/ }),
+  ).toBeVisible();
+  expect(writes).toEqual([]);
+  const all = page.locator('#access-all');
+  await all.click();
+  await expect(all).toBeChecked();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(endpoint, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.locator('#access-assigned').click();
+  try {
+    await expect(
+      page.getByRole('status').filter({ hasText: /Loading/i }),
+    ).toBeVisible();
+    await expect(notice).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.getByTestId('digital-employee-roles')).toBeVisible();
+});
+
+test('role access skips a grant already applied by another administrator', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?id=emp-purchase&section=access');
+  const inspector = page
+    .getByTestId('digital-employee-roles')
+    .getByRole('checkbox', { name: /Inspector/ });
+  await expect(inspector).not.toBeChecked();
+  const writes = recordRequests(page, 'PUT');
+  await page.route('**/api/v1/workbench/admin/roles', (r) =>
+    r.fulfill({
+      json: {
+        code: 0,
+        data: {
+          roles: [
+            {
+              id: 1,
+              name: 'Inspector',
+              members: 1,
+              bots: [{ uuid: 'emp-purchase' }],
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await inspector.click();
+  await expect(inspector).toBeChecked();
+  expect(writes).toEqual([]);
+});
 test('roles are granted from the access tab without dropping their other digital employees', async ({
   page,
 }) => {
