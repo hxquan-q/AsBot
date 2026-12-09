@@ -46,6 +46,14 @@ import LoadErrorState from '@/components/LoadErrorState';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 import BetaBadge from '@/app/home/components/beta/BetaBadge';
 
+import {
+  runnerInstallErrorMessage,
+  readPendingRunnerInstall,
+  resumePendingRunnerInstall,
+} from '../runner-marketplace';
+
+const CREATE_RUNNER_SCOPE = 'processor-create-agent';
+
 export default function AgentCreateContent({
   onCreated,
   allowedKinds,
@@ -84,6 +92,40 @@ export default function AgentCreateContent({
       current = false;
     };
   }, [metadataAttempt]);
+  const metadataReady = Boolean(metadata);
+  const [recoveryAttempt, setRecoveryAttempt] = useState(0);
+  const [recoveryError, setRecoveryError] = useState('');
+  useEffect(() => {
+    if (!metadataReady || !readPendingRunnerInstall(CREATE_RUNNER_SCOPE))
+      return;
+    const controller = new AbortController();
+    void resumePendingRunnerInstall(
+      CREATE_RUNNER_SCOPE,
+      undefined,
+      controller.signal,
+    )
+      .then((result) => {
+        if (controller.signal.aborted || !result) return;
+        // Restore the available options without changing the new form's selection.
+        setMetadata(
+          (previous) =>
+            previous && { ...previous, runner_config: result.configTab },
+        );
+        toast.success(
+          t('agents.runnerInstallSuccess', {
+            runner: extractI18nObject(result.runner.label),
+          }),
+        );
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        const message = runnerInstallErrorMessage(error, t);
+        if (readPendingRunnerInstall(CREATE_RUNNER_SCOPE))
+          setRecoveryError(message);
+        else toast.error(message);
+      });
+    return () => controller.abort();
+  }, [metadataReady, recoveryAttempt, t]);
   const requiresRunner = kind !== 'workflow';
   const runnerOptions =
     kind === 'command_processor'
@@ -503,6 +545,18 @@ export default function AgentCreateContent({
                         className={kind === 'workflow' ? 'hidden' : 'space-y-2'}
                       >
                         <p className="text-sm font-medium">{selectorLabel}</p>
+                        {recoveryError &&
+                          (kind === 'agent' || kind === 'pipeline') && (
+                            <LoadErrorState
+                              compact
+                              title={t('mcp.getTaskFailed')}
+                              description={recoveryError}
+                              onRetry={() => {
+                                setRecoveryError('');
+                                setRecoveryAttempt((attempt) => attempt + 1);
+                              }}
+                            />
+                          )}
                         {!metadata &&
                           (metadataFailed || metadataAttempt > 0) && (
                             <LoadErrorState
@@ -555,7 +609,11 @@ export default function AgentCreateContent({
                             value={runner}
                             onValueChange={selectRunner}
                             disabled={!metadata || form.formState.isSubmitting}
-                            installScope={`processor-create-${kind === 'event_processor' ? 'event' : 'agent'}`}
+                            installScope={
+                              kind === 'event_processor'
+                                ? 'processor-create-event'
+                                : CREATE_RUNNER_SCOPE
+                            }
                             onInstalled={(installed) => {
                               setMetadata((previous) =>
                                 previous

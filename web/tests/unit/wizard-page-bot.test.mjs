@@ -123,6 +123,50 @@ test('wizard Runner recovery waits for the matching plugin registration without 
     ['metadata'],
   ]);
   assert.equal(storage.size, 0);
+  // A missing task is reconciled against the runner registry and releases its lock.
+  const key = `langbot-runner-install:alpha:${scope}`;
+  httpClient.getAsyncTask = async () => {
+    throw { code: 404 };
+  };
+  storage.set(key, JSON.stringify(pending));
+  assert.equal((await api.resumePendingRunnerInstall(scope)).runner, option);
+  assert.equal(storage.size, 0);
+  storage.set(key, JSON.stringify(pending));
+  httpClient.getGeneralPipelineMetadata = async () => ({ configs: [] });
+  await assert.rejects(
+    api.resumePendingRunnerInstall(scope),
+    (error) => error.code === 404,
+  );
+  assert.equal(storage.size, 0);
+
+  // Leaving the form aborts either in-flight read and retains the task for the next visit.
+  for (const stage of ['getAsyncTask', 'getGeneralPipelineMetadata']) {
+    storage.set(key, JSON.stringify(pending));
+    const controller = new AbortController();
+    let started;
+    const observing = new Promise((resolve) => {
+      started = resolve;
+    });
+    httpClient.getAsyncTask = async () => ({ runtime: { done: true } });
+    httpClient[stage] = (...args) =>
+      new Promise((_, reject) => {
+        const { signal } = args.at(-1);
+        assert.equal(signal, controller.signal);
+        signal.addEventListener('abort', () => reject(signal.reason), {
+          once: true,
+        });
+        started();
+      });
+    const result = api.resumePendingRunnerInstall(
+      scope,
+      undefined,
+      controller.signal,
+    );
+    await observing;
+    controller.abort();
+    await assert.rejects(result, { name: 'AbortError' });
+    assert.ok(storage.has(key));
+  }
 });
 
 test('wizard installation opts into backend confirmation while ordinary installation does not', async () => {

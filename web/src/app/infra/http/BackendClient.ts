@@ -813,9 +813,11 @@ export class BackendClient extends BaseHttpClient {
     return result;
   }
 
-  public getGeneralPipelineMetadata(): Promise<GetPipelineMetadataResponseData> {
+  public getGeneralPipelineMetadata(
+    config?: RequestConfig,
+  ): Promise<GetPipelineMetadataResponseData> {
     // as designed, this method will be deprecated, and only for developer to check the prefered config schema
-    return this.get('/api/v1/pipelines/_/metadata');
+    return this.get('/api/v1/pipelines/_/metadata', undefined, config);
   }
 
   public getPipelines(

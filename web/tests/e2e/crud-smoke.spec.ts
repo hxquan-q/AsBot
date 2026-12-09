@@ -1077,7 +1077,7 @@ test.describe('pipeline advanced flows', () => {
 });
 
 test.describe('agent runner resource selectors', () => {
-  for (const kind of ['agent', 'pipeline'] as const) {
+  for (const kind of ['agent', 'pipeline', 'create'] as const) {
     test(`installs an Runner from the grouped empty selector and refreshes it in ${kind}`, async ({
       page,
     }) => {
@@ -1091,6 +1091,7 @@ test.describe('agent runner resource selectors', () => {
       let finished = false;
       let installRequests = 0;
       let taskPolls = 0;
+      let failStatus = false;
       let marketplaceSearchBody: Record<string, unknown> | undefined;
 
       const apiResponse = (data: unknown) =>
@@ -1116,13 +1117,25 @@ test.describe('agent runner resource selectors', () => {
                 default: '',
                 options: installed
                   ? [
-                      {
-                        name: runnerId,
-                        label: {
-                          en_US: 'Marketplace Runner',
-                          zh_Hans: '市场运行器',
-                        },
-                      },
+                      ...(kind === 'create'
+                        ? [
+                            {
+                              name: 'plugin:qa/Existing/default',
+                              label: { en_US: 'Existing Runner' },
+                            },
+                          ]
+                        : []),
+                      ...(kind !== 'create' || finished
+                        ? [
+                            {
+                              name: runnerId,
+                              label: {
+                                en_US: 'Marketplace Runner',
+                                zh_Hans: '市场运行器',
+                              },
+                            },
+                          ]
+                        : []),
                     ]
                   : [],
               },
@@ -1216,6 +1229,11 @@ test.describe('agent runner resource selectors', () => {
       });
       await page.route('**/api/v1/system/tasks/77', (route) => {
         taskPolls += 1;
+        if (failStatus)
+          return route.fulfill({
+            status: 503,
+            json: { code: 503, msg: 'Task service unavailable' },
+          });
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -1311,13 +1329,15 @@ test.describe('agent runner resource selectors', () => {
         }),
       );
       await page.goto(
-        kind === 'agent'
-          ? '/home/agents?id=agent-empty'
-          : '/home/pipelines?id=agent-empty',
+        kind === 'create'
+          ? '/home/agents?id=new'
+          : kind === 'agent'
+            ? '/home/agents?id=agent-empty'
+            : '/home/pipelines?id=agent-empty',
       );
 
       const runnerSelect = page.getByRole('combobox', {
-        name: 'Runner',
+        name: kind === 'create' ? 'Select Agent runner' : 'Runner',
         includeHidden: true,
       });
       const triggerBox = await runnerSelect.boundingBox();
@@ -1389,6 +1409,29 @@ test.describe('agent runner resource selectors', () => {
       await expect(install).toContainText('%');
       await expect(otherInstall).toBeDisabled();
       await expect(runnerSelect).not.toContainText('Marketplace Runner');
+      if (kind === 'create') {
+        await expect.poll(() => taskPolls).toBeGreaterThan(0);
+        failStatus = true;
+        await page.reload();
+        const draft = page.locator('#agent-create-form input[name="name"]');
+        await draft.fill('Recovered draft');
+        const retry = page
+          .locator('#agent-create-form')
+          .getByRole('button', { name: 'Retry' });
+        await expect(retry).toBeVisible();
+        await runnerSelect.click();
+        await page.getByRole('option', { name: /Existing Runner/ }).click();
+        failStatus = false;
+        await retry.click();
+        await runnerSelect.click();
+        await expect(otherInstall).toBeDisabled();
+        finished = true;
+        await expect(otherInstall).toBeEnabled({ timeout: 15000 });
+        await expect(runnerSelect).not.toContainText('Marketplace Runner');
+        await expect(draft).toHaveValue('Recovered draft');
+        await expect(runnerSelect).toContainText('Existing Runner');
+        expect(installRequests).toBe(1);
+      }
       finished = true;
 
       await expect.poll(() => installRequests).toBe(1);

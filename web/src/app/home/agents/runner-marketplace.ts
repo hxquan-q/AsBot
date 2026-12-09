@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { getCloudServiceClient, systemInfo } from '@/app/infra/http';
 import { getActiveWorkspaceUuid } from '@/app/infra/http/workspaceContext';
@@ -79,6 +80,26 @@ export function getErrorMessage(error: unknown): string {
     return value.msg || value.message || '';
   }
   return typeof error === 'string' ? error : '';
+}
+
+export function runnerInstallErrorMessage(
+  error: unknown,
+  t: TFunction,
+  usage: CatalogUsage = 'agent',
+) {
+  // Command plugins are not Runners; keep their install errors free of Runner wording.
+  const scope =
+    usage === 'command' ? 'agents.commandProcessor' : 'wizard.aiEngine';
+  if (error instanceof RunnerMarketplaceError) {
+    if (error.code === 'version-unavailable') {
+      return t('wizard.aiEngine.versionUnavailable');
+    }
+    if (error.code === 'install-timeout') {
+      return t(`${scope}.installTimeout`);
+    }
+    return t(`${scope}.registrationTimeout`);
+  }
+  return getErrorMessage(error) || t(`${scope}.installFailed`);
 }
 
 export function marketplacePluginId(plugin: Pick<PluginV4, 'author' | 'name'>) {
@@ -332,14 +353,33 @@ function extractPluginLabel(plugin: PluginV4) {
 async function finishRunnerInstall(
   pending: PendingRunnerInstall,
   onProgress?: (task: AsyncTask) => void,
+  signal?: AbortSignal,
 ): Promise<InstalledRunner> {
-  await waitForRunnerInstall(pending, onProgress);
-  return waitForRunnerRegistration(pending);
+  try {
+    await waitForRunnerInstall(pending, onProgress, signal);
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (
+      !error ||
+      typeof error !== 'object' ||
+      !('code' in error) ||
+      error.code !== 404
+    )
+      throw error;
+    // Task history can expire independently of plugin registration.
+    const registered = await lookupRegisteredRunner(pending, signal);
+    signal?.throwIfAborted();
+    clearPendingRunnerInstall(pending.scope, pending.taskId);
+    if (registered) return registered;
+    throw error;
+  }
+  return waitForRunnerRegistration(pending, signal);
 }
 
 async function waitForRunnerInstall(
   pending: PendingRunnerInstall,
   onProgress?: (task: AsyncTask) => void,
+  signal?: AbortSignal,
 ) {
   // A refreshed page receives a fresh observation window. The backend task is
   // authoritative; `startedAt` is display metadata, not a reason to abandon a
@@ -347,7 +387,12 @@ async function waitForRunnerInstall(
   const installDeadline = Date.now() + RUNNER_INSTALL_TIMEOUT_MS;
   let installCompleted = false;
   while (true) {
-    const task = await httpClient.getAsyncTask(pending.taskId);
+    signal?.throwIfAborted();
+    const task = await httpClient.getAsyncTask(
+      pending.taskId,
+      signal ? { signal } : undefined,
+    );
+    signal?.throwIfAborted();
     onProgress?.(task);
     if (task.runtime.done) {
       if (task.runtime.exception) {
@@ -365,36 +410,50 @@ async function waitForRunnerInstall(
   }
 }
 
-async function waitForRunnerRegistration(
+async function lookupRegisteredRunner(
   pending: PendingRunnerInstall,
-): Promise<InstalledRunner> {
-  const registrationDeadline = Date.now() + RUNNER_REGISTRATION_TIMEOUT_MS;
+  signal?: AbortSignal,
+): Promise<InstalledRunner | null> {
   const prefix = runnerPluginPrefix({
     author: pending.pluginAuthor,
     name: pending.pluginName,
   });
-  while (Date.now() < registrationDeadline) {
-    const metadata = await httpClient.getGeneralPipelineMetadata();
-    const configTab = metadata.configs.find((config) => config.name === 'ai');
-    const runnerStage = configTab?.stages.find(
-      (stage) => stage.name === 'runner',
-    );
-    const runnerOptions =
-      runnerStage?.config.find((item) => item.name === 'id')?.options ?? [];
-    const pluginRunnerOptions = runnerOptions.filter((option) =>
-      option.name.startsWith(prefix),
-    );
-    const runner =
-      pluginRunnerOptions.find((option) => option.name.endsWith('/default')) ??
-      pluginRunnerOptions[0];
+  const metadata = await httpClient.getGeneralPipelineMetadata(
+    signal ? { signal } : undefined,
+  );
+  const configTab = metadata.configs.find((config) => config.name === 'ai');
+  const runnerStage = configTab?.stages.find(
+    (stage) => stage.name === 'runner',
+  );
+  const runnerOptions =
+    runnerStage?.config.find((item) => item.name === 'id')?.options ?? [];
+  const pluginRunnerOptions = runnerOptions.filter((option) =>
+    option.name.startsWith(prefix),
+  );
+  const runner =
+    pluginRunnerOptions.find((option) => option.name.endsWith('/default')) ??
+    pluginRunnerOptions[0];
 
-    if (configTab && runner) {
+  return configTab && runner ? { configTab, runner } : null;
+}
+
+async function waitForRunnerRegistration(
+  pending: PendingRunnerInstall,
+  signal?: AbortSignal,
+): Promise<InstalledRunner> {
+  const registrationDeadline = Date.now() + RUNNER_REGISTRATION_TIMEOUT_MS;
+  while (Date.now() < registrationDeadline) {
+    signal?.throwIfAborted();
+    const registered = await lookupRegisteredRunner(pending, signal);
+    signal?.throwIfAborted();
+    if (registered) {
       clearPendingRunnerInstall(pending.scope, pending.taskId);
-      return { configTab, runner };
+      return registered;
     }
     await wait(1000);
   }
 
+  signal?.throwIfAborted();
   clearPendingRunnerInstall(pending.scope, pending.taskId);
   throw new RunnerMarketplaceError('registration-timeout');
 }
@@ -402,10 +461,11 @@ async function waitForRunnerRegistration(
 export async function resumePendingRunnerInstall(
   scope: string,
   onProgress?: (task: AsyncTask) => void,
+  signal?: AbortSignal,
 ): Promise<InstalledRunner | null> {
   const pending = readPendingRunnerInstall(scope);
   if (!pending) return null;
-  return finishRunnerInstall(pending, onProgress);
+  return finishRunnerInstall(pending, onProgress, signal);
 }
 
 export async function installMarketplaceEventProcessor(

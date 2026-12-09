@@ -24,8 +24,7 @@ import type {
   RunnerDescriptor,
 } from '@/app/infra/entities/api';
 import {
-  RunnerMarketplaceError,
-  getErrorMessage,
+  runnerInstallErrorMessage,
   installMarketplaceRunner,
   installMarketplaceEventProcessor,
   installMarketplaceCommandProcessor,
@@ -56,26 +55,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-
-function installErrorMessage(
-  error: unknown,
-  t: ReturnType<typeof useTranslation>['t'],
-  usage: CatalogUsage = 'agent',
-) {
-  // Command plugins are not Runners; keep their install errors free of Runner wording.
-  const scope =
-    usage === 'command' ? 'agents.commandProcessor' : 'wizard.aiEngine';
-  if (error instanceof RunnerMarketplaceError) {
-    if (error.code === 'version-unavailable') {
-      return t('wizard.aiEngine.versionUnavailable');
-    }
-    if (error.code === 'install-timeout') {
-      return t(`${scope}.installTimeout`);
-    }
-    return t(`${scope}.registrationTimeout`);
-  }
-  return getErrorMessage(error) || t(`${scope}.installFailed`);
-}
 
 function pluginOptionParts(option: IDynamicFormItemOption): {
   author: string;
@@ -364,7 +343,8 @@ export default function RunnerSelect({
             }
           });
     void resume.catch((error) => {
-      if (!cancelled) setInstallError(installErrorMessage(error, t, usage));
+      if (!cancelled)
+        setInstallError(runnerInstallErrorMessage(error, t, usage));
     });
     return () => {
       cancelled = true;
@@ -513,7 +493,7 @@ export default function RunnerSelect({
           }),
         );
       } catch (error) {
-        const message = installErrorMessage(error, t, usage);
+        const message = runnerInstallErrorMessage(error, t, usage);
         setInstallError(message);
         toast.error(message);
       } finally {
