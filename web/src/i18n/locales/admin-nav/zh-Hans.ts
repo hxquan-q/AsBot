@@ -8,6 +8,7 @@ export default {
     system: '系统',
   },
   list: {
+    reset: '清除搜索和筛选',
     all: '全部',
   },
 };

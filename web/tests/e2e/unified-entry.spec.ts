@@ -280,6 +280,8 @@ test('list pages show cards, search and the create action', async ({
   await page.getByRole('searchbox', { name: 'Search' }).fill('zzz');
   await expect(cards).toHaveCount(0);
   await expect(page.getByText('No matching results')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search and filters' }).click();
+  await expect(cards).toHaveCount(2);
   await page.getByRole('searchbox', { name: 'Search' }).fill('support');
   await expect(cards).toHaveCount(1);
 
@@ -291,4 +293,50 @@ test('list pages show cards, search and the create action', async ({
   await expect(page).toHaveURL(/\/home\/agents$/);
   await page.goto('/home/mcp');
   await expect(page).toHaveURL(/\/home\/extensions$/);
+});
+
+test('everyday creation actions stay visible and advanced creation is keyboard accessible', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  await page.goto('/home');
+  await page.getByTestId('sidebar-create-button').click();
+  const menu = page.getByTestId('sidebar-create-menu');
+  await expect(menu.locator('[data-create-option]:visible')).toHaveCount(3);
+  const advanced = menu.locator('summary');
+  await advanced.focus();
+  await advanced.press('Enter');
+  await expect(menu.locator('[data-create-option]:visible')).toHaveCount(8);
+  await menu.locator('[data-create-option="bot"]').click();
+  await expect(page).toHaveURL(/id=new$/);
+});
+
+test('an employee can recover the entire gallery after a search within a category', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  await mockWorkbench(page, { employee: true });
+  await page.route('**/api/v1/workbench/bots', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          bots: ['Assembly', 'Purchasing'].map((category) => ({
+            uuid: category,
+            name: category,
+            category,
+            kind: 'digital_employee',
+            description: '',
+            starter_prompts: [],
+          })),
+        },
+      },
+    }),
+  );
+  await page.goto('/workbench/bots');
+  await page.getByRole('tab', { name: 'Assembly' }).click();
+  await page.getByRole('searchbox').fill('unmatched');
+  await page.getByRole('button', { name: 'Clear search and filters' }).click();
+  await expect(page.getByRole('searchbox')).toHaveValue('');
+  await expect(page.getByTestId('workbench-employee-card')).toHaveCount(2);
 });

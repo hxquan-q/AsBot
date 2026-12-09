@@ -8,6 +8,7 @@ export default {
     system: '系統',
   },
   list: {
+    reset: '清除搜尋與篩選',
     all: '全部',
   },
 };

@@ -31,7 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { PageFilters } from '@/components/page/page-controls';
+import { PageFilters, ResetListFilters } from '@/components/page/page-controls';
 import { listAllArtifacts, type WorkbenchTaskArtifact } from '../api';
 import { artifactKind, formatBytes } from '../artifacts';
 import {
@@ -200,6 +200,16 @@ export default function WorkbenchFilesPage() {
         />
       ) : !shown.length ? (
         <EmptyState
+          action={
+            all.length ? (
+              <ResetListFilters
+                onReset={() => {
+                  setSearch('');
+                  setType('all');
+                }}
+              />
+            ) : undefined
+          }
           testId="workbench-files-empty"
           icon={all.length ? SearchIcon : PackageIcon}
           title={

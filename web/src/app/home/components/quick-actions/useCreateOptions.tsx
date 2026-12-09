@@ -26,8 +26,8 @@ export interface CreateOption {
     | 'extension'
     | 'mcp'
     | 'skill';
-  /** Primary objects get large tiles; extension kinds get a compact row. */
-  tier: 'primary' | 'extension';
+  /** Everyday tasks are shown first in the creation menu. */
+  tier: 'primary' | 'advanced';
   label: string;
   icon: ReactNode;
   route: string;
@@ -60,7 +60,7 @@ export function useCreateOptions(): {
     },
     {
       id: 'bot',
-      tier: 'primary',
+      tier: 'advanced',
       label: t('bots.title'),
       icon: <Bot className={iconClass} />,
       route: '/home/bots?id=new',
@@ -68,7 +68,7 @@ export function useCreateOptions(): {
     },
     {
       id: 'agent',
-      tier: 'primary',
+      tier: 'advanced',
       label: t('agents.title'),
       icon: <Workflow className={iconClass} />,
       route: '/home/agents?id=new',
@@ -91,7 +91,7 @@ export function useCreateOptions(): {
     },
     {
       id: 'extension',
-      tier: 'extension',
+      tier: 'advanced',
       label: t('sidebar.createPlugin'),
       icon: <Store className={iconClass} />,
       route: '/home/add-extension',
@@ -99,7 +99,7 @@ export function useCreateOptions(): {
     },
     {
       id: 'mcp',
-      tier: 'extension',
+      tier: 'advanced',
       label: t('mcp.title'),
       icon: <Server className={iconClass} />,
       route: '/home/mcp?id=new',
@@ -107,7 +107,7 @@ export function useCreateOptions(): {
     },
     {
       id: 'skill',
-      tier: 'extension',
+      tier: 'advanced',
       label: t('skills.title'),
       icon: <Sparkles className={iconClass} />,
       route: '/home/skills?action=create',

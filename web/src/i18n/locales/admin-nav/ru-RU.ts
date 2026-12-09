@@ -8,6 +8,7 @@ export default {
     system: 'Система',
   },
   list: {
+    reset: 'Сбросить поиск и фильтры',
     all: 'Все',
   },
 };

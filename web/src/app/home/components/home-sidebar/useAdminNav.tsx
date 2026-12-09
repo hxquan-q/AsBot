@@ -108,6 +108,7 @@ export function useAdminNav({
       title: t('adminNav.groups.operations'),
       items: [
         page('monitoring', <LayoutDashboard />),
+        page('digital-employees', <SquareUserRound />),
         page('schedules', <CalendarClock />, {
           badge: (
             <BetaBadge className="ml-auto group-data-[collapsible=icon]:hidden" />
@@ -123,10 +124,6 @@ export function useAdminNav({
         ...(canManageEmployees ? [page('employees', <Users />)] : []),
         ...section('members'),
       ],
-    },
-    {
-      title: t('adminNav.groups.digitalEmployees'),
-      items: [page('digital-employees', <SquareUserRound />)],
     },
     {
       title: t('adminNav.groups.capabilities'),

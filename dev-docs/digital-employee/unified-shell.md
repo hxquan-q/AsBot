@@ -9,7 +9,7 @@
 | 登录 | 只有 `/login`。账号栏含 `@` 按邮箱登录，否则按工号调工作台登录；旧地址 `/workbench/login` 跳到 `/login` | `web/src/app/login/page.tsx`，`web/src/app/workbench/api.ts` 的 `login` |
 | 会话 | 只有 localStorage 键 `token`，一个浏览器同一时间一个身份 | `workbench/api.ts` 的 `TOKEN_KEY`，`infra/http` 的 `beginAuthenticatedSession` |
 | 落地页 | 有工作区的账号进 `/home`，没有的进 `/workbench`；身份不对时转到对方入口，两边都不是的账号显示无权限提示 | `home/layout.tsx`（`unavailable` 转 `/workbench`），`workbench/context.tsx`（`not_employee` 时查 `GET /api/v1/workspaces/bootstrap`） |
-| 管理导航 | 分组：运营、人员、数字员工、能力、系统，外加按插件分组的插件页面。侧栏不再列出机器人、处理器、知识库、插件等实体 | `home-sidebar/useAdminNav.tsx`，`components/layout/nav-group.tsx` |
+| 管理导航 | 分组：运营（含数字员工）、人员、能力、高级配置、系统，外加按插件分组的插件页面。侧栏不再列出机器人、处理器、知识库、插件等实体 | `home-sidebar/useAdminNav.tsx`，`components/layout/nav-group.tsx` |
 | 列表页 | 机器人、处理器、知识库、插件页面不带 `?id` 时显示列表页：页头、新建、搜索、筛选、卡片；只有占位的 `/home/workflows`、`/home/pipelines` 转到处理器列表，`/home/mcp` 转到已安装扩展 | `home/components/entity-list/EntityListPage.tsx`，`home/agents/AgentList.tsx` |
 | 设置 | 导航里的设置项是整页 `/home/settings/:section`；`?action=show…` 深链、账号菜单和工作区助手仍打开设置弹窗，盖在当前页上，不丢正在编辑的内容 | `home/settings/page.tsx`，`SettingsDialog.tsx` 的 `SettingsSectionPanel` 和 `settingsSectionRoute` |
 | 页头 | 管理页统一以 `PageHeader` 开头：标题、说明、整页操作 | `components/page/page-header.tsx` |

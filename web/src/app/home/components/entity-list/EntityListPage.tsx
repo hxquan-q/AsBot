@@ -3,7 +3,11 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { type LucideIcon, Plus } from 'lucide-react';
 import EntityLoadState from '@/components/EntityLoadState';
-import { PageFilters, PageSearch } from '@/components/page/page-controls';
+import {
+  PageFilters,
+  PageSearch,
+  ResetListFilters,
+} from '@/components/page/page-controls';
 import { EmptyState } from '@/components/page/empty-state';
 import { EntityCard, EntityGrid } from '@/components/page/entity-card';
 import { PageHeader } from '@/components/page/page-header';
@@ -194,7 +198,18 @@ export default function EntityListPage<T extends EntityListItem>({
         ) : !loaded ? (
           <EntityLoadState />
         ) : items.length > 0 ? (
-          <EmptyState icon={icon} description={t('sidebar.searchEmpty')} />
+          <EmptyState
+            icon={icon}
+            description={t('sidebar.searchEmpty')}
+            action={
+              <ResetListFilters
+                onReset={() => {
+                  setQuery('');
+                  setFilter(ALL);
+                }}
+              />
+            }
+          />
         ) : (
           <EmptyState
             icon={icon}

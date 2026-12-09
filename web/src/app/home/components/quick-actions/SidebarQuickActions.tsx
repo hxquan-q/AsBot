@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search } from 'lucide-react';
+import { ChevronRight, Plus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Popover,
@@ -24,7 +24,7 @@ const isMac =
   typeof navigator !== 'undefined' &&
   /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-function CreateTile({
+function CreateMenuItem({
   option,
   onPick,
 }: {
@@ -32,37 +32,18 @@ function CreateTile({
   onPick: (option: CreateOption) => void;
 }) {
   const disabled = option.quota?.disabled ?? false;
-  const primary = option.tier === 'primary';
   const tile = (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       disabled={disabled}
       data-create-option={option.id}
       onClick={() => onPick(option)}
-      className={cn(
-        'group/tile flex w-full items-center rounded-lg text-foreground transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40',
-        primary
-          ? 'flex-col justify-center gap-1.5 border border-border/60 px-2 py-3'
-          : 'flex-col justify-center gap-1 px-1 py-2',
-      )}
+      className="h-auto min-h-9 w-full justify-start gap-3 whitespace-normal px-3 py-2 text-start font-normal"
     >
-      <span
-        className={cn(
-          'flex items-center justify-center rounded-md bg-primary/10 text-primary transition-colors group-hover/tile:bg-primary group-hover/tile:text-primary-foreground',
-          primary ? 'size-8' : 'size-7',
-        )}
-      >
-        {option.icon}
-      </span>
-      <span
-        className={cn(
-          'max-w-full truncate',
-          primary ? 'text-xs font-medium' : 'text-[11px] text-muted-foreground',
-        )}
-      >
-        {option.label}
-      </span>
-    </button>
+      <span className="shrink-0 text-muted-foreground">{option.icon}</span>
+      {option.label}
+    </Button>
   );
   if (!option.quota) return tile;
   return (
@@ -79,7 +60,7 @@ function CreateTile({
 /**
  * Sidebar row under the workspace switcher: a square search button (opens the
  * global search palette, also on ⌘K / Ctrl+K) and a wide "New" button that
- * pops a tile menu of everything the member can create.
+ * opens a menu of everything the member can create.
  */
 export default function SidebarQuickActions({
   onOpenSettings,
@@ -122,7 +103,7 @@ export default function SidebarQuickActions({
   }
 
   const primary = options.filter((option) => option.tier === 'primary');
-  const extensions = options.filter((option) => option.tier === 'extension');
+  const advanced = options.filter((option) => option.tier === 'advanced');
 
   const searchButton = (
     <Button
@@ -179,31 +160,36 @@ export default function SidebarQuickActions({
               side={collapsed ? 'right' : 'bottom'}
               align="start"
               sideOffset={6}
-              className="w-64 p-2"
+              className="max-h-[var(--radix-popover-content-available-height)] w-64 overflow-y-auto p-1"
               data-testid="sidebar-create-menu"
             >
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid">
                 {primary.map((option) => (
-                  <CreateTile key={option.id} option={option} onPick={pick} />
+                  <CreateMenuItem
+                    key={option.id}
+                    option={option}
+                    onPick={pick}
+                  />
                 ))}
               </div>
-              {extensions.length > 0 && (
-                <>
-                  <div className="my-2 flex items-center gap-2 px-1 text-[11px] text-muted-foreground">
-                    <span>{t('sidebar.extensions')}</span>
-                    <span className="h-px flex-1 bg-border" />
-                  </div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {extensions.map((option) => (
-                      <CreateTile
-                        key={option.id}
-                        option={option}
-                        onPick={pick}
-                      />
-                    ))}
-                  </div>
-                </>
-              )}
+              <details className="group/advanced mt-1 border-t pt-1">
+                <summary className="flex min-h-9 cursor-pointer list-none items-center gap-3 rounded-md px-3 text-sm text-muted-foreground hover:bg-accent focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-4 group-open/advanced:rotate-90"
+                  />
+                  {t('adminNav.groups.advanced')}
+                </summary>
+                <div className="grid">
+                  {advanced.map((option) => (
+                    <CreateMenuItem
+                      key={option.id}
+                      option={option}
+                      onPick={pick}
+                    />
+                  ))}
+                </div>
+              </details>
             </PopoverContent>
           </Popover>
         )}

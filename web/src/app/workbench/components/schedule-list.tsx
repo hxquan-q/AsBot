@@ -80,7 +80,7 @@ import { ScheduleEditor, type EditorTarget } from './schedule-editor';
 import { ScheduleRuns } from './schedule-runs';
 import { StatusBadge } from './status-badge';
 import { PRIMARY_ACTION_CLASS } from './workbench-page';
-import { PageFilters } from '@/components/page/page-controls';
+import { PageFilters, ResetListFilters } from '@/components/page/page-controls';
 
 type Filter = 'all' | 'active' | 'paused';
 
@@ -354,11 +354,12 @@ export const ScheduleList = forwardRef<
     botUuid?: string;
     /** Keeps the schedules whose name, instruction or digital employee contains it. */
     search?: string;
+    onClearSearch?: () => void;
     emptyText: string;
     withNew?: boolean;
   }
 >(function ScheduleList(
-  { data, botUuid, search = '', emptyText, withNew = true },
+  { data, botUuid, search = '', onClearSearch, emptyText, withNew = true },
   ref,
 ) {
   const { t } = useTranslation();
@@ -489,7 +490,14 @@ export const ScheduleList = forwardRef<
             : t('workbench.empty.schedulesHint')
         }
         action={
-          mine?.length || !bots?.length ? undefined : (
+          mine?.length ? (
+            <ResetListFilters
+              onReset={() => {
+                onClearSearch?.();
+                setFilter('all');
+              }}
+            />
+          ) : !bots?.length ? undefined : (
             <Button
               type="button"
               onClick={() => setEditing({ botUuid })}

@@ -94,6 +94,7 @@ export default function WorkbenchSchedulesPage() {
             ref={list}
             data={schedules}
             search={search}
+            onClearSearch={() => setSearch('')}
             withNew={false}
             emptyText={t('workbench.schedules.empty')}
           />

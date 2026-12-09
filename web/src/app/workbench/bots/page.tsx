@@ -21,7 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { WorkbenchBot } from '../api';
 import { EmployeeCard } from '../components/employee-card';
 import { EmptyState } from '@/components/page/empty-state';
-import { PageFilters } from '@/components/page/page-controls';
+import { PageFilters, ResetListFilters } from '@/components/page/page-controls';
 import { TitleSearch, WorkbenchPage } from '../components/workbench-page';
 import { useWorkbench } from '../context';
 
@@ -119,6 +119,16 @@ export default function WorkbenchBotsPage() {
         </div>
       ) : (
         <EmptyState
+          action={
+            bots?.length ? (
+              <ResetListFilters
+                onReset={() => {
+                  setSearch('');
+                  setCategory(ALL);
+                }}
+              />
+            ) : undefined
+          }
           icon={bots?.length ? SearchIcon : UsersRoundIcon}
           title={
             bots?.length

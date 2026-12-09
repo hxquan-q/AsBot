@@ -5,6 +5,8 @@
 // `pressable` (MIT).
 import type { ReactNode } from 'react';
 import { SearchIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
@@ -79,5 +81,14 @@ export function PageFilters<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+export function ResetListFilters({ onReset }: { onReset: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Button type="button" size="sm" variant="outline" onClick={onReset}>
+      {t('adminNav.list.reset')}
+    </Button>
   );
 }
