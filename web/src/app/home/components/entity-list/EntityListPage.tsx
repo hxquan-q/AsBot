@@ -60,6 +60,7 @@ export default function EntityListPage<T extends EntityListItem>({
   itemRoute,
   itemIcon,
   itemBadges,
+  itemActions,
   searchLabel,
   itemMuted,
   create,
@@ -81,6 +82,7 @@ export default function EntityListPage<T extends EntityListItem>({
   itemRoute: (item: T, query: string) => string;
   itemIcon?: (item: T) => ReactNode;
   itemBadges?: (item: T, normalizedQuery: string) => ReactNode;
+  itemActions?: (item: T, query: string) => ReactNode;
   searchLabel?: string;
   itemMuted?: (item: T) => boolean;
   /** How to make a new item; absent when the member may not. */
@@ -245,6 +247,7 @@ export default function EntityListPage<T extends EntityListItem>({
                 name={item.name}
                 description={item.description}
                 badges={itemBadges?.(item, needle)}
+                actions={itemActions?.(item, query.trim())}
                 stackedBadges={stackedBadges}
                 muted={itemMuted?.(item)}
               />

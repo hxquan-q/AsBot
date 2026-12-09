@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { SquareUserRound, Users, Zap } from 'lucide-react';
+import { SquareUserRound, Users } from 'lucide-react';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { useCurrentWorkspace } from '@/app/infra/http';
 import type { WorkbenchRole } from '@/app/infra/http/BackendClient';
@@ -275,6 +275,9 @@ export default function DigitalEmployeeList() {
         itemBadges={(item, query) => (
           <EmployeeBadges item={item} query={query} />
         )}
+        itemActions={(item, query) => (
+          <EmployeeActions item={item} query={query} />
+        )}
         create={options.find((option) => option.id === 'digital-employee')}
         filters={filters}
       />
@@ -308,7 +311,6 @@ function EmployeeBadges({
         channel.name.toLowerCase().includes(query),
       )
     : [];
-  const hidden = item.channels.length - SHOWN_CHANNELS;
   return (
     <>
       <Badge
@@ -341,50 +343,12 @@ function EmployeeBadges({
           <span className="truncate">{item.access}</span>
         </Badge>
       )}
-      {item.channels.length > 0 && (
-        <span
-          className="flex items-center gap-0.5"
-          role="img"
-          aria-label={t('asbot.digitalEmployees.channelCount', {
-            count: item.channels.length,
-          })}
-          title={item.channels.map((channel) => channel.name).join('\n')}
-          data-testid="digital-employee-channels"
-        >
-          {item.channels.slice(0, SHOWN_CHANNELS).map((channel) => (
-            <img
-              key={channel.uuid}
-              src={httpClient.getAdapterIconURL(channel.adapter)}
-              alt=""
-              className="size-4 rounded-sm object-contain"
-            />
-          ))}
-          {hidden > 0 && (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              +{hidden}
-            </span>
-          )}
-        </span>
-      )}
       {matchingChannels.length > 0 && (
         <span className="line-clamp-2 min-w-0 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">
           {matchingChannels
             .map((channel) => channel.name)
             .join(t('asbot.digitalEmployees.nameSeparator'))}
         </span>
-      )}
-      {item.triggers !== null && item.triggers > 0 && (
-        <Badge
-          variant="outline"
-          className="font-normal text-muted-foreground"
-          title={t('asbot.digitalEmployees.activeTriggers', {
-            count: item.triggers,
-          })}
-          data-testid="digital-employee-triggers"
-        >
-          <Zap />
-          {item.triggers}
-        </Badge>
       )}
       {item.shared && (
         <Badge
@@ -396,6 +360,76 @@ function EmployeeBadges({
           {t('asbot.digitalEmployees.sharedShort')}
         </Badge>
       )}
+    </>
+  );
+}
+
+function EmployeeActions({
+  item,
+  query,
+}: {
+  item: EmployeeItem;
+  query: string;
+}) {
+  const { t } = useTranslation();
+  const detail = detailRoute(item.id);
+  const channelParams = new URLSearchParams({ section: 'channels' });
+  if (
+    query &&
+    item.channels.some((channel) =>
+      channel.name.toLowerCase().includes(query.toLowerCase()),
+    )
+  )
+    channelParams.set('channelSearch', query);
+  const hidden = item.channels.length - SHOWN_CHANNELS;
+  const linkClass =
+    'inline-flex min-h-9 items-center gap-1.5 rounded px-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
+  return (
+    <>
+      <Link className={linkClass} to={detail + '&' + channelParams.toString()}>
+        {t('asbot.digitalEmployees.tabChannels')}
+        <span className="sr-only"> · {item.name}</span>
+        {item.channels.length > 0 && (
+          <span
+            className="flex items-center gap-0.5"
+            role="img"
+            aria-label={t('asbot.digitalEmployees.channelCount', {
+              count: item.channels.length,
+            })}
+            title={item.channels.map((channel) => channel.name).join('\n')}
+            data-testid="digital-employee-channels"
+          >
+            {item.channels.slice(0, SHOWN_CHANNELS).map((channel) => (
+              <img
+                key={channel.uuid}
+                src={httpClient.getAdapterIconURL(channel.adapter)}
+                alt=""
+                className="size-4 rounded-sm object-contain"
+              />
+            ))}
+            {hidden > 0 && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                +{hidden}
+              </span>
+            )}
+          </span>
+        )}
+      </Link>
+      <Link className={linkClass} to={detail + '&section=triggers'}>
+        {t('asbot.digitalEmployees.tabTriggers')}
+        <span className="sr-only"> · {item.name}</span>
+        {item.triggers !== null && (
+          <span
+            title={t('asbot.digitalEmployees.activeTriggers', {
+              count: item.triggers,
+            })}
+            className="tabular-nums text-muted-foreground"
+            data-testid="digital-employee-triggers"
+          >
+            {item.triggers}
+          </span>
+        )}
+      </Link>
     </>
   );
 }

@@ -403,7 +403,10 @@ test('the list shows the business system bots with their access, channels and tr
   const search = page.getByRole('searchbox');
   await search.pressSequentially('Repair');
   await expect(search).toHaveValue('Repair');
-  await repair.getByRole('link').click();
+  await repair
+    .getByRole('link', { name: /Equipment Repair/ })
+    .filter({ has: page.getByRole('heading') })
+    .click();
   await expect(page.getByTestId('digital-employee-prompt')).toBeVisible();
   await page.goBack();
   await expect(search).toHaveValue('Repair');
@@ -502,6 +505,16 @@ test('a member without role access can browse employees without requesting role 
   await expect(
     page.getByRole('alert').filter({ hasText: 'Could not load the roles.' }),
   ).toHaveCount(0);
+  const repair = card(page, 'Equipment Repair');
+  await repair
+    .getByRole('link', { name: /Channels.*Equipment Repair/ })
+    .click();
+  await expect(
+    page.getByRole('tab', { name: 'Channels', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'Add channel' })).toHaveCount(
+    0,
+  );
   expect(calls).toBe(0);
 });
 
@@ -592,6 +605,65 @@ test('retrying a failed employee list discards a stale schedule count', async ({
   }
 });
 
+for (const width of [390, 1280]) {
+  test(`employee card shortcuts open channels and triggers directly from common tasks at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, '/home/monitoring');
+    await page
+      .getByRole('region', { name: 'Common tasks' })
+      .getByRole('link', { name: 'Digital employees' })
+      .click();
+    const purchase = card(page, 'Purchase Helper');
+    await expect(purchase.locator('a a')).toHaveCount(0);
+    for (const label of [
+      /Channels.*Purchase Helper/,
+      /Triggers.*Purchase Helper/,
+    ]) {
+      const shortcut = purchase.getByRole('link', { name: label });
+      await expect(shortcut).toBeVisible();
+      const bounds = (await shortcut.boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+      expect(bounds.height).toBeGreaterThanOrEqual(36);
+    }
+    await purchase
+      .getByRole('link', { name: /Channels.*Purchase Helper/ })
+      .click();
+    await expect(
+      page.getByRole('tab', { name: 'Channels', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      page.getByTestId('channel-row').filter({ hasText: 'Chat Bot' }),
+    ).toBeVisible();
+    await page.goBack();
+    const search = page.getByRole('searchbox');
+    await search.fill('Chat Bot');
+    await purchase
+      .getByRole('link', { name: /Channels.*Purchase Helper/ })
+      .click();
+    await expect(
+      page.getByRole('searchbox', {
+        name: 'Search by channel name or platform',
+      }),
+    ).toHaveValue('Chat Bot');
+    await page.goBack();
+    await expect(search).toHaveValue('Chat Bot');
+    const triggers = purchase.getByRole('link', {
+      name: /Triggers.*Purchase Helper/,
+    });
+    await triggers.focus();
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByRole('tab', { name: 'Triggers', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      page.getByTestId('event-trigger-row').filter({ hasText: 'Chat Bot' }),
+    ).toBeVisible();
+  });
+}
+
 test('employee search finds linked channels beyond the card preview and keeps category scope', async ({
   page,
 }) => {
@@ -615,7 +687,9 @@ test('employee search finds linked channels beyond the card preview and keeps ca
   await page.getByRole('radio', { name: 'Maintenance' }).click();
   await expect(cards(page)).toHaveCount(0);
   await page.getByRole('radio', { name: 'All', exact: true }).click();
-  await card(page, 'Purchase Helper').click();
+  await card(page, 'Purchase Helper')
+    .getByRole('heading', { name: 'Purchase Helper' })
+    .click();
   const channelSearch = page.getByRole('searchbox', {
     name: 'Search by channel name or platform',
   });
@@ -655,7 +729,9 @@ test('channel search can be cleared while employee name matches keep their norma
   await open(page, '/home/digital-employees');
   const listSearch = page.getByRole('searchbox');
   await listSearch.fill('Purchase');
-  await card(page, 'Purchase Helper').click();
+  await card(page, 'Purchase Helper')
+    .getByRole('heading', { name: 'Purchase Helper' })
+    .click();
   await expect(
     page.getByRole('tab', { name: 'Channels', exact: true }),
   ).toHaveAttribute('aria-selected', 'false');

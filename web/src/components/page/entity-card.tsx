@@ -41,6 +41,7 @@ export function EntityCard({
   badges,
   muted = false,
   stackedBadges = false,
+  actions,
 }: {
   to: string;
   icon: ReactNode;
@@ -51,12 +52,16 @@ export function EntityCard({
   /** The item is switched off. */
   muted?: boolean;
   stackedBadges?: boolean;
+  actions?: ReactNode;
 }) {
   return (
     <li data-slot="entity-card" className="min-w-0">
       <Link
         to={to}
-        className="flex h-full min-w-0 items-start gap-3 rounded-xl p-2 transition-[background-color,scale] duration-150 ease-standard outline-none hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.99] motion-reduce:transition-none"
+        className={cn(
+          !actions && 'h-full',
+          'flex min-w-0 items-start gap-3 rounded-xl p-2 transition-[background-color,scale] duration-150 ease-standard outline-none hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.99] motion-reduce:transition-none',
+        )}
       >
         <div
           className={cn(
@@ -96,6 +101,11 @@ export function EntityCard({
           )}
         </div>
       </Link>
+      {actions && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-2 pl-[3.75rem] pr-2">
+          {actions}
+        </div>
+      )}
     </li>
   );
 }
