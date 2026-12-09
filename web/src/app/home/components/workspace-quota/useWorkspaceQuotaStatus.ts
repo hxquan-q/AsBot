@@ -50,7 +50,6 @@ export function useWorkspaceQuotaStatus(): WorkspaceQuotaStatus {
     knowledgeBases,
     pluginCount,
     mcpServers,
-    skills,
     quotaSources,
   } = useSidebarData();
   const currentWorkspace = useCurrentWorkspace();
@@ -88,9 +87,9 @@ export function useWorkspaceQuotaStatus(): WorkspaceQuotaStatus {
     stateFor(quotaSources.knowledgeBases),
   );
   const extensionQuota = quotaItem(
-    pluginCount + mcpServers.length + skills.length,
+    pluginCount + mcpServers.length,
     limitation?.max_extensions,
-    workspaceState,
+    stateFor(quotaSources.plugins, quotaSources.mcpServers),
   );
 
   return {

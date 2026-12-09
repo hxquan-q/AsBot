@@ -31,7 +31,6 @@ import { useTranslation } from 'react-i18next';
 import { KeyRound, Server, Share2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
-import { useWorkspaceQuotaStatus } from '@/app/home/components/workspace-quota/useWorkspaceQuotaStatus';
 
 type MCPRuntimeState = 'connected' | 'connecting' | 'error';
 type MCPConnectionState =
@@ -48,7 +47,6 @@ export default function MCPDetailContent({ id }: { id: string }) {
     currentWorkspace?.permissions.includes('runtime.operate') ?? false;
   const { refreshMCPServers, mcpServers, setDetailEntityName } =
     useSidebarData();
-  const { extensions: extensionQuota } = useWorkspaceQuotaStatus();
   const server = mcpServers.find((s) => s.id === id);
   const displayName = (server?.name ?? id).replace(/__/g, '/');
 
@@ -69,7 +67,7 @@ export default function MCPDetailContent({ id }: { id: string }) {
   useUnsavedChanges(formDirty);
   // True when the form picked stdio mode but Box is disabled/unreachable —
   // saving would create a server that can never start, so block it.
-  const [saveBlockedByBox, setSaveBlockedByBox] = useState(false);
+  const [saveBlocked, setSaveBlocked] = useState(false);
 
   // Ref to MCPForm for triggering test from header
   const formRef = useRef<MCPFormHandle>(null);
@@ -195,34 +193,6 @@ export default function MCPDetailContent({ id }: { id: string }) {
       });
   }
 
-  // Check extensions limit before creating
-  async function checkExtensionsLimit(): Promise<boolean> {
-    // Workspace-aware: Cloud plans carry their own limit, not the instance's.
-    const maxExtensions = extensionQuota.max;
-    if (maxExtensions < 0) return true;
-    try {
-      const [pluginsResp, mcpResp, skillsResp] = await Promise.all([
-        httpClient.getPlugins(),
-        httpClient.getMCPServers(),
-        httpClient.getSkills(),
-      ]);
-      // Same count as the sidebar quota (useWorkspaceQuotaStatus).
-      const total =
-        (pluginsResp.plugins?.length ?? 0) +
-        (mcpResp.servers?.length ?? 0) +
-        (skillsResp.skills?.length ?? 0);
-      if (total >= maxExtensions) {
-        toast.error(
-          t('limitation.maxExtensionsReached', { max: maxExtensions }),
-        );
-        return false;
-      }
-    } catch {
-      // If we can't check, let backend handle it
-    }
-    return true;
-  }
-
   // ==================== Create Mode ====================
   if (isCreateMode) {
     return (
@@ -242,7 +212,10 @@ export default function MCPDetailContent({ id }: { id: string }) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => navigate('/home/add-extension')}
+                onClick={() => {
+                  formRef.current?.cancelCreate();
+                  navigate('/home/add-extension');
+                }}
               >
                 {t('common.cancel')}
               </Button>
@@ -260,12 +233,7 @@ export default function MCPDetailContent({ id }: { id: string }) {
             <Button
               type="submit"
               form="mcp-form"
-              disabled={saveBlockedByBox}
-              onClick={async (e) => {
-                if (!(await checkExtensionsLimit())) {
-                  e.preventDefault();
-                }
-              }}
+              disabled={!canManage || saveBlocked}
             >
               {t('common.submit')}
             </Button>
@@ -281,7 +249,7 @@ export default function MCPDetailContent({ id }: { id: string }) {
               onFormSubmit={handleFormSubmit}
               onNewServerCreated={handleNewServerCreated}
               onTestingChange={setMcpTesting}
-              onSaveBlockedChange={setSaveBlockedByBox}
+              onSaveBlockedChange={setSaveBlocked}
             />
           </fieldset>
         </div>
@@ -405,7 +373,7 @@ export default function MCPDetailContent({ id }: { id: string }) {
               <Button
                 type="submit"
                 form="mcp-form"
-                disabled={!formDirty || saveBlockedByBox}
+                disabled={!formDirty || saveBlocked}
               >
                 {t('common.save')}
               </Button>
@@ -444,7 +412,7 @@ export default function MCPDetailContent({ id }: { id: string }) {
               onNewServerCreated={handleNewServerCreated}
               onDirtyChange={setFormDirty}
               onTestingChange={setMcpTesting}
-              onSaveBlockedChange={setSaveBlockedByBox}
+              onSaveBlockedChange={setSaveBlocked}
               onRuntimeInfoChange={(runtimeInfo) =>
                 setDetailRuntimeStatus(runtimeInfo?.status ?? null)
               }

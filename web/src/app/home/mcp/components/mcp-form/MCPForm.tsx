@@ -1,3 +1,5 @@
+import { useExtensionCapacityCheck } from '@/app/home/components/workspace-quota/useExtensionCapacityCheck';
+import { useWorkspaceQuotaStatus } from '@/app/home/components/workspace-quota/useWorkspaceQuotaStatus';
 import EntityLoadState from '@/components/EntityLoadState';
 import React, {
   type ReactNode,
@@ -548,6 +550,7 @@ interface MCPFormProps {
 }
 
 export interface MCPFormHandle {
+  cancelCreate: () => void;
   testMcp: () => void;
   isTesting: boolean;
 }
@@ -573,6 +576,18 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
   const { t } = useTranslation();
   const formSchema = getFormSchema(t);
   const isEditMode = !!initServerName;
+  const { extensions: extensionQuota } = useWorkspaceQuotaStatus();
+  const checkCreateLimit = useExtensionCapacityCheck(
+    extensionQuota,
+    isEditMode ? null : 'create',
+  );
+  const createAttempt = useRef<symbol | null>(null);
+  useEffect(
+    () => () => {
+      createAttempt.current = null;
+    },
+    [initServerName],
+  );
   const initialDraftRef = useRef(initialDraft);
 
   const form = useForm<FormValues>({
@@ -625,14 +640,14 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [initialDataLoaded, setInitialDataLoaded] = useState(!isEditMode);
-  const { isDirty } = form.formState;
+  const { isDirty, isSubmitting } = form.formState;
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
   useEffect(() => {
-    onSaveBlockedChange?.(stdioBlocked);
-  }, [stdioBlocked, onSaveBlockedChange]);
+    onSaveBlockedChange?.(stdioBlocked || isSubmitting);
+  }, [stdioBlocked, isSubmitting, onSaveBlockedChange]);
 
   useEffect(() => {
     onTestingChange?.(mcpTesting);
@@ -645,6 +660,9 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
   useImperativeHandle(
     ref,
     () => ({
+      cancelCreate: () => {
+        createAttempt.current = null;
+      },
       testMcp: () => testMcp(),
       isTesting: mcpTesting,
     }),
@@ -879,9 +897,20 @@ const MCPForm = forwardRef<MCPFormHandle, MCPFormProps>(function MCPForm(
         form.reset(form.getValues());
         onFormSubmit();
       } else {
-        await httpClient.createMCPServer(serverConfig);
-        toast.success(t('mcp.createSuccess'));
-        onNewServerCreated(value.name);
+        if (createAttempt.current) return;
+        const attempt = Symbol();
+        createAttempt.current = attempt;
+        try {
+          if (!(await checkCreateLimit()) || createAttempt.current !== attempt)
+            return;
+          await httpClient.createMCPServer(serverConfig);
+          if (createAttempt.current === attempt) {
+            toast.success(t('mcp.createSuccess'));
+            onNewServerCreated(value.name);
+          }
+        } finally {
+          if (createAttempt.current === attempt) createAttempt.current = null;
+        }
       }
     } catch (error) {
       console.error('Failed to save MCP server:', error);

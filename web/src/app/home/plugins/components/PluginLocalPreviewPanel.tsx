@@ -8,6 +8,7 @@ import { extractI18nObject } from '@/i18n/I18nProvider';
 import { usePluginInstallTasks } from '@/app/home/plugins/components/plugin-install-task';
 import PluginComponentList from '@/app/home/plugins/components/plugin-installed/PluginComponentList';
 import { WorkspaceQuotaTooltip } from '@/app/home/components/workspace-quota/WorkspaceQuotaTooltip';
+import { useExtensionCapacityCheck } from '@/app/home/components/workspace-quota/useExtensionCapacityCheck';
 import type { WorkspaceQuotaItem } from '@/app/home/components/workspace-quota/useWorkspaceQuotaStatus';
 import { isPluginIncompatible } from '@/app/infra/entities/plugin';
 import { PluginCompatibilityWarning } from '@/app/home/plugins/components/plugin-compatibility/PluginCompatibilityNotice';
@@ -20,7 +21,7 @@ interface PluginLocalPreviewPanelProps {
   file: File;
   onInstallStarted?: () => void;
   onCancel?: () => void;
-  quota?: WorkspaceQuotaItem;
+  quota: WorkspaceQuotaItem;
   quotaResource?: string;
 }
 
@@ -40,6 +41,7 @@ export default function PluginLocalPreviewPanel({
   quotaResource = '',
 }: PluginLocalPreviewPanelProps) {
   const { t } = useTranslation();
+  const checkCapacity = useExtensionCapacityCheck(quota, file.name);
   const { addTask, setSelectedTaskId } = usePluginInstallTasks();
   const [preview, setPreview] = useState<PluginLocalPreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
@@ -82,10 +84,11 @@ export default function PluginLocalPreviewPanel({
       : t('plugins.confirmInstall');
 
   async function handleInstall() {
-    if (quota?.disabled || installBlocked) return;
+    if (quota.disabled || installBlocked) return;
     setInstalling(true);
     setErrorMessage(null);
     try {
+      if (!(await checkCapacity())) return;
       // Only an explicit acknowledgement may override the declared range.
       const resp = await httpClient.installPluginFromLocal(
         file,
@@ -223,33 +226,22 @@ export default function PluginLocalPreviewPanel({
             {t('common.cancel')}
           </Button>
         )}
-        {quota ? (
-          <WorkspaceQuotaTooltip quota={quota} resource={quotaResource}>
-            <Button
-              type="button"
-              onClick={handleInstall}
-              variant={incompatible ? 'destructive' : 'default'}
-              disabled={
-                quota.disabled ||
-                !preview ||
-                previewing ||
-                installing ||
-                installBlocked
-              }
-            >
-              {installLabel}
-            </Button>
-          </WorkspaceQuotaTooltip>
-        ) : (
+        <WorkspaceQuotaTooltip quota={quota} resource={quotaResource}>
           <Button
             type="button"
             onClick={handleInstall}
             variant={incompatible ? 'destructive' : 'default'}
-            disabled={!preview || previewing || installing || installBlocked}
+            disabled={
+              quota.disabled ||
+              !preview ||
+              previewing ||
+              installing ||
+              installBlocked
+            }
           >
             {installLabel}
           </Button>
-        )}
+        </WorkspaceQuotaTooltip>
       </div>
     </div>
   );

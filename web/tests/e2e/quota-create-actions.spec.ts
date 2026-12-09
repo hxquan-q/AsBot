@@ -284,6 +284,237 @@ for (const supplied of [true, false]) {
   });
 }
 
+for (const entry of ['manual', 'direct'] as const) {
+  test(`checks only plugins and MCP usage before creating from ${entry}`, async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, { authenticated: true });
+    await page.route('**/api/v1/system/info', (route) =>
+      fulfill(route, {
+        debug: false,
+        version: 'quota-test',
+        edition: 'community',
+        enable_marketplace: false,
+        limitation: { max_extensions: 1 },
+        wizard_status: 'completed',
+        wizard_progress: null,
+      }),
+    );
+    let stage: 'initial' | 'waiting' | 'retry' = 'initial';
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let checks = 0,
+      posts = 0,
+      skillRequests = 0;
+    await page.route('**/api/v1/skills', (route) => {
+      skillRequests++;
+      return entry === 'manual'
+        ? route.fulfill({ status: 503, json: { code: 503 } })
+        : fulfill(route, {
+            skills: [
+              { name: 'installed-skill', display_name: 'Installed skill' },
+            ],
+          });
+    });
+    await page.route('**/api/v1/plugins', async (route) => {
+      if (stage !== 'initial') checks++;
+      if (stage === 'waiting') {
+        await pending;
+        return fulfill(route, { plugins: [{ id: 'occupied' }] });
+      }
+      return fulfill(route, { plugins: [] });
+    });
+    await page.route('**/api/v1/mcp/servers', (route) => {
+      if (route.request().method() === 'POST') {
+        posts++;
+        return fulfill(route, { task_id: 'test-task' });
+      }
+      return fulfill(route, { servers: [] });
+    });
+    if (entry === 'manual') {
+      await page.goto('/home/add-extension');
+      await page
+        .getByRole('button', { name: 'Manual Add', exact: true })
+        .click();
+      await page.getByRole('button', { name: /Add MCP Server/ }).click();
+    } else await page.goto('/home/mcp?id=new');
+    const form = page.locator('#mcp-form');
+    const name = form.locator('input[name="name"]'),
+      url = form.locator('input[name="url"]');
+    await name.fill('quota-test');
+    await url.fill('https://example.invalid/mcp');
+    await expect.poll(() => skillRequests).toBeGreaterThan(0);
+    const before = skillRequests;
+    stage = 'waiting';
+    const submit = page.getByRole('button', { name: 'Submit', exact: true });
+    if (entry === 'manual') await submit.click();
+    else await url.press('Enter');
+    await expect.poll(() => checks).toBe(1);
+    await expect(submit).toBeDisabled();
+    await url.press('Enter');
+    expect(posts).toBe(0);
+    release();
+    await expect(
+      page.getByText(
+        'Maximum number of extensions (1) reached. Please remove an existing extension before adding a new one.',
+      ),
+    ).toBeVisible();
+    await expect(submit).toBeEnabled();
+    await expect(name).toHaveValue('quota-test');
+    expect(posts).toBe(0);
+    expect(checks).toBe(1);
+    expect(skillRequests).toBe(before);
+    stage = 'retry';
+    await submit.click();
+    await expect.poll(() => posts).toBe(1);
+    expect(checks).toBe(2);
+  });
+}
+
+for (const entry of ['direct', 'manual'] as const) {
+  test(`leaving the ${entry} MCP form during the quota check prevents a late creation`, async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, { authenticated: true });
+    await page.route('**/api/v1/system/info', (route) =>
+      fulfill(route, {
+        edition: 'community',
+        enable_marketplace: false,
+        limitation: { max_extensions: 2 },
+        wizard_status: 'completed',
+      }),
+    );
+    let hold = false,
+      checks = 0,
+      posts = 0;
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/plugins', async (route) => {
+      if (hold) {
+        checks++;
+        await pending;
+      }
+      return fulfill(route, { plugins: [] });
+    });
+    await page.route('**/api/v1/mcp/servers', (route) => {
+      if (route.request().method() === 'POST') posts++;
+      return fulfill(route, { servers: [] });
+    });
+    if (entry === 'direct') await page.goto('/home/mcp?id=new');
+    else {
+      await page.goto('/home/add-extension');
+      await page
+        .getByRole('button', { name: 'Manual Add', exact: true })
+        .click();
+      await page.getByRole('button', { name: /Add MCP Server/ }).click();
+    }
+    const form = page.locator('#mcp-form');
+    await form.locator('input[name="name"]').fill('cancelled');
+    await form.locator('input[name="url"]').fill('https://example.invalid/mcp');
+    hold = true;
+    await form.locator('input[name="url"]').press('Enter');
+    await expect.poll(() => checks).toBe(1);
+    if (entry === 'direct')
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    else await page.keyboard.press('Escape');
+    const delivered = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith('/plugins'),
+    );
+    release();
+    await (await delivered).finished();
+    await expect(
+      page.getByRole('button', { name: 'Manual Add', exact: true }),
+    ).toBeVisible();
+    expect(posts).toBe(0);
+  });
+}
+
+for (const source of ['bundled', 'local'] as const) {
+  test(`rechecks the available slot before committing a ${source} plugin install`, async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, { authenticated: true });
+    await page.route('**/api/v1/system/info', (r) =>
+      fulfill(r, {
+        edition: 'community',
+        enable_marketplace: false,
+        limitation: { max_extensions: 1 },
+        wizard_status: 'completed',
+      }),
+    );
+    const metadata = {
+      author: 'fixture',
+      name: 'demo',
+      label: { en_US: 'Demo' },
+      description: { en_US: 'Demo' },
+      version: '1.0.0',
+    };
+    await page.route('**/api/v1/plugins/bundled', (r) =>
+      fulfill(r, {
+        plugins: [{ ...metadata, components: {}, runner_usages: [], icon: '' }],
+      }),
+    );
+    await page.route('**/api/v1/plugins/install/local/preview', (r) =>
+      fulfill(r, {
+        metadata,
+        component_counts: {},
+        manifest: {},
+        size: 4,
+        filename: 'demo.lbpkg',
+        file_count: 1,
+        requirements: [],
+        component_types: [],
+      }),
+    );
+    let full = false,
+      posts = 0;
+    await page.route('**/api/v1/plugins', (r) => fulfill(r, { plugins: [] }));
+    await page.route('**/api/v1/mcp/servers', (r) =>
+      fulfill(r, { servers: full ? [{ name: 'occupied', mode: 'http' }] : [] }),
+    );
+    await page.route('**/api/v1/plugins/install/' + source, (r) => {
+      posts++;
+      return fulfill(r, { task_id: 1 });
+    });
+    await page.goto('/home/add-extension');
+    if (source === 'bundled')
+      await page
+        .locator('[data-bundled-plugin="fixture/demo"]')
+        .getByRole('button')
+        .click();
+    else {
+      await expect(
+        page.getByRole('button', { name: 'Manual Add', exact: true }),
+      ).toBeEnabled();
+      await page.locator('input[type=file]').setInputFiles({
+        name: 'demo.lbpkg',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.from('demo'),
+      });
+    }
+    const confirm = page.getByRole('dialog').getByRole('button', {
+      name: source === 'bundled' ? 'Confirm' : 'Confirm Install',
+      exact: true,
+    });
+    await expect(confirm).toBeEnabled();
+    full = true;
+    await confirm.click();
+    await expect(
+      page.getByText(
+        'Maximum number of extensions (1) reached. Please remove an existing extension before adding a new one.',
+      ),
+    ).toBeVisible();
+    expect(posts).toBe(0);
+    full = false;
+    await confirm.click();
+    await expect.poll(() => posts).toBe(1);
+  });
+}
+
 for (const kind of ['plugin', 'skill'] as const) {
   test(`GitHub ${kind} confirmation rejects a failed quota check and can retry`, async ({
     page,
@@ -433,6 +664,38 @@ for (const kind of ['plugin', 'skill'] as const) {
     expect(installRequests).toEqual([]);
     await expect(confirm).toBeEnabled();
 
+    if (kind === 'plugin') {
+      let releaseCancelled!: () => void;
+      let entered = false;
+      const cancelled = new Promise<void>((resolve) => {
+        releaseCancelled = resolve;
+      });
+      await page.route(
+        '**/api/v1/plugins',
+        async (route) => {
+          entered = true;
+          await cancelled;
+          return fulfill(route, { plugins: [] });
+        },
+        { times: 1 },
+      );
+      await confirm.click();
+      await expect.poll(() => entered).toBe(true);
+      await page.keyboard.press('Escape');
+      const manual = page.getByRole('button', {
+        name: 'Manual Add',
+        exact: true,
+      });
+      await expect(manual).toHaveAttribute('aria-expanded', 'false');
+      const delivered = page.waitForResponse((r) =>
+        new URL(r.url()).pathname.endsWith('/plugins'),
+      );
+      releaseCancelled();
+      await (await delivered).finished();
+      await manual.click();
+      await expect(confirm).toBeEnabled();
+      expect(installRequests).toEqual([]);
+    }
     await confirm.click();
     await expect.poll(() => installRequests.length).toBe(1);
     await expect(

@@ -63,6 +63,7 @@ import type {
 import SkillZipPreviewPanel from '@/app/home/skills/components/SkillZipPreviewPanel';
 import PluginLocalPreviewPanel from '@/app/home/plugins/components/PluginLocalPreviewPanel';
 import BundledPluginList from '@/app/home/plugins/components/bundled/BundledPluginList';
+import { useExtensionCapacityCheck } from '@/app/home/components/workspace-quota/useExtensionCapacityCheck';
 import { useWorkspaceQuotaStatus } from '@/app/home/components/workspace-quota/useWorkspaceQuotaStatus';
 import { WorkspaceQuotaTooltip } from '@/app/home/components/workspace-quota/WorkspaceQuotaTooltip';
 
@@ -186,10 +187,14 @@ function AddExtensionContent() {
   const { refreshPlugins, refreshMCPServers, refreshSkills } = useSidebarData();
   const { extensions: extensionQuota, extensionsReached } =
     useWorkspaceQuotaStatus();
-  const extensionQuotaTooltip = t('limitation.createDisabledTooltip', {
-    resource: t('sidebar.extensions'),
-    max: extensionQuota.max,
-  });
+  const extensionQuotaTooltip = extensionQuota.failed
+    ? t('limitation.quotaCheckFailed')
+    : extensionQuota.loading
+      ? t('limitation.quotaLoadingTooltip')
+      : t('limitation.createDisabledTooltip', {
+          resource: t('sidebar.extensions'),
+          max: extensionQuota.max,
+        });
 
   // Localized label for an extension type, used in the install dialog.
   const extensionTypeLabel = (type: string) =>
@@ -254,6 +259,7 @@ function AddExtensionContent() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mcpFormRef = useRef<MCPFormHandle>(null);
   const [mcpTesting, setMcpTesting] = useState(false);
+  const [mcpSaveBlocked, setMcpSaveBlocked] = useState(false);
   const [mcpDraft, setMcpDraft] = useState<MCPFormDraft | undefined>();
 
   // GitHub install state
@@ -489,9 +495,15 @@ function AddExtensionContent() {
     [extensionsReached, t],
   );
 
-  function handleModalConfirm() {
+  async function handleModalConfirm() {
     if (extensionsReached) return;
     setPluginInstallStatus(PluginInstallStatus.INSTALLING);
+    if (
+      !(await checkMarketLimit(() =>
+        setPluginInstallStatus(PluginInstallStatus.ASK_CONFIRM),
+      ))
+    )
+      return;
     const pluginDisplayName = `${installInfo.plugin_author}/${installInfo.plugin_name}`;
     const install = installInfo.plugin_bundled
       ? httpClient.installBundledPlugin(
@@ -610,32 +622,16 @@ function AddExtensionContent() {
     setPopoverOpen(false);
   }
 
-  async function checkExtensionsLimit(): Promise<boolean> {
-    // Workspace-aware: Cloud plans carry their own limit, not the instance's.
-    const maxExtensions = extensionQuota.max;
-    if (maxExtensions < 0) return true;
-    try {
-      const [pluginsResp, mcpResp, skillsResp] = await Promise.all([
-        httpClient.getPlugins(),
-        httpClient.getMCPServers(),
-        httpClient.getSkills(),
-      ]);
-      const total =
-        (pluginsResp.plugins?.length ?? 0) +
-        (mcpResp.servers?.length ?? 0) +
-        (skillsResp.skills?.length ?? 0);
-      if (total >= maxExtensions) {
-        toast.error(
-          t('limitation.maxExtensionsReached', { max: maxExtensions }),
-        );
-        return false;
-      }
-    } catch {
-      toast.error(t('limitation.quotaCheckFailed'));
-      return false;
-    }
-    return true;
-  }
+  const checkExtensionsLimit = useExtensionCapacityCheck(
+    extensionQuota,
+    popoverOpen ? popoverView : null,
+  );
+  const checkMarketLimit = useExtensionCapacityCheck(
+    extensionQuota,
+    modalOpen
+      ? installInfo.plugin_author + '/' + installInfo.plugin_name
+      : null,
+  );
 
   function resetGithubState() {
     setGithubURL('');
@@ -795,10 +791,12 @@ function AddExtensionContent() {
   async function handleGithubBranchConfirm() {
     if (!selectedBranch) return;
     setGithubInstallStatus(GithubInstallStatus.INSTALLING);
-    if (!(await checkExtensionsLimit())) {
-      setGithubInstallStatus(GithubInstallStatus.ASK_CONFIRM);
+    if (
+      !(await checkExtensionsLimit(() =>
+        setGithubInstallStatus(GithubInstallStatus.ASK_CONFIRM),
+      ))
+    )
       return;
-    }
     const pluginDisplayName = `${githubOwner}/${githubRepo}@${selectedBranch}`;
     const install = (allowIncompatible: boolean) =>
       httpClient.installPluginFromGithubBranch(
@@ -907,10 +905,12 @@ function AddExtensionContent() {
   async function handleGithubConfirm() {
     if (!selectedAsset || !selectedRelease) return;
     setGithubInstallStatus(GithubInstallStatus.INSTALLING);
-    if (!(await checkExtensionsLimit())) {
-      setGithubInstallStatus(GithubInstallStatus.ASK_CONFIRM);
+    if (
+      !(await checkExtensionsLimit(() =>
+        setGithubInstallStatus(GithubInstallStatus.ASK_CONFIRM),
+      ))
+    )
       return;
-    }
     const pluginDisplayName = `${githubOwner}/${githubRepo}`;
     const asset = selectedAsset;
     const release = selectedRelease;
@@ -950,10 +950,12 @@ function AddExtensionContent() {
   async function handleGithubSkillConfirm() {
     if (!githubSkillInfo) return;
     setGithubInstallStatus(GithubInstallStatus.SKILL_INSTALLING);
-    if (!(await checkExtensionsLimit())) {
-      setGithubInstallStatus(GithubInstallStatus.SKILL_PREVIEW);
+    if (
+      !(await checkExtensionsLimit(() =>
+        setGithubInstallStatus(GithubInstallStatus.SKILL_PREVIEW),
+      ))
+    )
       return;
-    }
     try {
       await httpClient.installSkillFromGithub(
         githubURL.trim(),
@@ -1010,6 +1012,7 @@ function AddExtensionContent() {
       <Popover
         open={popoverOpen}
         onOpenChange={(open) => {
+          if (!open) mcpFormRef.current?.cancelCreate();
           setPopoverOpen(open);
         }}
       >
@@ -1147,7 +1150,7 @@ function AddExtensionContent() {
           )}
 
           {/* ===== MCP Form View ===== */}
-          {popoverView === 'mcp' && (
+          {popoverOpen && popoverView === 'mcp' && (
             <div className="flex max-h-[min(720px,80vh)] flex-col">
               <div className="flex items-center gap-2 px-4 pb-1 pt-3">
                 <Button
@@ -1172,6 +1175,7 @@ function AddExtensionContent() {
                   onNewServerCreated={handleMCPCreated}
                   onDraftChange={setMcpDraft}
                   onTestingChange={setMcpTesting}
+                  onSaveBlockedChange={setMcpSaveBlocked}
                 />
               </div>
 
@@ -1189,12 +1193,7 @@ function AddExtensionContent() {
                   type="submit"
                   form="mcp-form"
                   size="sm"
-                  disabled={extensionsReached}
-                  onClick={async (e) => {
-                    if (!(await checkExtensionsLimit())) {
-                      e.preventDefault();
-                    }
-                  }}
+                  disabled={extensionsReached || mcpSaveBlocked}
                 >
                   {t('common.submit')}
                 </Button>

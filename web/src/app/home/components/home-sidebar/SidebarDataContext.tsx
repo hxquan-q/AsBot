@@ -173,20 +173,26 @@ export function SidebarDataProvider({
   const refreshPlugins = useCallback(async () => {
     const requestId = ++refreshRequestIds.current.plugins;
     markQuotaSource('plugins', 'loading');
+    let pluginsResp;
     try {
-      const [pluginsResp, marketplacePlugins] = await Promise.all([
-        httpClient.getPlugins(),
-        // AsBot: update checks need the upstream marketplace.
-        systemInfo.enable_marketplace
-          ? getCloudServiceClientSync()
-              .getAllMarketplacePlugins()
-              .catch(() => [])
-          : Promise.resolve([]),
-      ]);
+      pluginsResp = await httpClient.getPlugins();
       if (requestId !== refreshRequestIds.current.plugins) return;
+      setPluginCount(pluginsResp.plugins.length);
       markQuotaSource('plugins', 'ready');
-      setPluginCount(pluginsResp.plugins?.length ?? 0);
-
+    } catch (error) {
+      if (requestId !== refreshRequestIds.current.plugins) return;
+      markQuotaSource('plugins', 'failed');
+      console.error('Failed to fetch plugins for sidebar:', error);
+      return;
+    }
+    try {
+      // Quota is known before optional update metadata and icons are fetched.
+      const marketplacePlugins = systemInfo.enable_marketplace
+        ? await getCloudServiceClientSync()
+            .getAllMarketplacePlugins()
+            .catch(() => [])
+        : [];
+      if (requestId !== refreshRequestIds.current.plugins) return;
       // Build marketplace version lookup: "author/name" -> newest release
       // compatible with this Core (latest_version on older Space).
       const marketplaceVersions = new Map<string, string>();
@@ -212,6 +218,7 @@ export function SidebarDataProvider({
           }),
         ),
       );
+      if (requestId !== refreshRequestIds.current.plugins) return;
       for (const plugin of pluginsResp.plugins) {
         const meta = plugin.manifest.manifest.metadata;
         const author = meta.author ?? '';
@@ -281,8 +288,7 @@ export function SidebarDataProvider({
       setPluginPages(pages);
     } catch (error) {
       if (requestId !== refreshRequestIds.current.plugins) return;
-      markQuotaSource('plugins', 'failed');
-      console.error('Failed to fetch plugins for sidebar:', error);
+      console.error('Failed to build plugin sidebar entries:', error);
     }
   }, [markQuotaSource]);
 
