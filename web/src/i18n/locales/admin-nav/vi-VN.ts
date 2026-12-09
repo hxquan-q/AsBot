@@ -5,6 +5,7 @@ export default {
     pending: 'Mục chờ xử lý',
     pendingFailed: 'Không thể tải các mục kiểm tra nâng cấp.',
     actions: 'Tác vụ thường dùng',
+    quotaReached: 'Đã đạt giới hạn {{resource}} ({{count}}/{{max}}).',
     employeeAccess: 'Quản lý quyền truy cập của nhân viên',
   },
   groups: {

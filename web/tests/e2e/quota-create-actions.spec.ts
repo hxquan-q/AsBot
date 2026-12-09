@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { installLangBotApiMocks } from './fixtures/langbot-api';
+import {
+  installLangBotApiMocks,
+  makeWorkspaceEntry,
+} from './fixtures/langbot-api';
 
 function wrapped(data: unknown) {
   return JSON.stringify({
@@ -106,6 +109,14 @@ test('quota-reached create actions are disabled and explain the current limit', 
     await expect(dashboard.getByRole('link', { name })).toHaveCount(0);
   }
 
+  const employee = dashboard.getByRole('button', {
+    name: 'New digital employee',
+  });
+  await expect(employee).toHaveAccessibleDescription(
+    'Bots quota reached (2/2).',
+  );
+  await expect(dashboard.getByText('Bots quota reached (2/2).')).toBeVisible();
+
   // Each list page has the create control for its kind.
   await page.goto('/home/agents');
   await expect(
@@ -155,6 +166,123 @@ test('quota-reached create actions are disabled and explain the current limit', 
     ),
   ).toBeVisible();
 });
+
+for (const width of [390, 1280]) {
+  test(`homepage create shortcuts recover their own quota at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await installLangBotApiMocks(page, { authenticated: true });
+    let botsFail = true;
+    let knowledgeFail = true;
+    let knowledgeRequests = 0;
+    let extensionRequests = 0;
+    await page.route('**/api/v1/platform/bots', (route) =>
+      botsFail
+        ? route.fulfill({ status: 503, json: { code: 503 } })
+        : fulfill(route, { bots: [] }),
+    );
+    await page.route('**/api/v1/knowledge/bases', (route) => {
+      knowledgeRequests++;
+      return knowledgeFail
+        ? route.fulfill({ status: 503, json: { code: 503 } })
+        : fulfill(route, { bases: [] });
+    });
+    await page.route('**/api/v1/mcp/servers', (route) => {
+      extensionRequests++;
+      return route.fulfill({ status: 503, json: { code: 503 } });
+    });
+    await page.goto('/home');
+    const home = page.getByRole('region', { name: 'Common tasks' });
+    const tile = (name: string) =>
+      home
+        .getByRole('listitem')
+        .filter({ has: page.getByRole('button', { name, exact: true }) });
+    const employee = tile('New digital employee');
+    const knowledge = tile('Create Knowledge Base');
+    await expect(
+      employee.getByText(
+        'Unable to verify the current workspace quota. Please try again.',
+      ),
+    ).toBeVisible();
+    await expect(
+      knowledge.getByRole('button', { name: 'Retry' }),
+    ).toBeVisible();
+    await expect(
+      home.getByRole('link', { name: 'New schedule' }),
+    ).toBeVisible();
+    const before = knowledgeRequests;
+    const extensions = extensionRequests;
+    const retry = employee.getByRole('button', { name: 'Retry' });
+    await retry.focus();
+    await page.keyboard.press('Enter');
+    await expect(employee.getByRole('status')).toContainText(
+      'Unable to verify',
+    );
+    await expect(employee).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(retry).toBeFocused();
+    botsFail = false;
+    await employee.getByRole('button', { name: 'Retry' }).focus();
+    await page.keyboard.press('Enter');
+    const link = home.getByRole('link', { name: 'New digital employee' });
+    await expect(link).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    await expect(
+      knowledge.getByRole('button', { name: 'Create Knowledge Base' }),
+    ).toBeDisabled();
+    expect(knowledgeRequests).toBe(before);
+    expect(extensionRequests).toBe(extensions);
+    knowledgeFail = false;
+    await knowledge.getByRole('button', { name: 'Retry' }).click();
+    await expect(
+      home.getByRole('link', { name: 'Create Knowledge Base' }),
+    ).toBeVisible();
+    expect(await home.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    await link.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+}
+
+for (const supplied of [true, false]) {
+  test(`cloud shortcuts respect the projected workspace quota (supplied: ${supplied})`, async ({
+    page,
+  }) => {
+    const workspace = {
+      ...makeWorkspaceEntry('quota-cloud', 'Quota cloud'),
+      limitation: supplied ? { max_bots: 0, max_knowledge_bases: 5 } : null,
+    };
+    await installLangBotApiMocks(page, {
+      authenticated: true,
+      workspaces: [workspace],
+    });
+    await page.route('**/api/v1/mcp/servers', (route) =>
+      route.fulfill({ status: 503, json: { code: 503 } }),
+    );
+    await page.goto('/home');
+    const home = page.getByRole('region', { name: 'Common tasks' });
+    const employee = home.getByRole('button', { name: 'New digital employee' });
+    await expect(employee).toBeDisabled();
+    if (supplied) {
+      await expect(employee).toHaveAccessibleDescription(
+        'Bots quota reached (0/0).',
+      );
+      await expect(
+        home.getByRole('link', { name: 'Create Knowledge Base' }),
+      ).toBeVisible();
+    } else {
+      await expect(employee).toHaveAccessibleDescription(
+        /Workspace usage is still loading/,
+      );
+      await expect(
+        home.getByRole('button', { name: 'Create Knowledge Base' }),
+      ).toBeDisabled();
+    }
+  });
+}
 
 for (const kind of ['plugin', 'skill'] as const) {
   test(`GitHub ${kind} confirmation rejects a failed quota check and can retry`, async ({

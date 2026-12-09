@@ -5,6 +5,7 @@ export default {
     pending: 'รายการที่รอดำเนินการ',
     pendingFailed: 'โหลดรายการตรวจสอบการอัปเกรดไม่สำเร็จ',
     actions: 'งานที่ใช้บ่อย',
+    quotaReached: 'ใช้โควตา{{resource}}ครบแล้ว ({{count}}/{{max}})',
     employeeAccess: 'จัดการสิทธิ์ของพนักงาน',
   },
   groups: {

@@ -5,6 +5,7 @@ export default {
     pending: 'Требуют внимания',
     pendingFailed: 'Не удалось загрузить проверки обновления.',
     actions: 'Частые задачи',
+    quotaReached: 'Достигнут лимит: {{resource}} ({{count}}/{{max}}).',
     employeeAccess: 'Настроить доступ сотрудников',
   },
   groups: {

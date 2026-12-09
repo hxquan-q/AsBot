@@ -20,12 +20,14 @@ export function WorkspaceQuotaTooltip({
 }) {
   const { t } = useTranslation();
   if (!quota.disabled) return children;
-  const message = quota.loading
-    ? t('limitation.quotaLoadingTooltip')
-    : t('limitation.createDisabledTooltip', {
-        resource,
-        max: quota.max,
-      });
+  const message = quota.failed
+    ? t('limitation.quotaCheckFailed')
+    : quota.loading
+      ? t('limitation.quotaLoadingTooltip')
+      : t('limitation.createDisabledTooltip', {
+          resource,
+          max: quota.max,
+        });
 
   return (
     <Tooltip>

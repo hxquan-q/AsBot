@@ -218,7 +218,7 @@ export default function HomeLayout({
   if (!identityReady) return <PageLoading />;
 
   return (
-    <SidebarDataProvider>
+    <SidebarDataProvider key={currentWorkspace?.workspace.uuid}>
       <PluginInstallTaskProvider>
         <HomeLayoutInner>{children}</HomeLayoutInner>
         <PluginInstallProgressDialog />

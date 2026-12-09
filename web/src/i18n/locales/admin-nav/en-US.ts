@@ -5,6 +5,7 @@ export default {
     pending: 'Pending items',
     pendingFailed: 'Could not load upgrade checks.',
     actions: 'Common tasks',
+    quotaReached: '{{resource}} quota reached ({{count}}/{{max}}).',
     employeeAccess: 'Manage employee access',
   },
   groups: {

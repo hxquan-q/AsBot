@@ -5,6 +5,7 @@ export default {
     pending: 'Tareas pendientes',
     pendingFailed: 'No se pudieron cargar las comprobaciones de actualización.',
     actions: 'Tareas frecuentes',
+    quotaReached: 'Límite de {{resource}} alcanzado ({{count}}/{{max}}).',
     employeeAccess: 'Gestionar el acceso del personal',
   },
   groups: {

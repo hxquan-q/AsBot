@@ -5,6 +5,7 @@ export default {
     pending: '待處理事項',
     pendingFailed: '升級檢查載入失敗',
     actions: '常用操作',
+    quotaReached: '{{resource}}已達配額上限（{{count}}/{{max}}）',
     employeeAccess: '分配員工權限',
   },
   groups: {

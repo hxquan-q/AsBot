@@ -38,6 +38,12 @@ export interface PluginPageItem {
   path: string; // asset path (HTML file)
 }
 
+export type QuotaLoadState = 'loading' | 'ready' | 'failed';
+export type QuotaSources = Record<
+  'bots' | 'pipelines' | 'knowledgeBases' | 'plugins' | 'mcpServers' | 'skills',
+  QuotaLoadState
+>;
+
 // Entity lists and refresh functions exposed via context
 export interface SidebarDataContextValue {
   bots: SidebarEntityItem[];
@@ -48,7 +54,7 @@ export interface SidebarDataContextValue {
   mcpServers: SidebarEntityItem[];
   skills: SidebarEntityItem[];
   pluginPages: PluginPageItem[];
-  quotaDataLoaded: boolean;
+  quotaSources: QuotaSources;
   refreshBots: () => Promise<void>;
   refreshPipelines: () => Promise<void>;
   refreshKnowledgeBases: () => Promise<void>;

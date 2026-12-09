@@ -2,10 +2,13 @@ import { useCurrentWorkspace } from '@/app/infra/http';
 import { systemInfo } from '@/app/infra/http/HttpClient';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 
+import type { QuotaLoadState } from '@/app/home/components/home-sidebar/sidebarDataStore';
+
 export interface WorkspaceQuotaItem {
   count: number;
   max: number;
   reached: boolean;
+  failed: boolean;
   loading: boolean;
   disabled: boolean;
 }
@@ -25,16 +28,18 @@ export interface WorkspaceQuotaStatus {
 function quotaItem(
   count: number,
   max: number | undefined,
-  loaded: boolean,
+  state: QuotaLoadState,
 ): WorkspaceQuotaItem {
   const normalizedMax = typeof max === 'number' ? max : -1;
-  const reached = loaded && normalizedMax >= 0 && count >= normalizedMax;
+  const reached =
+    state === 'ready' && normalizedMax >= 0 && count >= normalizedMax;
   return {
     count,
     max: normalizedMax,
     reached,
-    loading: !loaded,
-    disabled: !loaded || reached,
+    failed: state === 'failed',
+    loading: state === 'loading',
+    disabled: state !== 'ready' || reached,
   };
 }
 
@@ -46,35 +51,46 @@ export function useWorkspaceQuotaStatus(): WorkspaceQuotaStatus {
     pluginCount,
     mcpServers,
     skills,
-    quotaDataLoaded,
+    quotaSources,
   } = useSidebarData();
   const currentWorkspace = useCurrentWorkspace();
   const cloud = currentWorkspace?.workspace.source === 'cloud_projection';
   const limitation = cloud
     ? currentWorkspace.limitation
     : systemInfo.limitation;
-  const loaded = quotaDataLoaded && (!cloud || limitation != null);
+  const stateFor = (...sources: QuotaLoadState[]): QuotaLoadState => {
+    if (sources.includes('failed')) return 'failed';
+    if (sources.includes('loading') || (cloud && limitation == null))
+      return 'loading';
+    return 'ready';
+  };
 
-  const botQuota = quotaItem(bots.length, limitation?.max_bots, loaded);
+  // Other creation screens still use the workspace-wide readiness check.
+  const workspaceState = stateFor(...Object.values(quotaSources));
+  const botQuota = quotaItem(
+    bots.length,
+    limitation?.max_bots,
+    stateFor(quotaSources.bots),
+  );
   const pipelineQuota = quotaItem(
     pipelines.filter((item) => item.kind !== 'workflow').length,
     limitation?.max_pipelines,
-    loaded,
+    workspaceState,
   );
   const workflowQuota = quotaItem(
     pipelines.filter((item) => item.kind === 'workflow').length,
     limitation?.max_workflows,
-    loaded,
+    workspaceState,
   );
   const knowledgeBaseQuota = quotaItem(
     knowledgeBases.length,
     limitation?.max_knowledge_bases,
-    loaded,
+    stateFor(quotaSources.knowledgeBases),
   );
   const extensionQuota = quotaItem(
     pluginCount + mcpServers.length + skills.length,
     limitation?.max_extensions,
-    loaded,
+    workspaceState,
   );
 
   return {

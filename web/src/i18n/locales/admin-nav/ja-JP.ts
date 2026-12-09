@@ -5,6 +5,7 @@ export default {
     pending: '要対応の項目',
     pendingFailed: 'アップグレード確認項目を読み込めませんでした。',
     actions: 'よく使う操作',
+    quotaReached: '{{resource}}は上限に達しています（{{count}}/{{max}}）。',
     employeeAccess: '社員のアクセス権を設定',
   },
   groups: {

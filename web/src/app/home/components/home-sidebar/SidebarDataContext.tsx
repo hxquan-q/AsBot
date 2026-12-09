@@ -12,6 +12,8 @@ import {
   SidebarDataContext,
   type SidebarEntityItem,
   type PluginPageItem,
+  type QuotaSources,
+  type QuotaLoadState,
 } from './sidebarDataStore';
 export { useSidebarData } from './sidebarDataStore';
 export type {
@@ -20,6 +22,15 @@ export type {
   SidebarDataContextValue,
 } from './sidebarDataStore';
 import { installableVersion } from '@/app/infra/entities/plugin';
+
+const initialQuotaSources: QuotaSources = {
+  bots: 'loading',
+  pipelines: 'loading',
+  knowledgeBases: 'loading',
+  plugins: 'loading',
+  mcpServers: 'loading',
+  skills: 'loading',
+};
 
 export function SidebarDataProvider({
   children,
@@ -34,7 +45,7 @@ export function SidebarDataProvider({
   const [mcpServers, setMCPServers] = useState<SidebarEntityItem[]>([]);
   const [skills, setSkills] = useState<SidebarEntityItem[]>([]);
   const [pluginPages, setPluginPages] = useState<PluginPageItem[]>([]);
-  const [quotaDataLoaded, setQuotaDataLoaded] = useState(false);
+  const [quotaSources, setQuotaSources] = useState(initialQuotaSources);
   const refreshRequestIds = useRef({
     bots: 0,
     pipelines: 0,
@@ -43,19 +54,13 @@ export function SidebarDataProvider({
     mcpServers: 0,
     skills: 0,
   });
-  const quotaResourceLoaded = useRef({
-    bots: false,
-    pipelines: false,
-    knowledgeBases: false,
-    plugins: false,
-    mcpServers: false,
-    skills: false,
-  });
-  const setQuotaResourceLoaded = useCallback(
-    (resource: keyof typeof quotaResourceLoaded.current, loaded: boolean) => {
-      quotaResourceLoaded.current[resource] = loaded;
-      setQuotaDataLoaded(
-        Object.values(quotaResourceLoaded.current).every(Boolean),
+  const markQuotaSource = useCallback(
+    (key: keyof QuotaSources, state: QuotaLoadState) => {
+      setQuotaSources((previous) =>
+        previous[key] === state ||
+        (previous[key] === 'ready' && state === 'loading')
+          ? previous
+          : { ...previous, [key]: state },
       );
     },
     [],
@@ -77,13 +82,14 @@ export function SidebarDataProvider({
 
   const refreshBots = useCallback(async () => {
     const requestId = ++refreshRequestIds.current.bots;
+    markQuotaSource('bots', 'loading');
     try {
       const [resp, adaptersResp] = await Promise.all([
         httpClient.getBots(),
         httpClient.getAdapters().catch(() => ({ adapters: [] })),
       ]);
       if (requestId !== refreshRequestIds.current.bots) return;
-      setQuotaResourceLoaded('bots', true);
+      markQuotaSource('bots', 'ready');
       const legacyAdapterNames = new Set(
         adaptersResp.adapters
           .filter((adapter) => adapter.spec.legacy)
@@ -103,20 +109,21 @@ export function SidebarDataProvider({
       );
     } catch (error) {
       if (requestId !== refreshRequestIds.current.bots) return;
-      setQuotaResourceLoaded('bots', false);
+      markQuotaSource('bots', 'failed');
       console.error('Failed to fetch bots for sidebar:', error);
     }
-  }, [setQuotaResourceLoaded]);
+  }, [markQuotaSource]);
 
   const refreshPipelines = useCallback(async () => {
     const requestId = ++refreshRequestIds.current.pipelines;
+    markQuotaSource('pipelines', 'loading');
     try {
       const [resp, workflowResp] = await Promise.all([
         httpClient.getAgents(),
         httpClient.getWorkflows(),
       ]);
       if (requestId !== refreshRequestIds.current.pipelines) return;
-      setQuotaResourceLoaded('pipelines', true);
+      markQuotaSource('pipelines', 'ready');
       setPipelines(
         [
           ...resp.agents,
@@ -135,17 +142,18 @@ export function SidebarDataProvider({
       );
     } catch (error) {
       if (requestId !== refreshRequestIds.current.pipelines) return;
-      setQuotaResourceLoaded('pipelines', false);
+      markQuotaSource('pipelines', 'failed');
       console.error('Failed to fetch agents for sidebar:', error);
     }
-  }, [setQuotaResourceLoaded]);
+  }, [markQuotaSource]);
 
   const refreshKnowledgeBases = useCallback(async () => {
     const requestId = ++refreshRequestIds.current.knowledgeBases;
+    markQuotaSource('knowledgeBases', 'loading');
     try {
       const resp = await httpClient.getKnowledgeBases();
       if (requestId !== refreshRequestIds.current.knowledgeBases) return;
-      setQuotaResourceLoaded('knowledgeBases', true);
+      markQuotaSource('knowledgeBases', 'ready');
       setKnowledgeBases(
         resp.bases.map((kb) => ({
           id: kb.uuid || '',
@@ -157,13 +165,14 @@ export function SidebarDataProvider({
       );
     } catch (error) {
       if (requestId !== refreshRequestIds.current.knowledgeBases) return;
-      setQuotaResourceLoaded('knowledgeBases', false);
+      markQuotaSource('knowledgeBases', 'failed');
       console.error('Failed to fetch knowledge bases for sidebar:', error);
     }
-  }, [setQuotaResourceLoaded]);
+  }, [markQuotaSource]);
 
   const refreshPlugins = useCallback(async () => {
     const requestId = ++refreshRequestIds.current.plugins;
+    markQuotaSource('plugins', 'loading');
     try {
       const [pluginsResp, marketplacePlugins] = await Promise.all([
         httpClient.getPlugins(),
@@ -175,7 +184,7 @@ export function SidebarDataProvider({
           : Promise.resolve([]),
       ]);
       if (requestId !== refreshRequestIds.current.plugins) return;
-      setQuotaResourceLoaded('plugins', true);
+      markQuotaSource('plugins', 'ready');
       setPluginCount(pluginsResp.plugins?.length ?? 0);
 
       // Build marketplace version lookup: "author/name" -> newest release
@@ -272,17 +281,18 @@ export function SidebarDataProvider({
       setPluginPages(pages);
     } catch (error) {
       if (requestId !== refreshRequestIds.current.plugins) return;
-      setQuotaResourceLoaded('plugins', false);
+      markQuotaSource('plugins', 'failed');
       console.error('Failed to fetch plugins for sidebar:', error);
     }
-  }, [setQuotaResourceLoaded]);
+  }, [markQuotaSource]);
 
   const refreshMCPServers = useCallback(async () => {
     const requestId = ++refreshRequestIds.current.mcpServers;
+    markQuotaSource('mcpServers', 'loading');
     try {
       const resp = await httpClient.getMCPServers();
       if (requestId !== refreshRequestIds.current.mcpServers) return;
-      setQuotaResourceLoaded('mcpServers', true);
+      markQuotaSource('mcpServers', 'ready');
       setMCPServers(
         resp.servers.map((server) => ({
           id: server.name, // Keep __ for API calls
@@ -293,17 +303,18 @@ export function SidebarDataProvider({
       );
     } catch (error) {
       if (requestId !== refreshRequestIds.current.mcpServers) return;
-      setQuotaResourceLoaded('mcpServers', false);
+      markQuotaSource('mcpServers', 'failed');
       console.error('Failed to fetch MCP servers for sidebar:', error);
     }
-  }, [setQuotaResourceLoaded]);
+  }, [markQuotaSource]);
 
   const refreshSkills = useCallback(async () => {
     const requestId = ++refreshRequestIds.current.skills;
+    markQuotaSource('skills', 'loading');
     try {
       const resp = await httpClient.getSkills();
       if (requestId !== refreshRequestIds.current.skills) return;
-      setQuotaResourceLoaded('skills', true);
+      markQuotaSource('skills', 'ready');
       setSkills(
         resp.skills.map((skill) => ({
           id: skill.name,
@@ -314,21 +325,13 @@ export function SidebarDataProvider({
       );
     } catch (error) {
       if (requestId !== refreshRequestIds.current.skills) return;
-      setQuotaResourceLoaded('skills', false);
+      markQuotaSource('skills', 'failed');
       console.error('Failed to fetch skills for sidebar:', error);
     }
-  }, [setQuotaResourceLoaded]);
+  }, [markQuotaSource]);
 
   const refreshAll = useCallback(async () => {
-    quotaResourceLoaded.current = {
-      bots: false,
-      pipelines: false,
-      knowledgeBases: false,
-      plugins: false,
-      mcpServers: false,
-      skills: false,
-    };
-    setQuotaDataLoaded(false);
+    setQuotaSources(initialQuotaSources);
     await Promise.all([
       refreshBots(),
       refreshPipelines(),
@@ -362,7 +365,7 @@ export function SidebarDataProvider({
         mcpServers,
         skills,
         pluginPages,
-        quotaDataLoaded,
+        quotaSources,
         refreshBots,
         refreshPipelines,
         refreshKnowledgeBases,

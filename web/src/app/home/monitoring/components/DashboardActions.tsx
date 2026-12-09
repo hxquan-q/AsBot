@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCreateOptions } from '@/app/home/components/quick-actions/useCreateOptions';
-import { WorkspaceQuotaTooltip } from '@/app/home/components/workspace-quota/WorkspaceQuotaTooltip';
+import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 import { useCanSeeRoles } from '@/app/home/digital-employees/hooks';
 
 const labels: Record<string, string> = {
@@ -13,11 +13,12 @@ const labels: Record<string, string> = {
 };
 
 const actionClass =
-  'h-full min-h-11 w-full justify-start gap-2 whitespace-normal px-3 py-2 text-start';
+  'h-auto min-h-11 w-full justify-start gap-2 whitespace-normal px-3 py-2 text-start';
 
 export default function DashboardActions() {
   const { t } = useTranslation();
   const { options } = useCreateOptions();
+  const { refreshBots, refreshKnowledgeBases } = useSidebarData();
   const canSeeRoles = useCanSeeRoles();
   const actions = options.filter((option) => Object.hasOwn(labels, option.id));
   if (!actions.length && !canSeeRoles) return null;
@@ -32,20 +33,67 @@ export default function DashboardActions() {
           const content = (
             <>
               {option.icon}
-              <span>{t(labels[option.id])}</span>
+              <span
+                id={`dashboard-action-${option.id}`}
+                className="min-w-0 [overflow-wrap:anywhere]"
+              >
+                {t(labels[option.id])}
+              </span>
             </>
           );
           return (
-            <li key={option.id} className="grid min-w-0">
+            <li
+              key={option.id}
+              tabIndex={-1}
+              className="grid min-w-0 content-start rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+            >
               {option.quota?.disabled ? (
-                <WorkspaceQuotaTooltip
-                  quota={option.quota}
-                  resource={option.label}
-                >
-                  <Button disabled variant="outline" className={actionClass}>
+                <div className="min-w-0 space-y-1.5">
+                  <Button
+                    disabled
+                    aria-describedby={`dashboard-quota-${option.id}`}
+                    variant="outline"
+                    className={actionClass}
+                  >
                     {content}
                   </Button>
-                </WorkspaceQuotaTooltip>
+                  <p
+                    role="status"
+                    id={`dashboard-quota-${option.id}`}
+                    className="text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                  >
+                    {option.quota.failed
+                      ? t('limitation.quotaCheckFailed')
+                      : option.quota.loading
+                        ? t('limitation.quotaLoadingTooltip')
+                        : t('adminNav.dashboard.quotaReached', {
+                            resource:
+                              option.id === 'digital-employee'
+                                ? t('bots.title')
+                                : option.label,
+                            count: option.quota.count,
+                            max: option.quota.max,
+                          })}
+                  </p>
+                  {option.quota.failed && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-describedby={`dashboard-action-${option.id}`}
+                      onClick={(event) => {
+                        event.currentTarget
+                          .closest('li')
+                          ?.focus({ preventScroll: true });
+                        void (option.id === 'digital-employee'
+                          ? refreshBots()
+                          : refreshKnowledgeBases());
+                      }}
+                    >
+                      {t('common.retry')}
+                    </Button>
+                  )}
+                </div>
               ) : (
                 <Button asChild variant="outline" className={actionClass}>
                   <Link to={option.route}>{content}</Link>
@@ -55,7 +103,7 @@ export default function DashboardActions() {
           );
         })}
         {canSeeRoles && (
-          <li className="grid min-w-0">
+          <li className="grid min-w-0 content-start">
             <Button asChild variant="outline" className={actionClass}>
               <Link to="/home/employees?tab=roles">
                 <UsersRound />
