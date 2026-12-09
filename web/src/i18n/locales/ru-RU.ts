@@ -4995,6 +4995,8 @@ const ruRU = {
       dislike: 'Не нравится',
       noFeedback: 'Отзывов пока нет',
       noFeedbackDescription: 'Отзывы пользователей будут отображаться здесь',
+      statsFailed: 'Не удалось загрузить статистику отзывов.',
+      listFailed: 'Не удалось загрузить список отзывов.',
       feedbackList: 'Список отзывов',
       feedbackContent: 'Содержание отзыва',
       contextInfo: 'Контекстная информация',

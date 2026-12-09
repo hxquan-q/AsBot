@@ -791,6 +791,177 @@ test('reset removes linked resource filters from the URL', async ({ page }) => {
   );
 });
 
+test('retries only the unavailable feedback section and distinguishes an empty list', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let overview: import('@playwright/test').Route | undefined;
+  await page.route('**/api/v1/monitoring/data?*', (route) => {
+    overview = route;
+  });
+  let failStats = true;
+  let failList = true;
+  let release: (() => void) | undefined;
+  const retryPending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const statsUrls: string[] = [];
+  const listUrls: string[] = [];
+  await page.route('**/feedback/stats?*', async (route) => {
+    statsUrls.push(route.request().url());
+    if (!failStats) await retryPending;
+    return failStats
+      ? route.fulfill({ status: 503, json: { code: 503 } })
+      : route.fulfill({
+          json: {
+            code: 0,
+            data: {
+              total_feedback: 12,
+              total_likes: 9,
+              total_dislikes: 3,
+              satisfaction_rate: 75,
+            },
+          },
+        });
+  });
+  await page.route('**/feedback?*', (route) => {
+    listUrls.push(route.request().url());
+    return failList
+      ? route.fulfill({ status: 503, json: { code: 503 } })
+      : route.fulfill({ json: { code: 0, data: { feedback: [], total: 0 } } });
+  });
+  await page.goto('/home/monitoring');
+  await page.getByRole('tab', { name: 'User Feedback' }).click();
+  const statsError = page
+    .getByRole('alert')
+    .filter({ hasText: 'Could not load feedback statistics.' });
+  const listError = page
+    .getByRole('alert')
+    .filter({ hasText: 'Could not load the feedback list.' });
+  await expect(statsError).toBeVisible();
+  await expect(listError).toBeVisible();
+  await expect(page.getByText('No feedback yet')).toBeHidden();
+  await expect(
+    page.getByText('Satisfaction Rate', { exact: true }),
+  ).toBeHidden();
+  await expect.poll(() => !!overview).toBe(true);
+  await overview!.fulfill({ status: 503, json: { code: 503 } });
+  await expect(
+    page.getByRole('tab', { name: 'User Feedback' }),
+  ).toHaveAttribute('aria-selected', 'true');
+  const statsBefore = statsUrls.length;
+  const listBefore = listUrls.length;
+  failStats = false;
+  await statsError.getByRole('button', { name: 'Retry' }).click();
+  await expect(statsError).toHaveAttribute('aria-busy', 'true');
+  await expect(statsError.getByRole('button')).toBeDisabled();
+  await expect(listError.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  release!();
+  await expect(page.getByText('75%', { exact: true })).toBeVisible();
+  await expect(listError).toBeVisible();
+  expect(listUrls).toHaveLength(listBefore);
+  failList = false;
+  await listError.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByText('No feedback yet')).toBeVisible();
+  expect(statsUrls).toHaveLength(statsBefore + 1);
+  expect(listUrls).toHaveLength(listBefore + 1);
+  expect(listUrls.at(-1)).toBe(listUrls.at(-2));
+  expect(statsUrls.at(-1)).toBe(statsUrls.at(-2));
+});
+
+test('switching back to an unsuccessful feedback filter keeps its new request busy', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let hold = false;
+  let original: import('@playwright/test').Route | undefined;
+  let debug: import('@playwright/test').Route | undefined;
+  await page.route('**/feedback?*', (route) => {
+    if (!hold) return route.fulfill({ status: 503, json: { code: 503 } });
+    if (new URL(route.request().url()).searchParams.get('mode') === 'debug')
+      debug = route;
+    else original = route;
+  });
+  await page.goto('/home/monitoring');
+  await page.getByRole('tab', { name: 'User Feedback' }).click();
+  const error = page
+    .getByRole('alert')
+    .filter({ hasText: 'Could not load the feedback list.' });
+  await expect(error.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  hold = true;
+  await page.getByTestId('monitoring-filters').click();
+  await page.locator('#monitoring-filter-mode').click();
+  await page.getByRole('option', { name: 'Debug only' }).click();
+  await expect.poll(() => !!debug).toBe(true);
+  await page.locator('#monitoring-filter-mode').click();
+  await page.getByRole('option', { name: 'Live + debug' }).click();
+  await expect.poll(() => !!original).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(error).toHaveAttribute('aria-busy', 'true');
+  await expect(error.getByRole('button')).toBeDisabled();
+  await original!.fulfill({
+    json: { code: 0, data: { feedback: [], total: 0 } },
+  });
+  await expect(page.getByText('No feedback yet')).toBeVisible();
+  await debug!.fulfill({ status: 503, json: { code: 503 } });
+  await expect(error).toBeHidden();
+});
+
+test('late feedback from the previous time range cannot replace current records', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let hold = false;
+  let oldRequest: import('@playwright/test').Route | undefined;
+  const feedback = (label: string) => ({
+    code: 0,
+    data: {
+      total: 1,
+      feedback: [
+        {
+          id: label,
+          feedback_content: label,
+          timestamp: monitoring.messages[0].timestamp,
+          feedback_type: 1,
+        },
+      ],
+    },
+  });
+  await page.route('**/feedback?*', (route) => {
+    if (hold && !oldRequest) {
+      oldRequest = route;
+      return;
+    }
+    return route.fulfill({
+      json: feedback(hold ? 'Current week' : 'Initial day'),
+    });
+  });
+  await page.route('**/feedback/stats?*', (route) =>
+    route.fulfill({ status: 503, json: { code: 503 } }),
+  );
+  await page.goto('/home/monitoring');
+  await page.getByRole('tab', { name: 'User Feedback' }).click();
+  await expect(page.getByText('Initial day')).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText(
+    'Could not load feedback statistics.',
+  );
+  hold = true;
+  await page.getByRole('button', { name: 'Refresh Data' }).click();
+  await expect.poll(() => !!oldRequest).toBe(true);
+  await expect(page.getByText('Initial day')).toBeVisible();
+  await page.locator('#monitoring-filter-time').click();
+  await page.getByRole('option', { name: 'Last 7 days' }).click();
+  await expect(page.getByText('Current week')).toBeVisible();
+  const previous = oldRequest!;
+  const delivered = page.waitForResponse(
+    (response) => response.url() === previous.request().url(),
+  );
+  await previous.fulfill({ json: feedback('Stale day') });
+  await (await delivered).finished();
+  await expect(page.getByText('Current week')).toBeVisible();
+  await expect(page.getByText('Stale day')).toBeHidden();
+});
+
 for (const width of [390, 1280]) {
   test(`inspects error and feedback details with the keyboard at ${width}px`, async ({
     page,

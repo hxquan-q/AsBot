@@ -4689,6 +4689,8 @@ const zhHans = {
       dislike: '点踩',
       noFeedback: '暂无反馈',
       noFeedbackDescription: '用户反馈将在此显示',
+      statsFailed: '反馈统计加载失败。',
+      listFailed: '反馈列表加载失败。',
       feedbackList: '反馈列表',
       feedbackContent: '反馈内容',
       contextInfo: '上下文信息',

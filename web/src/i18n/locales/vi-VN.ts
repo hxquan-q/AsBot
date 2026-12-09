@@ -4937,6 +4937,8 @@ const viVN = {
       dislike: 'Không thích',
       noFeedback: 'Chưa có phản hồi',
       noFeedbackDescription: 'Phản hồi của người dùng sẽ hiển thị tại đây',
+      statsFailed: 'Không thể tải số liệu thống kê phản hồi.',
+      listFailed: 'Không thể tải danh sách phản hồi.',
       feedbackList: 'Danh sách phản hồi',
       feedbackContent: 'Nội dung phản hồi',
       contextInfo: 'Thông tin ngữ cảnh',

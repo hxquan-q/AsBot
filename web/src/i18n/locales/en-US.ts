@@ -4961,6 +4961,8 @@ const enUS = {
       dislike: 'Dislike',
       noFeedback: 'No feedback yet',
       noFeedbackDescription: 'User feedback will appear here',
+      statsFailed: 'Could not load feedback statistics.',
+      listFailed: 'Could not load the feedback list.',
       feedbackList: 'Feedback List',
       feedbackContent: 'Feedback Content',
       contextInfo: 'Context Info',

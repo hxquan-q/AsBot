@@ -4982,6 +4982,8 @@ const jaJP = {
       dislike: 'よくないね',
       noFeedback: 'フィードバックはまだありません',
       noFeedbackDescription: 'ユーザーフィードバックがここに表示されます',
+      statsFailed: 'フィードバックの統計を読み込めませんでした。',
+      listFailed: 'フィードバック一覧を読み込めませんでした。',
       feedbackList: 'フィードバック一覧',
       feedbackContent: 'フィードバック内容',
       contextInfo: 'コンテキスト情報',

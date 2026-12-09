@@ -4684,6 +4684,8 @@ const zhHant = {
       dislike: '按倒讚',
       noFeedback: '暫無反饋',
       noFeedbackDescription: '使用者反饋將在此顯示',
+      statsFailed: '意見回饋統計載入失敗。',
+      listFailed: '意見回饋清單載入失敗。',
       feedbackList: '反饋列表',
       feedbackContent: '反饋內容',
       contextInfo: '上下文資訊',

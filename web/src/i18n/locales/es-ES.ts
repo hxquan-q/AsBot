@@ -5043,6 +5043,8 @@ const esES = {
       dislike: 'No me gusta',
       noFeedback: 'Aún no hay comentarios',
       noFeedbackDescription: 'Los comentarios de los usuarios aparecerán aquí',
+      statsFailed: 'No se pudieron cargar las estadísticas de comentarios.',
+      listFailed: 'No se pudo cargar la lista de comentarios.',
       feedbackList: 'Lista de comentarios',
       feedbackContent: 'Contenido del comentario',
       contextInfo: 'Información de contexto',

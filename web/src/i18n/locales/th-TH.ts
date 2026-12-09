@@ -4862,6 +4862,8 @@ const thTH = {
       dislike: 'ไม่ถูกใจ',
       noFeedback: 'ยังไม่มีความคิดเห็น',
       noFeedbackDescription: 'ความคิดเห็นของผู้ใช้จะแสดงที่นี่',
+      statsFailed: 'โหลดสถิติความคิดเห็นไม่สำเร็จ',
+      listFailed: 'โหลดรายการความคิดเห็นไม่สำเร็จ',
       feedbackList: 'รายการความคิดเห็น',
       feedbackContent: 'เนื้อหาความคิดเห็น',
       contextInfo: 'ข้อมูลบริบท',

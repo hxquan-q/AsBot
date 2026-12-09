@@ -140,32 +140,33 @@ function MonitoringPageContent() {
     [filterState.timeRange, filterState.customDateRange, feedbackRefreshKey],
   );
 
-  // Feedback data hook
-  const {
-    feedback: feedbackList,
-    stats: feedbackStats,
-    loading: feedbackRefreshing,
-  } = useFeedbackData({
-    mode: executionMode,
-    statusGroup: executionStatus,
-    botIds:
-      filterState.selectedBots.length > 0
-        ? filterState.selectedBots
-        : undefined,
-    pipelineIds:
-      filterState.selectedPipelines.length > 0
-        ? filterState.selectedPipelines
-        : undefined,
-    startTime: feedbackTimeRange.startTime,
-    endTime: feedbackTimeRange.endTime,
-    limit: 50,
-  });
+  const { stats: feedbackStats, list: feedbackList } = useFeedbackData(
+    {
+      mode: executionMode,
+      statusGroup: executionStatus,
+      botIds:
+        filterState.selectedBots.length > 0
+          ? filterState.selectedBots
+          : undefined,
+      pipelineIds:
+        filterState.selectedPipelines.length > 0
+          ? filterState.selectedPipelines
+          : undefined,
+      startTime: feedbackTimeRange.startTime,
+      endTime: feedbackTimeRange.endTime,
+      limit: 50,
+    },
+    JSON.stringify([filterState.timeRange, filterState.customDateRange]),
+    feedbackRefreshKey,
+  );
 
   const loading = monitoringRefreshing && !data;
   const executionLoading = executionRefreshing && !executionResult;
-  const feedbackLoading = feedbackRefreshing && !feedbackStats;
   const refreshing =
-    monitoringRefreshing || executionRefreshing || feedbackRefreshing;
+    monitoringRefreshing ||
+    executionRefreshing ||
+    feedbackStats.loading ||
+    feedbackList.loading;
   const countdown = useRef(0);
   const intervalRef = useRef(0);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
@@ -251,276 +252,278 @@ function MonitoringPageContent() {
         </div>
       )}
       {/* One row: what is shown comes first, how to narrow it down stays small. */}
-      {!error && (
-        <div className="sticky top-0 z-10 flex flex-wrap items-start gap-2 bg-background pb-3">
-          <MonitoringFilters
-            selectedBots={filterState.selectedBots}
-            selectedPipelines={filterState.selectedPipelines}
-            timeRange={filterState.timeRange}
-            onBotsChange={setSelectedBots}
-            onPipelinesChange={setSelectedPipelines}
-            onTimeRangeChange={setTimeRange}
-            customDateRange={filterState.customDateRange}
-            onCustomDateRangeChange={setCustomDateRange}
-            mode={executionMode}
-            onModeChange={setExecutionMode}
-            statusGroup={executionStatus}
-            onStatusGroupChange={setExecutionStatus}
-            handling={executionHandling}
-            onHandlingChange={setExecutionHandling}
-            onReset={resetFilters}
-          />
-          <div className="ml-auto flex shrink-0 items-center gap-2 [&_button]:h-9">
-            {canExport && <ExportDropdown filterState={filterState} />}
-            <div className="relative flex items-center overflow-hidden rounded-lg border bg-background shadow-xs">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleRefresh}
-                disabled={refreshing}
-                aria-label={t('monitoring.refreshData')}
-                className="gap-2 rounded-none px-3"
-              >
-                <RefreshCw
-                  className={cn('size-3.5', refreshing && 'animate-spin')}
-                />
-                <span className="@max-3xl/monitoring:hidden">
-                  {t('monitoring.refreshData')}
-                </span>
-                {refreshInterval > 0 && (
-                  <span className="min-w-8 text-right text-xs tabular-nums text-muted-foreground">
-                    {remainingSeconds}s
-                  </span>
-                )}
-              </Button>
-              <Select
-                value={String(refreshInterval)}
-                onValueChange={(value) => {
-                  setRefreshInterval(Number(value));
-                  try {
-                    localStorage.setItem(
-                      'langbot-dashboard-refresh-interval',
-                      value,
-                    );
-                  } catch {
-                    /* Storage may be unavailable. */
-                  }
-                }}
-              >
-                <SelectTrigger
-                  className="w-11 justify-center rounded-l-none border-0 border-l px-2 shadow-none [&>svg:last-child]:hidden"
-                  aria-label={t('monitoring.autoRefreshLabel')}
-                  title={
-                    refreshInterval
-                      ? t('monitoring.autoRefreshEvery', {
-                          seconds: refreshInterval,
-                        })
-                      : t('monitoring.autoRefreshOff')
-                  }
-                >
-                  <span aria-hidden="true">
-                    <ChevronDown className="size-3.5" />
-                  </span>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="0">
-                    {t('monitoring.autoRefreshOff')}
-                  </SelectItem>
-                  {[5, 15, 30, 60, 300].map((seconds) => (
-                    <SelectItem key={seconds} value={String(seconds)}>
-                      {t('monitoring.autoRefreshEvery', { seconds })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      <div className="sticky top-0 z-10 flex flex-wrap items-start gap-2 bg-background pb-3">
+        <MonitoringFilters
+          selectedBots={filterState.selectedBots}
+          selectedPipelines={filterState.selectedPipelines}
+          timeRange={filterState.timeRange}
+          onBotsChange={setSelectedBots}
+          onPipelinesChange={setSelectedPipelines}
+          onTimeRangeChange={setTimeRange}
+          customDateRange={filterState.customDateRange}
+          onCustomDateRangeChange={setCustomDateRange}
+          mode={executionMode}
+          onModeChange={setExecutionMode}
+          statusGroup={executionStatus}
+          onStatusGroupChange={setExecutionStatus}
+          handling={executionHandling}
+          onHandlingChange={setExecutionHandling}
+          onReset={resetFilters}
+        />
+        <div className="ml-auto flex shrink-0 items-center gap-2 [&_button]:h-9">
+          {canExport && <ExportDropdown filterState={filterState} />}
+          <div className="relative flex items-center overflow-hidden rounded-lg border bg-background shadow-xs">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={refreshing}
+              aria-label={t('monitoring.refreshData')}
+              className="gap-2 rounded-none px-3"
+            >
+              <RefreshCw
+                className={cn('size-3.5', refreshing && 'animate-spin')}
+              />
+              <span className="@max-3xl/monitoring:hidden">
+                {t('monitoring.refreshData')}
+              </span>
               {refreshInterval > 0 && (
-                <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-primary/10"
-                  aria-hidden="true"
-                >
-                  <div
-                    className="h-full origin-left bg-primary/70 transition-transform duration-700 ease-linear motion-reduce:transition-none"
-                    style={{
-                      transform: `scaleX(${remainingSeconds / refreshInterval})`,
-                    }}
-                  />
-                </div>
+                <span className="min-w-8 text-right text-xs tabular-nums text-muted-foreground">
+                  {remainingSeconds}s
+                </span>
               )}
-            </div>
+            </Button>
+            <Select
+              value={String(refreshInterval)}
+              onValueChange={(value) => {
+                setRefreshInterval(Number(value));
+                try {
+                  localStorage.setItem(
+                    'langbot-dashboard-refresh-interval',
+                    value,
+                  );
+                } catch {
+                  /* Storage may be unavailable. */
+                }
+              }}
+            >
+              <SelectTrigger
+                className="w-11 justify-center rounded-l-none border-0 border-l px-2 shadow-none [&>svg:last-child]:hidden"
+                aria-label={t('monitoring.autoRefreshLabel')}
+                title={
+                  refreshInterval
+                    ? t('monitoring.autoRefreshEvery', {
+                        seconds: refreshInterval,
+                      })
+                    : t('monitoring.autoRefreshOff')
+                }
+              >
+                <span aria-hidden="true">
+                  <ChevronDown className="size-3.5" />
+                </span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="0">
+                  {t('monitoring.autoRefreshOff')}
+                </SelectItem>
+                {[5, 15, 30, 60, 300].map((seconds) => (
+                  <SelectItem key={seconds} value={String(seconds)}>
+                    {t('monitoring.autoRefreshEvery', { seconds })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {refreshInterval > 0 && (
+              <div
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-primary/10"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full origin-left bg-primary/70 transition-transform duration-700 ease-linear motion-reduce:transition-none"
+                  style={{
+                    transform: `scaleX(${remainingSeconds / refreshInterval})`,
+                  }}
+                />
+              </div>
+            )}
           </div>
         </div>
-      )}
+      </div>
 
-      {/* Content Area */}
-      {error ? (
-        <LoadErrorState
-          title={t('monitoring.loadError')}
-          onRetry={handleRefresh}
-          busy={refreshing}
-        />
-      ) : (
-        <div className="relative z-0 flex flex-col gap-6 pb-4">
-          {/* Overview Section: the execution metrics and the runtime status share
+      <div className="relative z-0 flex flex-col gap-6 pb-4">
+        {/* Overview Section: the execution metrics and the runtime status share
               one grid, so a card always lands in the same row regardless of how
               many metrics reported. */}
-          <div className="grid grid-cols-1 gap-4 @md/monitoring:grid-cols-2 @4xl/monitoring:grid-cols-4">
-            <ExecutionOverviewCards
-              summary={executionResult?.summary ?? null}
-              loading={executionLoading}
-              activeSessions={data?.overview?.activeSessions ?? null}
-            />
-            <SystemStatusCard refreshKey={feedbackRefreshKey} />
-          </div>
+        <div className="grid grid-cols-1 gap-4 @md/monitoring:grid-cols-2 @4xl/monitoring:grid-cols-4">
+          <ExecutionOverviewCards
+            summary={executionResult?.summary ?? null}
+            loading={executionLoading}
+            activeSessions={data?.overview?.activeSessions ?? null}
+          />
+          <SystemStatusCard refreshKey={feedbackRefreshKey} />
+        </div>
 
-          {/* Traffic Chart */}
+        {/* Traffic Chart */}
+        {error ? (
+          <LoadErrorState
+            title={t('monitoring.loadError')}
+            onRetry={refetch}
+            busy={monitoringRefreshing}
+            compact
+          />
+        ) : (
           <TrafficChart traffic={data?.traffic} loading={loading} />
+        )}
 
-          {/* Tabs Section */}
-          {!loading && data && (
-            <div
-              className="text-sm text-muted-foreground space-y-1"
-              role="status"
-            >
-              {data.totalCount.llmCalls + data.totalCount.embeddingCalls >
-                data.modelCalls.length && (
-                <p>
-                  {t('monitoring.partialModelCalls', {
-                    shown: data.modelCalls.length,
-                    total:
-                      data.totalCount.llmCalls + data.totalCount.embeddingCalls,
-                  })}
-                </p>
-              )}
-              {(data.totalCount.toolCalls ?? 0) > data.toolCalls.length && (
-                <p>
-                  {t('monitoring.partialToolCalls', {
-                    shown: data.toolCalls.length,
-                    total: data.totalCount.toolCalls,
-                  })}
-                </p>
-              )}
-              {data.totalCount.errors > data.errors.length && (
-                <p>
-                  {t('monitoring.partialErrors', {
-                    shown: data.errors.length,
-                    total: data.totalCount.errors,
-                  })}
-                </p>
-              )}
-            </div>
-          )}
-          {/* Detail records region: one fixed-height surface for every tab. Tab
+        {/* Tabs Section */}
+        {!error && !loading && data && (
+          <div
+            className="text-sm text-muted-foreground space-y-1"
+            role="status"
+          >
+            {data.totalCount.llmCalls + data.totalCount.embeddingCalls >
+              data.modelCalls.length && (
+              <p>
+                {t('monitoring.partialModelCalls', {
+                  shown: data.modelCalls.length,
+                  total:
+                    data.totalCount.llmCalls + data.totalCount.embeddingCalls,
+                })}
+              </p>
+            )}
+            {(data.totalCount.toolCalls ?? 0) > data.toolCalls.length && (
+              <p>
+                {t('monitoring.partialToolCalls', {
+                  shown: data.toolCalls.length,
+                  total: data.totalCount.toolCalls,
+                })}
+              </p>
+            )}
+            {data.totalCount.errors > data.errors.length && (
+              <p>
+                {t('monitoring.partialErrors', {
+                  shown: data.errors.length,
+                  total: data.totalCount.errors,
+                })}
+              </p>
+            )}
+          </div>
+        )}
+        {/* Detail records region: one fixed-height surface for every tab. Tab
               switches and expanded records scroll inside it, so the page never
               resizes and nothing below the fold is pushed out of view. */}
-          <div className="bg-card flex h-[min(72vh,48rem)] min-h-[24rem] flex-col overflow-hidden rounded-xl border">
-            <Tabs
-              value={activeTab}
-              onValueChange={setActiveTab}
-              className="flex h-full min-h-0 w-full flex-col gap-0"
+        <div className="bg-card flex h-[min(72vh,48rem)] min-h-[24rem] flex-col overflow-hidden rounded-xl border">
+          <Tabs
+            value={activeTab}
+            onValueChange={setActiveTab}
+            className="flex h-full min-h-0 w-full flex-col gap-0"
+          >
+            <div className="border-b px-3 pt-4 pb-3 sm:px-6">
+              <TabsList className="h-12 w-full justify-start gap-1 overflow-x-auto p-1 sm:w-auto">
+                <TabsTrigger value="executions" className="px-3 py-2 sm:px-6">
+                  {t('monitoring.execution.tabs.executions')}
+                </TabsTrigger>
+
+                <TabsTrigger value="modelCalls" className="px-3 py-2 sm:px-6">
+                  {t('monitoring.tabs.modelCalls')}
+                </TabsTrigger>
+                <TabsTrigger value="tokens" className="px-3 py-2 sm:px-6">
+                  {t('monitoring.tabs.tokens')}
+                </TabsTrigger>
+                <TabsTrigger value="feedback" className="px-3 py-2 sm:px-6">
+                  {t('monitoring.tabs.feedback')}
+                </TabsTrigger>
+                <TabsTrigger value="errors" className="px-3 py-2 sm:px-6">
+                  {t('monitoring.tabs.errors')}
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            <TabsContent
+              value="executions"
+              className="m-0 flex min-h-0 flex-1 flex-col"
             >
-              <div className="border-b px-3 pt-4 pb-3 sm:px-6">
-                <TabsList className="h-12 w-full justify-start gap-1 overflow-x-auto p-1 sm:w-auto">
-                  <TabsTrigger value="executions" className="px-3 py-2 sm:px-6">
-                    {t('monitoring.execution.tabs.executions')}
-                  </TabsTrigger>
+              <p className="px-3 pt-4 text-sm text-muted-foreground sm:px-6">
+                {t('monitoring.execution.subtitle')}
+              </p>
 
-                  <TabsTrigger value="modelCalls" className="px-3 py-2 sm:px-6">
-                    {t('monitoring.tabs.modelCalls')}
-                  </TabsTrigger>
-                  <TabsTrigger value="tokens" className="px-3 py-2 sm:px-6">
-                    {t('monitoring.tabs.tokens')}
-                  </TabsTrigger>
-                  <TabsTrigger value="feedback" className="px-3 py-2 sm:px-6">
-                    {t('monitoring.tabs.feedback')}
-                  </TabsTrigger>
-                  <TabsTrigger value="errors" className="px-3 py-2 sm:px-6">
-                    {t('monitoring.tabs.errors')}
-                  </TabsTrigger>
-                </TabsList>
-              </div>
-
-              <TabsContent
-                value="executions"
-                className="m-0 flex min-h-0 flex-1 flex-col"
-              >
-                <p className="px-3 pt-4 text-sm text-muted-foreground sm:px-6">
-                  {t('monitoring.execution.subtitle')}
-                </p>
-
-                {executionError ? (
-                  <div className="px-3 pt-4 sm:px-6">
-                    <LoadErrorState
-                      title={t('monitoring.execution.detail.loadError')}
-                      onRetry={handleRefresh}
-                      busy={refreshing}
-                    />
+              {executionError ? (
+                <div className="px-3 pt-4 sm:px-6">
+                  <LoadErrorState
+                    title={t('monitoring.execution.detail.loadError')}
+                    onRetry={handleRefresh}
+                    busy={refreshing}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="min-h-0 flex-1 overflow-hidden px-3 pt-4 pb-4 sm:px-6">
+                    {executionLoading ? (
+                      <TabState loading rows={6} />
+                    ) : (executionResult?.items.length ?? 0) === 0 ? (
+                      <TabState
+                        icon={<Activity className="h-12 w-12" />}
+                        title={t('monitoring.execution.empty')}
+                      />
+                    ) : (
+                      <ExecutionTable
+                        rows={executionResult?.items ?? []}
+                        selectedId={selectedExecution?.id}
+                        onSelect={openExecution}
+                      />
+                    )}
                   </div>
-                ) : (
-                  <>
-                    <div className="min-h-0 flex-1 overflow-hidden px-3 pt-4 pb-4 sm:px-6">
-                      {executionLoading ? (
-                        <TabState loading rows={6} />
-                      ) : (executionResult?.items.length ?? 0) === 0 ? (
-                        <TabState
-                          icon={<Activity className="h-12 w-12" />}
-                          title={t('monitoring.execution.empty')}
-                        />
-                      ) : (
-                        <ExecutionTable
-                          rows={executionResult?.items ?? []}
-                          selectedId={selectedExecution?.id}
-                          onSelect={openExecution}
-                        />
-                      )}
-                    </div>
-                    {executionResult &&
-                      executionResult.total > EXECUTIONS_PAGE_SIZE && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-3 sm:px-6">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={executionOffset === 0}
-                            onClick={() =>
-                              setExecutionOffset(
-                                Math.max(
-                                  0,
-                                  executionOffset - EXECUTIONS_PAGE_SIZE,
-                                ),
-                              )
-                            }
-                          >
-                            {t('operationTrace.previousPage')}
-                          </Button>
-                          <span className="text-xs text-muted-foreground">
-                            {executionOffset + 1}–
-                            {Math.min(
+                  {executionResult &&
+                    executionResult.total > EXECUTIONS_PAGE_SIZE && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-3 sm:px-6">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={executionOffset === 0}
+                          onClick={() =>
+                            setExecutionOffset(
+                              Math.max(
+                                0,
+                                executionOffset - EXECUTIONS_PAGE_SIZE,
+                              ),
+                            )
+                          }
+                        >
+                          {t('operationTrace.previousPage')}
+                        </Button>
+                        <span className="text-xs text-muted-foreground">
+                          {executionOffset + 1}–
+                          {Math.min(
+                            executionOffset + EXECUTIONS_PAGE_SIZE,
+                            executionResult.total,
+                          )}{' '}
+                          / {executionResult.total}
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={!executionResult.has_more}
+                          onClick={() =>
+                            setExecutionOffset(
                               executionOffset + EXECUTIONS_PAGE_SIZE,
-                              executionResult.total,
-                            )}{' '}
-                            / {executionResult.total}
-                          </span>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={!executionResult.has_more}
-                            onClick={() =>
-                              setExecutionOffset(
-                                executionOffset + EXECUTIONS_PAGE_SIZE,
-                              )
-                            }
-                          >
-                            {t('operationTrace.nextPage')}
-                          </Button>
-                        </div>
-                      )}
-                  </>
-                )}
-              </TabsContent>
+                            )
+                          }
+                        >
+                          {t('operationTrace.nextPage')}
+                        </Button>
+                      </div>
+                    )}
+                </>
+              )}
+            </TabsContent>
 
-              <TabsContent
-                value="modelCalls"
-                className="m-0 min-h-0 flex-1 overflow-y-auto p-3 sm:p-6"
-              >
+            <TabsContent
+              value="modelCalls"
+              className="m-0 min-h-0 flex-1 overflow-y-auto p-3 sm:p-6"
+            >
+              {error ? (
+                <TabState title={t('monitoring.loadError')} />
+              ) : (
                 <div>
                   {loading && <TabState loading rows={6} />}
 
@@ -784,66 +787,80 @@ function MonitoringPageContent() {
                       />
                     )}
                 </div>
-              </TabsContent>
+              )}
+            </TabsContent>
 
-              <TabsContent
-                value="tokens"
-                className="m-0 min-h-0 flex-1 overflow-y-auto p-3 sm:p-6"
-              >
-                <TokenMonitoring
-                  mode={executionMode}
-                  statusGroup={executionStatus}
-                  botIds={
-                    filterState.selectedBots.length > 0
-                      ? filterState.selectedBots
-                      : undefined
-                  }
-                  pipelineIds={
-                    filterState.selectedPipelines.length > 0
-                      ? filterState.selectedPipelines
-                      : undefined
-                  }
-                  startTime={feedbackTimeRange.startTime}
-                  endTime={feedbackTimeRange.endTime}
-                  refreshKey={feedbackRefreshKey}
+            <TabsContent
+              value="tokens"
+              className="m-0 min-h-0 flex-1 overflow-y-auto p-3 sm:p-6"
+            >
+              <TokenMonitoring
+                mode={executionMode}
+                statusGroup={executionStatus}
+                botIds={
+                  filterState.selectedBots.length > 0
+                    ? filterState.selectedBots
+                    : undefined
+                }
+                pipelineIds={
+                  filterState.selectedPipelines.length > 0
+                    ? filterState.selectedPipelines
+                    : undefined
+                }
+                startTime={feedbackTimeRange.startTime}
+                endTime={feedbackTimeRange.endTime}
+                refreshKey={feedbackRefreshKey}
+              />
+            </TabsContent>
+
+            <TabsContent
+              value="feedback"
+              className="m-0 min-h-0 flex-1 overflow-y-auto p-3 sm:p-6"
+            >
+              {/* Feedback Stats Cards */}
+              <div className="mb-6">
+                {feedbackStats.failed ? (
+                  <LoadErrorState
+                    compact
+                    title={t('monitoring.feedback.statsFailed')}
+                    busy={feedbackStats.loading}
+                    onRetry={feedbackStats.retry}
+                  />
+                ) : (
+                  <FeedbackStatsCards
+                    stats={feedbackStats.data}
+                    loading={feedbackStats.loading && !feedbackStats.data}
+                  />
+                )}
+              </div>
+
+              {/* Feedback List */}
+              <h3 className="text-lg font-semibold text-foreground mb-4">
+                {t('monitoring.feedback.feedbackList')}
+              </h3>
+              {feedbackList.failed ? (
+                <LoadErrorState
+                  compact
+                  title={t('monitoring.feedback.listFailed')}
+                  busy={feedbackList.loading}
+                  onRetry={feedbackList.retry}
                 />
-              </TabsContent>
+              ) : (
+                <FeedbackList
+                  feedback={feedbackList.data ?? []}
+                  loading={feedbackList.loading && !feedbackList.data}
+                  onViewMessage={openMessageExecution}
+                />
+              )}
+            </TabsContent>
 
-              <TabsContent
-                value="feedback"
-                className="m-0 min-h-0 flex-1 overflow-y-auto p-3 sm:p-6"
-              >
-                <div>
-                  {loading && <TabState loading rows={6} />}
-
-                  {!loading && (
-                    <>
-                      {/* Feedback Stats Cards */}
-                      <div className="mb-6">
-                        <FeedbackStatsCards
-                          stats={feedbackStats}
-                          loading={feedbackLoading}
-                        />
-                      </div>
-
-                      {/* Feedback List */}
-                      <h3 className="text-lg font-semibold text-foreground mb-4">
-                        {t('monitoring.feedback.feedbackList')}
-                      </h3>
-                      <FeedbackList
-                        feedback={feedbackList}
-                        loading={feedbackLoading}
-                        onViewMessage={openMessageExecution}
-                      />
-                    </>
-                  )}
-                </div>
-              </TabsContent>
-
-              <TabsContent
-                value="errors"
-                className="m-0 min-h-0 flex-1 overflow-y-auto p-3 sm:p-6"
-              >
+            <TabsContent
+              value="errors"
+              className="m-0 min-h-0 flex-1 overflow-y-auto p-3 sm:p-6"
+            >
+              {error ? (
+                <TabState title={t('monitoring.loadError')} />
+              ) : (
                 <div>
                   {loading && <TabState loading rows={6} />}
 
@@ -971,11 +988,11 @@ function MonitoringPageContent() {
                       />
                     )}
                 </div>
-              </TabsContent>
-            </Tabs>
-          </div>
+              )}
+            </TabsContent>
+          </Tabs>
         </div>
-      )}
+      </div>
 
       {/* Execution trace drawer */}
       <ExecutionDetailSheet
