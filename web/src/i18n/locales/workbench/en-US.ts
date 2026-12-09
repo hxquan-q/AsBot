@@ -46,6 +46,7 @@ export default {
     recentFiles: 'Recent files',
   },
   bots: {
+    loadFailed: 'Could not load your digital employees',
     title: 'Digital employees',
     all: 'All',
     kind: {

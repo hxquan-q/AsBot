@@ -136,10 +136,9 @@ export function subscribeToken(listener: () => void): () => void {
   };
 }
 
-function setToken(token: string | null) {
-  if (token === getToken()) return;
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+function clearToken(expected: string | null) {
+  if (!expected || getToken() !== expected) return;
+  localStorage.removeItem(TOKEN_KEY);
   tokenListeners.forEach((listener) => listener());
 }
 
@@ -153,16 +152,20 @@ export function workbenchFetch(
 
 /** Send a request to any API route with the employee token; resolves only with a 2xx response. */
 async function tokenFetch(path: string, init: RequestInit): Promise<Response> {
+  const token = getToken();
   for (let attempt = 1; ; attempt++) {
+    if (getToken() !== token)
+      throw new DOMException('Session changed', 'AbortError');
     const headers = new Headers(init.headers);
-    const token = getToken();
     if (token) headers.set('Authorization', `Bearer ${token}`);
     const response = await fetch(`${getBackendBaseUrl()}${path}`, {
       ...init,
       headers,
     });
+    if (getToken() !== token)
+      throw new DOMException('Session changed', 'AbortError');
     if (response.ok) return response;
-    if (response.status === 401) setToken(null);
+    if (response.status === 401) clearToken(token);
     const body = await response.json();
     if (
       response.status === 503 &&
@@ -170,7 +173,19 @@ async function tokenFetch(path: string, init: RequestInit): Promise<Response> {
       attempt < MAX_ATTEMPTS
     ) {
       const seconds = Number(response.headers.get('Retry-After') ?? 1);
-      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      await new Promise<void>((resolve, reject) => {
+        const signal = init.signal;
+        signal?.throwIfAborted();
+        const timer = setTimeout(() => {
+          signal?.removeEventListener('abort', abort);
+          resolve();
+        }, seconds * 1000);
+        function abort() {
+          clearTimeout(timer);
+          reject(signal?.reason);
+        }
+        signal?.addEventListener('abort', abort, { once: true });
+      });
       continue;
     }
     throw new WorkbenchError(response.status, String(body.code), body.msg);
@@ -217,7 +232,7 @@ export async function getWorkspaceAccess() {
 
 /** There is no logout endpoint; dropping the token is enough. */
 export function logout() {
-  setToken(null);
+  clearToken(getToken());
 }
 
 export function getMe() {
@@ -243,8 +258,9 @@ export async function changePassword(
   });
 }
 
-export async function listBots() {
-  return (await call<{ bots: WorkbenchBot[] }>('GET', '/bots')).bots;
+export async function listBots(signal?: AbortSignal): Promise<WorkbenchBot[]> {
+  const response = await workbenchFetch('/bots', { signal });
+  return (await response.json()).data.bots;
 }
 
 export function getCapabilities(botUuid: string) {

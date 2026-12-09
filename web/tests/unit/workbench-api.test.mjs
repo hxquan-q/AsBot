@@ -107,6 +107,53 @@ test('any 401 clears the token and signals the login page', async () => {
   assert.equal(notified, 1);
 });
 
+test('a late response cannot supply bots or sign out a replacement session', async () => {
+  for (const status of [200, 401]) {
+    const { api, storage } = await loggedIn();
+    let finish;
+    serve(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const request = api.listBots();
+    storage.set('token', 'replacement-session');
+    finish(json(status, { code: 0, data: { bots: [] } }));
+    await assert.rejects(request, { name: 'AbortError' });
+    assert.equal(api.getToken(), 'replacement-session');
+  }
+});
+
+test('a cancelled employee list request leaves its Retry-After wait and can retry', async () => {
+  const { api } = await loggedIn();
+  const calls = serve(
+    () => json(503, { code: 'busy' }, { 'Retry-After': '90' }),
+    () => ok({ bots: [] }),
+  );
+  const controller = new AbortController();
+  const request = api.listBots(controller.signal);
+  await settle();
+  controller.abort();
+  await assert.rejects(request, { name: 'AbortError' });
+  assert.deepEqual(await api.listBots(), []);
+  assert.equal(calls.length, 2);
+});
+
+test('401 cleanup targets the request session even if storage changes during response handling', async () => {
+  const { api, storage } = await loggedIn();
+  const response = json(401, { code: 'expired', msg: 'expired' });
+  Object.defineProperty(response, 'status', {
+    get() {
+      storage.set('token', 'replacement-session');
+      return 401;
+    },
+  });
+  serve(() => response);
+  await assert.rejects(api.listBots(), { status: 401 });
+  assert.equal(api.getToken(), 'replacement-session');
+});
+
 test('workbench editing requires local resource management and any membership can enter administration', async () => {
   const { api } = await loggedIn();
   const entry = (source, permissions) => ({

@@ -61,7 +61,7 @@ export default function WorkbenchBotPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { botUuid = '' } = useParams();
-  const { bots, tasks, canManage } = useWorkbench();
+  const { bots, botsError, tasks, canManage } = useWorkbench();
   const followed = useSyncExternalStore(subscribe, followedTasks);
   const bot = bots?.find((item) => item.uuid === botUuid);
   const capabilities = useCapabilities(botUuid);
@@ -86,6 +86,13 @@ export default function WorkbenchBotPage() {
       <span className="truncate">{bot?.name ?? ''}</span>
     </nav>
   );
+
+  if (bots === null && botsError)
+    return (
+      <WorkbenchPage title={title} heading={heading}>
+        {null}
+      </WorkbenchPage>
+    );
 
   if (bots && !bot)
     return (

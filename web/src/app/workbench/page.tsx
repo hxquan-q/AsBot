@@ -93,7 +93,7 @@ export default function WorkbenchHomePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { me, bots, upsertTask, showError } = useWorkbench();
+  const { me, bots, botsError, upsertTask, showError } = useWorkbench();
   const composer = useRef<ChatComposerHandle>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [text, setText] = useState(() => params.get('prompt') ?? '');
@@ -164,12 +164,15 @@ export default function WorkbenchHomePage() {
               inputLabel={t('workbench.thread.inputLabel')}
               sendLabel={t('workbench.thread.send')}
               disabled={bots?.length === 0}
+              sendDisabled={!botUuid}
               autoFocus
               files={attached}
               onFilesChange={setAttached}
               leadingTools={
                 bots === null ? (
-                  <Skeleton className="h-9 w-36 rounded-xl" />
+                  botsError ? null : (
+                    <Skeleton className="h-9 w-36 rounded-xl" />
+                  )
                 ) : (
                   <EmployeePicker
                     bots={bots}
@@ -218,7 +221,11 @@ export default function WorkbenchHomePage() {
               }
             />
             <p className="text-muted-foreground px-3 py-2.5 text-center text-xs">
-              {t('workbench.home.hint')}
+              {t(
+                bots?.length === 0
+                  ? 'workbench.home.noBots'
+                  : 'workbench.home.hint',
+              )}
             </p>
           </div>
           <StarterPrompts

@@ -46,6 +46,7 @@ export default {
     recentFiles: 'ไฟล์ล่าสุด',
   },
   bots: {
+    loadFailed: 'โหลดรายชื่อพนักงานดิจิทัลไม่สำเร็จ',
     title: 'พนักงานดิจิทัล',
     all: 'ทั้งหมด',
     kind: {

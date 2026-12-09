@@ -35,6 +35,8 @@ interface WorkbenchData {
   canManage: boolean;
   /** null until the first load finishes. */
   bots: WorkbenchBot[] | null;
+  botsError: string | null;
+  refreshBots: () => Promise<void>;
   tasks: WorkbenchTask[] | null;
   refreshTasks: () => Promise<void>;
   /** Put a created or renamed task in the list before the next reload. */
@@ -73,6 +75,8 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [me, setMe] = useState<WorkbenchEmployee | null>(null);
   const [bots, setBots] = useState<WorkbenchBot[] | null>(null);
+  const [botsError, setBotsError] = useState<string | null>(null);
+  const botsRequest = useRef<Promise<void> | null>(null);
   const [tasks, setTasks] = useState<WorkbenchTask[] | null>(null);
   const [noAccess, setNoAccess] = useState(false);
   const [canManage, setCanManage] = useState(false);
@@ -86,6 +90,30 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     },
     [t],
   );
+
+  const refreshBots = useCallback(() => {
+    // Polling, visibility changes and manual retry share the in-flight read.
+    if (botsRequest.current) return botsRequest.current;
+    const session = getToken();
+    botsRequest.current = listBots(AbortSignal.timeout(LIST_RELOAD_MS))
+      .then((next) => {
+        if (getToken() !== session) return;
+        setBots((current) =>
+          JSON.stringify(current) === JSON.stringify(next) ? current : next,
+        );
+        setBotsError(null);
+      })
+      .catch((error: unknown) => {
+        if (session && getToken() === session && !isNotEmployee(error))
+          setBotsError(
+            error instanceof WorkbenchError ? error.code : 'network',
+          );
+      })
+      .finally(() => {
+        botsRequest.current = null;
+      });
+    return botsRequest.current;
+  }, []);
 
   const refreshTasks = useCallback(
     () => listTasks().then(setTasks, showError),
@@ -136,9 +164,9 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
         }, showError);
       },
     );
-    listBots().then(setBots, showError);
+    void refreshBots();
     void refreshTasks();
-  }, [showError, refreshTasks, navigate]);
+  }, [showError, refreshBots, refreshTasks, navigate]);
 
   // Runs this tab did not start, in another tab or by a schedule, reach the list
   // this way, and so do an admin's changes to the digital employees (a new
@@ -147,14 +175,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const reload = () => {
       listTasks().then(setTasks, () => {});
-      // An unchanged list keeps its objects, so nothing re-renders for it.
-      listBots().then(
-        (next) =>
-          setBots((current) =>
-            JSON.stringify(current) === JSON.stringify(next) ? current : next,
-          ),
-        () => {},
-      );
+      void refreshBots();
     };
     const reloadWhenShown = () => {
       if (document.visibilityState === 'visible') reload();
@@ -165,7 +186,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', reloadWhenShown);
     };
-  }, []);
+  }, [refreshBots]);
 
   // The tasks with a run this tab followed, until the list shows it ended, each
   // with the task's last run before. A message the server refused starts no
@@ -212,6 +233,8 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
       me,
       canManage,
       bots,
+      botsError,
+      refreshBots,
       tasks,
       refreshTasks,
       upsertTask,
@@ -223,6 +246,8 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
       me,
       canManage,
       bots,
+      botsError,
+      refreshBots,
       tasks,
       refreshTasks,
       upsertTask,

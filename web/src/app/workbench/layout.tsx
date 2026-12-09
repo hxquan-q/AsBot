@@ -56,10 +56,24 @@ import { getToken, logout, subscribeToken } from './api';
 import { CommandPalette, PALETTE_SHORTCUT } from './components/command-palette';
 import { SettingsDialog } from './components/settings-dialog';
 import { TaskList } from './components/task-list';
+import LoadErrorState from '@/components/LoadErrorState';
+import { errorText } from './errors';
 import { WorkbenchProvider, useWorkbench } from './context';
 
 export default function WorkbenchLayout() {
   const token = useSyncExternalStore(subscribeToken, getToken);
+  useEffect(() => {
+    // Account changes in another tab require fresh drafts, lists and run state.
+    function reloadSession(event: StorageEvent) {
+      if (
+        event.storageArea === localStorage &&
+        (event.key === 'token' || event.key === null)
+      )
+        window.location.reload();
+    }
+    window.addEventListener('storage', reloadSession);
+    return () => window.removeEventListener('storage', reloadSession);
+  }, []);
   if (!token) return <Navigate to="/login" replace />;
   // Account routes reject a support admin token with a 401, which would end
   // the session; a support admin has no employee record anyway.
@@ -73,7 +87,7 @@ export default function WorkbenchLayout() {
 
 function WorkbenchShell() {
   const { t } = useTranslation();
-  const { tasks } = useWorkbench();
+  const { bots, botsError, refreshBots, tasks } = useWorkbench();
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   // The tab's title counts the tasks with an unread reply.
@@ -103,6 +117,14 @@ function WorkbenchShell() {
       </a>
       <WorkbenchSidebar onSearch={() => setPaletteOpen(true)} />
       <SidebarInset id="workbench-main" tabIndex={-1} className="outline-none">
+        {bots === null && botsError && (
+          <LoadErrorState
+            compact
+            title={t('workbench.bots.loadFailed')}
+            description={errorText(t, botsError)}
+            onRetry={refreshBots}
+          />
+        )}
         <Outlet />
       </SidebarInset>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />

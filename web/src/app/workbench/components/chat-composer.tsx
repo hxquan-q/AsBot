@@ -96,6 +96,7 @@ interface ChatComposerProps {
   inputLabel: string;
   sendLabel: string;
   disabled?: boolean;
+  sendDisabled?: boolean;
   autoFocus?: boolean;
   /** The files that go with the message. */
   files?: File[];
@@ -189,6 +190,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
       inputLabel,
       sendLabel,
       disabled = false,
+      sendDisabled = false,
       autoFocus = false,
       files = [],
       onFilesChange,
@@ -206,7 +208,10 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
     const dragDepthRef = useRef(0);
     const [isDragOver, setIsDragOver] = useState(false);
     const canAttach = onFilesChange !== undefined && !disabled;
-    const canSend = !disabled && (value.trim().length > 0 || files.length > 0);
+    const canSend =
+      !disabled &&
+      !sendDisabled &&
+      (value.trim().length > 0 || files.length > 0);
 
     useImperativeHandle(
       forwardedRef,

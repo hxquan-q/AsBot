@@ -45,6 +45,7 @@ export default {
     recentFiles: '最近檔案',
   },
   bots: {
+    loadFailed: '數位員工清單載入失敗',
     title: '數位員工',
     all: '全部',
     kind: {

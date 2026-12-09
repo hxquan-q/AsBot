@@ -39,7 +39,7 @@ function categoriesOf(bots: WorkbenchBot[]): (string | null)[] {
 /** The digital employees and personal assistants the employee may use. */
 export default function WorkbenchBotsPage() {
   const { t } = useTranslation();
-  const { bots, tasks, canManage } = useWorkbench();
+  const { bots, botsError, tasks, canManage } = useWorkbench();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(ALL);
   const categories = useMemo(() => categoriesOf(bots ?? []), [bots]);
@@ -62,7 +62,7 @@ export default function WorkbenchBotsPage() {
   return (
     <WorkbenchPage
       title={t('workbench.bots.title')}
-      busy={bots === null}
+      busy={bots === null && !botsError}
       actions={
         <>
           <TitleSearch
@@ -101,7 +101,7 @@ export default function WorkbenchBotsPage() {
           ]}
         />
       ) : null}
-      {!shown ? (
+      {!shown && botsError ? null : !shown ? (
         <div className={GRID_CLASS}>
           {[0, 1, 2, 3].map((index) => (
             <Skeleton key={index} className="h-[188px] rounded-2xl" />
