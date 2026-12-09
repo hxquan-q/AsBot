@@ -5044,6 +5044,8 @@ const esES = {
       noFeedback: 'Aún no hay comentarios',
       noFeedbackDescription: 'Los comentarios de los usuarios aparecerán aquí',
       statsFailed: 'No se pudieron cargar las estadísticas de comentarios.',
+      noMatch: 'Ningún comentario coincide con este filtro.',
+      pageLimit: 'Reduce el intervalo de tiempo o ajusta los filtros para ver comentarios anteriores.',
       listFailed: 'No se pudo cargar la lista de comentarios.',
       feedbackList: 'Lista de comentarios',
       feedbackContent: 'Contenido del comentario',

@@ -152,9 +152,11 @@ export default function ExecutionDetailSheet({
   onClose,
   onSelect,
   returnFocusRef,
+  fallbackFocusRef,
 }: {
   row: ExecutionSelection | null;
   returnFocusRef?: React.RefObject<HTMLElement | null>;
+  fallbackFocusRef?: React.RefObject<HTMLElement | null>;
   onClose: () => void;
   onSelect: (row: ExecutionSelection) => void;
 }) {
@@ -763,7 +765,9 @@ export default function ExecutionDetailSheet({
         side="right"
         className="w-full p-0 sm:max-w-3xl"
         onCloseAutoFocus={(event) => {
-          const origin = returnFocusRef?.current;
+          const origin = returnFocusRef?.current?.isConnected
+            ? returnFocusRef.current
+            : fallbackFocusRef?.current;
           if (origin?.isConnected) {
             event.preventDefault();
             origin.focus({ preventScroll: true });

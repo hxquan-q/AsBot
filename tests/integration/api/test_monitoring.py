@@ -58,6 +58,7 @@ def mock_circular_import_chain():
 def fake_monitoring_app():
     """Create FakeApp with monitoring services (module scope)."""
     app = FakeApp()
+    app.schedule_service = Mock()
 
     app.instance_config.data.update(
         {
@@ -558,7 +559,35 @@ class TestMonitoringFeedbackEndpoints:
 
         data = await response.get_json()
         assert data['code'] == 0
-        assert data['data'] == {'feedback': [{'feedback_id': 'fb-1'}], 'total': 12, 'limit': 100, 'offset': 0}
+        assert data['data'] == {
+            'feedback': [{'feedback_id': 'fb-1'}],
+            'total': 12,
+            'limit': 100,
+            'offset': 0,
+            'next_offset': 1,
+        }
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(('requested_offset', 'offset', 'following'), [(0, 0, 2), (2, 2, 3), (4, 3, None)])
+    async def test_feedback_configured_page_window(
+        self, quart_test_client, fake_monitoring_app, monkeypatch, requested_offset, offset, following
+    ):
+        monkeypatch.setitem(
+            fake_monitoring_app.instance_config.data, 'monitoring', {'query_limits': {'page_rows': 2, 'max_offset': 3}}
+        )
+        monkeypatch.setattr(
+            fake_monitoring_app.monitoring_service,
+            'get_feedback_list',
+            AsyncMock(return_value=([{'id': 'a'}, {'id': 'b'}], 9)),
+        )
+        response = await quart_test_client.get(
+            f'/api/v1/monitoring/feedback?limit=50&offset={requested_offset}',
+            headers={'Authorization': 'Bearer test_token'},
+        )
+        page = (await response.get_json())['data']
+        assert (page['limit'], page['offset'], page['next_offset']) == (2, offset, following)
+        args = fake_monitoring_app.monitoring_service.get_feedback_list.await_args.kwargs
+        assert (args['limit'], args['offset']) == (2, offset)
 
 
 @pytest.mark.usefixtures('mock_circular_import_chain')

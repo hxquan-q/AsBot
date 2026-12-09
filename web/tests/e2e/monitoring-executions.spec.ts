@@ -791,6 +791,253 @@ test('reset removes linked resource filters from the URL', async ({ page }) => {
   );
 });
 
+for (const width of [390, 1280]) {
+  test(`browses older feedback and filters ratings at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await installLangBotApiMocks(page, { authenticated: true });
+    const rows = Array.from({ length: 53 }, (_, index) => ({
+      id: String(index),
+      feedback_type: index < 51 ? 1 : 2,
+      timestamp: monitoring.messages[0].timestamp,
+      feedback_content: `Feedback record ${index + 1}`,
+    }));
+    let available = rows;
+    let failSecondPage = false;
+    let statsRequests = 0;
+    const queries: URLSearchParams[] = [];
+    await page.route('**/feedback/stats?*', (route) => {
+      statsRequests++;
+      expect(
+        new URL(route.request().url()).searchParams.has('feedbackType'),
+      ).toBe(false);
+      return route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            total_feedback: available.length,
+            total_likes: available.filter((row) => row.feedback_type === 1)
+              .length,
+            total_dislikes: available.filter((row) => row.feedback_type === 2)
+              .length,
+            satisfaction_rate: 96,
+          },
+        },
+      });
+    });
+    await page.route('**/feedback?*', (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      queries.push(query);
+      const offset = Number(query.get('offset'));
+      const limit = Number(query.get('limit'));
+      expect(limit).toBe(50);
+      if (failSecondPage && offset === 50)
+        return route.fulfill({ status: 503, json: { code: 503 } });
+      const type = Number(query.get('feedbackType'));
+      const matches = type
+        ? available.filter((row) => row.feedback_type === type)
+        : available;
+      return route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            limit,
+            offset,
+            next_offset:
+              offset + limit < matches.length ? offset + limit : null,
+            feedback: matches.slice(offset, offset + limit),
+            total: matches.length,
+          },
+        },
+      });
+    });
+    await page.goto('/home/monitoring');
+    await page.getByRole('tab', { name: 'User Feedback' }).click();
+    const panel = page.getByRole('tabpanel', { name: 'User Feedback' });
+    const pager = panel.getByRole('navigation', { name: 'Feedback List' });
+    const next = pager.getByRole('button', { name: 'Next page' });
+    const prev = pager.getByRole('button', { name: 'Previous page' });
+    const heading = panel.getByRole('heading', { name: 'Feedback List' });
+    const likes = panel.getByRole('radio', { name: 'Like', exact: true });
+    const dislikes = panel.getByRole('radio', {
+      name: 'Dislike',
+      exact: true,
+    });
+    const all = panel.getByRole('radio', { name: 'All', exact: true });
+    await expect(pager).toContainText('1–50 / 53');
+    await expect(prev).toBeDisabled();
+    await expect(panel.getByText('96%')).toBeVisible();
+    const statsBefore = statsRequests;
+    failSecondPage = true;
+    await next.focus();
+    await page.keyboard.press('Enter');
+    const error = panel.getByRole('alert');
+    await expect(error).toContainText('Could not load the feedback list.');
+    await expect(heading).toBeFocused();
+    await expect(prev).toBeEnabled();
+    failSecondPage = false;
+    await error.getByRole('button', { name: 'Retry' }).click();
+    await expect(pager).toContainText('51–53 / 53');
+    await expect(
+      panel.getByText('Feedback record 53', { exact: true }),
+    ).toBeVisible();
+    await expect(next).toBeDisabled();
+    expect(
+      await pager.evaluate((el) => el.getBoundingClientRect().right),
+    ).toBeLessThanOrEqual(width);
+    await dislikes.check();
+    await expect(
+      panel.getByText('Feedback record 52', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      panel.getByText('Feedback record 51', { exact: true }),
+    ).toBeHidden();
+    await expect(pager).toBeHidden();
+    expect(queries.at(-1)?.get('feedbackType')).toBe('2');
+    expect(queries.at(-1)?.has('offset')).toBe(false);
+    await likes.check();
+    await expect(pager).toContainText('1–50 / 51');
+    await next.click();
+    await expect(pager).toContainText('51–51 / 51');
+    await prev.click();
+    await expect(pager).toContainText('1–50 / 51');
+    await all.check();
+    await expect(pager).toContainText('1–50 / 53');
+    await next.click();
+    await expect(pager).toContainText('51–53 / 53');
+    expect(statsRequests).toBe(statsBefore);
+    expect(new Set(queries.map((query) => query.get('endTime'))).size).toBe(1);
+    await page.locator('#monitoring-filter-time').click();
+    await page.getByRole('option', { name: 'Last 7 days' }).click();
+    await expect(pager).toContainText('1–50 / 53');
+    await next.click();
+    await expect(pager).toContainText('51–53 / 53');
+    available = rows.slice(0, 12);
+    await page.getByRole('button', { name: 'Refresh Data' }).click();
+    await expect(
+      panel.getByText('Feedback record 1', { exact: true }),
+    ).toBeVisible();
+    await expect(pager).toBeHidden();
+    await dislikes.check();
+    await expect(
+      panel.getByText('No feedback matches this filter.'),
+    ).toBeVisible();
+    await expect(panel.getByText('No feedback yet')).toBeHidden();
+    await all.check();
+    await expect(
+      panel.getByText('Feedback record 1', { exact: true }),
+    ).toBeVisible();
+  });
+}
+
+test('follows capped feedback windows without gaps or duplicate entries', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  const cap = 3;
+  await page.route('**/feedback?*', (route) => {
+    const requested = new URL(route.request().url()).searchParams;
+    const offset = Math.min(cap, Number(requested.get('offset')));
+    const total = requested.get('mode') === 'debug' ? 0 : 9;
+    const next = Math.min(offset + 2, cap);
+    const feedback = Array.from(
+      { length: Math.min(2, Math.max(0, total - offset)) },
+      (_, i) => ({
+        id: String(offset + i),
+        feedback_content: `Record ${offset + i + 1}`,
+        feedback_type: 1,
+        timestamp: monitoring.messages[0].timestamp,
+      }),
+    );
+    return route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          feedback,
+          total,
+          limit: 2,
+          offset,
+          next_offset: next > offset && offset + 2 < total ? next : null,
+        },
+      },
+    });
+  });
+  await page.goto('/home/monitoring');
+  await page.getByRole('tab', { name: 'User Feedback' }).click();
+  const pager = page.getByRole('navigation', { name: 'Feedback List' });
+  const next = pager.getByRole('button', { name: 'Next page' });
+  const prev = pager.getByRole('button', { name: 'Previous page' });
+  await expect(pager).toContainText('1–2 / 9');
+  await next.click();
+  await expect(pager).toContainText('3–3 / 9');
+  await expect(page.getByText('Record 4', { exact: true })).toBeHidden();
+  await next.click();
+  await expect(pager).toContainText('4–5 / 9');
+  await expect(next).toBeDisabled();
+  await expect(
+    page.getByText('Narrow the time range or filters to see older feedback.'),
+  ).toBeVisible();
+  await prev.click();
+  await expect(pager).toContainText('3–3 / 9');
+  await page.getByTestId('monitoring-filters').click();
+  await page.locator('#monitoring-filter-mode').click();
+  await page.getByRole('option', { name: 'Debug only' }).click();
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByText('No feedback matches this filter.'),
+  ).toBeVisible();
+});
+
+test('returns focus to the feedback heading when refresh removes the open record', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('langbot-dashboard-refresh-interval', '5'),
+  );
+  await installLangBotApiMocks(page, {
+    authenticated: true,
+    monitoringData: monitoring,
+  });
+  let removed = false;
+  await page.route('**/feedback?*', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          feedback: removed
+            ? []
+            : [
+                {
+                  id: 'expiring',
+                  stream_id: row.id,
+                  feedback_type: 1,
+                  timestamp: monitoring.messages[0].timestamp,
+                  feedback_content: 'Expiring feedback record',
+                },
+              ],
+          total: removed ? 0 : 1,
+          limit: 50,
+          offset: 0,
+          next_offset: null,
+        },
+      },
+    }),
+  );
+  await page.goto('/home/monitoring');
+  await page.getByRole('tab', { name: 'User Feedback' }).click();
+  await page.getByRole('button', { name: 'View Conversation' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  removed = true;
+  await expect(
+    page.getByText('Expiring feedback record', { exact: true }),
+  ).toHaveCount(0, { timeout: 15000 });
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('heading', { name: 'Feedback List' }),
+  ).toBeFocused();
+});
+
 test('retries only the unavailable feedback section and distinguishes an empty list', async ({
   page,
 }) => {

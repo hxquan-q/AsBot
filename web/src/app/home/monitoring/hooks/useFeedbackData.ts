@@ -11,8 +11,6 @@ interface UseFeedbackDataParams {
   startTime?: string;
   endTime?: string;
   feedbackType?: 'like' | 'dislike';
-  limit?: number;
-  offset?: number;
 }
 
 interface RawFeedbackRecord {
@@ -66,9 +64,17 @@ async function loadStats(url: string): Promise<FeedbackStats> {
   };
 }
 
-async function loadList(url: string): Promise<FeedbackRecord[]> {
-  const result = await httpClient.get<{ feedback: RawFeedbackRecord[] }>(url);
-  return result.feedback.map((item) => ({
+const PAGE_SIZE = 50;
+
+async function loadList(url: string) {
+  const result = await httpClient.get<{
+    feedback: RawFeedbackRecord[];
+    total: number;
+    limit: number;
+    offset: number;
+    next_offset: number | null;
+  }>(url);
+  const records: FeedbackRecord[] = result.feedback.map((item) => ({
     id: item.id,
     timestamp: parseUTCTimestamp(item.timestamp),
     feedbackId: item.feedback_id,
@@ -87,6 +93,17 @@ async function loadList(url: string): Promise<FeedbackRecord[]> {
     userId: item.user_id,
     platform: item.platform,
   }));
+  // The server's final allowed offset can overlap the preceding window.
+  return {
+    records:
+      result.next_offset != null
+        ? records.slice(0, result.next_offset - result.offset)
+        : records,
+    total: result.total,
+    limit: result.limit,
+    offset: result.offset,
+    next: result.next_offset,
+  };
 }
 
 // A rolling time window refreshes the same view. Keep its successful data
@@ -151,13 +168,36 @@ export function useFeedbackData(
   );
   if (params.feedbackType)
     query.set('feedbackType', params.feedbackType === 'like' ? '1' : '2');
-  if (params.limit) query.set('limit', String(params.limit));
-  if (params.offset) query.set('offset', String(params.offset));
+  const listScope = JSON.stringify([scope, params.feedbackType]);
+  const [page, setPage] = useState({
+    scope: listScope,
+    offset: 0,
+    size: PAGE_SIZE,
+  });
+  const offset = page.scope === listScope ? page.offset : 0;
+  if (page.scope !== listScope)
+    setPage({ scope: listScope, offset: 0, size: PAGE_SIZE });
+  query.set('limit', String(PAGE_SIZE));
+  if (offset) query.set('offset', String(offset));
   const list = useFeedbackRequest(
-    JSON.stringify([scope, params.feedbackType, params.limit, params.offset]),
+    JSON.stringify([listScope, offset]),
     `/api/v1/monitoring/feedback?${query}`,
     refreshKey,
     loadList,
   );
-  return { stats, list };
+  const size = list.data?.limit ?? page.size;
+  const goTo = (offset: number) => setPage({ scope: listScope, offset, size });
+  if (!list.loading && list.data) {
+    const { offset: actual, total } = list.data;
+    if (offset > 0 && offset >= total)
+      goTo(Math.max(0, Math.ceil(total / size) - 1) * size);
+    else if (actual != null && actual !== offset) goTo(actual);
+  }
+  return {
+    stats,
+    list,
+    offset,
+    pageSize: size,
+    goTo,
+  };
 }

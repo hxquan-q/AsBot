@@ -858,8 +858,9 @@ class MonitoringRouterGroup(group.RouterGroup):
             feedback_type_str = quart.request.args.get('feedbackType')
             start_time_str = quart.request.args.get('startTime')
             end_time_str = quart.request.args.get('endTime')
-            limit = int(quart.request.args.get('limit', 100))
-            offset = int(quart.request.args.get('offset', 0))
+            limit, offset = self.ap.monitoring_service.normalize_page_window(
+                quart.request.args.get('limit', 100), quart.request.args.get('offset', 0)
+            )
 
             # Parse datetime
             start_time = parse_iso_datetime(start_time_str)
@@ -882,11 +883,19 @@ class MonitoringRouterGroup(group.RouterGroup):
                 offset=offset,
             )
 
+            end = offset + len(feedback_list)
+            next_offset = None
+            if feedback_list and end < total:
+                _, candidate = self.ap.monitoring_service.normalize_page_window(limit, end)
+                if candidate > offset:
+                    next_offset = candidate
+
             return self.success(
                 data={
                     'feedback': feedback_list,
                     'total': total,
                     'limit': limit,
                     'offset': offset,
+                    'next_offset': next_offset,
                 }
             )

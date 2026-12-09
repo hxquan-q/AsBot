@@ -4938,6 +4938,8 @@ const viVN = {
       noFeedback: 'Chưa có phản hồi',
       noFeedbackDescription: 'Phản hồi của người dùng sẽ hiển thị tại đây',
       statsFailed: 'Không thể tải số liệu thống kê phản hồi.',
+      noMatch: 'Không có phản hồi nào khớp với bộ lọc này.',
+      pageLimit: 'Thu hẹp khoảng thời gian hoặc điều chỉnh bộ lọc để xem phản hồi cũ hơn.',
       listFailed: 'Không thể tải danh sách phản hồi.',
       feedbackList: 'Danh sách phản hồi',
       feedbackContent: 'Nội dung phản hồi',

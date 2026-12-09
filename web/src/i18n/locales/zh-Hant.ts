@@ -4685,6 +4685,8 @@ const zhHant = {
       noFeedback: '暫無反饋',
       noFeedbackDescription: '使用者反饋將在此顯示',
       statsFailed: '意見回饋統計載入失敗。',
+      noMatch: '沒有符合此篩選條件的意見回饋。',
+      pageLimit: '已達到可翻頁範圍。請縮短時間範圍或調整篩選條件以查看更早的意見回饋。',
       listFailed: '意見回饋清單載入失敗。',
       feedbackList: '反饋列表',
       feedbackContent: '反饋內容',

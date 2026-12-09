@@ -4983,6 +4983,8 @@ const jaJP = {
       noFeedback: 'フィードバックはまだありません',
       noFeedbackDescription: 'ユーザーフィードバックがここに表示されます',
       statsFailed: 'フィードバックの統計を読み込めませんでした。',
+      noMatch: 'この条件に一致するフィードバックはありません。',
+      pageLimit: 'さらに古いフィードバックを見るには、期間または条件を絞り込んでください。',
       listFailed: 'フィードバック一覧を読み込めませんでした。',
       feedbackList: 'フィードバック一覧',
       feedbackContent: 'フィードバック内容',

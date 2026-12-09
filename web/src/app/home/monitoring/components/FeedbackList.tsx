@@ -11,11 +11,13 @@ import { TabState } from './TabState';
 interface FeedbackListProps {
   feedback: FeedbackRecord[];
   loading?: boolean;
+  filtered: boolean;
   onViewMessage?: (messageId: string, trigger: HTMLElement) => void;
 }
 
 export function FeedbackList({
   feedback,
+  filtered,
   loading,
   onViewMessage,
 }: FeedbackListProps) {
@@ -30,8 +32,14 @@ export function FeedbackList({
     return (
       <TabState
         icon={<Heart className="w-16 h-16 text-muted-foreground/50" />}
-        title={t('monitoring.feedback.noFeedback')}
-        hint={t('monitoring.feedback.noFeedbackDescription')}
+        title={t(
+          filtered
+            ? 'monitoring.feedback.noMatch'
+            : 'monitoring.feedback.noFeedback',
+        )}
+        hint={
+          filtered ? undefined : t('monitoring.feedback.noFeedbackDescription')
+        }
       />
     );
   }

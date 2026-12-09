@@ -16,6 +16,7 @@ import {
   SelectTrigger,
 } from '@/components/ui/select';
 import LoadErrorState from '@/components/LoadErrorState';
+import { PageFilters } from '@/components/page/page-controls';
 import { PageHeader } from '@/components/page/page-header';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -140,7 +141,17 @@ function MonitoringPageContent() {
     [filterState.timeRange, filterState.customDateRange, feedbackRefreshKey],
   );
 
-  const { stats: feedbackStats, list: feedbackList } = useFeedbackData(
+  const [feedbackType, setFeedbackType] = useState<'all' | 'like' | 'dislike'>(
+    'all',
+  );
+  const feedbackHeading = useRef<HTMLHeadingElement>(null);
+  const {
+    stats: feedbackStats,
+    list: feedbackList,
+    offset: feedbackOffset,
+    pageSize: feedbackPageSize,
+    goTo: goToFeedbackPage,
+  } = useFeedbackData(
     {
       mode: executionMode,
       statusGroup: executionStatus,
@@ -154,12 +165,17 @@ function MonitoringPageContent() {
           : undefined,
       startTime: feedbackTimeRange.startTime,
       endTime: feedbackTimeRange.endTime,
-      limit: 50,
+      feedbackType: feedbackType === 'all' ? undefined : feedbackType,
     },
     JSON.stringify([filterState.timeRange, filterState.customDateRange]),
     feedbackRefreshKey,
   );
 
+  const feedbackPage = feedbackList.data;
+  const turnFeedbackPage = (offset: number) => {
+    feedbackHeading.current?.focus({ preventScroll: true });
+    goToFeedbackPage(offset);
+  };
   const loading = monitoringRefreshing && !data;
   const executionLoading = executionRefreshing && !executionResult;
   const refreshing =
@@ -835,9 +851,84 @@ function MonitoringPageContent() {
               </div>
 
               {/* Feedback List */}
-              <h3 className="text-lg font-semibold text-foreground mb-4">
+              <h3
+                ref={feedbackHeading}
+                tabIndex={-1}
+                className="mb-2 w-fit rounded text-lg font-semibold focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 {t('monitoring.feedback.feedbackList')}
               </h3>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <PageFilters
+                  label={t('monitoring.feedback.feedbackList')}
+                  value={feedbackType}
+                  onChange={setFeedbackType}
+                  options={[
+                    { value: 'all', label: t('adminNav.list.all') },
+                    {
+                      value: 'like',
+                      label: t('monitoring.feedback.like'),
+                    },
+                    {
+                      value: 'dislike',
+                      label: t('monitoring.feedback.dislike'),
+                    },
+                  ]}
+                />
+                {(feedbackOffset > 0 ||
+                  (feedbackPage?.total ?? 0) > feedbackPageSize) && (
+                  <nav
+                    aria-label={t('monitoring.feedback.feedbackList')}
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={feedbackOffset === 0}
+                      onClick={() =>
+                        turnFeedbackPage(
+                          Math.floor((feedbackOffset - 1) / feedbackPageSize) *
+                            feedbackPageSize,
+                        )
+                      }
+                    >
+                      {t('operationTrace.previousPage')}
+                    </Button>
+                    {feedbackPage && (
+                      <span role="status" className="text-sm tabular-nums">
+                        {feedbackOffset + 1}–
+                        {feedbackOffset + feedbackPage.records.length} /{' '}
+                        {feedbackPage.total}
+                      </span>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={
+                        feedbackList.loading ||
+                        !feedbackPage ||
+                        feedbackPage.next == null
+                      }
+                      onClick={() =>
+                        feedbackPage?.next != null &&
+                        turnFeedbackPage(feedbackPage.next)
+                      }
+                    >
+                      {t('operationTrace.nextPage')}
+                    </Button>
+                  </nav>
+                )}
+              </div>
+              {feedbackPage &&
+                feedbackPage.next === null &&
+                feedbackOffset + feedbackPage.records.length <
+                  feedbackPage.total && (
+                  <p className="mb-3 text-sm text-muted-foreground">
+                    {t('monitoring.feedback.pageLimit')}
+                  </p>
+                )}
               {feedbackList.failed ? (
                 <LoadErrorState
                   compact
@@ -847,7 +938,15 @@ function MonitoringPageContent() {
                 />
               ) : (
                 <FeedbackList
-                  feedback={feedbackList.data ?? []}
+                  feedback={feedbackPage?.records ?? []}
+                  filtered={
+                    feedbackType !== 'all' ||
+                    executionMode !== 'all' ||
+                    executionStatus !== 'all' ||
+                    filterState.selectedBots.length > 0 ||
+                    filterState.selectedPipelines.length > 0 ||
+                    filterState.timeRange !== 'last24Hours'
+                  }
                   loading={feedbackList.loading && !feedbackList.data}
                   onViewMessage={openMessageExecution}
                 />
@@ -998,6 +1097,9 @@ function MonitoringPageContent() {
       <ExecutionDetailSheet
         row={selectedExecution}
         returnFocusRef={executionOpener}
+        fallbackFocusRef={
+          activeTab === 'feedback' ? feedbackHeading : undefined
+        }
         onSelect={setSelectedExecution}
         onClose={() => setSelectedExecution(null)}
       />

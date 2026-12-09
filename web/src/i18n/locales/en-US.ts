@@ -4962,6 +4962,8 @@ const enUS = {
       noFeedback: 'No feedback yet',
       noFeedbackDescription: 'User feedback will appear here',
       statsFailed: 'Could not load feedback statistics.',
+      noMatch: 'No feedback matches this filter.',
+      pageLimit: 'Narrow the time range or filters to see older feedback.',
       listFailed: 'Could not load the feedback list.',
       feedbackList: 'Feedback List',
       feedbackContent: 'Feedback Content',
