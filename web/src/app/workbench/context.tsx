@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import {
   getMe,
   getToken,
-  hasWorkspace,
+  getWorkspaceAccess,
   listBots,
   listTasks,
   logout,
@@ -31,11 +31,7 @@ import { getSnapshot, getTaskState, isDraft, subscribe } from './store';
 
 interface WorkbenchData {
   me: WorkbenchEmployee | null;
-  /**
-   * Whether the employee is also a member of a Workspace, so the pages offer
-   * its administration actions (new digital employee, change avatar); the
-   * administration pages check the member's permissions themselves.
-   */
+  /** Whether the employee may manage resources in the local workspace. */
   canManage: boolean;
   /** null until the first load finishes. */
   bots: WorkbenchBot[] | null;
@@ -126,13 +122,16 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
       (employee) => {
         setMe(employee);
         // Only shows or hides the administration links.
-        hasWorkspace().then(setCanManage, () => {});
+        getWorkspaceAccess().then(
+          (access) => setCanManage(access.canManage),
+          () => setCanManage(false),
+        );
       },
       (error) => {
         if (!isNotEmployee(error)) return showError(error);
         // An administrator signed in: the administration pages are its home.
-        hasWorkspace().then((member) => {
-          if (member) navigate('/home', { replace: true });
+        getWorkspaceAccess().then(({ isMember }) => {
+          if (isMember) navigate('/home', { replace: true });
           else setNoAccess(true);
         }, showError);
       },

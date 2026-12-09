@@ -25,6 +25,7 @@ import {
   SettingGroup,
   SettingRow,
 } from '@/app/home/components/setting-row/SettingRow';
+import { EMPLOYEE_AVATAR_ANCHOR } from '@/lib/employee-avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -260,6 +261,9 @@ export default function OrchestrationTab({
             <>
               <SettingRow
                 id="workbench"
+                defaultOpen={
+                  window.location.hash === '#' + EMPLOYEE_AVATAR_ANCHOR
+                }
                 icon={LayoutGrid}
                 title={t('asbot.digitalEmployees.workbench')}
                 summary={[

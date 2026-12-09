@@ -7,7 +7,7 @@
 // Modified for AsBot: the head shows the digital employee's portrait, name,
 // kind, category, description and counts of the employee's tasks and
 // schedules with it and what its runs can use, a button to start a task and,
-// for Workspace members, a link to change the portrait in the administration
+// for resource managers, a link to change the portrait in the administration
 // pages; StaffDeck's chat history, editing and management actions are
 // dropped; the starter prompts and the tabs of tasks, schedules and
 // capabilities follow; colours come from theme tokens and texts are
@@ -25,6 +25,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { detailRoute } from '@/app/home/digital-employees/model';
 import { EMPLOYEE_AVATAR_ANCHOR } from '@/lib/employee-avatar';
 import { cn } from '@/lib/utils';
 import { getCapabilities, type WorkbenchCapabilities } from '../../api';
@@ -125,7 +126,7 @@ export default function WorkbenchBotPage() {
               {/* Only digital employees have the avatar setting. */}
               {canManage && bot.kind === 'digital_employee' ? (
                 <Link
-                  to={`/home/bots?id=${encodeURIComponent(bot.uuid)}#${EMPLOYEE_AVATAR_ANCHOR}`}
+                  to={detailRoute(bot.uuid) + '#' + EMPLOYEE_AVATAR_ANCHOR}
                   data-testid="workbench-bot-change-avatar"
                   className="text-muted-foreground hover:text-primary focus-visible:ring-ring/50 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs transition-colors outline-none focus-visible:ring-2"
                 >

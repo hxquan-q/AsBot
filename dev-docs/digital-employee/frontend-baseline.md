@@ -292,7 +292,7 @@ WorkBuddy 截图带系统缩放，只取比例和顺序：任务页消息列约�
 - 不用 `Bot.avatar` 加 Alembic 迁移的原因：头像与 `workbench_category`、`starter_prompts` 一样是员工工作台专用的显示设置，放在同一处；上游 `bots` 表不变，合并上游时没有迁移冲突；回退无需降级迁移。
 - 消费方核查：后端和 SDK 都不校验适配器设置的字段类型；前端 DynamicForm 把新类型按字符串校验、解析和保存，创建向导复用同一表单；只有 bizsystem 的 manifest 声明该字段，其他适配器不受影响。后端读取时只接受 8 个预置名和 `POST /api/v1/files/images` 产生的 key 形状（`workbench_account.py` 的 `workbench_avatar()`），前端解析与之一致，所以头像路由读不到其他存储对象。
 - 员工读取：`GET /api/v1/workbench/bots/<uuid>/avatar` 只对能使用该机器人的员工开放，`Cache-Control: private, max-age=3600`。前端地址带 `?v=<key>`，内存缓存键为 `uuid:key`；每次上传产生新 key，换图后地址随之变化，不会命中旧缓存。已打开的工作台标签页在刷新或重新进入后显示新头像（机器人列表在进入工作台时加载；wb6 起随 30 秒轮询更新，不用刷新）。
-- 权限：普通员工只看到头像。有管理权限（前端 `hasWorkspace()`）的账号在数字员工页看到「+ 新建员工」（打开管理端新建机器人），在数字员工详情看到「更换头像」（个人助手没有该设置，不显示），链接打开该机器人的编辑表单并滚动到头像选择器（`#workbench-avatar`）。选择器提供 8 张预置、上传（PNG、JPG、GIF、WebP，不超过 10MB）和恢复默认。
+- 权限：具有本地工作区资源管理权限（resource.manage）的员工可以从工作台新建数字员工，也可以从数字员工详情进入编排页的头像选择器。头像链接使用 #workbench-avatar，展开工作台设置并将焦点移到上传按钮。个人助手沿用自己的配置。选择器提供 8 张预置、上传（PNG、JPG、GIF、WebP，不超过 10MB）和恢复默认。
 
 定时任务概览的口径：
 

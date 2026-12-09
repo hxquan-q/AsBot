@@ -107,21 +107,24 @@ test('any 401 clears the token and signals the login page', async () => {
   assert.equal(notified, 1);
 });
 
-test('hasWorkspace tells an administrator from an account in no Workspace', async () => {
+test('workbench editing requires local resource management and any membership can enter administration', async () => {
   const { api } = await loggedIn();
-  const calls = serve(
-    () => ok({ workspaces: [{ workspace: { uuid: 'demo-workspace' } }] }),
-    () => ok({ workspaces: [] }),
-  );
-  assert.equal(await api.hasWorkspace(), true);
-  assert.equal(await api.hasWorkspace(), false);
-  assert.deepEqual(
-    calls.map((call) => [call.url, call.authorization]),
-    [
-      ['/api/v1/workspaces/bootstrap', 'Bearer demo-token'],
-      ['/api/v1/workspaces/bootstrap', 'Bearer demo-token'],
-    ],
-  );
+  const entry = (source, permissions) => ({
+    workspace: { source },
+    permissions,
+  });
+  const cases = [
+    [[], false, false],
+    [[entry('local', ['resource.view'])], true, false],
+    [[entry('local', ['resource.manage'])], true, true],
+    [[entry('cloud_projection', ['resource.manage'])], true, false],
+  ];
+  for (const [workspaces, isMember, canManage] of cases) {
+    const calls = serve(() => ok({ workspaces }));
+    assert.deepEqual(await api.getWorkspaceAccess(), { isMember, canManage });
+    assert.equal(calls[0].url, '/api/v1/workspaces/bootstrap');
+    assert.equal(calls[0].authorization, 'Bearer demo-token');
+  }
 });
 
 test('a 503 waits for Retry-After and retries with the token kept', async (t) => {

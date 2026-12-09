@@ -1,3 +1,4 @@
+import type { WorkspaceBootstrapResponse } from '@/app/infra/entities/workspace';
 import { getBackendBaseUrl } from '@/app/infra/http/backendUrl';
 import type { WorkbenchArtifact, WorkbenchTurn } from './turns';
 
@@ -199,11 +200,19 @@ export async function login(userId: string, password: string) {
   return data.token;
 }
 
-/** Whether the signed-in account is a member of a Workspace, so the administration pages are its home. */
-export async function hasWorkspace() {
+export async function getWorkspaceAccess() {
   const response = await tokenFetch('/api/v1/workspaces/bootstrap', {});
-  const data = (await response.json()).data as { workspaces: unknown[] };
-  return data.workspaces.length > 0;
+  const { workspaces }: WorkspaceBootstrapResponse = (await response.json())
+    .data;
+  // Employee accounts belong to the single local execution workspace.
+  return {
+    isMember: workspaces.length > 0,
+    canManage: workspaces.some(
+      (entry) =>
+        entry.workspace.source === 'local' &&
+        entry.permissions.includes('resource.manage'),
+    ),
+  };
 }
 
 /** There is no logout endpoint; dropping the token is enough. */

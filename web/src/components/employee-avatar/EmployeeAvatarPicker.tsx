@@ -83,11 +83,13 @@ export default function EmployeeAvatarPicker({
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const uploadButtonRef = useRef<HTMLButtonElement>(null);
   const [uploading, setUploading] = useState(false);
 
   // The workbench's "change avatar" link opens the bot with this anchor.
   useEffect(() => {
     if (window.location.hash !== `#${EMPLOYEE_AVATAR_ANCHOR}`) return;
+    uploadButtonRef.current?.focus({ preventScroll: true });
     rootRef.current?.scrollIntoView({ block: 'center' });
   }, []);
 
@@ -187,6 +189,7 @@ export default function EmployeeAvatarPicker({
               }}
             />
             <Button
+              ref={uploadButtonRef}
               type="button"
               variant="outline"
               size="sm"

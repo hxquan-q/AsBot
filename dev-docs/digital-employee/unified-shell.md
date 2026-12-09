@@ -37,5 +37,5 @@
 
 ## 验收
 
-- 单元测试：`web/tests/unit/admin-nav-locales.test.mjs`（导航分组文案 8 种语言齐全）、`workbench-api.test.mjs`（共用令牌、`hasWorkspace`）。
+- 单元测试：`web/tests/unit/admin-nav-locales.test.mjs`（导航分组文案 8 种语言齐全）、`workbench-api.test.mjs`（共用令牌、工作区成员身份和本地资源管理权限）。
 - e2e：`web/tests/e2e/unified-entry.spec.ts`（工号登录、身份分流、设置整页、列表页），以及迁移到新导航的原有用例。

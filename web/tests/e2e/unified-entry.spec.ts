@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { installLangBotApiMocks } from './fixtures/langbot-api';
+import {
+  installLangBotApiMocks,
+  makeWorkspaceEntry,
+} from './fixtures/langbot-api';
 
 const EMPLOYEE = { user_id: 'demo-0001', user_name: 'Demo Employee' };
 
@@ -346,3 +349,89 @@ test('an employee can recover the entire gallery after a search within a categor
   await expect(page.getByRole('searchbox')).toHaveValue('');
   await expect(page.getByTestId('workbench-employee-card')).toHaveCount(2);
 });
+
+for (const manage of [false, true]) {
+  test(
+    'editing from the employee workbench follows resource.manage: ' + manage,
+    async ({ page }) => {
+      const workspace = makeWorkspaceEntry(
+        'workspace-playwright',
+        'Workbench workspace',
+        'local',
+      );
+      const employee = {
+        uuid: 'wb-editor-demo',
+        name: 'Line Planner',
+        description: '',
+        kind: 'digital_employee',
+        category: null,
+        starter_prompts: [],
+      };
+      await installLangBotApiMocks(page, {
+        authenticated: true,
+        workspaces: [
+          {
+            ...workspace,
+            permissions: manage
+              ? workspace.permissions
+              : ['resource.view', 'workspace.view'],
+          },
+        ],
+        withBizSystemAdapter: true,
+        bots: [
+          {
+            uuid: employee.uuid,
+            name: employee.name,
+            adapter: 'bizsystem',
+            enable: true,
+            adapter_config: {},
+            event_bindings: [],
+          },
+        ],
+      });
+      await mockWorkbench(page, { employee: true });
+      await page.route('**/api/v1/workbench/bots', (route) =>
+        route.fulfill({ json: { code: 0, data: { bots: [employee] } } }),
+      );
+      await page.route('**/api/v1/workbench/bots/*/capabilities', (route) =>
+        route.fulfill({
+          json: {
+            code: 0,
+            data: {
+              skills: [],
+              knowledge_bases: [],
+              tools: [],
+              month_tokens: { used: 0, limit: 0 },
+            },
+          },
+        }),
+      );
+      await page.goto('/workbench/bots');
+      await expect(page.getByTestId('workbench-employee-card')).toContainText(
+        employee.name,
+      );
+      await expect(page.getByTestId('workbench-bot-new')).toHaveCount(
+        manage ? 1 : 0,
+      );
+      if (manage) {
+        await page.getByTestId('workbench-bot-new').click();
+        await expect(page.locator('#digital-employee-name')).toBeVisible();
+      }
+      await page.goto('/workbench/bots/' + employee.uuid);
+      await expect(page.getByTestId('workbench-bot-detail')).toBeVisible();
+      const avatar = page.getByTestId('workbench-bot-change-avatar');
+      if (manage) {
+        await avatar.click();
+        await expect(page).toHaveURL(/id=wb-editor-demo#workbench-avatar$/);
+        await expect(
+          page.locator('[data-policy-setting="workbench"] button').first(),
+        ).toHaveAttribute('aria-expanded', 'true');
+        const picker = page.locator('#workbench-avatar');
+        await expect(picker).toBeInViewport();
+        await expect(picker.getByRole('button').first()).toBeFocused();
+      } else {
+        await expect(avatar).toHaveCount(0);
+      }
+    },
+  );
+}
