@@ -23,8 +23,12 @@ import ScheduleEditor from '@/app/home/schedules/ScheduleEditor';
 import ScheduleRow from '@/app/home/schedules/ScheduleRow';
 import ScheduleSheet from '@/app/home/schedules/ScheduleSheet';
 import { useScheduleOperations } from '@/app/home/schedules/useScheduleOperations';
-import type { ScheduleDraft } from '@/app/home/schedules/helpers';
+import {
+  matchesScheduleSearch,
+  type ScheduleDraft,
+} from '@/app/home/schedules/helpers';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { ClearableInput } from '@/components/ui/clearable-input';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -290,6 +294,11 @@ function SchedulesSection({
         workflowIds,
       ),
   );
+  const [params, setParams] = useSearchParams();
+  const query = params.get('scheduleSearch') ?? '';
+  const [usedSearch, setUsedSearch] = useState(false);
+  const needle = query.trim().toLowerCase();
+  const visible = related.filter((task) => matchesScheduleSearch(task, needle));
   const openTask = related.find((task) => task.uuid === openId) ?? null;
 
   // A Chat cannot run on its own, only answer in a chat; the business
@@ -342,6 +351,29 @@ function SchedulesSection({
           </AlertDescription>
         </Alert>
       )}
+      {!loadFailed &&
+        tasks &&
+        (related.length > 1 || query !== '' || usedSearch) && (
+          <ClearableInput
+            type="search"
+            value={query}
+            aria-label={t('schedules.searchPlaceholder')}
+            placeholder={t('schedules.searchPlaceholder')}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              setUsedSearch(true);
+              setParams(
+                (previous) => {
+                  const next = new URLSearchParams(previous);
+                  if (value) next.set('scheduleSearch', value);
+                  else next.delete('scheduleSearch');
+                  return next;
+                },
+                { replace: true, preventScrollReset: true, flushSync: true },
+              );
+            }}
+          />
+        )}
       {loadFailed ? (
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           {t('schedules.loadFailed')}
@@ -351,16 +383,23 @@ function SchedulesSection({
         </div>
       ) : tasks === null ? (
         <Loader2 className="size-5 animate-spin text-muted-foreground" />
-      ) : related.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          {t('asbot.digitalEmployees.noSchedules')}
+      ) : visible.length === 0 ? (
+        <p
+          role="status"
+          className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground"
+        >
+          {t(
+            related.length
+              ? 'schedules.empty'
+              : 'asbot.digitalEmployees.noSchedules',
+          )}
         </p>
       ) : (
         <ul
           className="divide-y overflow-hidden rounded-lg border bg-card"
           aria-label={t('asbot.digitalEmployees.schedulesTitle')}
         >
-          {related.map((task) => (
+          {visible.map((task) => (
             <ScheduleRow
               key={task.uuid}
               task={task}

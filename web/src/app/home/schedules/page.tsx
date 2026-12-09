@@ -19,7 +19,7 @@ import type {
   ScheduleOwnerType,
   ScheduledTask,
 } from '@/app/infra/entities/schedule';
-import { serverDate } from './helpers';
+import { matchesScheduleSearch, serverDate } from './helpers';
 import { Choice, taskState } from './parts';
 import ScheduleEditor from './ScheduleEditor';
 import ScheduleRow from './ScheduleRow';
@@ -133,12 +133,7 @@ export default function SchedulesPage() {
     return tasks
       .filter((task) => inView(task, view))
       .filter((task) => source === 'all' || task.owner_type === source)
-      .filter(
-        (task) =>
-          !needle ||
-          task.name.toLowerCase().includes(needle) ||
-          (task.description || '').toLowerCase().includes(needle),
-      )
+      .filter((task) => matchesScheduleSearch(task, needle))
       .sort((a, b) => {
         // Soonest first; tasks without a next run go last.
         const next = (task: ScheduledTask) =>

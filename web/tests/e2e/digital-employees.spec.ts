@@ -3125,6 +3125,72 @@ test.describe('channels', () => {
 });
 
 test.describe('triggers', () => {
+  test('searches only this employee’s scheduled tasks by name or description', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=triggers',
+      {
+        workspaces: [
+          {
+            ...makeWorkspaceEntry('schedule-reader', 'Reader', 'local'),
+            permissions: ['workspace.view', 'resource.view'],
+          },
+        ],
+        schedules: [
+          ...SCHEDULES,
+          { ...CHANNEL_SCHEDULE, description: 'Warehouse arrival' },
+          {
+            ...CHANNEL_SCHEDULE,
+            uuid: 'old',
+            name: 'Archived arrival',
+            status: 'archived',
+          },
+        ],
+      },
+    );
+    const rows = page.getByTestId('schedule-row');
+    const search = page.getByRole('searchbox');
+    await expect(
+      page.getByRole('button', { name: 'New scheduled task', exact: true }),
+    ).toHaveCount(0);
+    await expect(rows).toHaveCount(2);
+    await search.fill('  WAREHOUSE  ');
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText(CHANNEL_SCHEDULE.name);
+    await page.reload();
+    await expect(search).toHaveValue('  WAREHOUSE  ');
+    await search.fill('weekly');
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText(SCHEDULES[0].name);
+    await search.fill('repair');
+    await expect(rows).toHaveCount(0);
+    await expect(page.getByTestId('event-trigger-row')).toBeVisible();
+    await search.locator('..').getByRole('button', { name: 'Clear' }).click();
+    await expect(search).toBeFocused();
+    await expect(rows).toHaveCount(2);
+  });
+
+  test('clearing a saved schedule search keeps focus when only one task remains', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=triggers&scheduleSearch=missing',
+    );
+    const search = page.getByRole('searchbox');
+    await expect(search).toHaveValue('missing');
+    await expect(page.getByTestId('schedule-row')).toHaveCount(0);
+    await search.locator('..').getByRole('button', { name: 'Clear' }).click();
+    await expect(search).toBeFocused();
+    await expect(page.getByTestId('schedule-row')).toHaveCount(1);
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('scheduleSearch'))
+      .toBeNull();
+  });
+
   test('scheduled tasks start from this digital employee and never the business system', async ({
     page,
   }) => {
@@ -3700,6 +3766,7 @@ test('edits the workflow start that owns an employee schedule in place', async (
   await open(page, '/home/digital-employees?id=emp-repair&section=triggers', {
     workflows: [wf],
     schedules: [
+      SCHEDULES[1],
       {
         ...CHANNEL_SCHEDULE,
         name: 'Repair workflow timer',
@@ -3732,6 +3799,9 @@ test('edits the workflow start that owns an employee schedule in place', async (
       },
     }),
   );
+  const search = page.getByRole('searchbox');
+  await search.fill('workflow timer');
+  await expect(page.getByTestId('schedule-row')).toHaveCount(1);
   const row = page
     .getByRole('listitem')
     .filter({ hasText: 'Repair workflow timer' })
@@ -3754,6 +3824,13 @@ test('edits the workflow start that owns an employee schedule in place', async (
   const updated = payload.graph;
   expect(updated.nodes[0]).toEqual(graph.nodes[0]);
   expect(updated.nodes[1].name).toBe('Updated repair timer');
+  await page
+    .getByRole('button', { name: 'Equipment Repair', exact: true })
+    .first()
+    .click();
+  await expect(search).toHaveValue('workflow timer');
+  await expect(page.getByTestId('schedule-row')).toHaveCount(1);
+  await expect(row).toBeVisible();
 });
 
 test('all configuration sections fit a phone and preview follows orchestration', async ({

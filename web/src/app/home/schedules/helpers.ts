@@ -7,6 +7,14 @@ import type {
   ScheduleType,
 } from '@/app/infra/entities/schedule';
 
+export function matchesScheduleSearch(task: ScheduledTask, needle: string) {
+  return (
+    !needle ||
+    task.name.toLowerCase().includes(needle) ||
+    (task.description ?? '').toLowerCase().includes(needle)
+  );
+}
+
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 /** How the editor asks "when": what people say, mapped to cron/interval/once. */
