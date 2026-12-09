@@ -766,6 +766,73 @@ test('the preview chats with the Agent and sends a starter prompt when clicked',
   expect(body(await nextRun).conversation_id).not.toBe(starter.conversation_id);
 });
 
+test('the run log scrolls its runs inside the window', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, '/home/digital-employees?id=emp-purchase');
+  const sampleRun = (index: number) => ({
+    run_id: `run-${index}`,
+    binding_id: 'route-agent-own-person',
+    runner_id: RUNNER,
+    status: 'completed',
+    status_reason: 'stop',
+    created_at: 1788000000 - index * 60,
+    metadata: {
+      event_type: 'message.received',
+      input: { text: `Sample task ${index}` },
+    },
+  });
+  await page.route('**/api/v1/agents/agent-own/runs**', (route) => {
+    const list = new URL(route.request().url()).pathname.endsWith('/runs');
+    return route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          ...(list
+            ? {
+                items: Array.from({ length: 60 }, (_, index) =>
+                  sampleRun(index),
+                ),
+                total: 60,
+              }
+            : { run: sampleRun(0), items: [] }),
+          has_more: false,
+          next_cursor: null,
+        },
+      },
+    });
+  });
+
+  await page.getByRole('tab', { name: 'Run logs', exact: true }).click();
+  const card = page.getByRole('region', { name: 'Run logs', exact: true });
+  // Its own runs and sessions are the underlined tabs under the page's two.
+  await expect(card.getByRole('tablist')).toHaveAttribute(
+    'data-variant',
+    'line',
+  );
+  const log = card.getByTestId('agent-monitoring');
+  await expect(
+    log.getByRole('button').filter({ hasText: 'Sample task 59' }),
+  ).toBeAttached({ timeout: 15_000 });
+
+  const sizes = await log.evaluate((element) => {
+    const list = element.querySelector('[data-slot="list-detail-list"] > div')!;
+    const card = element.closest('[data-slot="card"]')!;
+    return {
+      listHeight: list.clientHeight,
+      listContent: list.scrollHeight,
+      listBottom: list.getBoundingClientRect().bottom,
+      cardHeight: card.clientHeight,
+      cardContent: card.scrollHeight,
+      cardBottom: card.getBoundingClientRect().bottom,
+    };
+  });
+  // The list scrolls its 60 runs; the card around it does not.
+  expect(sizes.listContent).toBeGreaterThan(sizes.listHeight * 2);
+  expect(sizes.listBottom).toBeLessThanOrEqual(sizes.cardBottom);
+  expect(sizes.cardContent).toBeLessThanOrEqual(sizes.cardHeight + 1);
+  expect(sizes.cardBottom).toBeLessThanOrEqual(900);
+});
+
 test.describe('deleting a digital employee', () => {
   const solo = bizBot('emp-solo', 'Shift Planner', routes('agent-solo'));
   const soloAgent = agent('agent-solo', 'Shift Agent', 'You plan shifts.');

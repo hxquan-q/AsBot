@@ -1150,7 +1150,8 @@ function Monitoring({
   const sources = [bot, ...channels];
   return (
     <Tabs defaultValue="runs" className="flex h-full min-h-0 flex-col gap-4">
-      <TabsList>
+      {/* Underlined: the page's own two views above are the filled tabs. */}
+      <TabsList variant="line">
         <TabsTrigger value="runs">
           {t('asbot.digitalEmployees.tabRuns')}
         </TabsTrigger>
@@ -1158,8 +1159,7 @@ function Monitoring({
           {t('asbot.digitalEmployees.tabSessions')}
         </TabsTrigger>
       </TabsList>
-      {/* A flex column: the run log sizes itself with `flex-1`. */}
-      <TabsContent value="runs" className="mt-0 flex min-h-0 flex-1 flex-col">
+      <TabsContent value="runs" className="mt-0 min-h-0 flex-1">
         {!processor ? (
           <EmptyState
             compact
