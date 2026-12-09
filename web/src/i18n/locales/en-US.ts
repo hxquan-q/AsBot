@@ -4798,6 +4798,7 @@ const enUS = {
       title: 'Filters',
       bot: 'Bot',
       pipeline: 'Chat',
+      noBots: 'No bots in this workspace.',
       allBots: 'All Bots',
       selectBot: 'Select Bot',
       processor: 'Processor',

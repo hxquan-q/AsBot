@@ -4819,6 +4819,7 @@ const jaJP = {
       title: 'フィルター',
       bot: 'ボット',
       pipeline: 'チャット',
+      noBots: 'このワークスペースにはボットがありません。',
       allBots: 'すべてのボット',
       selectBot: 'ボットを選択',
       processor: 'プロセッサー',

@@ -119,7 +119,12 @@ export default function MonitoringFilters({
   const workspace = useCurrentWorkspace()?.workspace.uuid;
   const [bots, setBots] = useState<Bot[]>([]);
   const [processors, setProcessors] = useState<Processor[]>([]);
-  const [loadingBots, setLoadingBots] = useState(false);
+  const [botStatus, setBotStatus] = useState<
+    'loading' | 'ready' | 'failed' | 'retrying'
+  >('loading');
+  const [botAttempt, setBotAttempt] = useState(0);
+  const botPicker = useRef<HTMLDivElement>(null);
+  const botRetry = useRef<HTMLButtonElement>(null);
   const [loadingProcessors, setLoadingProcessors] = useState(false);
 
   // Fetch bots list
@@ -127,7 +132,6 @@ export default function MonitoringFilters({
     let active = true;
     setBots([]);
     const fetchBots = async () => {
-      setLoadingBots(true);
       try {
         const response = await backendClient.getBots();
         // Filter out bots without uuid and map to local Bot interface
@@ -138,11 +142,14 @@ export default function MonitoringFilters({
             name: bot.name,
             iconURL: backendClient.getAdapterIconURL(bot.adapter),
           }));
-        if (active) setBots(validBots);
-      } catch (error) {
-        console.error('Failed to fetch bots:', error);
-      } finally {
-        if (active) setLoadingBots(false);
+        if (!active) return;
+        if (botRetry.current && document.activeElement === botRetry.current) {
+          botPicker.current?.querySelector('input')?.focus();
+        }
+        setBots(validBots);
+        setBotStatus('ready');
+      } catch {
+        if (active) setBotStatus('failed');
       }
     };
 
@@ -150,7 +157,7 @@ export default function MonitoringFilters({
     return () => {
       active = false;
     };
-  }, [workspace]);
+  }, [workspace, botAttempt]);
 
   // Fetch all processor kinds from the same catalog as the sidebar
   useEffect(() => {
@@ -474,7 +481,7 @@ export default function MonitoringFilters({
                   id="monitoring-filter-bot"
                   variant="outline"
                   className="h-9 w-full justify-between font-normal"
-                  disabled={loadingBots}
+                  aria-description={botLabel ?? t('monitoring.filters.allBots')}
                 >
                   <span className="truncate">
                     {botLabel ?? t('monitoring.filters.allBots')}
@@ -484,6 +491,7 @@ export default function MonitoringFilters({
               </PopoverTrigger>
               <PopoverContent
                 align="start"
+                ref={botPicker}
                 aria-label={t('monitoring.filters.bot')}
                 className="max-h-[min(24rem,var(--radix-popover-content-available-height))] w-[min(18rem,calc(100vw-1rem))] overflow-y-auto p-2"
               >
@@ -501,12 +509,52 @@ export default function MonitoringFilters({
                 >
                   {t('monitoring.filters.allBots')}
                 </Button>
-                {shownBots.length === 0 && query && (
+                {botStatus === 'loading' && (
                   <p
                     role="status"
                     className="px-2 py-2 text-sm text-muted-foreground"
                   >
-                    {t('sidebar.searchEmpty')}
+                    {t('common.loading')}
+                  </p>
+                )}
+                {(botStatus === 'failed' || botStatus === 'retrying') && (
+                  <div
+                    role={botStatus === 'retrying' ? 'status' : 'alert'}
+                    aria-busy={botStatus === 'retrying'}
+                    className="flex items-center justify-between gap-2 px-2 py-1 text-sm"
+                  >
+                    {botStatus === 'failed' && t('common.loadFailed')}
+                    <Button
+                      className="ml-auto"
+                      ref={botRetry}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-disabled={botStatus === 'retrying'}
+                      onClick={() => {
+                        if (botStatus !== 'failed') return;
+                        setBotStatus('retrying');
+                        setBotAttempt((value) => value + 1);
+                      }}
+                    >
+                      {t(
+                        botStatus === 'retrying'
+                          ? 'common.loading'
+                          : 'common.retry',
+                      )}
+                    </Button>
+                  </div>
+                )}
+                {botStatus === 'ready' && shownBots.length === 0 && (
+                  <p
+                    role="status"
+                    className="px-2 py-2 text-sm text-muted-foreground"
+                  >
+                    {t(
+                      query
+                        ? 'sidebar.searchEmpty'
+                        : 'monitoring.filters.noBots',
+                    )}
                   </p>
                 )}
                 {shownBots.map((bot) => (

@@ -4834,6 +4834,7 @@ const ruRU = {
       title: 'Фильтры',
       bot: 'Бот',
       pipeline: 'Чат',
+      noBots: 'В этом рабочем пространстве нет ботов.',
       allBots: 'Все боты',
       selectBot: 'Выберите бота',
       processor: 'Обработчик',

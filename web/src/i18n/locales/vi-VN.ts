@@ -4774,6 +4774,7 @@ const viVN = {
       title: 'Bộ lọc',
       bot: 'Bot',
       pipeline: 'Chat',
+      noBots: 'Không gian làm việc này chưa có bot.',
       allBots: 'Tất cả Bot',
       selectBot: 'Chọn Bot',
       processor: 'Bộ xử lý',

@@ -870,6 +870,98 @@ test('remembers all filters on reload and persists resetting them', async ({
   }
 });
 
+test('bot filter distinguishes a slow inventory from an empty workspace', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let release!: () => void;
+  const pending = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route('**/api/v1/platform/bots', async (route) => {
+    await pending;
+    await route.fulfill({ json: { code: 0, data: { bots: [] } } });
+  });
+  await page.goto('/home/monitoring');
+  await page.getByTestId('monitoring-filters').click();
+  await page.locator('#monitoring-filter-bot').click();
+  const picker = page.getByRole('dialog', { name: 'Bot', exact: true });
+  const search = picker.getByRole('textbox', { name: 'Search' });
+  try {
+    await search.fill('line');
+    await expect(picker.getByRole('status')).toContainText('Loading');
+  } finally {
+    release();
+  }
+  await expect(picker.getByRole('status')).toHaveText('No matching results');
+  await search.fill('');
+  await expect(picker.getByRole('status')).toHaveText(
+    'No bots in this workspace.',
+  );
+  await expect(search).toBeFocused();
+});
+
+test('bot filter retries its inventory without clearing the search or linked selection', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let failed = true,
+    calls = 0;
+  let release!: () => void;
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route('**/api/v1/platform/bots', async (route) => {
+    calls++;
+    if (failed) return route.fulfill({ status: 503, json: { code: 503 } });
+    await held;
+    return route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          bots: [{ uuid: 'line-one', name: 'Line One', adapter: 'aiocqhttp' }],
+        },
+      },
+    });
+  });
+  await page.goto('/home/monitoring?botId=line-one');
+  await page.getByTestId('monitoring-filters').click();
+  await page.locator('#monitoring-filter-bot').click();
+  const picker = page.getByRole('dialog', { name: 'Bot', exact: true });
+  const retry = picker.getByRole('button', { name: 'Retry' });
+  const search = picker.getByRole('textbox', { name: 'Search' });
+  await search.fill('line');
+  await expect(
+    picker.getByRole('checkbox', { name: 'line-one' }),
+  ).toBeChecked();
+  await expect(picker.getByRole('status')).toHaveCount(0);
+  const before = calls;
+  await retry.focus();
+  await retry.press('Enter');
+  await expect.poll(() => calls).toBe(before + 1);
+  await expect(retry).toBeFocused();
+  failed = false;
+  await retry.press('Enter');
+  const busy = picker.getByRole('button', { name: /Loading/ });
+  try {
+    await expect(busy).toHaveAttribute('aria-disabled', 'true');
+    await expect(picker.getByRole('alert')).toHaveCount(0);
+    await expect(picker.getByRole('status')).not.toContainText(
+      'Failed to load',
+    );
+    await busy.press('Enter');
+  } finally {
+    release();
+  }
+  await expect(
+    picker.getByRole('checkbox', { name: 'Line One', exact: true }),
+  ).toBeChecked();
+  await expect(search).toHaveValue('line');
+  await expect(search).toBeFocused();
+  expect(calls).toBe(before + 2);
+  await expect(page).toHaveURL(/botId=line-one/);
+});
+
 test('linked bot filters show every selected bot and retain other filters when edited', async ({
   page,
 }) => {

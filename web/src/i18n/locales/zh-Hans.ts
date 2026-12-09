@@ -4524,6 +4524,7 @@ const zhHans = {
       title: '筛选',
       bot: '机器人',
       pipeline: '聊天',
+      noBots: '当前工作空间暂无机器人。',
       allBots: '全部机器人',
       selectBot: '选择机器人',
       processor: '处理器',

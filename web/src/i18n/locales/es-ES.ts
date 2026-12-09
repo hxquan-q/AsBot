@@ -4880,6 +4880,7 @@ const esES = {
       title: 'Filtros',
       bot: 'Bot',
       pipeline: 'Chat',
+      noBots: 'No hay bots en este espacio de trabajo.',
       allBots: 'Todos los Bots',
       selectBot: 'Seleccionar Bot',
       processor: 'Procesador',

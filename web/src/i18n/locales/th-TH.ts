@@ -4699,6 +4699,7 @@ const thTH = {
       title: 'ตัวกรอง',
       bot: 'Bot',
       pipeline: 'แชท',
+      noBots: 'ยังไม่มีบอตในพื้นที่ทำงานนี้',
       allBots: 'Bot ทั้งหมด',
       selectBot: 'เลือก Bot',
       processor: 'ตัวประมวลผล',

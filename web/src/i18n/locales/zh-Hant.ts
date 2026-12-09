@@ -4519,6 +4519,7 @@ const zhHant = {
       title: '篩選',
       bot: '機器人',
       pipeline: '聊天',
+      noBots: '目前工作空間尚無機器人。',
       allBots: '全部機器人',
       selectBot: '選擇機器人',
       processor: '處理器',
