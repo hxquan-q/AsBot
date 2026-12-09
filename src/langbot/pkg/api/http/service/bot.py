@@ -1335,7 +1335,7 @@ class BotService:
     ) -> dict:
         """Create the employee and its dedicated Agent together; start the adapter after commit."""
         workspace = require_workspace_uuid(context)
-        async with self.ap.persistence_mgr.tenant_write_uow(workspace, operation='digital_employee.create'):
+        async with self.ap.persistence_mgr.tenant_write_uow(workspace, operation='bot.digital_employee.create'):
             agent = await self.ap.agent_service.create_agent(
                 context,
                 {'kind': 'agent', 'name': name, 'description': description, 'emoji': '🤖', 'config': agent_config},

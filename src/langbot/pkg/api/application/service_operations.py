@@ -428,7 +428,15 @@ _BINDINGS = (
     ('bot.list', 'bot_service', 'bot', 'BotService', 'get_bots', 'RESOURCE_VIEW', False),
     ('bot.get', 'bot_service', 'bot', 'BotService', 'get_bot', 'RESOURCE_VIEW', False),
     ('bot.runtime.get', 'bot_service', 'bot', 'BotService', 'get_runtime_bot_info', 'RESOURCE_VIEW', False),
-    ('digital_employee.create', 'bot_service', 'bot', 'BotService', 'create_digital_employee', 'RESOURCE_MANAGE', True),
+    (
+        'bot.digital_employee.create',
+        'bot_service',
+        'bot',
+        'BotService',
+        'create_digital_employee',
+        'RESOURCE_MANAGE',
+        True,
+    ),
     ('bot.create', 'bot_service', 'bot', 'BotService', 'create_bot', 'RESOURCE_MANAGE', True),
     ('bot.update', 'bot_service', 'bot', 'BotService', 'update_bot', 'RESOURCE_MANAGE', True),
     ('bot.routes.bind', 'bot_service', 'bot', 'BotService', 'bind_event_route', 'RESOURCE_MANAGE', True),
@@ -1247,7 +1255,7 @@ def _operation(operation_id, service_name, method, permission, side_effect):
         else frozenset({PrincipalType.ACCOUNT, PrincipalType.API_KEY})
         if operation_id
         in {
-            'digital_employee.create',
+            'bot.digital_employee.create',
             'bot.routes.bind',
             'bot.platform_api.call',
             'knowledge.file.store_artifact',

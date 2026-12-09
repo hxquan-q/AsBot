@@ -370,7 +370,7 @@ OPERATION_DOCS: dict[str, OperationDoc] = {
         risk='read',
         exposure='all',
     ),
-    'digital_employee.create': OperationDoc(
+    'bot.digital_employee.create': OperationDoc(
         domain='bot',
         label={'zh_Hans': '创建数字员工', 'en_US': 'Create digital employee'},
         summary='Create a digital employee with a dedicated Agent.',

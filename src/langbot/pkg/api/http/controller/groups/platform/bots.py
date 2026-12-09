@@ -28,7 +28,7 @@ class BotsRouterGroup(group.RouterGroup):
         async def create_digital_employee(request_context: RequestContext):
             payload = await group.require_json_object()
             try:
-                result = await self.ap.application_api.execute('digital_employee.create', request_context, payload)
+                result = await self.ap.application_api.execute('bot.digital_employee.create', request_context, payload)
             except ApplicationAPIException as exc:
                 return quart.jsonify(
                     code=exc.error.code, msg=exc.error.message, data=exc.error.details or {}
