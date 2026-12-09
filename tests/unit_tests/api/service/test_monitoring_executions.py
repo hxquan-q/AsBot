@@ -994,6 +994,19 @@ async def test_processor_filter_scopes_each_kind_and_legacy_calls(engine, servic
             )
         )
         session.add(
+            persistence_agent_run.AgentRun(
+                run_id='command-run',
+                workspace_id=WORKSPACE,
+                binding_id='command_processor:command-processor-1',
+                runner_id='command-runner',
+                status='failed',
+                created_at=_dt(11),
+                metadata_json=json.dumps(
+                    {'processor_type': 'command_processor', 'processor_id': 'command-processor-1'}
+                ),
+            )
+        )
+        session.add(
             persistence_monitoring.MonitoringLLMCall(
                 id='event-call',
                 bot_id='bot-1',
@@ -1017,6 +1030,7 @@ async def test_processor_filter_scopes_each_kind_and_legacy_calls(engine, servic
         ('agent-1', {'run-done', 'run-debug'}),
         ('pipeline-1', {'msg-user', 'msg-discarded'}),
         ('event-processor-1', {'event-run'}),
+        ('command-processor-1', {'command-run'}),
         ('missing', set()),
     ]:
         result = await service.get_executions(WORKSPACE, pipeline_ids=[processor])

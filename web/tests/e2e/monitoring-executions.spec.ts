@@ -1034,6 +1034,121 @@ test('linked bot filters show every selected bot and retain other filters when e
   await expect(trigger).toContainText('All Bots');
 });
 
+test('command processors can be selected individually and as a group for failed runs', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  const agents = [
+    { uuid: 'cmd-a', name: 'Check delivery', kind: 'command_processor' },
+    { uuid: 'cmd-b', name: 'Check stock', kind: 'command_processor' },
+    { uuid: 'plugin-a', name: 'Receipt event', kind: 'event_processor' },
+  ];
+  await page.route('**/api/v1/agents', (r) =>
+    r.fulfill({ json: { code: 0, data: { agents } } }),
+  );
+  const runs = Array.from({ length: 4 }, (_, i) => ({
+    ...row,
+    source: 'agent',
+    id: 'err-' + i,
+    status: 'failed',
+    status_group: 'failed',
+    has_error: true,
+    handling: 'command',
+    command_kind: 'processor',
+    target_kind: 'command_processor',
+    target_id: agents[i % 2].uuid,
+    target_name: agents[i % 2].name,
+  }));
+  await page.route('**/executions?*', (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    const ids = q.getAll('pipelineId');
+    const matched = runs.filter(
+      (r) => !ids.length || ids.includes(r.target_id),
+    );
+    const limit = Number(q.get('limit'));
+    return route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          items: matched.slice(0, limit),
+          total: matched.length,
+          has_more: matched.length > limit,
+        },
+      },
+    });
+  });
+  await page.route('**/executions/agent/err-0?*', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          source: 'agent',
+          row: runs[0],
+          pages: {
+            inputs: pageOf([]),
+            outputs: pageOf([]),
+            deliveries: pageOf([]),
+            errors: pageOf([]),
+          },
+        },
+      },
+    }),
+  );
+  const query = (limit: string, ids: string[]) =>
+    page.waitForRequest((r) => {
+      const u = new URL(r.url());
+      return (
+        u.pathname.endsWith('/executions') &&
+        u.searchParams.get('status') === 'failed' &&
+        u.searchParams.get('limit') === limit &&
+        u.searchParams.getAll('pipelineId').join(',') === ids.join(',') &&
+        u.searchParams.get('botId') === 'line'
+      );
+    });
+  await page.goto('/home/monitoring?botId=line');
+  const filters = page.getByTestId('monitoring-filters');
+  await filters.click();
+  await page.locator('#monitoring-filter-processor').click();
+  const picker = page.getByRole('dialog', { name: 'Processor', exact: true });
+  const group = picker.getByRole('checkbox', { name: /Command processor/ });
+  const first = picker.getByRole('checkbox', { name: 'Check delivery' });
+  const one = query('3', ['cmd-a']);
+  await first.check();
+  await one;
+  await expect(group).toHaveAttribute('aria-checked', 'mixed');
+  const both = query('3', ['cmd-a', 'cmd-b']);
+  await group.press('Space');
+  await both;
+  await expect(
+    picker.getByRole('checkbox', { name: 'Check stock' }),
+  ).toBeChecked();
+  await expect(
+    picker.getByRole('checkbox', { name: 'Receipt event' }),
+  ).not.toBeChecked();
+  await expect(group).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  const full = query('50', ['cmd-a', 'cmd-b']);
+  await page
+    .getByRole('region', { name: 'Run failures' })
+    .getByRole('button', { name: 'View failed runs (4)' })
+    .click();
+  await full;
+  const panel = page.getByRole('tabpanel', { name: 'Executions' });
+  const run = panel
+    .getByRole('button')
+    .filter({ hasText: 'Check delivery' })
+    .first();
+  await expect(run).toContainText('Command processor');
+  await run.click();
+  const detail = page.getByRole('dialog');
+  await expect(detail).toContainText('Command processor');
+  await expect(
+    detail.getByRole('link', { name: 'Open object' }),
+  ).toHaveAttribute('href', '/home/agents?id=cmd-a');
+});
+
 test('reset removes linked resource filters from the URL', async ({ page }) => {
   await installLangBotApiMocks(page, { authenticated: true });
   await page.goto(

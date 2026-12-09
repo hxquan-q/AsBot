@@ -86,6 +86,14 @@ interface Bot {
   iconURL: string;
 }
 
+const PROCESSOR_GROUPS = [
+  ['pipeline', 'monitoring.execution.kind.pipeline'],
+  ['agent', 'monitoring.execution.kind.agent'],
+  ['workflow', 'monitoring.execution.kind.workflow'],
+  ['event_processor', 'agents.eventProcessor.type'],
+  ['command_processor', 'agents.commandProcessor.type'],
+] as const;
+
 interface Processor {
   uuid: string;
   name: string;
@@ -625,59 +633,51 @@ export default function MonitoringFilters({
                 >
                   {t('monitoring.filters.allProcessors')}
                 </Button>
-                {['pipeline', 'agent', 'workflow', 'event_processor'].map(
-                  (kind) => {
-                    const group = processors.filter(
-                      (item) => item.kind === kind,
-                    );
-                    if (!group.length) return null;
-                    const selected = group.filter((item) =>
-                      selectedPipelines.includes(item.uuid),
-                    ).length;
-                    return (
-                      <div key={kind} className="border-t py-2">
-                        <label className="mb-1 flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted">
+                {PROCESSOR_GROUPS.map(([kind, label]) => {
+                  const group = processors.filter((item) => item.kind === kind);
+                  if (!group.length) return null;
+                  const selected = group.filter((item) =>
+                    selectedPipelines.includes(item.uuid),
+                  ).length;
+                  return (
+                    <div key={kind} className="border-t py-2">
+                      <label className="mb-1 flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted">
+                        <Checkbox
+                          checked={
+                            selected === group.length
+                              ? true
+                              : selected
+                                ? 'indeterminate'
+                                : false
+                          }
+                          onCheckedChange={(checked) =>
+                            toggleProcessors(
+                              group.map((item) => item.uuid),
+                              checked === true,
+                            )
+                          }
+                        />
+                        <span className="flex-1">{t(label)}</span>
+                        <span>{t('agents.apiToolsSelectAll')}</span>
+                      </label>
+                      {group.map((item) => (
+                        <label
+                          key={item.uuid}
+                          className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm hover:bg-muted"
+                        >
                           <Checkbox
-                            checked={
-                              selected === group.length
-                                ? true
-                                : selected
-                                  ? 'indeterminate'
-                                  : false
-                            }
+                            checked={selectedPipelines.includes(item.uuid)}
                             onCheckedChange={(checked) =>
-                              toggleProcessors(
-                                group.map((item) => item.uuid),
-                                checked === true,
-                              )
+                              toggleProcessors([item.uuid], checked === true)
                             }
                           />
-                          <span className="flex-1">
-                            {t(
-                              `monitoring.execution.kind.${kind === 'event_processor' ? 'processor' : kind}`,
-                            )}
-                          </span>
-                          <span>{t('agents.apiToolsSelectAll')}</span>
+                          <span aria-hidden="true">{item.emoji}</span>
+                          <span className="truncate">{item.name}</span>
                         </label>
-                        {group.map((item) => (
-                          <label
-                            key={item.uuid}
-                            className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm hover:bg-muted"
-                          >
-                            <Checkbox
-                              checked={selectedPipelines.includes(item.uuid)}
-                              onCheckedChange={(checked) =>
-                                toggleProcessors([item.uuid], checked === true)
-                              }
-                            />
-                            <span aria-hidden="true">{item.emoji}</span>
-                            <span className="truncate">{item.name}</span>
-                          </label>
-                        ))}
-                      </div>
-                    );
-                  },
-                )}
+                      ))}
+                    </div>
+                  );
+                })}
               </PopoverContent>
             </Popover>
           </div>

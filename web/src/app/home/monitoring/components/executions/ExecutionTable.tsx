@@ -78,6 +78,8 @@ export function executionKindLabel(row: ExecutionRow, t: TFunction): string {
     return t('monitoring.execution.webhook.kindWebhook');
   if (row.proactive_send)
     return t('monitoring.execution.webhook.kindProactive');
+  if (row.target_kind === 'command_processor')
+    return t('agents.commandProcessor.type');
   if (KIND_GROUPS.includes(row.target_kind)) {
     if (row.target_kind === 'event_processor')
       return t('monitoring.execution.kind.processor');
@@ -175,19 +177,22 @@ export function ExecutionKindBadge({ row }: { row: ExecutionRow }) {
       </Badge>
     );
   }
-  if (row.target_kind === 'event' && row.handling && row.handling !== 'ai') {
-    const Icon =
-      row.handling === 'command'
-        ? SquareTerminal
-        : row.handling === 'policy'
-          ? ShieldAlert
-          : Puzzle;
-    const color =
-      row.handling === 'command'
-        ? 'border-sky-200/70 bg-sky-50/70 text-sky-700 dark:border-sky-800/50 dark:bg-sky-950/30 dark:text-sky-300'
-        : row.handling === 'policy'
-          ? 'border-amber-200/70 bg-amber-50/70 text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-300'
-          : 'border-violet-200/70 bg-violet-50/70 text-violet-700 dark:border-violet-800/50 dark:bg-violet-950/30 dark:text-violet-300';
+  if (
+    row.target_kind === 'command_processor' ||
+    (row.target_kind === 'event' && row.handling && row.handling !== 'ai')
+  ) {
+    const isCommand =
+      row.target_kind === 'command_processor' || row.handling === 'command';
+    const Icon = isCommand
+      ? SquareTerminal
+      : row.handling === 'policy'
+        ? ShieldAlert
+        : Puzzle;
+    const color = isCommand
+      ? 'border-sky-200/70 bg-sky-50/70 text-sky-700 dark:border-sky-800/50 dark:bg-sky-950/30 dark:text-sky-300'
+      : row.handling === 'policy'
+        ? 'border-amber-200/70 bg-amber-50/70 text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-300'
+        : 'border-violet-200/70 bg-violet-50/70 text-violet-700 dark:border-violet-800/50 dark:bg-violet-950/30 dark:text-violet-300';
     return (
       <Badge variant="outline" className={`gap-1 whitespace-nowrap ${color}`}>
         <Icon className="size-3 shrink-0" aria-hidden="true" />

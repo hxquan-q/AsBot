@@ -658,7 +658,9 @@ export default function ExecutionDetailSheet({
   const href = record?.target_id
     ? record.target_kind === 'pipeline'
       ? `/home/pipelines?id=${encodeURIComponent(record.target_id)}`
-      : ['agent', 'event_processor', 'processor'].includes(record.target_kind)
+      : ['agent', 'event_processor', 'command_processor', 'processor'].includes(
+            record.target_kind,
+          )
         ? `/home/agents?id=${encodeURIComponent(record.target_id)}`
         : null
     : null;
