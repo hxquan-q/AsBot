@@ -19,6 +19,7 @@ import DynamicFormComponent from '@/app/home/components/dynamic-form/DynamicForm
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 import {
+  Adapter,
   Agent,
   Bot,
   EventBinding,
@@ -225,7 +226,10 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
 
   // Track whether initial data loading is complete.
   // setValue calls during init should NOT mark the form as dirty.
-  const [partialAdapters, setPartialAdapters] = useState(false);
+  const [adapterListState, setAdapterListState] = useState<
+    'loading' | 'ready' | 'failed'
+  >('loading');
+  const formRequest = useRef<AbortController | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [initialDataLoaded, setInitialDataLoaded] = useState(false);
@@ -382,23 +386,29 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
   }));
 
   useEffect(() => {
-    setBotFormValues();
+    const controller = new AbortController();
+    formRequest.current = controller;
+    void setBotFormValues(controller.signal);
+    return () => controller.abort();
   }, [initBotId, loadAttempt]);
 
-  async function setBotFormValues() {
+  async function setBotFormValues(signal: AbortSignal) {
     setInitialDataLoaded(false);
     setLoadFailed(false);
     isInitializing.current = true;
     try {
       const val = initBotId
         ? await getBotConfig(initBotId).catch((err) => {
+            signal.throwIfAborted();
             toast.error(
               t('bots.getBotConfigError') + (err as CustomApiError).msg,
             );
             throw err;
           })
         : null;
-      await initBotFormComponent(val?.adapter);
+      signal.throwIfAborted();
+      await initBotFormComponent(signal, val?.adapter);
+      signal.throwIfAborted();
       if (val) {
         savedSubscriptions.current = val.plugin_processors ?? [];
         // Use form.reset() to set values AND update the dirty baseline,
@@ -432,18 +442,24 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
         setExtraWebhookUrl('');
       }
     } catch {
-      setLoadFailed(true);
+      if (!signal.aborted) setLoadFailed(true);
     } finally {
-      isInitializing.current = false;
-      setInitialDataLoaded(true);
+      if (!signal.aborted) {
+        isInitializing.current = false;
+        setInitialDataLoaded(true);
+      }
     }
   }
 
-  async function initBotFormComponent(existingAdapter?: string) {
+  async function initBotFormComponent(
+    signal: AbortSignal,
+    existingAdapter?: string,
+  ) {
     const [agentsRes, workflowsRes] = await Promise.all([
       httpClient.getAgents(),
       httpClient.getWorkflows().catch(() => ({ workflows: [] })),
     ]);
+    signal.throwIfAborted();
     // Workflows are listed with the other processors so route cards can name them.
     setAgentNameList([
       ...agentsRes.agents,
@@ -456,28 +472,52 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
       })),
     ]);
 
-    await loadAdapters(existingAdapter);
+    await loadAdapters(signal, existingAdapter);
   }
 
-  async function loadAdapters(existingAdapter?: string) {
-    const adaptersRes = await httpClient.getAdapters().catch(async (error) => {
-      if (!existingAdapter) throw error;
-      const { adapter } = await httpClient.getAdapter(existingAdapter);
-      return { adapters: [adapter], partial: true };
-    });
-    setPartialAdapters('partial' in adaptersRes);
+  async function loadAdapters(signal: AbortSignal, existingAdapter?: string) {
+    const listing = httpClient.getAdapters({ signal });
+    if (existingAdapter) {
+      // Either source can initialize the existing platform. Only the full list enables switching.
+      const first = await Promise.any([
+        listing,
+        httpClient
+          .getAdapter(existingAdapter, { signal })
+          .then(({ adapter }) => ({ adapters: [adapter], partial: true })),
+      ]);
+      if (signal.aborted) return;
+      if ('partial' in first) {
+        applyAdapters(first.adapters);
+        setAdapterListState('loading');
+        void listing.then(
+          ({ adapters }) => {
+            if (signal.aborted) return;
+            applyAdapters(adapters);
+            setAdapterListState('ready');
+          },
+          () => {
+            if (!signal.aborted) setAdapterListState('failed');
+          },
+        );
+        return;
+      }
+    }
+    const { adapters } = await listing;
+    if (signal.aborted) return;
+    applyAdapters(adapters);
+    setAdapterListState('ready');
+  }
+
+  function applyAdapters(adapters: Adapter[]) {
     setCommandCapabilities(
       Object.fromEntries(
-        adaptersRes.adapters.map((item) => [
-          item.name,
-          item.spec.command_registration,
-        ]),
+        adapters.map((item) => [item.name, item.spec.command_registration]),
       ),
     );
-    setAdapterNameList(adaptersRes.adapters.map(adapterEntity));
+    setAdapterNameList(adapters.map(adapterEntity));
 
     setAdapterDescriptionList(
-      adaptersRes.adapters.reduce(
+      adapters.reduce(
         (acc, item) => {
           acc[item.name] = extractI18nObject(item.description);
           return acc;
@@ -487,7 +527,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
     );
 
     setAdapterHelpLinks(
-      adaptersRes.adapters.reduce(
+      adapters.reduce(
         (acc, item) => {
           if (item.spec.help_links) {
             acc[item.name] = item.spec.help_links;
@@ -499,7 +539,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
     );
 
     setAdapterSupportedEvents(
-      adaptersRes.adapters.reduce(
+      adapters.reduce(
         (acc, item) => {
           acc[item.name] = item.spec.supported_events || [];
           return acc;
@@ -508,7 +548,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
       ),
     );
 
-    adaptersRes.adapters.forEach((rawAdapter) => {
+    adapters.forEach((rawAdapter) => {
       adapterNameToDynamicConfigMap.set(
         rawAdapter.name,
         adapterFormItems(rawAdapter.spec.config),
@@ -915,11 +955,23 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
                 )}
               >
                 <div data-guide="bot-adapter">
-                  {partialAdapters && (
+                  {adapterListState === 'loading' && (
+                    <p
+                      role="status"
+                      aria-busy="true"
+                      className="text-sm text-muted-foreground"
+                    >
+                      {t('asbot.digitalEmployees.loadingChannelOptions')}
+                    </p>
+                  )}
+                  {adapterListState === 'failed' && (
                     <LoadErrorState
                       compact
                       title={t('asbot.digitalEmployees.channelOptionsFailed')}
-                      onRetry={() => loadAdapters()}
+                      onRetry={() =>
+                        formRequest.current &&
+                        loadAdapters(formRequest.current.signal)
+                      }
                     />
                   )}
                   <FormField
@@ -934,7 +986,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
                         <FormControl>
                           <div className="flex flex-wrap items-center gap-2">
                             <Select
-                              disabled={partialAdapters}
+                              disabled={adapterListState !== 'ready'}
                               onValueChange={(value) => {
                                 selectAdapter(value);
                               }}

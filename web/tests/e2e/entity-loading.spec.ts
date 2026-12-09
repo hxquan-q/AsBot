@@ -89,7 +89,7 @@ const cases = [
   {
     name: 'bot adapters',
     url: '/home/bots?id=bot-loading',
-    endpoint: '/platform/adapters',
+    endpoint: '/platform/adapters{,/playwright-adapter}',
     form: '#bot-form',
   },
   {

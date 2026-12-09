@@ -1013,8 +1013,11 @@ export class BackendClient extends BaseHttpClient {
     return this.get('/api/v1/platform/adapters', undefined, config);
   }
 
-  public getAdapter(name: string): Promise<ApiRespPlatformAdapter> {
-    return this.get(`/api/v1/platform/adapters/${name}`);
+  public getAdapter(
+    name: string,
+    config?: RequestConfig,
+  ): Promise<ApiRespPlatformAdapter> {
+    return this.get(`/api/v1/platform/adapters/${name}`, undefined, config);
   }
 
   public getAdapterIconURL(name: string): string {
