@@ -2730,6 +2730,9 @@ const zhHans = {
       '只处理消息事件，由 AI 直接生成回复，并提供知识库、插件等实用功能。',
     allEvents: '支持全部事件',
     messageEventsOnly: '仅支持消息事件',
+    runnerSubmissionUnconfirmed:
+      '{{runner}} 的安装请求尚未取得任务编号。再次安装前，可先查询运行器是否可用。',
+    runnerSubmissionPending: '已有待确认的安装请求。',
     runnerRegistrationDelayed: '{{runner}} 已安装，可重试查询运行器是否就绪。',
     runnerStillUnavailable: '运行器尚未就绪。',
     stopCheckingRunner: '停止检查',

@@ -2883,6 +2883,9 @@ const viVN = {
       'Chạy theo quy trình cố định: nhận tin nhắn, gọi AI và trả lời người dùng, với cơ sở tri thức và plugin có thể cấu hình. Chỉ xử lý sự kiện tin nhắn, phù hợp với tác vụ có các bước rõ ràng và cần kiểm soát quá trình xử lý.',
     allEvents: 'Hỗ trợ tất cả sự kiện',
     messageEventsOnly: 'Chỉ sự kiện tin nhắn',
+    runnerSubmissionUnconfirmed:
+      'Yêu cầu cài đặt {{runner}} chưa có mã tác vụ. Hãy kiểm tra xem Runner đã sẵn sàng chưa trước khi cài đặt lại.',
+    runnerSubmissionPending: 'Đã có yêu cầu cài đặt đang chờ xác nhận.',
     runnerRegistrationDelayed:
       'Đã cài đặt {{runner}}. Hãy kiểm tra lại xem Runner đã sẵn sàng chưa.',
     runnerStillUnavailable: 'Runner vẫn chưa sẵn sàng.',

@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/button';
 import {
   clearPendingRunnerInstall,
   lookupRegisteredRunner,
+  readRunnerInstallIntent,
   runnerInstallErrorMessage,
   type InstalledRunner,
-  type PendingRunnerInstall,
+  type RunnerInstallIntent,
 } from '../runner-marketplace';
 
 export default function DelayedRunnerRegistration({
@@ -15,7 +16,7 @@ export default function DelayedRunnerRegistration({
   onAvailable,
   focusSelector,
 }: {
-  pending: PendingRunnerInstall;
+  pending: RunnerInstallIntent;
   onAvailable: (runner: InstalledRunner) => void;
   focusSelector: () => void;
 }) {
@@ -28,7 +29,11 @@ export default function DelayedRunnerRegistration({
 
   function finish() {
     if (panel.current?.contains(document.activeElement)) focusSelector();
-    clearPendingRunnerInstall(pending.scope, pending.taskId);
+    clearPendingRunnerInstall(
+      pending.scope,
+      pending.taskId,
+      pending.submissionId,
+    );
   }
 
   async function check() {
@@ -39,7 +44,13 @@ export default function DelayedRunnerRegistration({
     setFeedback('');
     try {
       const result = await lookupRegisteredRunner(pending, controller.signal);
-      if (controller.signal.aborted) return;
+      const current = readRunnerInstallIntent(pending.scope);
+      if (
+        controller.signal.aborted ||
+        current?.taskId !== pending.taskId ||
+        current.submissionId !== pending.submissionId
+      )
+        return;
       if (result) {
         onAvailable(result);
         toast.success(
@@ -61,7 +72,12 @@ export default function DelayedRunnerRegistration({
   return (
     <div ref={panel} className="space-y-2 rounded-md border p-3 text-sm">
       <p>
-        {t('agents.runnerRegistrationDelayed', { runner: pending.pluginLabel })}
+        {t(
+          pending.taskId === null
+            ? 'agents.runnerSubmissionUnconfirmed'
+            : 'agents.runnerRegistrationDelayed',
+          { runner: pending.pluginLabel },
+        )}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button

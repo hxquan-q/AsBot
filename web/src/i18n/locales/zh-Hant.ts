@@ -2725,6 +2725,9 @@ const zhHant = {
       '依「接收訊息、呼叫 AI、回覆使用者」的固定流程執行，可設定知識庫與外掛擴充。僅處理訊息事件，適合步驟明確、需要控制處理過程的場景。',
     allEvents: '支援全部事件',
     messageEventsOnly: '僅支援訊息事件',
+    runnerSubmissionUnconfirmed:
+      '{{runner}} 的安裝請求尚未取得任務編號。再次安裝前，可先查詢執行器是否可用。',
+    runnerSubmissionPending: '已有待確認的安裝請求。',
     runnerRegistrationDelayed: '{{runner}} 已安裝，可重試查詢執行器是否就緒。',
     runnerStillUnavailable: '執行器尚未就緒。',
     stopCheckingRunner: '停止檢查',

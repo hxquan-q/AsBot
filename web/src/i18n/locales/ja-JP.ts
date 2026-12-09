@@ -2910,6 +2910,9 @@ const jaJP = {
       'メッセージイベントのみを処理し、AI が直接返信を生成します。ナレッジベースやプラグインなどの便利な機能も利用できます。',
     allEvents: 'すべてのイベントに対応',
     messageEventsOnly: 'メッセージイベントのみ',
+    runnerSubmissionUnconfirmed:
+      '{{runner}} のインストール要求のタスク ID は未確認です。再度インストールする前に、ランナーが利用可能か確認してください。',
+    runnerSubmissionPending: '確認待ちのインストール要求があります。',
     runnerRegistrationDelayed:
       '{{runner}} はインストール済みです。再試行してランナーが利用可能か確認できます。',
     runnerStillUnavailable: 'ランナーはまだ利用できません。',

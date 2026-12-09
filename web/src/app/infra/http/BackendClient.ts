@@ -1943,12 +1943,17 @@ export class BackendClient extends BaseHttpClient {
     author: string,
     name: string,
     autoConfirmPermissions = false,
+    config?: RequestConfig,
   ): Promise<AsyncTaskCreatedResp> {
-    return this.post('/api/v1/plugins/install/bundled', {
-      plugin_author: author,
-      plugin_name: name,
-      ...(autoConfirmPermissions ? { auto_confirm_permissions: true } : {}),
-    });
+    return this.post(
+      '/api/v1/plugins/install/bundled',
+      {
+        plugin_author: author,
+        plugin_name: name,
+        ...(autoConfirmPermissions ? { auto_confirm_permissions: true } : {}),
+      },
+      config,
+    );
   }
 
   public installPluginFromMarketplace(
@@ -1956,13 +1961,18 @@ export class BackendClient extends BaseHttpClient {
     name: string,
     version: string,
     autoConfirmPermissions = false,
+    config?: RequestConfig,
   ): Promise<AsyncTaskCreatedResp> {
-    return this.post('/api/v1/plugins/install/marketplace', {
-      plugin_author: author,
-      plugin_name: name,
-      plugin_version: version,
-      ...(autoConfirmPermissions ? { auto_confirm_permissions: true } : {}),
-    });
+    return this.post(
+      '/api/v1/plugins/install/marketplace',
+      {
+        plugin_author: author,
+        plugin_name: name,
+        plugin_version: version,
+        ...(autoConfirmPermissions ? { auto_confirm_permissions: true } : {}),
+      },
+      config,
+    );
   }
 
   public removePlugin(

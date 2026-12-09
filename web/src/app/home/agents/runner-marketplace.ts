@@ -32,7 +32,10 @@ const RUNNER_INSTALL_INTENT_KEY_PREFIX = 'langbot-runner-install';
 const RUNNER_INSTALL_INTENT_EVENT = 'langbot-runner-install-change';
 
 export type RunnerMarketplaceErrorCode =
-  'version-unavailable' | 'install-timeout' | 'registration-timeout';
+  | 'version-unavailable'
+  | 'install-timeout'
+  | 'registration-timeout'
+  | 'pending-install';
 
 export class RunnerMarketplaceError extends Error {
   constructor(public readonly code: RunnerMarketplaceErrorCode) {
@@ -61,8 +64,26 @@ export interface PendingRunnerInstall {
   pluginLabel: string;
   scope: string;
   startedAt: number;
+  submissionId?: string;
+  workspaceUuid?: string;
   registrationDelayed?: boolean;
   autoConfirmPermissions?: boolean;
+}
+
+export type RunnerInstallIntent =
+  | PendingRunnerInstall
+  | (Omit<PendingRunnerInstall, 'taskId'> & { taskId: null });
+
+// Only a live page can still receive the POST response. A reloaded page reads the saved intent.
+const awaitingInstallResponse = new Map<string, string>();
+export function isAwaitingInstallResponse(
+  scope: string,
+  submissionId?: string,
+) {
+  return (
+    submissionId != null &&
+    awaitingInstallResponse.get(installIntentStorageKey(scope)) === submissionId
+  );
 }
 
 interface InstallRunnerOptions {
@@ -93,6 +114,8 @@ export function runnerInstallErrorMessage(
   const scope =
     usage === 'command' ? 'agents.commandProcessor' : 'wizard.aiEngine';
   if (error instanceof RunnerMarketplaceError) {
+    if (error.code === 'pending-install')
+      return t('agents.runnerSubmissionPending');
     if (error.code === 'version-unavailable') {
       return t('wizard.aiEngine.versionUnavailable');
     }
@@ -112,8 +135,11 @@ export function runnerPluginPrefix(plugin: Pick<PluginV4, 'author' | 'name'>) {
   return `plugin:${plugin.author}/${plugin.name}/`;
 }
 
-function installIntentStorageKey(scope: string) {
-  return `${RUNNER_INSTALL_INTENT_KEY_PREFIX}:${getActiveWorkspaceUuid() || 'default'}:${scope}`;
+function installIntentStorageKey(
+  scope: string,
+  workspaceUuid = getActiveWorkspaceUuid(),
+) {
+  return `${RUNNER_INSTALL_INTENT_KEY_PREFIX}:${workspaceUuid || 'default'}:${scope}`;
 }
 
 function emitInstallIntentChange(scope: string) {
@@ -123,45 +149,69 @@ function emitInstallIntentChange(scope: string) {
   );
 }
 
-export function readPendingRunnerInstall(
+export function readRunnerInstallIntent(
   scope: string,
-): PendingRunnerInstall | null {
+  workspaceUuid = getActiveWorkspaceUuid(),
+): RunnerInstallIntent | null {
   if (typeof window === 'undefined') return null;
+  const key = installIntentStorageKey(scope, workspaceUuid);
   try {
-    const raw = sessionStorage.getItem(installIntentStorageKey(scope));
+    const raw = sessionStorage.getItem(key);
     if (!raw) return null;
-    const value = JSON.parse(raw) as Partial<PendingRunnerInstall>;
+    const value = JSON.parse(raw) as Partial<RunnerInstallIntent>;
     if (
       value.scope !== scope ||
-      typeof value.taskId !== 'number' ||
+      (typeof value.taskId !== 'number' &&
+        !(
+          value.taskId === null &&
+          scope === CREATE_RUNNER_SCOPE &&
+          typeof value.submissionId === 'string'
+        )) ||
       typeof value.pluginId !== 'string' ||
       typeof value.pluginAuthor !== 'string' ||
       typeof value.pluginName !== 'string' ||
       typeof value.pluginLabel !== 'string' ||
       typeof value.startedAt !== 'number'
     ) {
-      sessionStorage.removeItem(installIntentStorageKey(scope));
+      sessionStorage.removeItem(key);
       return null;
     }
-    return value as PendingRunnerInstall;
+    // The workspace-scoped key also binds records written before workspaceUuid was stored.
+    return {
+      ...value,
+      workspaceUuid: workspaceUuid ?? undefined,
+    } as RunnerInstallIntent;
   } catch {
     return null;
   }
 }
 
-function writePendingRunnerInstall(intent: PendingRunnerInstall) {
+export function readPendingRunnerInstall(
+  scope: string,
+): PendingRunnerInstall | null {
+  const intent = readRunnerInstallIntent(scope);
+  return intent && intent.taskId !== null ? intent : null;
+}
+
+function writePendingRunnerInstall(
+  intent: RunnerInstallIntent,
+  key = installIntentStorageKey(intent.scope),
+) {
   if (typeof window === 'undefined') return;
-  sessionStorage.setItem(
-    installIntentStorageKey(intent.scope),
-    JSON.stringify(intent),
-  );
+  sessionStorage.setItem(key, JSON.stringify(intent));
   emitInstallIntentChange(intent.scope);
 }
 
-export function clearPendingRunnerInstall(scope: string, taskId?: number) {
+export function clearPendingRunnerInstall(
+  scope: string,
+  taskId?: number | null,
+  submissionId?: string,
+) {
   if (typeof window === 'undefined') return;
-  const current = readPendingRunnerInstall(scope);
+  const current = readRunnerInstallIntent(scope);
   if (taskId !== undefined && current?.taskId !== taskId) return;
+  if (submissionId !== undefined && current?.submissionId !== submissionId)
+    return;
   sessionStorage.removeItem(installIntentStorageKey(scope));
   emitInstallIntentChange(scope);
 }
@@ -175,9 +225,19 @@ export function subscribePendingRunnerInstall(
     const detail = (event as CustomEvent<{ scope?: string }>).detail;
     if (detail?.scope === scope) listener();
   };
+  const handleStorage = (event: StorageEvent) => {
+    if (
+      event.storageArea === sessionStorage &&
+      event.key === installIntentStorageKey(scope)
+    )
+      listener();
+  };
   window.addEventListener(RUNNER_INSTALL_INTENT_EVENT, handleChange);
-  return () =>
+  window.addEventListener('storage', handleStorage);
+  return () => {
     window.removeEventListener(RUNNER_INSTALL_INTENT_EVENT, handleChange);
+    window.removeEventListener('storage', handleStorage);
+  };
 }
 
 export async function loadRunnerCatalog(
@@ -313,20 +373,14 @@ async function startRunnerInstall(
     throw new RunnerMarketplaceError('version-unavailable');
   }
 
-  const { task_id: taskId } = plugin.bundled
-    ? await httpClient.installBundledPlugin(
-        plugin.author,
-        plugin.name,
-        options.autoConfirmPermissions,
-      )
-    : await httpClient.installPluginFromMarketplace(
-        plugin.author,
-        plugin.name,
-        version,
-        options.autoConfirmPermissions,
-      );
-  const pending: PendingRunnerInstall = {
-    taskId,
+  const trackSubmission = options.scope === CREATE_RUNNER_SCOPE;
+  const submissionId = trackSubmission
+    ? crypto.getRandomValues(new Uint32Array(4)).join('-')
+    : undefined;
+  const workspaceUuid = getActiveWorkspaceUuid();
+  const descriptor = {
+    workspaceUuid: trackSubmission ? (workspaceUuid ?? undefined) : undefined,
+    submissionId,
     pluginId: marketplacePluginId(plugin),
     pluginAuthor: plugin.author,
     pluginName: plugin.name,
@@ -335,9 +389,72 @@ async function startRunnerInstall(
     startedAt: Date.now(),
     autoConfirmPermissions: options.autoConfirmPermissions,
   };
-  writePendingRunnerInstall(pending);
-  options.onTaskCreated?.(taskId);
-  return pending;
+  const key = installIntentStorageKey(options.scope);
+  const requestConfig =
+    trackSubmission && workspaceUuid ? { workspaceUuid } : undefined;
+  if (submissionId) {
+    if (readRunnerInstallIntent(options.scope))
+      throw new RunnerMarketplaceError('pending-install');
+    awaitingInstallResponse.set(key, submissionId);
+  }
+  try {
+    if (trackSubmission)
+      writePendingRunnerInstall({ ...descriptor, taskId: null }, key);
+    const { task_id: taskId } = plugin.bundled
+      ? await httpClient.installBundledPlugin(
+          plugin.author,
+          plugin.name,
+          options.autoConfirmPermissions,
+          requestConfig,
+        )
+      : await httpClient.installPluginFromMarketplace(
+          plugin.author,
+          plugin.name,
+          version,
+          options.autoConfirmPermissions,
+          requestConfig,
+        );
+    if (
+      trackSubmission &&
+      readRunnerInstallIntent(options.scope, workspaceUuid)?.submissionId !==
+        submissionId
+    )
+      throw new DOMException('Install tracking changed', 'AbortError');
+    if (trackSubmission && (!Number.isSafeInteger(taskId) || taskId < 0))
+      throw new RunnerMarketplaceError('pending-install');
+    const pending = { ...descriptor, taskId };
+    writePendingRunnerInstall(pending, key);
+    if (trackSubmission && workspaceUuid !== getActiveWorkspaceUuid()) {
+      throw new DOMException('Workspace changed', 'AbortError');
+    }
+    options.onTaskCreated?.(taskId);
+    return pending;
+  } catch (error) {
+    // A client rejection is definitive. A disconnect or gateway failure may follow acceptance.
+    if (
+      trackSubmission &&
+      error &&
+      typeof error === 'object' &&
+      'httpStatus' in error &&
+      typeof error.httpStatus === 'number' &&
+      error.httpStatus >= 400 &&
+      error.httpStatus < 500 &&
+      error.httpStatus !== 408 &&
+      error.httpStatus !== 499 &&
+      readRunnerInstallIntent(options.scope, workspaceUuid)?.submissionId ===
+        submissionId
+    ) {
+      sessionStorage.removeItem(key);
+    }
+    if (trackSubmission && workspaceUuid !== getActiveWorkspaceUuid())
+      throw new DOMException('Workspace changed', 'AbortError');
+    throw error;
+  } finally {
+    if (submissionId && awaitingInstallResponse.get(key) === submissionId) {
+      awaitingInstallResponse.delete(key);
+      emitInstallIntentChange(options.scope);
+    }
+  }
 }
 
 function extractPluginLabel(plugin: PluginV4) {
@@ -352,6 +469,17 @@ function extractPluginLabel(plugin: PluginV4) {
   return plugin.name;
 }
 
+function checkInstallWorkspace(
+  pending: Pick<PendingRunnerInstall, 'workspaceUuid'>,
+) {
+  if (
+    pending.workspaceUuid &&
+    pending.workspaceUuid !== getActiveWorkspaceUuid()
+  ) {
+    throw new DOMException('Workspace changed', 'AbortError');
+  }
+}
+
 async function finishRunnerInstall(
   pending: PendingRunnerInstall,
   onProgress?: (task: AsyncTask) => void,
@@ -361,6 +489,7 @@ async function finishRunnerInstall(
     await waitForRunnerInstall(pending, onProgress, signal);
   } catch (error) {
     signal?.throwIfAborted();
+    checkInstallWorkspace(pending);
     if (
       !error ||
       typeof error !== 'object' ||
@@ -371,6 +500,7 @@ async function finishRunnerInstall(
     // Task history can expire independently of plugin registration.
     const registered = await lookupRegisteredRunner(pending, signal);
     signal?.throwIfAborted();
+    checkInstallWorkspace(pending);
     clearPendingRunnerInstall(pending.scope, pending.taskId);
     if (registered) return registered;
     throw error;
@@ -379,6 +509,7 @@ async function finishRunnerInstall(
     return await waitForRunnerRegistration(pending, signal);
   } catch (error) {
     signal?.throwIfAborted();
+    checkInstallWorkspace(pending);
     const current = readPendingRunnerInstall(pending.scope);
     if (
       pending.scope === CREATE_RUNNER_SCOPE &&
@@ -409,11 +540,13 @@ async function waitForRunnerInstall(
   let installCompleted = false;
   while (true) {
     signal?.throwIfAborted();
-    const task = await httpClient.getAsyncTask(
-      pending.taskId,
-      signal ? { signal } : undefined,
-    );
+    checkInstallWorkspace(pending);
+    const task = await httpClient.getAsyncTask(pending.taskId, {
+      signal,
+      workspaceUuid: pending.workspaceUuid,
+    });
     signal?.throwIfAborted();
+    checkInstallWorkspace(pending);
     onProgress?.(task);
     if (task.runtime.done) {
       if (task.runtime.exception) {
@@ -432,16 +565,22 @@ async function waitForRunnerInstall(
 }
 
 export async function lookupRegisteredRunner(
-  pending: PendingRunnerInstall,
+  pending: Pick<
+    RunnerInstallIntent,
+    'pluginAuthor' | 'pluginName' | 'workspaceUuid'
+  >,
   signal?: AbortSignal,
 ): Promise<InstalledRunner | null> {
   const prefix = runnerPluginPrefix({
     author: pending.pluginAuthor,
     name: pending.pluginName,
   });
-  const metadata = await httpClient.getGeneralPipelineMetadata(
-    signal ? { signal } : undefined,
-  );
+  checkInstallWorkspace(pending);
+  const metadata = await httpClient.getGeneralPipelineMetadata({
+    signal,
+    workspaceUuid: pending.workspaceUuid,
+  });
+  checkInstallWorkspace(pending);
   const configTab = metadata.configs.find((config) => config.name === 'ai');
   const runnerStage = configTab?.stages.find(
     (stage) => stage.name === 'runner',

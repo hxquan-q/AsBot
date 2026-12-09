@@ -1082,6 +1082,9 @@ test.describe('agent runner resource selectors', () => {
     'pipeline',
     'create',
     'create-delayed',
+    'create-no-ack',
+    'create-rejected',
+    'create-disconnected',
     'create-choice',
     'create-existing',
     'create-missing',
@@ -1098,6 +1101,10 @@ test.describe('agent runner resource selectors', () => {
       const existingChoice =
         kind === 'create-choice' || kind === 'create-existing';
       const missingTask = kind === 'create-missing';
+      let releaseInstall!: () => void;
+      const heldInstall = new Promise<void>((resolve) => {
+        releaseInstall = resolve;
+      });
       let registered = true;
       const runnerId = 'plugin:qa/MarketplaceRunner/default';
       let installed = false;
@@ -1237,15 +1244,25 @@ test.describe('agent runner resource selectors', () => {
           }),
         }),
       );
-      await page.route('**/api/v1/plugins/install/marketplace', (route) => {
-        installRequests += 1;
-        installed = true;
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: apiResponse({ task_id: 77 }),
-        });
-      });
+      await page.route(
+        '**/api/v1/plugins/install/marketplace',
+        async (route) => {
+          installRequests += 1;
+          if (kind === 'create-disconnected') return route.abort('failed');
+          if (kind === 'create-rejected' && installRequests === 1)
+            return route.fulfill({
+              status: 403,
+              json: { code: -1, msg: 'Installation denied' },
+            });
+          if (kind === 'create-no-ack') await heldInstall;
+          installed = true;
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: apiResponse({ task_id: 77 }),
+          });
+        },
+      );
       await page.route('**/api/v1/system/tasks/77', (route) => {
         taskPolls += 1;
         if (missingTask)
@@ -1444,6 +1461,56 @@ test.describe('agent runner resource selectors', () => {
         await page.clock.install();
       }
       await install.click();
+      if (kind === 'create-disconnected') {
+        const form = page.locator('#agent-create-form');
+        await expect(form.getByText(/has no task ID yet/)).toBeVisible();
+        await form.getByRole('button', { name: 'Stop checking' }).click();
+        await expect(runnerSelect).toBeFocused();
+        await runnerSelect.click();
+        await expect(install).toBeEnabled();
+        expect(installRequests).toBe(1);
+        return;
+      }
+      if (kind === 'create-no-ack') {
+        await expect.poll(() => installRequests).toBe(1);
+        await page.reload();
+        const form = page.locator('#agent-create-form');
+        const name = form.locator('input[name="name"]');
+        const retry = form.getByRole('button', { name: 'Retry' });
+        await name.fill('Waiting for confirmation');
+        await expect(form.getByText(/has no task ID yet/)).toBeVisible();
+        await runnerSelect.click();
+        await expect(install).toBeDisabled();
+        await page.keyboard.press('Escape');
+        await retry.click();
+        await expect(form.getByRole('status')).toContainText(
+          'still unavailable',
+        );
+        releaseInstall();
+        installed = true;
+        finished = true;
+        await retry.click();
+        await expect(form.getByText(/has no task ID yet/)).toHaveCount(0);
+        await expect(runnerSelect).toBeFocused();
+        await expect(name).toHaveValue('Waiting for confirmation');
+        await expect(runnerSelect).not.toContainText('Marketplace Runner');
+        await runnerSelect.click();
+        await page.getByRole('option', { name: /Marketplace Runner/ }).click();
+        await expect(runnerSelect).toContainText('Marketplace Runner');
+        expect(installRequests).toBe(1);
+        expect(taskPolls).toBe(0);
+        return;
+      }
+      if (kind === 'create-rejected') {
+        await expect(install).toBeEnabled();
+        await page.keyboard.press('Escape');
+        await expect(
+          page.locator('#agent-create-form').getByRole('alert'),
+        ).toContainText('Installation denied');
+        await expect(page.getByText(/has no task ID yet/)).toHaveCount(0);
+        expect(installRequests).toBe(1);
+        return;
+      }
       if (kind === 'create-missing') {
         const retry = page
           .locator('#agent-create-form')

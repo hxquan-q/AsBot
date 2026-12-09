@@ -2943,6 +2943,9 @@ const esES = {
       'Sigue un flujo fijo: recibir un mensaje, consultar a la IA y responder al usuario, con bases de conocimiento y plugins configurables. Solo procesa eventos de mensaje, para tareas con pasos claros y control del proceso.',
     allEvents: 'Compatible con todos los eventos',
     messageEventsOnly: 'Solo eventos de mensaje',
+    runnerSubmissionUnconfirmed:
+      'La solicitud para instalar {{runner}} aún no tiene ID de tarea. Comprueba si el Runner está disponible antes de volver a instalarlo.',
+    runnerSubmissionPending: 'Ya hay una instalación pendiente.',
     runnerRegistrationDelayed:
       '{{runner}} está instalado. Vuelve a comprobar si el Runner está disponible.',
     runnerStillUnavailable: 'El Runner aún no está disponible.',

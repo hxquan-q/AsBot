@@ -186,6 +186,7 @@ export abstract class BaseHttpClient {
           }
 
           return Promise.reject({
+            httpStatus: status,
             code: data?.code || status,
             msg: errMsg,
             data: data?.data || null,

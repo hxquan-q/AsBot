@@ -139,6 +139,20 @@ test('wizard Runner recovery waits for the matching plugin registration without 
   );
   assert.equal(storage.size, 0);
 
+  storage.set(key, JSON.stringify(pending));
+  const workspacesPolled = [];
+  httpClient.getAsyncTask = async (_id, config) => {
+    workspacesPolled.push(config.workspaceUuid);
+    workspace = 'beta';
+    return { runtime: { done: false } };
+  };
+  await assert.rejects(api.resumePendingRunnerInstall(scope), {
+    name: 'AbortError',
+  });
+  assert.deepEqual(workspacesPolled, ['alpha']);
+  assert.ok(storage.has(key));
+  workspace = 'alpha';
+
   // Leaving the form aborts either in-flight read and retains the task for the next visit.
   for (const stage of ['getAsyncTask', 'getGeneralPipelineMetadata']) {
     storage.set(key, JSON.stringify(pending));
@@ -213,8 +227,89 @@ test('wizard installation opts into backend confirmation while ordinary installa
     );
     assert.equal(installed.runner, runner);
     assert.deepEqual(requests, [
-      ['qa', 'runner', '1.0', autoConfirmPermissions],
+      ['qa', 'runner', '1.0', autoConfirmPermissions, undefined],
     ]);
     assert.equal(intents[0].autoConfirmPermissions, autoConfirmPermissions);
   }
 });
+
+for (const change of [
+  'workspace',
+  'replaced-success',
+  'replaced-error',
+  'missing-id',
+])
+  test('install acknowledgement: ' + change, async () => {
+    const storage = new Map();
+    let workspace = 'alpha',
+      acknowledge,
+      rejectInstall;
+    const accepted = new Promise((resolve, reject) => {
+      rejectInstall = reject;
+      acknowledge = resolve;
+    });
+    const httpClient = {
+      installBundledPlugin: async (author, name, confirm, config) => {
+        assert.equal(config.workspaceUuid, 'alpha');
+        return accepted;
+      },
+      getAsyncTask: async () => assert.fail('must not poll the new workspace'),
+    };
+    const api = load(
+      'app/home/agents/runner-marketplace.ts',
+      {
+        '@/app/infra/http/HttpClient': { httpClient },
+        '@/app/infra/http': {},
+        '@/app/infra/http/workspaceContext': {
+          getActiveWorkspaceUuid: () => workspace,
+        },
+        '@/app/infra/entities/plugin': pluginEntities,
+      },
+      {
+        window: new EventTarget(),
+        CustomEvent,
+        sessionStorage: {
+          setItem: (key, value) => storage.set(key, value),
+          getItem: (key) => storage.get(key) ?? null,
+          removeItem: (key) => storage.delete(key),
+        },
+      },
+    );
+    const scope = api.CREATE_RUNNER_SCOPE;
+    const plugin = {
+      author: 'qa',
+      name: 'test',
+      latest_version: '1.0',
+      bundled: true,
+    };
+    const first = api.installMarketplaceRunner(plugin, { scope });
+    assert.equal(api.readRunnerInstallIntent(scope).taskId, null);
+    await assert.rejects(
+      api.installMarketplaceRunner(plugin, { scope }),
+      (error) => error.code === 'pending-install',
+    );
+    const original = api.readRunnerInstallIntent(scope);
+    if (change === 'missing-id') {
+      acknowledge({});
+      await assert.rejects(first, (error) => error.code === 'pending-install');
+      assert.deepEqual(api.readRunnerInstallIntent(scope), original);
+      return;
+    }
+    if (change.startsWith('replaced')) {
+      const newer = { ...original, submissionId: 'other-frame' };
+      storage.set([...storage.keys()][0], JSON.stringify(newer));
+      if (change === 'replaced-success') acknowledge({ task_id: 42 });
+      else rejectInstall({ httpStatus: 403 });
+      await assert.rejects(first);
+      api.clearPendingRunnerInstall(scope, null, original.submissionId);
+      assert.deepEqual(api.readRunnerInstallIntent(scope), newer);
+      return;
+    }
+    workspace = 'beta';
+    assert.equal(api.readRunnerInstallIntent(scope), null);
+    acknowledge({ task_id: 42 });
+    await assert.rejects(first, { name: 'AbortError' });
+    assert.equal(api.readRunnerInstallIntent(scope), null);
+    workspace = 'alpha';
+    assert.equal(api.readPendingRunnerInstall(scope).taskId, 42);
+  });

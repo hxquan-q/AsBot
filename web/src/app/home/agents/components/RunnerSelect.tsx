@@ -41,6 +41,8 @@ import {
   marketplacePluginId,
   runnerPluginPrefix,
   readPendingRunnerInstall,
+  readRunnerInstallIntent,
+  isAwaitingInstallResponse,
   subscribePendingRunnerInstall,
   type CatalogUsage,
   type RunnerCatalog,
@@ -314,7 +316,7 @@ export default function RunnerSelect({
     };
   }, [diagnoseRunner]);
   const [pendingInstall, setPendingInstall] = useState(() =>
-    readPendingRunnerInstall(installScope),
+    readRunnerInstallIntent(installScope),
   );
   const [installError, setInstallError] = useState<string | null>(null);
   const [installingPluginId, setInstallingPluginId] = useState<string | null>(
@@ -385,7 +387,7 @@ export default function RunnerSelect({
 
   useEffect(() => {
     const syncPendingInstall = () =>
-      setPendingInstall(readPendingRunnerInstall(installScope));
+      setPendingInstall(readRunnerInstallIntent(installScope));
     syncPendingInstall();
     return subscribePendingRunnerInstall(installScope, syncPendingInstall);
   }, [installScope]);
@@ -453,9 +455,13 @@ export default function RunnerSelect({
           catalogUnavailable: 'wizard.aiEngine.catalogUnavailable',
           diagnosis: 'agents.runnerDiagnosis',
         };
-  const activePluginId = pendingInstall?.registrationDelayed
-    ? null
-    : (pendingInstall?.pluginId ?? installingPluginId);
+  const unconfirmed =
+    pendingInstall?.taskId === null &&
+    !isAwaitingInstallResponse(installScope, pendingInstall.submissionId);
+  const activePluginId =
+    unconfirmed || pendingInstall?.registrationDelayed
+      ? null
+      : (pendingInstall?.pluginId ?? installingPluginId);
   const activeTask = pendingInstall
     ? tasks.find((task) => task.taskId === pendingInstall.taskId)
     : undefined;
@@ -522,8 +528,10 @@ export default function RunnerSelect({
           }),
         );
       } catch (error) {
-        const pending = readPendingRunnerInstall(installScope);
-        if (pending?.registrationDelayed) {
+        if (error instanceof DOMException && error.name === 'AbortError')
+          return;
+        const pending = readRunnerInstallIntent(installScope);
+        if (pending?.taskId === null || pending?.registrationDelayed) {
           onOpenChange(false);
           void loadCatalog();
           return;
@@ -537,7 +545,7 @@ export default function RunnerSelect({
         setInstallError(message);
         toast.error(message);
       } finally {
-        const current = readPendingRunnerInstall(installScope);
+        const current = readRunnerInstallIntent(installScope);
         setPendingInstall(current);
         setInstallingPluginId(null);
       }
@@ -667,10 +675,16 @@ export default function RunnerSelect({
                       <MarketplaceRunnerContent
                         key={pluginId}
                         plugin={plugin}
-                        checking={checkingPluginId === pluginId}
+                        checking={
+                          checkingPluginId === pluginId ||
+                          (pendingInstall?.taskId === null &&
+                            !unconfirmed &&
+                            pendingInstall.pluginId === pluginId)
+                        }
                         installing={activePluginId === pluginId}
                         progress={installProgress}
                         installDisabled={
+                          unconfirmed ||
                           Boolean(pendingInstall?.registrationDelayed) ||
                           checkingPluginId !== null ||
                           (activePluginId !== null &&
@@ -692,10 +706,11 @@ export default function RunnerSelect({
         </SelectContent>
       </Select>
       {!disabled &&
-        pendingInstall?.registrationDelayed &&
+        pendingInstall &&
+        (unconfirmed || pendingInstall.registrationDelayed) &&
         onRegistrationAvailable && (
           <DelayedRunnerRegistration
-            key={pendingInstall.taskId}
+            key={pendingInstall.submissionId ?? pendingInstall.taskId}
             pending={pendingInstall}
             focusSelector={() => trigger.current?.focus()}
             onAvailable={onRegistrationAvailable}
