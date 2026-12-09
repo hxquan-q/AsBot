@@ -244,6 +244,7 @@ export default function UpgradeChecksBanner({
   }, [open]);
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [running, setBusy] = useState<string | null>(null);
+  const actionOrigin = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState<{
     item: UpgradeCheckItem;
     action: string;
@@ -513,7 +514,7 @@ export default function UpgradeChecksBanner({
             className="mt-1.5 size-2 shrink-0 rounded-full bg-amber-500"
           />
         )}
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1 [overflow-wrap:anywhere]">
           <p className="text-sm font-medium">
             {t(k(`items.${item.code}.title`), { defaultValue: item.code })}
           </p>
@@ -536,11 +537,14 @@ export default function UpgradeChecksBanner({
               variant="outline"
               className="h-7"
               disabled={busy !== null}
-              onClick={() =>
-                CONFIRMED_ACTIONS.has(action)
-                  ? setPending({ item, action })
-                  : void act(item, action)
-              }
+              onClick={(event) => {
+                if (CONFIRMED_ACTIONS.has(action)) {
+                  actionOrigin.current = event.currentTarget;
+                  setPending({ item, action });
+                } else {
+                  void act(item, action);
+                }
+              }}
             >
               {busy === `${item.id}:${action}` && (
                 <Loader2 className="size-3.5 animate-spin" />
@@ -711,7 +715,22 @@ export default function UpgradeChecksBanner({
           if (!value) setPending(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            const origin = actionOrigin.current;
+            actionOrigin.current = null;
+            if (preserveMovedFocus(event)) return;
+            const target =
+              origin?.isConnected && !origin.disabled
+                ? origin
+                : (retryButton.current ?? sheetTitle.current);
+            if (target) {
+              event.preventDefault();
+              target.focus();
+            }
+          }}
+          className="max-h-[90dvh] overflow-y-auto [overflow-wrap:anywhere]"
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>
               {pending && t(k(`actions.${pending.action}`))}

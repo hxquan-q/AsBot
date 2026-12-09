@@ -2965,6 +2965,82 @@ for (const outcome of ['failure', 'empty', 'moved'] as const) {
   });
 }
 
+test('long plugin and bot names wrap in mobile upgrade checks and confirmation', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const botName = 'PurchasingMESIntegration'.repeat(5);
+  const pluginName = 'ProductionPlanningConnector'.repeat(5);
+  await installLangBotApiMocks(page, {
+    authenticated: true,
+    bots: [{ uuid: 'bot-long', name: botName, adapter: 'aiocqhttp' }],
+  });
+  await page.route('**/api/v1/platform/bots/_/upgrade-checks', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          items: [
+            {
+              id: 'qa',
+              code: 'command_plugin_enabled',
+              confirmed: false,
+              params: {
+                bot_uuid: 'bot-long',
+                plugin: pluginName,
+                scopes: [null],
+              },
+              actions: ['remove_plugin'],
+            },
+          ],
+          reports: [],
+        },
+      },
+    }),
+  );
+  await page.goto('/home/monitoring');
+  await page
+    .getByRole('region', { name: 'Pending items' })
+    .getByRole('button', { name: 'Review' })
+    .click();
+  const sheet = page.getByRole('dialog', { name: 'Upgrade check' });
+  const row = sheet.getByTestId('upgrade-check-command_plugin_enabled');
+  const description = row.locator('p').filter({ hasText: pluginName });
+  await expect(description).toContainText(botName);
+  await expect
+    .poll(() => description.evaluate((el) => el.getBoundingClientRect().right))
+    .toBeLessThanOrEqual(390);
+  expect(
+    await description.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  const keep = row.getByRole('button', { name: 'Keep', exact: true });
+  await expect(keep).toBeInViewport({ ratio: 1 });
+  await row.getByRole('button', { name: 'Remove from bot' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Remove from bot' });
+  await expect(dialog).toContainText(botName);
+  const dialogDescription = dialog.locator('p').filter({ hasText: pluginName });
+  expect(
+    await dialogDescription.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  expect(
+    await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await expect(dialog.getByRole('button', { name: 'Confirm' })).toBeInViewport({
+    ratio: 1,
+  });
+  await page.setViewportSize({ width: 320, height: 320 });
+  await expect
+    .poll(() => dialog.evaluate((el) => el.getBoundingClientRect().height))
+    .toBeLessThanOrEqual(289);
+  const confirmButton = dialog.getByRole('button', { name: 'Confirm' });
+  await confirmButton.scrollIntoViewIfNeeded();
+  await expect(confirmButton).toBeInViewport({ ratio: 1 });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(
+    row.getByRole('button', { name: 'Remove from bot' }),
+  ).toBeFocused();
+});
+
 test('keeps a readable upgrade check list during a temporary refresh failure', async ({
   page,
 }) => {
@@ -3016,6 +3092,7 @@ test('keeps a readable upgrade check list during a temporary refresh failure', a
     { timeout: 15000 },
   );
   await expect(confirm).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Retry' })).toBeFocused();
   await expect(row).toBeVisible();
   await expect(
     sheet.getByRole('button', { name: 'Acknowledge all' }),
