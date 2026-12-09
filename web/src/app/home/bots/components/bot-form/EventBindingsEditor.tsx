@@ -1396,6 +1396,9 @@ function BindingCardContent({
         isOverlay ? 'pointer-events-none shadow-lg ring-1 ring-primary/20' : ''
       }`}
       data-drag-overlay={isOverlay ? 'true' : undefined}
+      role="group"
+      aria-label={title}
+      tabIndex={-1}
       data-binding-id={isOverlay ? undefined : binding.id}
       data-binding-expanded={isExpanded && !isOverlay ? 'true' : undefined}
     >
@@ -1641,7 +1644,10 @@ export default function EventBindingsEditor({
     );
     if (summary) {
       focusedBinding.current = initialBindingId;
-      summary.focus({ preventScroll: true });
+      const target = summary.matches(':disabled')
+        ? summary.closest<HTMLElement>('[data-binding-id]')
+        : summary;
+      target?.focus({ preventScroll: true });
       summary.scrollIntoView({ block: 'nearest' });
     }
   }, [bindings, initialBindingId]);

@@ -59,6 +59,10 @@ import {
   triggerBots,
 } from './model';
 
+export function eventRuleButtonId(channelId: string, bindingId: string) {
+  return `event-rule-${encodeURIComponent(channelId)}:${encodeURIComponent(bindingId)}`;
+}
+
 /**
  * What makes the digital employee work without being asked: schedules that
  * run it or have one of its channels act, and its channels' events other
@@ -407,7 +411,7 @@ function EventsSection({
   const { t } = useTranslation();
   const addTrigger = useRef<HTMLButtonElement>(null);
   const [addOpen, setAddOpen] = useState(false);
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<EventBinding | null>(null);
   // Only an Agent takes events other than messages.
   const agent = processor?.ref.kind === 'agent' ? processor : null;
   // Also triggers on a bot whose messages went to another employee since.
@@ -426,7 +430,7 @@ function EventsSection({
     enabled: boolean | null,
   ) {
     if (!agent || !binding.id) return;
-    setPending(binding.id);
+    setPending(binding);
     try {
       const { bot: latest } = await httpClient.getBot(channel.uuid!);
       const current = eventTriggers(latest, agent.ref).find(
@@ -523,6 +527,10 @@ function EventsSection({
         >
           {rows.map(({ channel, binding }) => {
             const label = eventPatternLabel(binding.event_pattern, t);
+            const note = binding.description?.trim();
+            const actionName = [label, channel.name, note]
+              .filter(Boolean)
+              .join(' · ');
             return (
               <li
                 key={`${channel.uuid}:${binding.id}`}
@@ -536,6 +544,9 @@ function EventsSection({
                       label={label}
                     />
                   </div>
+                  {note && (
+                    <p className="text-sm [overflow-wrap:anywhere]">{note}</p>
+                  )}
                   <div className="text-xs text-muted-foreground">
                     <BotOption bot={channel} />
                   </div>
@@ -545,8 +556,11 @@ function EventsSection({
                     type="button"
                     size="sm"
                     variant="ghost"
+                    id={
+                      binding.id && eventRuleButtonId(channel.uuid!, binding.id)
+                    }
                     aria-label={t('asbot.digitalEmployees.editEventTrigger', {
-                      name: label,
+                      name: actionName,
                     })}
                     onClick={() => onOpenSettings(channel.uuid!, binding.id)}
                   >
@@ -556,7 +570,7 @@ function EventsSection({
                     checked={binding.enabled !== false}
                     disabled={!canManage || !binding.id || pending !== null}
                     aria-label={t('asbot.digitalEmployees.enableTrigger', {
-                      name: label,
+                      name: actionName,
                     })}
                     onCheckedChange={(checked) =>
                       void change(channel, binding, checked)
@@ -570,11 +584,11 @@ function EventsSection({
                       className="size-8"
                       disabled={!binding.id || pending !== null}
                       aria-label={t('asbot.digitalEmployees.removeTrigger', {
-                        name: label,
+                        name: actionName,
                       })}
                       onClick={() => void change(channel, binding, null)}
                     >
-                      {pending === binding.id ? (
+                      {pending === binding ? (
                         <Loader2 className="animate-spin" />
                       ) : (
                         <Trash2 />

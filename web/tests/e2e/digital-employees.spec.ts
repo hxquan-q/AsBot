@@ -3106,7 +3106,12 @@ test.describe('triggers', () => {
   test('editing a disabled trigger opens its own rule and preserves the channel state', async ({
     page,
   }) => {
-    const disabled = { ...CHAT_JOIN, enabled: false };
+    await page.setViewportSize({ width: 390, height: 850 });
+    const disabled = {
+      ...CHAT_JOIN,
+      enabled: false,
+      description: 'Night shift handoff',
+    };
     const twin = {
       ...CHAT_JOIN,
       id: 'another-join',
@@ -3129,8 +3134,21 @@ test.describe('triggers', () => {
     );
     const row = page
       .getByTestId('event-trigger-row')
-      .filter({ has: page.getByRole('switch', { checked: false }) });
-    await row.getByRole('button', { name: /Edit trigger/ }).click();
+      .filter({ hasText: 'Night shift handoff' });
+    await expect(
+      row.getByRole('switch', { name: /Chat Bot.*Night shift handoff/ }),
+    ).not.toBeChecked();
+    await expect(
+      page
+        .getByTestId('event-trigger-row')
+        .filter({ hasText: 'Other rule' })
+        .getByRole('switch'),
+    ).toBeChecked();
+    await row
+      .getByRole('button', {
+        name: /Edit trigger.*Chat Bot.*Night shift handoff/,
+      })
+      .click();
     const card = page.locator('[data-binding-id="route-chat-join"]');
     await expect(card.getByTestId('route-summary')).toHaveAttribute(
       'aria-expanded',
@@ -3156,6 +3174,71 @@ test.describe('triggers', () => {
         expect.objectContaining({ id: twin.id, description: twin.description }),
       ]),
     );
+    await page
+      .getByRole('button', { name: 'Purchase Helper', exact: true })
+      .first()
+      .click();
+    const updated = page
+      .getByTestId('event-trigger-row')
+      .filter({ hasText: 'New join rule note' });
+    await expect(
+      updated.getByRole('switch', { name: /New join rule note/ }),
+    ).not.toBeChecked();
+    await expect(
+      updated.getByRole('button', { name: /Edit trigger/ }),
+    ).toBeFocused();
+    await expect(
+      updated.getByText('New join rule note', { exact: true }),
+    ).toBeInViewport();
+  });
+
+  test('discarding rule edits returns to the original trigger', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=triggers',
+    );
+    const edit = page
+      .getByTestId('event-trigger-row')
+      .getByRole('button', { name: /Edit trigger/ })
+      .first();
+    await edit.click();
+    await page.getByTestId('route-note-input').fill('Unsaved note');
+    await page
+      .getByRole('button', { name: 'Purchase Helper', exact: true })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Discard and return' }).click();
+    await expect(edit).toBeFocused();
+    await expect(
+      page.getByTestId('event-trigger-row').getByText('Unsaved note'),
+    ).toHaveCount(0);
+  });
+
+  test('a viewer opening a trigger can focus the selected read-only rule', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=triggers',
+      {
+        workspaces: [
+          {
+            ...makeWorkspaceEntry('rule-viewer', 'Viewer', 'local'),
+            permissions: ['workspace.view', 'resource.view'],
+          },
+        ],
+      },
+    );
+    await page
+      .getByTestId('event-trigger-row')
+      .getByRole('button', { name: /Edit trigger/ })
+      .first()
+      .click();
+    const card = page.locator('[data-binding-id="route-chat-join"]');
+    await expect(card).toBeFocused();
+    await expect(card.getByTestId('route-note-input')).toBeDisabled();
   });
 
   test('a trigger on a bot whose messages went to another employee still shows', async ({

@@ -81,7 +81,7 @@ import DigitalEmployeeMenu from './DigitalEmployeeMenu';
 import EmployeeAvatar from './EmployeeAvatar';
 import MakeDedicatedDialog from './MakeDedicatedDialog';
 import OrchestrationTab from './OrchestrationTab';
-import TriggersTab from './TriggersTab';
+import TriggersTab, { eventRuleButtonId } from './TriggersTab';
 import {
   changeRoutes,
   copyProcessor,
@@ -209,6 +209,10 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   const transitionOrigin = useRef<HTMLElement | null>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
   const [transitionFailed, setTransitionFailed] = useState(false);
+  const returningFromRule = useRef<{
+    buttonId: string;
+    previousBots: Bot[];
+  } | null>(null);
   const requested = searchParams.get('section') as Section | null;
   const sections = SECTIONS.filter((item) => canView || item !== 'access');
   const section: Section =
@@ -225,6 +229,20 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       ),
     [setSearchParams],
   );
+
+  useEffect(() => {
+    const origin = returningFromRule.current;
+    if (!origin || editor || bots === origin.previousBots) return;
+    returningFromRule.current = null;
+    if (section !== 'triggers' || document.activeElement !== document.body)
+      return;
+    const target =
+      document.getElementById(origin.buttonId) ??
+      document.querySelector<HTMLElement>(
+        `[data-guide="${FORM_ID}-tab-triggers"]`,
+      );
+    target?.focus();
+  }, [bots, editor, section]);
 
   const applyAdapterDraft = useCallback((next: Values) => {
     adapterRef.current = next;
@@ -599,6 +617,12 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     if (processor) openEditor('processor', processor.ref.uuid);
   };
   function closeEditor() {
+    if (editor?.kind === 'bot' && editor.itemId && section === 'triggers') {
+      returningFromRule.current = {
+        buttonId: eventRuleButtonId(editor.id, editor.itemId),
+        previousBots: bots,
+      };
+    }
     setEditor(null);
     reload();
   }
@@ -613,6 +637,14 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       <AlertDialogContent
         onCloseAutoFocus={(event) => {
           event.preventDefault();
+          if (
+            transition === 'return' &&
+            editor?.kind === 'bot' &&
+            editor.itemId &&
+            section === 'triggers' &&
+            !returnButton.current
+          )
+            return;
           const origin = transitionOrigin.current;
           const tab = document.querySelector<HTMLElement>(
             `[data-guide="${FORM_ID}-tab-${section}"]`,
