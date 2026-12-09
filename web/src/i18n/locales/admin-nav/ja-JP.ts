@@ -17,6 +17,7 @@ export default {
     system: 'システム',
   },
   list: {
+    sourceUnavailable: '{{source}}を読み込めませんでした',
     reset: '検索と絞り込みを解除',
     all: 'すべて',
   },

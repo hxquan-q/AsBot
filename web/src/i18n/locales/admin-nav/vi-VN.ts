@@ -17,6 +17,7 @@ export default {
     system: 'Hệ thống',
   },
   list: {
+    sourceUnavailable: 'Không thể tải {{source}}',
     reset: 'Xóa tìm kiếm và bộ lọc',
     all: 'Tất cả',
   },

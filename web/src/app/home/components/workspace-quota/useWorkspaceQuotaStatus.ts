@@ -64,8 +64,6 @@ export function useWorkspaceQuotaStatus(): WorkspaceQuotaStatus {
     return 'ready';
   };
 
-  // Other creation screens still use the workspace-wide readiness check.
-  const workspaceState = stateFor(...Object.values(quotaSources));
   const botQuota = quotaItem(
     bots.length,
     limitation?.max_bots,
@@ -74,12 +72,12 @@ export function useWorkspaceQuotaStatus(): WorkspaceQuotaStatus {
   const pipelineQuota = quotaItem(
     pipelines.filter((item) => item.kind !== 'workflow').length,
     limitation?.max_pipelines,
-    workspaceState,
+    stateFor(quotaSources.pipelines),
   );
   const workflowQuota = quotaItem(
     pipelines.filter((item) => item.kind === 'workflow').length,
     limitation?.max_workflows,
-    workspaceState,
+    stateFor(quotaSources.workflows),
   );
   const knowledgeBaseQuota = quotaItem(
     knowledgeBases.length,

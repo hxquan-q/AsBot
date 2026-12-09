@@ -40,7 +40,13 @@ export interface PluginPageItem {
 
 export type QuotaLoadState = 'loading' | 'ready' | 'failed';
 export type QuotaSources = Record<
-  'bots' | 'pipelines' | 'knowledgeBases' | 'plugins' | 'mcpServers' | 'skills',
+  | 'bots'
+  | 'workflows'
+  | 'pipelines'
+  | 'knowledgeBases'
+  | 'plugins'
+  | 'mcpServers'
+  | 'skills',
   QuotaLoadState
 >;
 
@@ -56,6 +62,7 @@ export interface SidebarDataContextValue {
   pluginPages: PluginPageItem[];
   quotaSources: QuotaSources;
   refreshBots: () => Promise<void>;
+  refreshProcessorSource: (source: 'pipelines' | 'workflows') => Promise<void>;
   refreshPipelines: () => Promise<void>;
   refreshKnowledgeBases: () => Promise<void>;
   refreshPlugins: () => Promise<void>;

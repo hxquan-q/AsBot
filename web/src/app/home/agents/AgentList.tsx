@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bot, Puzzle, Workflow } from 'lucide-react';
 import { RiTerminalBoxLine } from '@remixicon/react';
+import LoadErrorState from '@/components/LoadErrorState';
 import { Badge } from '@/components/ui/badge';
 import EntityListPage, {
   type EntityListFilter,
@@ -42,7 +43,8 @@ const kindOf = (item: SidebarEntityItem): Kind => item.kind ?? 'agent';
 /** Every processor of the workspace: Agents, chats, plugin and command processors, workflows. */
 export default function AgentList() {
   const { t } = useTranslation();
-  const { pipelines, refreshPipelines } = useSidebarData();
+  const { pipelines, refreshPipelines, refreshProcessorSource, quotaSources } =
+    useSidebarData();
   const { options } = useCreateOptions();
 
   const filters = useMemo<EntityListFilter<SidebarEntityItem>[]>(
@@ -55,6 +57,26 @@ export default function AgentList() {
     [t],
   );
 
+  const failedSources = (['pipelines', 'workflows'] as const).filter(
+    (source) => quotaSources[source] === 'failed',
+  );
+  const loadNotice = failedSources.length > 0 && (
+    <LoadErrorState
+      compact
+      title={
+        failedSources.length === 2
+          ? t('common.loadFailedTitle')
+          : t('adminNav.list.sourceUnavailable', {
+              source: t(
+                failedSources[0] === 'workflows'
+                  ? 'workflows.title'
+                  : 'agents.title',
+              ),
+            })
+      }
+      onRetry={() => Promise.all(failedSources.map(refreshProcessorSource))}
+    />
+  );
   return (
     <EntityListPage
       title={t('agents.title')}
@@ -62,6 +84,7 @@ export default function AgentList() {
       icon={Workflow}
       items={pipelines}
       refresh={refreshPipelines}
+      loadNotice={loadNotice}
       itemRoute={(item) =>
         `${item.kind === 'workflow' ? '/home/workflows' : '/home/agents'}?id=${encodeURIComponent(item.id)}`
       }

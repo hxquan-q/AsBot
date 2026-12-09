@@ -215,6 +215,7 @@ for (const source of ['local', 'cloud_projection'] as const) {
       const limits = {
         ...unlimited,
         [fields[resource]]: resourceLimits[resource],
+        ...(resource === 'pipelines' ? { max_workflows: 0 } : {}),
       };
       await installQuotaFixtures(page, source, limits);
       // Each list page has the create control for its kind; an allowed one

@@ -17,6 +17,7 @@ export default {
     system: 'ระบบ',
   },
   list: {
+    sourceUnavailable: 'ไม่สามารถโหลด {{source}} ได้',
     reset: 'ล้างการค้นหาและตัวกรอง',
     all: 'ทั้งหมด',
   },

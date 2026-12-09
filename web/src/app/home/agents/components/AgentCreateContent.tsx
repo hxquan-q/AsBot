@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { presetGraph } from '@/app/home/workflows/lib/presets';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -42,6 +42,8 @@ import type { GetAgentMetadataResponseData } from '@/app/infra/entities/api';
 import { getDefaultValues } from '@/app/home/components/dynamic-form/DynamicFormItemConfig';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import { useWorkspaceQuotaStatus } from '@/app/home/components/workspace-quota/useWorkspaceQuotaStatus';
+import LoadErrorState from '@/components/LoadErrorState';
+import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 import BetaBadge from '@/app/home/components/beta/BetaBadge';
 
 export default function AgentCreateContent({
@@ -61,6 +63,9 @@ export default function AgentCreateContent({
       ? 'pipeline'
       : allowedKinds[0],
   );
+  const { refreshProcessorSource } = useSidebarData();
+  const quotaSource = kind === 'workflow' ? 'workflows' : 'pipelines';
+  const selectedQuota = quotas[quotaSource];
   const [metadata, setMetadata] = useState<GetAgentMetadataResponseData>();
   const [runner, setRunner] = useState('');
   const [loading, setLoading] = useState(true);
@@ -161,6 +166,7 @@ export default function AgentCreateContent({
   }
 
   async function handleSubmit(values: FormValues) {
+    if (selectedQuota.disabled) return;
     if (kind === 'workflow') {
       try {
         const result = await httpClient.createWorkflow({
@@ -408,8 +414,7 @@ export default function AgentCreateContent({
           disabled={
             form.formState.isSubmitting ||
             loading ||
-            (kind === 'workflow' ? quotas.workflows : quotas.pipelines)
-              .disabled ||
+            selectedQuota.disabled ||
             (kind !== 'workflow' && !runner)
           }
         >
@@ -423,6 +428,23 @@ export default function AgentCreateContent({
       </div>
 
       <div className="flex-1 overflow-y-auto min-h-0">
+        {selectedQuota.reached && (
+          <p role="status" className="pb-3 text-sm text-muted-foreground">
+            {t('limitation.createDisabledTooltip', {
+              resource: t(
+                kind === 'workflow' ? 'workflows.title' : 'agents.title',
+              ),
+              max: selectedQuota.max,
+            })}
+          </p>
+        )}
+        {selectedQuota.failed && (
+          <LoadErrorState
+            compact
+            title={t('limitation.quotaCheckFailed')}
+            onRetry={() => refreshProcessorSource(quotaSource)}
+          />
+        )}
         <div className="mx-auto max-w-6xl pb-6">
           <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(340px,0.78fr)_minmax(0,1.22fr)]">
             <div className="space-y-5">

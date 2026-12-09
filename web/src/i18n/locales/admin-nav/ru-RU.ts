@@ -17,6 +17,7 @@ export default {
     system: 'Система',
   },
   list: {
+    sourceUnavailable: 'Не удалось загрузить {{source}}',
     reset: 'Сбросить поиск и фильтры',
     all: 'Все',
   },

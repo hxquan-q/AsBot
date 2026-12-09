@@ -72,7 +72,11 @@ export function useCreateOptions(): {
       label: t('agents.title'),
       icon: <Workflow className={iconClass} />,
       route: '/home/agents?id=new',
-      quota: quota.pipelines,
+      // The shared form also creates workflows, which have their own quota.
+      quota:
+        quota.pipelines.disabled && !quota.workflows.disabled
+          ? quota.workflows
+          : quota.pipelines,
     },
     {
       id: 'knowledge',

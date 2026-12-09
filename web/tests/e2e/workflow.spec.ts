@@ -66,6 +66,121 @@ test('workflow quota does not consume pipeline quota or block unrelated resource
   ).toBeEnabled();
 });
 
+for (const failed of ['agents', 'workflows'] as const) {
+  test(`processor inventory recovers ${failed} independently`, async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, { authenticated: true });
+    const calls = { agents: 0, workflows: 0 };
+    let broken = true;
+    for (const source of ['agents', 'workflows'] as const) {
+      await page.route('**/api/v1/' + source, (route) => {
+        calls[source]++;
+        if (broken && source === failed)
+          return route.fulfill({ status: 503, json: { code: 503 } });
+        return route.fulfill({
+          json: {
+            code: 0,
+            data: {
+              [source]: [
+                {
+                  uuid: source + '-record',
+                  name: source + ' record',
+                  kind: source === 'agents' ? 'pipeline' : 'workflow',
+                },
+              ],
+            },
+          },
+        });
+      });
+    }
+    await page.route('**/api/v1/mcp/servers', (route) =>
+      route.fulfill({ status: 503, json: { code: 503 } }),
+    );
+    const other = failed === 'agents' ? 'workflows' : 'agents';
+    await page.goto('/home/agents');
+    const notice = page
+      .getByRole('alert')
+      .filter({ has: page.getByRole('button', { name: 'Retry' }) });
+    await expect(notice).toContainText('Could not load');
+    await expect(
+      page.getByRole('link', { name: new RegExp(other + ' record') }),
+    ).toBeVisible();
+    const create = page.getByRole('link', {
+      name: 'New Processors',
+      exact: true,
+    });
+    await expect(create).toBeVisible();
+    const previous = calls[other];
+    broken = false;
+    await notice.getByRole('button', { name: 'Retry' }).click();
+    await expect(
+      page.getByRole('link', { name: new RegExp(failed + ' record') }),
+    ).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    expect(calls[other]).toBe(previous);
+    await page
+      .getByRole('link', { name: 'New Processors', exact: true })
+      .click();
+    const form = page.locator('#agent-create-form');
+    await expect(form).toBeVisible();
+    broken = true;
+    await page.reload();
+    const workflow = page.locator('[data-processor-kind="workflow"]');
+    const pipeline = page.locator('[data-processor-kind="pipeline"]');
+    await (failed === 'agents' ? workflow : pipeline).click();
+    if (failed === 'workflows') {
+      await form.getByRole('combobox').click();
+      await page.getByRole('option', { name: /Local Agent/ }).click();
+    }
+    const submit = page.getByRole('button', { name: 'Submit', exact: true });
+    await expect(submit).toBeEnabled();
+    await (failed === 'agents' ? pipeline : workflow).click();
+    await form.locator('input[name="name"]').fill('Recovery draft');
+    await expect(notice).toContainText('Unable to verify');
+    await expect(submit).toBeDisabled();
+    const before = calls[other];
+    broken = false;
+    await notice.getByRole('button', { name: 'Retry' }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(form.locator('input[name="name"]')).toHaveValue(
+      'Recovery draft',
+    );
+    expect(calls[other]).toBe(before);
+  });
+}
+
+test('workflow creation stays reachable when the processor quota is full', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  await page.route('**/api/v1/system/info', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          edition: 'community',
+          version: 'workflow-quota',
+          wizard_status: 'completed',
+          limitation: { max_pipelines: 0, max_workflows: 1 },
+        },
+      },
+    }),
+  );
+  await page.goto('/home/agents');
+  await page
+    .getByRole('toolbar', { name: 'Processors' })
+    .getByRole('link', { name: 'New Processors' })
+    .click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Processors limit (0)' }),
+  ).toBeVisible();
+  const submit = page.getByRole('button', { name: 'Submit', exact: true });
+  await expect(submit).toBeDisabled();
+  await page.locator('[data-processor-kind="workflow"]').click();
+  await expect(submit).toBeEnabled();
+});
+
 interface Graph {
   nodes: { id: string; config: Record<string, unknown> }[];
   edges: { from: string; to: string }[];

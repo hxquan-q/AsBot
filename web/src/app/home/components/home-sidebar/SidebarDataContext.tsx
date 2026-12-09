@@ -26,6 +26,7 @@ import { installableVersion } from '@/app/infra/entities/plugin';
 const initialQuotaSources: QuotaSources = {
   bots: 'loading',
   pipelines: 'loading',
+  workflows: 'loading',
   knowledgeBases: 'loading',
   plugins: 'loading',
   mcpServers: 'loading',
@@ -49,6 +50,7 @@ export function SidebarDataProvider({
   const refreshRequestIds = useRef({
     bots: 0,
     pipelines: 0,
+    workflows: 0,
     knowledgeBases: 0,
     plugins: 0,
     mcpServers: 0,
@@ -114,38 +116,57 @@ export function SidebarDataProvider({
     }
   }, [markQuotaSource]);
 
-  const refreshPipelines = useCallback(async () => {
-    const requestId = ++refreshRequestIds.current.pipelines;
-    markQuotaSource('pipelines', 'loading');
-    try {
-      const [resp, workflowResp] = await Promise.all([
-        httpClient.getAgents(),
-        httpClient.getWorkflows(),
-      ]);
-      if (requestId !== refreshRequestIds.current.pipelines) return;
-      markQuotaSource('pipelines', 'ready');
-      setPipelines(
-        [
-          ...resp.agents,
-          ...workflowResp.workflows.map((workflow) => ({
-            ...workflow,
-            kind: 'workflow' as const,
-          })),
-        ].map((p) => ({
-          id: p.uuid || '',
-          name: p.name,
-          description: p.description ?? undefined,
-          emoji: p.emoji ?? undefined,
-          updatedAt: p.updated_at,
-          kind: p.kind,
-        })),
+  const refreshProcessorSource = useCallback(
+    async (source: 'pipelines' | 'workflows') => {
+      const requestId = ++refreshRequestIds.current[source];
+      // Keep a failed source's retry control mounted while rechecking its count.
+      setQuotaSources((previous) =>
+        previous[source] === 'ready'
+          ? { ...previous, [source]: 'loading' }
+          : previous,
       );
-    } catch (error) {
-      if (requestId !== refreshRequestIds.current.pipelines) return;
-      markQuotaSource('pipelines', 'failed');
-      console.error('Failed to fetch agents for sidebar:', error);
-    }
-  }, [markQuotaSource]);
+
+      try {
+        const rows =
+          source === 'pipelines'
+            ? (await httpClient.getAgents()).agents
+            : (await httpClient.getWorkflows()).workflows.map((row) => ({
+                ...row,
+                kind: 'workflow' as const,
+              }));
+        if (requestId !== refreshRequestIds.current[source]) return;
+        const items = rows.map((row) => ({
+          id: row.uuid || '',
+          name: row.name,
+          description: row.description ?? undefined,
+          emoji: row.emoji ?? undefined,
+          updatedAt: row.updated_at,
+          kind: row.kind,
+        }));
+        setPipelines((previous) =>
+          source === 'pipelines'
+            ? [...items, ...previous.filter((item) => item.kind === 'workflow')]
+            : [
+                ...previous.filter((item) => item.kind !== 'workflow'),
+                ...items,
+              ],
+        );
+        markQuotaSource(source, 'ready');
+      } catch (error) {
+        if (requestId !== refreshRequestIds.current[source]) return;
+        markQuotaSource(source, 'failed');
+        console.error('Failed to fetch processor list:', source, error);
+      }
+    },
+    [markQuotaSource],
+  );
+
+  const refreshPipelines = useCallback(async () => {
+    await Promise.all([
+      refreshProcessorSource('pipelines'),
+      refreshProcessorSource('workflows'),
+    ]);
+  }, [refreshProcessorSource]);
 
   const refreshKnowledgeBases = useCallback(async () => {
     const requestId = ++refreshRequestIds.current.knowledgeBases;
@@ -374,6 +395,7 @@ export function SidebarDataProvider({
         quotaSources,
         refreshBots,
         refreshPipelines,
+        refreshProcessorSource,
         refreshKnowledgeBases,
         refreshPlugins,
         refreshMCPServers,

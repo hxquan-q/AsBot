@@ -17,6 +17,7 @@ export default {
     system: 'System',
   },
   list: {
+    sourceUnavailable: 'Could not load {{source}}',
     reset: 'Clear search and filters',
     all: 'All',
   },

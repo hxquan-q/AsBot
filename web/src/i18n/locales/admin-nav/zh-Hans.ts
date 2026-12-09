@@ -17,6 +17,7 @@ export default {
     system: '系统',
   },
   list: {
+    sourceUnavailable: '未能加载{{source}}',
     reset: '清除搜索和筛选',
     all: '全部',
   },
