@@ -1554,7 +1554,9 @@ test.describe('channels', () => {
     await page
       .getByRole('button', { name: 'Connect an existing channel' })
       .click({ timeout: 15_000 });
-    const dialog = page.getByRole('dialog', { name: 'Connect an existing channel' });
+    const dialog = page.getByRole('dialog', {
+      name: 'Connect an existing channel',
+    });
     // Its own channel and the business system bots are not offered.
     await expect(dialog.getByRole('radio')).toHaveCount(2);
 
@@ -1598,7 +1600,9 @@ test.describe('channels', () => {
     await page
       .getByRole('button', { name: 'Connect an existing channel' })
       .click({ timeout: 15_000 });
-    const dialog = page.getByRole('dialog', { name: 'Connect an existing channel' });
+    const dialog = page.getByRole('dialog', {
+      name: 'Connect an existing channel',
+    });
     await dialog.getByRole('radio', { name: /Flow Bot/ }).click();
     const moves = dialog.getByTestId('attach-moves-from');
     await expect(moves).toContainText(
