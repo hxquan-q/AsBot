@@ -1562,6 +1562,7 @@ const zhHans = {
     confirmAll: '全部确认',
     allConfirmed: '已全部确认',
     acknowledge: '知道了',
+    viewConfirmed: '查看已确认事项（{{count}}）',
     confirmedSection: '已确认 {{count}} 项',
     unknownBot: '机器人',
     scopeDefault: '机器人默认',

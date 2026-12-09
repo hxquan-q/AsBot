@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   installLangBotApiMocks,
   buildExecutionList,
+  makeWorkspaceEntry,
 } from './fixtures/langbot-api';
 
 const monitoring = {
@@ -1648,6 +1649,197 @@ test('removes the older failure shortcut on refresh when the remaining runs fit 
   ).toBeHidden();
   await expect(card.getByRole('listitem')).toHaveCount(3);
   expect(queries.at(-1)!.get('endTime')).not.toBe(before);
+});
+
+for (const width of [390, 1280]) {
+  test(`reopens acknowledged upgrade checks from the homepage at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await installLangBotApiMocks(page, { authenticated: true });
+    let acknowledged = false;
+    let writes = 0;
+    await page.route('**/api/v1/platform/bots/_/upgrade-checks**', (route) => {
+      if (route.request().method() === 'POST') {
+        expect(route.request().url()).toMatch(/confirm-all$/);
+        acknowledged = true;
+        writes++;
+        return route.fulfill({
+          json: { code: 0, data: { confirmed: ['qa'] } },
+        });
+      }
+      return route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            items: [
+              {
+                id: 'qa',
+                code: 'command_admin_missing',
+                confirmed: acknowledged,
+                params: {},
+                actions: ['restore_prefixes'],
+              },
+            ],
+            reports: [],
+          },
+        },
+      });
+    });
+    await page.goto('/home/monitoring');
+    const region = page.getByRole('region', { name: 'Pending items' });
+    const review = region.getByRole('button', { name: 'Review' });
+    const sheet = page.getByRole('dialog', { name: 'Upgrade check' });
+    await review.focus();
+    await page.keyboard.press('Enter');
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(review).toBeFocused();
+    await review.click();
+    await sheet.getByRole('button', { name: 'Acknowledge all' }).click();
+    const history = region.getByRole('button', {
+      name: 'View acknowledged (1)',
+    });
+    await expect(history).toBeFocused();
+    await expect(region).toContainText('Nothing left to review.');
+    await page.keyboard.press('Enter');
+    await expect(
+      sheet.getByText('Admin-only commands without admins', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      sheet.getByText('1 acknowledged', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      sheet
+        .getByTestId('upgrade-check-command_admin_missing')
+        .getByRole('button'),
+    ).toHaveCount(0);
+    await expect(
+      sheet.getByRole('button', { name: 'Acknowledge all' }),
+    ).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(history).toBeFocused();
+    expect(writes).toBe(1);
+  });
+}
+
+for (const moveFocus of [false, true]) {
+  test(`preserves the focus destination after a delayed empty refresh (moved: ${moveFocus})`, async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, { authenticated: true });
+    let confirmed = false;
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      '**/api/v1/platform/bots/_/upgrade-checks**',
+      async (route) => {
+        if (route.request().method() === 'POST') {
+          confirmed = true;
+          return route.fulfill({
+            json: { code: 0, data: { confirmed: ['qa'] } },
+          });
+        }
+        if (confirmed) await pending;
+        return route.fulfill({
+          json: {
+            code: 0,
+            data: {
+              items: confirmed
+                ? []
+                : [
+                    {
+                      id: 'qa',
+                      code: 'command_admin_missing',
+                      params: {},
+                      actions: [],
+                      confirmed: false,
+                    },
+                  ],
+            },
+          },
+        });
+      },
+    );
+    await page.goto('/home/monitoring');
+    const section = page.getByRole('region', { name: 'Pending items' });
+    const button = section.getByRole('button', { name: 'Review' });
+    await button.click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Acknowledge all' })
+      .click();
+    await expect(button).toBeFocused();
+    const next = moveFocus
+      ? page.getByTestId('monitoring-filters')
+      : section.getByRole('heading');
+    if (moveFocus) await next.focus();
+    release();
+    await expect(section.getByText('Nothing left to review.')).toBeVisible();
+    await expect(next).toBeFocused();
+  });
+}
+
+test('viewers can inspect acknowledged checks and return to the heading if the record disappears', async ({
+  page,
+}) => {
+  const workspace = makeWorkspaceEntry('qa-viewer', 'QA workspace', 'local');
+  workspace.permissions = ['resource.view', 'workspace.view'];
+  workspace.membership.role = 'viewer';
+  await installLangBotApiMocks(page, {
+    authenticated: true,
+    workspaces: [workspace],
+  });
+  let present = true;
+  let writes = 0;
+  await page.route('**/api/v1/platform/bots/_/upgrade-checks**', (route) => {
+    if (route.request().method() !== 'GET') writes++;
+    return route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          reports: [],
+          items: present
+            ? [
+                {
+                  id: 'done',
+                  code: 'command_prefix_changed',
+                  actions: ['restore_prefixes'],
+                  confirmed: true,
+                  params: { original_prefixes: ['!'] },
+                },
+              ]
+            : [],
+        },
+      },
+    });
+  });
+  await page.goto('/home/monitoring');
+  const region = page.getByRole('region', { name: 'Pending items' });
+  const history = region.getByRole('button', { name: 'View acknowledged (1)' });
+  await history.click();
+  const sheet = page.getByRole('dialog', { name: 'Upgrade check' });
+  await expect(
+    sheet.getByText('Command prefix changed', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    sheet.getByRole('button', { name: /Also accept|Acknowledge all/ }),
+  ).toHaveCount(0);
+  present = false;
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('langbot:upgrade-checks-changed')),
+  );
+  await expect(
+    sheet.getByText('Command prefix changed', { exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(
+    region.getByRole('heading', { name: 'Pending items' }),
+  ).toBeFocused();
+  await expect(history).toHaveCount(0);
+  expect(writes).toBe(0);
 });
 
 test('homepage loads failures and pending checks independently, retries and opens their records', async ({

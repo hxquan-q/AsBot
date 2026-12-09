@@ -1644,6 +1644,7 @@ const viVN = {
     confirmAll: 'Xác nhận tất cả',
     allConfirmed: 'Đã xác nhận tất cả thay đổi',
     acknowledge: 'Đã hiểu',
+    viewConfirmed: 'Xem mục đã xác nhận ({{count}})',
     confirmedSection: 'Đã xác nhận {{count}}',
     unknownBot: 'bot',
     scopeDefault: 'mặc định của bot',

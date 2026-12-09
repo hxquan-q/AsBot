@@ -1647,6 +1647,7 @@ const enUS = {
     confirmAll: 'Acknowledge all',
     allConfirmed: 'All changes acknowledged',
     acknowledge: 'Got it',
+    viewConfirmed: 'View acknowledged ({{count}})',
     confirmedSection: '{{count}} acknowledged',
     unknownBot: 'bot',
     scopeDefault: 'bot default',

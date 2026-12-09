@@ -1655,6 +1655,7 @@ const jaJP = {
     confirmAll: 'すべて確認',
     allConfirmed: 'すべて確認しました',
     acknowledge: '了解',
+    viewConfirmed: '確認済みの項目を表示（{{count}} 件）',
     confirmedSection: '確認済み {{count}} 件',
     unknownBot: 'ボット',
     scopeDefault: 'ボットのデフォルト',

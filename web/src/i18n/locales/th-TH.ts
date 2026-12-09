@@ -1616,6 +1616,7 @@ const thTH = {
     confirmAll: 'รับทราบทั้งหมด',
     allConfirmed: 'รับทราบทั้งหมดแล้ว',
     acknowledge: 'รับทราบ',
+    viewConfirmed: 'ดูรายการที่รับทราบแล้ว ({{count}})',
     confirmedSection: 'รับทราบแล้ว {{count}} รายการ',
     unknownBot: 'บอท',
     scopeDefault: 'ค่าเริ่มต้นของบอท',

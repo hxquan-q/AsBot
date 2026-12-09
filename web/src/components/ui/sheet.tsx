@@ -4,6 +4,22 @@ import { XIcon } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
+// A sheet may finish its exit animation after focus has moved into another control.
+export function preserveMovedFocus(event: Event) {
+  const active = document.activeElement;
+  if (
+    active &&
+    active !== document.body &&
+    active !== document.documentElement &&
+    event.target instanceof HTMLElement &&
+    !event.target.contains(active)
+  ) {
+    event.preventDefault();
+    return true;
+  }
+  return false;
+}
+
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
 }

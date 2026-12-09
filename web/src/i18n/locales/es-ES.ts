@@ -1680,6 +1680,7 @@ const esES = {
     confirmAll: 'Confirmar todo',
     allConfirmed: 'Todos los cambios confirmados',
     acknowledge: 'Entendido',
+    viewConfirmed: 'Ver confirmados ({{count}})',
     confirmedSection: '{{count}} confirmados',
     unknownBot: 'bot',
     scopeDefault: 'predeterminado del bot',

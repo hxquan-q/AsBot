@@ -239,6 +239,7 @@ function MonitoringPageContent() {
   // State for controlled tabs
   const [activeTab, setActiveTab] = useState<string>('executions');
 
+  const pendingHeading = useRef<HTMLHeadingElement>(null);
   const executionTab = useRef<HTMLButtonElement>(null);
   const showFailedExecutions = () => {
     setExecutionStatus('failed');
@@ -277,10 +278,18 @@ function MonitoringPageContent() {
             aria-labelledby="dashboard-pending"
             className="min-w-0 rounded-lg border p-3"
           >
-            <h2 id="dashboard-pending" className="mb-2 text-sm font-semibold">
+            <h2
+              ref={pendingHeading}
+              tabIndex={-1}
+              id="dashboard-pending"
+              className="mb-2 w-fit rounded text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring"
+            >
               {t('adminNav.dashboard.pending')}
             </h2>
-            <UpgradeChecksBanner dashboard refreshKey={dashboardRefreshKey} />
+            <UpgradeChecksBanner
+              dashboardHeading={pendingHeading}
+              refreshKey={dashboardRefreshKey}
+            />
           </section>
         </div>
       )}

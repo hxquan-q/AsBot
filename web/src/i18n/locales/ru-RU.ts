@@ -1664,6 +1664,7 @@ const ruRU = {
     confirmAll: 'Подтвердить всё',
     allConfirmed: 'Все изменения подтверждены',
     acknowledge: 'Понятно',
+    viewConfirmed: 'Показать подтверждённые ({{count}})',
     confirmedSection: 'Подтверждено: {{count}}',
     unknownBot: 'бот',
     scopeDefault: 'по умолчанию для бота',

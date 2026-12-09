@@ -22,6 +22,7 @@ import { copyToClipboard } from '@/app/utils/clipboard';
 import {
   Sheet,
   SheetContent,
+  preserveMovedFocus,
   SheetDescription,
   SheetHeader,
   SheetTitle,
@@ -765,6 +766,7 @@ export default function ExecutionDetailSheet({
         side="right"
         className="w-full p-0 sm:max-w-3xl"
         onCloseAutoFocus={(event) => {
+          if (preserveMovedFocus(event)) return;
           const origin = returnFocusRef?.current?.isConnected
             ? returnFocusRef.current
             : fallbackFocusRef?.current;

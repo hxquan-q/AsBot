@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -34,6 +34,8 @@ import {
 import {
   Sheet,
   SheetContent,
+  preserveMovedFocus,
+  SheetTrigger,
   SheetDescription,
   SheetFooter,
   SheetHeader,
@@ -107,10 +109,10 @@ function errorMessage(error: unknown): string {
  * can be acted on, acknowledged one by one, or all at once.
  */
 export default function UpgradeChecksBanner({
-  dashboard = false,
+  dashboardHeading,
   refreshKey = 0,
 }: {
-  dashboard?: boolean;
+  dashboardHeading?: React.RefObject<HTMLHeadingElement | null>;
   refreshKey?: number;
 }) {
   const { t } = useTranslation();
@@ -119,7 +121,23 @@ export default function UpgradeChecksBanner({
     currentWorkspace?.permissions.includes('resource.manage') ?? false;
   const { data, loading, failed, reload, changed } =
     useUpgradeChecks(refreshKey);
-  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const attachTrigger = useCallback(
+    (button: HTMLButtonElement | null) => {
+      if (
+        !button &&
+        trigger.current &&
+        document.activeElement === trigger.current
+      ) {
+        dashboardHeading?.current?.focus({ preventScroll: true });
+      }
+      trigger.current = button;
+    },
+    [dashboardHeading],
+  );
+  const [view, setView] = useState<'pending' | 'confirmed' | null>(null);
+  const open = view !== null;
+  const historyOnly = view === 'confirmed';
   const [busy, setBusy] = useState<string | null>(null);
   const [pending, setPending] = useState<{
     item: UpgradeCheckItem;
@@ -164,15 +182,7 @@ export default function UpgradeChecksBanner({
     </div>
   );
 
-  if (openItems.length === 0 && !open) {
-    if (!dashboard) return null;
-    if (failed) return loadError;
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        {t(loading ? 'common.loading' : k('empty'))}
-      </p>
-    );
-  }
+  if (!dashboardHeading && !open && openItems.length === 0) return null;
 
   const botName = (uuid?: string) => (uuid && bots[uuid]) || t(k('unknownBot'));
 
@@ -210,7 +220,7 @@ export default function UpgradeChecksBanner({
   const confirmAll = async () => {
     if (await run('all', () => backendClient.confirmAllUpgradeChecks())) {
       toast.success(t(k('allConfirmed')));
-      setOpen(false);
+      setView(null);
     }
   };
 
@@ -273,7 +283,7 @@ export default function UpgradeChecksBanner({
           : { href: `${base}&section=plugins`, label: k('links.commands') };
     return (
       <Button asChild variant="ghost" size="sm" className="h-7 px-2">
-        <Link to={target.href} onClick={() => setOpen(false)}>
+        <Link to={target.href} onClick={() => setView(null)}>
           {t(target.label)}
           <ArrowUpRight className="size-3.5" />
         </Link>
@@ -311,6 +321,7 @@ export default function UpgradeChecksBanner({
       </div>
       <div className="flex flex-wrap items-center gap-1.5 pl-6">
         {canManage &&
+          !historyOnly &&
           item.actions.map((action) => (
             <Button
               key={action}
@@ -355,59 +366,106 @@ export default function UpgradeChecksBanner({
 
   return (
     <>
-      {openItems.length > 0 && (
-        <div
-          className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm dark:border-amber-900/60 dark:bg-amber-950/30"
-          data-testid="upgrade-checks-banner"
-        >
-          <Sparkles className="size-4 shrink-0 text-amber-600" />
-          <span className="min-w-0 flex-1">
-            {t(k('banner'), { count: openItems.length })}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 bg-background"
-            onClick={() => setOpen(true)}
+      <Sheet
+        open={open}
+        onOpenChange={(next) =>
+          setView(next ? (openItems.length ? 'pending' : 'confirmed') : null)
+        }
+      >
+        {openItems.length > 0 ||
+        (dashboardHeading && confirmedItems.length > 0) ? (
+          <div
+            className={
+              openItems.length > 0
+                ? 'flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm dark:border-amber-900/60 dark:bg-amber-950/30'
+                : 'flex flex-wrap items-center justify-between gap-2 text-sm'
+            }
+            data-testid="upgrade-checks-banner"
           >
-            {t(k('review'))}
-          </Button>
-        </div>
-      )}
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+            {openItems.length > 0 && (
+              <Sparkles className="size-4 shrink-0 text-amber-600" />
+            )}
+            <span className="min-w-0 flex-1">
+              {openItems.length > 0
+                ? t(k('banner'), { count: openItems.length })
+                : t(k('empty'))}
+            </span>
+            <SheetTrigger asChild>
+              <Button
+                ref={attachTrigger}
+                type="button"
+                size="sm"
+                variant={openItems.length > 0 ? 'outline' : 'link'}
+                className="min-h-8 max-w-full whitespace-normal"
+              >
+                {openItems.length > 0
+                  ? t(k('review'))
+                  : t(k('viewConfirmed'), { count: confirmedItems.length })}
+              </Button>
+            </SheetTrigger>
+          </div>
+        ) : dashboardHeading ? (
+          loadError || (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t(loading ? 'common.loading' : k('empty'))}
+            </p>
+          )
+        ) : null}
+        <SheetContent
+          className="flex w-full flex-col gap-0 p-0 sm:max-w-lg"
+          onCloseAutoFocus={(event) => {
+            if (preserveMovedFocus(event)) return;
+            if (!trigger.current && dashboardHeading?.current) {
+              event.preventDefault();
+              dashboardHeading.current.focus({ preventScroll: true });
+            }
+          }}
+        >
           <SheetHeader className="border-b p-5">
             <SheetTitle>{t(k('title'))}</SheetTitle>
-            <SheetDescription>{t(k('description'))}</SheetDescription>
+            <SheetDescription>
+              {historyOnly
+                ? t(k('confirmedSection'), { count: confirmedItems.length })
+                : t(k('description'))}
+            </SheetDescription>
           </SheetHeader>
           <ScrollArea className="min-h-0 flex-1">
             <div className="space-y-4 p-5">
               {loadError}
               {loading && !data && <Skeleton className="h-24 w-full" />}
-              {openItems.length === 0 && data && (
-                <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-                  {t(k('empty'))}
-                </p>
-              )}
-              <ul className="space-y-2">{openItems.map(renderItem)}</ul>
-              {confirmedItems.length > 0 && (
-                <Collapsible>
-                  <CollapsibleTrigger className="group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-                    <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-                    {t(k('confirmedSection'), {
-                      count: confirmedItems.length,
-                    })}
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <ul className="mt-2 space-y-2">
-                      {confirmedItems.map(renderItem)}
-                    </ul>
-                  </CollapsibleContent>
-                </Collapsible>
+              {historyOnly ? (
+                <ul className="space-y-2">{confirmedItems.map(renderItem)}</ul>
+              ) : (
+                <>
+                  {openItems.length === 0 && data && (
+                    <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                      {t(k('empty'))}
+                    </p>
+                  )}
+                  <ul className="space-y-2">{openItems.map(renderItem)}</ul>
+                  {confirmedItems.length > 0 && (
+                    <Collapsible
+                      key={openItems.length === 0 ? 'confirmed' : 'pending'}
+                      defaultOpen={openItems.length === 0}
+                    >
+                      <CollapsibleTrigger className="group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                        <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
+                        {t(k('confirmedSection'), {
+                          count: confirmedItems.length,
+                        })}
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <ul className="mt-2 space-y-2">
+                          {confirmedItems.map(renderItem)}
+                        </ul>
+                      </CollapsibleContent>
+                    </Collapsible>
+                  )}
+                </>
               )}
             </div>
           </ScrollArea>
-          {canManage && openItems.length > 0 && (
+          {!historyOnly && canManage && openItems.length > 0 && (
             <SheetFooter className="border-t p-4">
               <Button disabled={busy !== null} onClick={confirmAll}>
                 {busy === 'all' && <Loader2 className="size-4 animate-spin" />}

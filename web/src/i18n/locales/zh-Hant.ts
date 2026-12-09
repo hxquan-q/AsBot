@@ -1557,6 +1557,7 @@ const zhHant = {
     confirmAll: '全部確認',
     allConfirmed: '已全部確認',
     acknowledge: '知道了',
+    viewConfirmed: '查看已確認項目（{{count}}）',
     confirmedSection: '已確認 {{count}} 項',
     unknownBot: '機器人',
     scopeDefault: '機器人預設',
