@@ -155,7 +155,7 @@ const zhHant = {
       apiUrl:
         'E2B 控制面 API 位址，用於建立與管理沙箱（對應 E2B_API_URL）。使用官方服務通常為 https://api.e2b.app；自建或第三方相容服務請從服務商主控台或部署文件取得。',
       sandboxUrl:
-        '沙箱代理入口位址，用於執行命令與傳輸檔案（對應 E2B_SANDBOX_URL）。可在服務商主控台或自建代理設定中取得。',
+        '沙箱代理入口位址，用於執行命令與傳輸檔案（對應 E2B_SANDBOX_URL）。E2B 官方服務預設為 https://sandbox.e2b.app；自建或第三方相容服務請從服務商主控台或代理設定取得。',
       apiKey:
         '用於驗證身分的 E2B API Key，可在 E2B 主控台或服務商後台建立。儲存後不回顯；修改服務位址時需重新填寫。',
       template:
@@ -3528,6 +3528,12 @@ const zhHant = {
     connectionUnreachable:
       '無法連接到 MCP 伺服器，請確認服務已啟動且網路可達。',
     connectionTimeout: 'MCP 伺服器回應逾時，請檢查服務狀態或增加逾時時間。',
+    headerMissingToken:
+      'Authorization 請求標頭只有認證前綴（如「Bearer」「OAuth」），缺少後面的權杖，請補全後儲存。',
+    headerInvalidChar:
+      '請求標頭中包含換行或控制字元，請將請求標頭的值重新填寫為單行。',
+    headerNonAscii:
+      '請求標頭中包含非 ASCII 字元，請確認填寫的是真實權杖而不是佔位文字。',
     connectionHttpError:
       'MCP 伺服器回傳 HTTP {{status}}，請檢查存取要求和伺服器日誌。',
     oauthAuthorizationRequired: '需要 OAuth 授權',

@@ -9,6 +9,7 @@ from unittest import mock
 
 import pytest
 
+from langbot_plugin.box.nsjail_backend import NsjailBackend
 from langbot_plugin.box.backend import BaseSandboxBackend
 from langbot_plugin.box.errors import (
     BoxAdmissionError,
@@ -35,6 +36,8 @@ _UTC = dt.timezone.utc
 
 
 class AdmissionBackend(BaseSandboxBackend):
+    strict_readiness_checks = NsjailBackend.strict_readiness_checks
+    requires_workspace_mount = True
     name = "nsjail"
 
     def __init__(self, logger: logging.Logger):
@@ -191,6 +194,32 @@ async def test_missing_and_zero_session_grants_fail_closed(tmp_path):
     with pytest.raises(BoxAdmissionError, match="does not permit sessions"):
         await runtime.execute(BoxSpec(session_id="anything", cmd="true"), context)
     assert backend.started_specs == []
+
+
+@pytest.mark.anyio
+async def test_revocation_during_session_start_retires_new_session(
+    tmp_path, monkeypatch
+):
+    runtime, backend = _runtime(tmp_path)
+    context = _context()
+    await runtime.upsert_sandbox_admission_grant(_grant(context))
+    start = backend.start_session
+
+    async def revoked_during_start(spec):
+        await runtime.revoke_sandbox_admission_grant(
+            SandboxAdmissionRevocation(
+                instance_uuid=context.instance_uuid,
+                workspace_uuid=context.workspace_uuid,
+                entitlement_revision=2,
+            )
+        )
+        return await start(spec)
+
+    monkeypatch.setattr(backend, "start_session", revoked_during_start)
+    with pytest.raises(BoxAdmissionError, match="grant is missing"):
+        await runtime.create_session(BoxSpec(session_id="global"), context)
+    assert runtime.get_sessions() == []
+    assert len(backend.stopped_sessions) == 1
 
 
 @pytest.mark.anyio
@@ -573,3 +602,49 @@ async def test_workspace_backend_selection_cannot_override_managed_policy(tmp_pa
         runtime._normalize_admitted_spec(
             BoxSpec(session_id="global", backend="docker"), _context()
         )
+
+
+def _e2b_policy_runtime(tmp_path):
+    runtime, _ = _runtime(tmp_path)
+    runtime._admission_policy = runtime._admission_policy.model_copy(
+        update={"required_backend": "e2b"}
+    )
+    return runtime
+
+
+def test_byo_e2b_sandbox_keeps_profile_network_and_resources(tmp_path):
+    from langbot_plugin.box.models import E2BConnectionConfig
+
+    runtime = _e2b_policy_runtime(tmp_path)
+    policy = runtime._admission_policy
+    spec = runtime._normalize_admitted_spec(
+        BoxSpec(
+            session_id="global",
+            cmd="true",
+            network=BoxNetworkMode.ON,
+            cpus=1.0,
+            memory_mb=512,
+            backend="e2b",
+            e2b_config=E2BConnectionConfig(api_key="e2b_workspace_key"),
+        ),
+        _context(),
+    )
+    assert spec.network == BoxNetworkMode.ON
+    assert (spec.cpus, spec.memory_mb) == (1.0, 512)
+    assert spec.backend == "e2b"
+    assert spec.workspace_quota_mb == policy.workspace_quota_mb
+    assert spec.host_path is None and spec.extra_mounts == []
+
+
+def test_platform_e2b_sandbox_still_fails_closed_on_network(tmp_path):
+    runtime = _e2b_policy_runtime(tmp_path)
+    with pytest.raises(BoxAdmissionError, match="network access is disabled"):
+        runtime._normalize_admitted_spec(
+            BoxSpec(session_id="global", cmd="true", network=BoxNetworkMode.ON),
+            _context(),
+        )
+    spec = runtime._normalize_admitted_spec(
+        BoxSpec(session_id="global", cmd="true"), _context()
+    )
+    assert spec.network == BoxNetworkMode.OFF
+    assert spec.cpus == runtime._admission_policy.cpus

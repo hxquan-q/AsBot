@@ -160,7 +160,7 @@ const jaJP = {
       apiUrl:
         'サンドボックスの作成・管理に使う E2B コントロールプレーン API URL（E2B_API_URL）。公式クラウドでは通常 https://api.e2b.app、セルフホストや互換サービスではプロバイダーの管理画面・手順書を確認してください。',
       sandboxUrl:
-        'コマンド実行やファイル転送に使うサンドボックスプロキシ URL（E2B_SANDBOX_URL）。プロバイダーの管理画面またはセルフホストのプロキシ設定から取得します。',
+        'コマンド実行やファイル転送に使うサンドボックスプロキシ URL（E2B_SANDBOX_URL）。公式クラウドでは既定で https://sandbox.e2b.app、セルフホストや互換サービスでは管理画面・プロキシ設定を確認してください。',
       apiKey:
         '認証用の E2B API Key。E2B ダッシュボードまたはプロバイダー管理画面で発行します。保存後は再表示されず、URL 変更時は再入力が必要です。',
       template:
@@ -3766,6 +3766,12 @@ const jaJP = {
       'MCP サーバーに接続できません。起動状態とネットワークを確認してください。',
     connectionTimeout:
       'MCP サーバーの応答がタイムアウトしました。サービスを確認するか、待機時間を延長してください。',
+    headerMissingToken:
+      'Authorization ヘッダーに認証スキーム（「Bearer」「OAuth」など）しかありません。その後ろにトークンを貼り付けてください。',
+    headerInvalidChar:
+      'リクエストヘッダーに改行または制御文字が含まれています。ヘッダー値を 1 行で入力し直してください。',
+    headerNonAscii:
+      'リクエストヘッダーに ASCII 以外の文字が含まれています。プレースホルダーではなく実際のトークンか確認してください。',
     connectionHttpError:
       'MCP サーバーが HTTP {{status}} を返しました。アクセス要件とサーバーログを確認してください。',
     oauthAuthorizationRequired: 'OAuth 認可が必要です',

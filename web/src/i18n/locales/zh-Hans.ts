@@ -156,7 +156,7 @@ const zhHans = {
       apiUrl:
         'E2B 控制面 API 地址，用于创建和管理沙箱（对应 E2B_API_URL）。使用 E2B 官方服务通常为 https://api.e2b.app；自建或第三方兼容服务请从服务商控制台或部署文档获取。',
       sandboxUrl:
-        '沙箱实例代理入口地址，用于执行命令和传输文件（对应 E2B_SANDBOX_URL）。可在服务商控制台或自建 E2B 代理配置中获取。',
+        '沙箱实例代理入口地址，用于执行命令和传输文件（对应 E2B_SANDBOX_URL）。E2B 官方服务默认为 https://sandbox.e2b.app；自建或第三方兼容服务（如 CubeSandbox）请在服务商控制台获取。',
       apiKey:
         '用于鉴权的 E2B API Key，可在 E2B 控制台或服务商管理后台创建。保存后不回显；修改服务地址时需重新填写。',
       template:
@@ -3533,6 +3533,12 @@ const zhHans = {
     connectionUnreachable:
       '无法连接到 MCP 服务器，请确认服务已启动且网络可达。',
     connectionTimeout: 'MCP 服务器响应超时，请检查服务状态或增加超时时间。',
+    headerMissingToken:
+      'Authorization 请求头只有认证前缀（如「Bearer」「OAuth」），缺少后面的令牌，请补全后保存。',
+    headerInvalidChar:
+      '请求头中包含换行或控制字符，请将请求头的值重新填写为单行。',
+    headerNonAscii:
+      '请求头中包含非 ASCII 字符，请确认填写的是真实令牌而不是占位文字。',
     connectionHttpError:
       'MCP 服务器返回 HTTP {{status}}，请检查访问要求和服务器日志。',
     oauthAuthorizationRequired: '需要 OAuth 授权',
