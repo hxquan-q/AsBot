@@ -3,6 +3,7 @@ export default {
     failures: '執行異常',
     moreFailures: '查看失敗記錄（{{total}}）',
     pending: '待處理事項',
+    pendingStale: '重新整理失敗，目前顯示上次載入的檢查項目。',
     pendingFailed: '升級檢查載入失敗',
     actions: '常用操作',
     quotaReached: '{{resource}}已達配額上限（{{count}}/{{max}}）',

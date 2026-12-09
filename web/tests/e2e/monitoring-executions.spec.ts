@@ -2965,6 +2965,78 @@ for (const outcome of ['failure', 'empty', 'moved'] as const) {
   });
 }
 
+test('keeps a readable upgrade check list during a temporary refresh failure', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('langbot-dashboard-refresh-interval', '5'),
+  );
+  await installLangBotApiMocks(page, { authenticated: true });
+  let status = 200;
+  let updated = false;
+  await page.route('**/api/v1/platform/bots/_/upgrade-checks', (route) =>
+    route.fulfill({
+      status,
+      json:
+        status === 200
+          ? {
+              code: 0,
+              data: {
+                items: [
+                  {
+                    id: 'qa',
+                    code: 'command_plugin_enabled',
+                    confirmed: updated,
+                    actions: ['remove_plugin'],
+                    params: {
+                      bot_uuid: 'bot-1',
+                      plugin: 'Calendar',
+                      scopes: [null],
+                    },
+                  },
+                ],
+                reports: [],
+              },
+            }
+          : { code: status === 403 ? -1 : status, msg: 'Unavailable' },
+    }),
+  );
+  await page.goto('/home/monitoring');
+  const region = page.getByRole('region', { name: 'Pending items' });
+  await region.getByRole('button', { name: 'Review' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Upgrade check' });
+  const row = sheet.getByTestId('upgrade-check-command_plugin_enabled');
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: 'Remove from bot' }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'Remove from bot' });
+  await expect(confirm).toBeVisible();
+  status = 503;
+  await expect(sheet.getByRole('alert')).toContainText(
+    'Showing the last loaded checks',
+    { timeout: 15000 },
+  );
+  await expect(confirm).toHaveCount(0);
+  await expect(row).toBeVisible();
+  await expect(
+    sheet.getByRole('button', { name: 'Acknowledge all' }),
+  ).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(region.getByRole('alert')).toBeVisible();
+  await region.getByRole('button', { name: 'Review' }).click();
+  await expect(row).toBeVisible();
+  status = 200;
+  updated = true;
+  await sheet.getByRole('button', { name: 'Retry' }).click();
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  await expect(sheet.getByText('Nothing left to review.')).toBeVisible();
+  status = 403;
+  await expect(sheet.getByRole('alert')).toContainText(
+    'Could not load upgrade checks',
+    { timeout: 15000 },
+  );
+  await expect(row).toHaveCount(0);
+});
+
 test('homepage loads failures and pending checks independently, retries and opens their records', async ({
   page,
 }) => {
@@ -3043,6 +3115,9 @@ test('homepage loads failures and pending checks independently, retries and open
     .last()
     .click();
   await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+  await expect(
+    page.getByTestId('upgrade-check-command_admin_missing'),
+  ).toHaveCount(0);
   await expect(
     page.getByRole('dialog').getByRole('button', { name: 'Retry' }),
   ).toBeFocused();

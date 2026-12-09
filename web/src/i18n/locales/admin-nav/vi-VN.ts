@@ -3,6 +3,8 @@ export default {
     failures: 'Lỗi thực thi',
     moreFailures: 'Xem các lượt chạy thất bại ({{total}})',
     pending: 'Mục chờ xử lý',
+    pendingStale:
+      'Không thể làm mới. Đang hiển thị các mục kiểm tra đã tải lần trước.',
     pendingFailed: 'Không thể tải các mục kiểm tra nâng cấp.',
     actions: 'Tác vụ thường dùng',
     quotaReached: 'Đã đạt giới hạn {{resource}} ({{count}}/{{max}}).',

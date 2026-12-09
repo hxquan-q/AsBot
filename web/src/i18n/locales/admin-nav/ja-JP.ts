@@ -3,6 +3,8 @@ export default {
     failures: '実行エラー',
     moreFailures: '失敗した実行を表示（{{total}} 件）',
     pending: '要対応の項目',
+    pendingStale:
+      '更新できませんでした。前回読み込んだチェック項目を表示しています。',
     pendingFailed: 'アップグレード確認項目を読み込めませんでした。',
     actions: 'よく使う操作',
     quotaReached: '{{resource}}は上限に達しています（{{count}}/{{max}}）。',

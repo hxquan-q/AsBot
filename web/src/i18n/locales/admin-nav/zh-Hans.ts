@@ -3,6 +3,7 @@ export default {
     failures: '运行异常',
     moreFailures: '查看失败记录（{{total}}）',
     pending: '待处理事项',
+    pendingStale: '刷新失败，当前显示上次加载的检查项。',
     pendingFailed: '升级检查加载失败',
     actions: '常用操作',
     quotaReached: '{{resource}}已达配额上限（{{count}}/{{max}}）',

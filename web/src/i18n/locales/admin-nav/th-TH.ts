@@ -3,6 +3,7 @@ export default {
     failures: 'การทำงานที่ล้มเหลว',
     moreFailures: 'ดูรายการที่ทำงานล้มเหลว ({{total}})',
     pending: 'รายการที่รอดำเนินการ',
+    pendingStale: 'รีเฟรชไม่สำเร็จ กำลังแสดงรายการตรวจสอบที่โหลดครั้งล่าสุด',
     pendingFailed: 'โหลดรายการตรวจสอบการอัปเกรดไม่สำเร็จ',
     actions: 'งานที่ใช้บ่อย',
     quotaReached: 'ใช้โควตา{{resource}}ครบแล้ว ({{count}}/{{max}})',

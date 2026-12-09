@@ -3,6 +3,8 @@ export default {
     failures: 'Errores de ejecución',
     moreFailures: 'Ver ejecuciones fallidas ({{total}})',
     pending: 'Tareas pendientes',
+    pendingStale:
+      'No se pudo actualizar. Se muestran las últimas comprobaciones cargadas.',
     pendingFailed: 'No se pudieron cargar las comprobaciones de actualización.',
     actions: 'Tareas frecuentes',
     quotaReached: 'Límite de {{resource}} alcanzado ({{count}}/{{max}}).',

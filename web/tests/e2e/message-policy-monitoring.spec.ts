@@ -241,6 +241,11 @@ test('upgrade check banner opens the assistant, runs actions and disappears afte
 }) => {
   await installLangBotApiMocks(page, { authenticated: true });
   let confirmed = false;
+  let available = false;
+  let finishRefresh!: () => void;
+  const afterAction = new Promise<void>((resolve) => {
+    finishRefresh = resolve;
+  });
   const actions: unknown[] = [];
   const items = () => [
     {
@@ -270,21 +275,37 @@ test('upgrade check banner opens the assistant, runs actions and disappears afte
       confirmed,
     },
   ];
-  await page.route('**/api/v1/platform/bots/_/upgrade-checks**', (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path.endsWith('/action')) {
-      actions.push(route.request().postDataJSON());
-      return route.fulfill({ json: { code: 0, data: {} } });
-    }
-    if (path.endsWith('/confirm-all')) {
-      confirmed = true;
-      return route.fulfill({ json: { code: 0, data: { confirmed: [] } } });
-    }
-    return route.fulfill({
-      json: { code: 0, data: { items: items(), reports: [] } },
-    });
-  });
+  await page.route(
+    '**/api/v1/platform/bots/_/upgrade-checks**',
+    async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/action')) {
+        actions.push(route.request().postDataJSON());
+        return route.fulfill({ json: { code: 0, data: {} } });
+      }
+      if (path.endsWith('/confirm-all')) {
+        confirmed = true;
+        return route.fulfill({ json: { code: 0, data: { confirmed: [] } } });
+      }
+      if (!available)
+        return route.fulfill({
+          status: 503,
+          json: { code: 503, msg: 'Unavailable' },
+        });
+      if (actions.length === 1) await afterAction;
+      return route.fulfill({
+        json: { code: 0, data: { items: items(), reports: [] } },
+      });
+    },
+  );
   await page.goto('/home/bots');
+  const retry = page
+    .getByRole('alert')
+    .filter({ hasText: 'Could not load upgrade checks' })
+    .getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeVisible();
+  available = true;
+  await retry.click();
   const banner = page.getByTestId('upgrade-checks-banner');
   await expect(banner).toContainText('3 upgrade changes need your review');
   await banner.getByRole('button', { name: 'Review' }).click();
@@ -306,6 +327,14 @@ test('upgrade check banner opens the assistant, runs actions and disappears afte
     id: 'command_prefix_changed:bot-1',
     action: 'restore_prefixes',
   });
+
+  await expect(
+    sheet.getByRole('button', { name: 'Also accept ! and ！' }),
+  ).toBeDisabled();
+  await expect(
+    sheet.getByRole('button', { name: 'Acknowledge all' }),
+  ).toBeDisabled();
+  finishRefresh();
 
   // Data-changing actions ask first.
   await sheet.getByRole('button', { name: 'Make it the bot default' }).click();

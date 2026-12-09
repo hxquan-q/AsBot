@@ -64,31 +64,56 @@ const CONFIRMED_ACTIONS = new Set([
 const CHANGED_EVENT = 'langbot:upgrade-checks-changed';
 
 function useUpgradeChecks(refreshKey: number) {
-  const workspace = useCurrentWorkspace()?.workspace.uuid;
-  const [data, setData] = useState<UpgradeChecksResponse | null>(null);
+  const current = useCurrentWorkspace();
+  const workspace = current?.workspace.uuid;
+  const account = current?.membership.account_uuid;
+  const [revision, setRevision] = useState(0);
+  const [snapshot, setSnapshot] = useState<{
+    workspace: string;
+    account: string;
+    revision: number;
+    data: UpgradeChecksResponse;
+  } | null>(null);
+  const data =
+    snapshot && snapshot.workspace === workspace && snapshot.account === account
+      ? snapshot.data
+      : null;
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   useEffect(() => {
-    window.addEventListener(CHANGED_EVENT, reload);
-    return () => window.removeEventListener(CHANGED_EVENT, reload);
-  }, [reload]);
+    const invalidate = () => setRevision((n) => n + 1);
+    window.addEventListener(CHANGED_EVENT, invalidate);
+    return () => window.removeEventListener(CHANGED_EVENT, invalidate);
+  }, []);
   useEffect(() => {
-    if (!workspace) return;
+    if (!workspace || !account) return;
     let active = true;
     setLoading(true);
-    setFailed(false);
     backendClient
       .getUpgradeChecks()
       .then((response) => {
-        if (active) setData(response);
+        if (!active) return;
+        setSnapshot({ workspace, account, revision, data: response });
+        setFailed(false);
       })
-      .catch(() => {
-        if (active) {
-          setData(null);
-          setFailed(true);
-        }
+      .catch((error) => {
+        if (!active) return;
+        const temporary =
+          error?.httpStatus != null
+            ? error.httpStatus >= 500
+            : error?.code === -1;
+        // A successful mutation invalidates the old list even if the following read fails.
+        setSnapshot((previous) =>
+          temporary &&
+          previous?.workspace === workspace &&
+          previous.account === account &&
+          previous.revision === revision
+            ? previous
+            : null,
+        );
+        setFailed(true);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -96,11 +121,14 @@ function useUpgradeChecks(refreshKey: number) {
     return () => {
       active = false;
     };
-  }, [workspace, refreshKey, attempt]);
+  }, [workspace, account, refreshKey, attempt, revision]);
   const changed = useCallback(() => {
     window.dispatchEvent(new Event(CHANGED_EVENT));
   }, []);
-  return { data, loading, failed, reload, changed };
+  const currentList = Boolean(
+    data && snapshot?.revision === revision && !failed,
+  );
+  return { data, loading, failed, currentList, reload, changed };
 }
 
 function errorMessage(error: unknown): string {
@@ -126,7 +154,7 @@ export default function UpgradeChecksBanner({
   const currentWorkspace = useCurrentWorkspace();
   const canManage =
     currentWorkspace?.permissions.includes('resource.manage') ?? false;
-  const { data, loading, failed, reload, changed } =
+  const { data, loading, failed, currentList, reload, changed } =
     useUpgradeChecks(refreshKey);
   const trigger = useRef<HTMLButtonElement>(null);
   const attachTrigger = useCallback(
@@ -206,9 +234,23 @@ export default function UpgradeChecksBanner({
   const openItems = items.filter((item) => !item.confirmed);
   const confirmedItems = items.filter((item) => item.confirmed);
 
+  const pendingItem =
+    pending && currentList && canManage
+      ? items.find(
+          (item) =>
+            item.id === pending.item.id &&
+            item.actions.includes(pending.action),
+        )
+      : null;
+  useEffect(() => {
+    if (pending && !pendingItem) setPending(null);
+  }, [pending, pendingItem]);
+
   const waitingForList =
     submitted !== null && openItems.some((item) => item.id === submitted);
-  const busy = running ?? (waitingForList ? `${submitted}:confirm` : null);
+  const busy =
+    running ??
+    (waitingForList ? `${submitted}:confirm` : currentList ? null : 'refresh');
 
   useLayoutEffect(() => {
     if (submitted === null || waitingForList) return;
@@ -258,19 +300,32 @@ export default function UpgradeChecksBanner({
         role="alert"
         className="flex items-center justify-between gap-2 text-sm"
       >
-        {t('adminNav.dashboard.pendingFailed')}
+        {t(
+          data?.items.length
+            ? 'adminNav.dashboard.pendingStale'
+            : 'adminNav.dashboard.pendingFailed',
+        )}
         <Button
           ref={inSheet ? retryButton : undefined}
           size="sm"
           variant="ghost"
-          onClick={reload}
+          aria-disabled={loading}
+          onClick={() => {
+            if (!loading) reload();
+          }}
         >
           {t('common.retry')}
         </Button>
       </div>
     );
 
-  if (!dashboardHeading && !open && openItems.length === 0) return null;
+  if (
+    !dashboardHeading &&
+    !open &&
+    !openItems.length &&
+    !(failed && currentWorkspace?.permissions.includes('resource.view'))
+  )
+    return null;
 
   const botName = (uuid?: string) => (uuid && bots[uuid]) || t(k('unknownBot'));
 
@@ -497,6 +552,7 @@ export default function UpgradeChecksBanner({
           setView(next ? (openItems.length ? 'pending' : 'confirmed') : null)
         }
       >
+        {loadError(false)}
         {openItems.length > 0 ||
         (dashboardHeading && confirmedItems.length > 0) ? (
           <div
@@ -529,12 +585,10 @@ export default function UpgradeChecksBanner({
               </Button>
             </SheetTrigger>
           </div>
-        ) : dashboardHeading ? (
-          loadError(false) || (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t(loading ? 'common.loading' : k('empty'))}
-            </p>
-          )
+        ) : dashboardHeading && !failed ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t(loading ? 'common.loading' : k('empty'))}
+          </p>
         ) : null}
         <SheetContent
           className="flex w-full flex-col gap-0 p-0 sm:max-w-lg"
@@ -568,7 +622,7 @@ export default function UpgradeChecksBanner({
                 <ul className="space-y-2">{confirmedItems.map(renderItem)}</ul>
               ) : (
                 <>
-                  {openItems.length === 0 && data && (
+                  {openItems.length === 0 && data && !failed && (
                     <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
                       {t(k('empty'))}
                     </p>
@@ -639,8 +693,10 @@ export default function UpgradeChecksBanner({
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
+              disabled={!pendingItem}
               onClick={() => {
-                if (pending) void act(pending.item, pending.action);
+                if (pending && pendingItem)
+                  void act(pendingItem, pending.action);
                 setPending(null);
               }}
             >
