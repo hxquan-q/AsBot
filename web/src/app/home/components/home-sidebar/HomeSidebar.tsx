@@ -81,6 +81,7 @@ import { cn } from '@/lib/utils';
 import SidebarQuickActions from '@/app/home/components/quick-actions/SidebarQuickActions';
 import { SidebarDailyMessageQuota } from '@/app/home/components/workspace-quota/DailyMessageQuotaMeter';
 import { useOpenCloudPlansListener } from '@/app/home/components/workspace-quota/useDailyMessageQuota';
+import { EMPLOYEE_AVATAR_ANCHOR } from '@/lib/employee-avatar';
 import { SidebarGuide } from './SidebarGuide';
 import { useAdminNav } from './useAdminNav';
 import { NavGroup } from '@/components/layout/nav-group';
@@ -145,6 +146,10 @@ export default function HomeSidebar({
   const location = useLocation();
   const pathname = location.pathname;
   const [searchParams] = useSearchParams();
+  const employeeTaskLink =
+    pathname === '/home/digital-employees' &&
+    (searchParams.get('action') === 'create' ||
+      location.hash === '#' + EMPLOYEE_AVATAR_ANCHOR);
   const { isMobile, state: sidebarState } = useSidebar();
 
   useEffect(() => {
@@ -704,7 +709,7 @@ export default function HomeSidebar({
         releases={changelogReleases}
         fallbackRelease={latestRelease}
       />
-      <SidebarGuide />
+      {!employeeTaskLink && <SidebarGuide />}
     </>
   );
 }

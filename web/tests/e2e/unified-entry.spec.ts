@@ -354,6 +354,7 @@ for (const manage of [false, true]) {
   test(
     'editing from the employee workbench follows resource.manage: ' + manage,
     async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
       const workspace = makeWorkspaceEntry(
         'workspace-playwright',
         'Workbench workspace',
@@ -369,6 +370,7 @@ for (const manage of [false, true]) {
       };
       await installLangBotApiMocks(page, {
         authenticated: true,
+        storage: { langbot_sidebar_guide_v3: '0' },
         workspaces: [
           {
             ...workspace,
@@ -416,6 +418,7 @@ for (const manage of [false, true]) {
       if (manage) {
         await page.getByTestId('workbench-bot-new').click();
         await expect(page.locator('#digital-employee-name')).toBeVisible();
+        await expect(page.getByTestId('sidebar-guide')).toHaveCount(0);
       }
       await page.goto('/workbench/bots/' + employee.uuid);
       await expect(page.getByTestId('workbench-bot-detail')).toBeVisible();
@@ -427,6 +430,7 @@ for (const manage of [false, true]) {
           page.locator('[data-policy-setting="workbench"] button').first(),
         ).toHaveAttribute('aria-expanded', 'true');
         const picker = page.locator('#workbench-avatar');
+        await expect(page.getByTestId('sidebar-guide')).toHaveCount(0);
         await expect(picker).toBeInViewport();
         await expect(picker.getByRole('button').first()).toBeFocused();
       } else {
