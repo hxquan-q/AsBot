@@ -219,6 +219,9 @@ export default {
     enableChannelNow: 'Bật',
     attachBotDescription:
       'Tin nhắn của nó sẽ chuyển cho nhân viên số này. Tuyến của các sự kiện khác giữ nguyên.',
+    attachSelectionDescription:
+      'Tin nhắn từ {{channel}} sẽ được chuyển tới {{employee}}. Các tuyến sự kiện khác được giữ nguyên.',
+    searchExistingChannels: 'Tìm theo tên kênh hoặc nền tảng',
     noBotsToAttach: 'Không có bot nào khác để dùng. Hãy thêm kênh.',
     attachSubmit: 'Dùng bot này',
     channelAttached: 'Đã thêm kênh',

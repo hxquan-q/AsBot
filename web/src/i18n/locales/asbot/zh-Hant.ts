@@ -204,6 +204,9 @@ export default {
     enableChannelNow: '啟用',
     attachBotDescription:
       '它收到的訊息改由這個數位員工處理，其他事件的路由保持不變。',
+    attachSelectionDescription:
+      '「{{channel}}」收到的訊息將交由「{{employee}}」處理，其他事件路由保持不變。',
+    searchExistingChannels: '搜尋渠道名稱或平台',
     noBotsToAttach: '沒有可綁定的機器人，請改用「新增渠道」。',
     attachSubmit: '綁定',
     channelAttached: '已綁定渠道',

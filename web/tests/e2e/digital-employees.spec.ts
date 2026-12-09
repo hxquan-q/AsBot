@@ -1893,6 +1893,24 @@ test.describe('channels', () => {
       'Equipment Repair',
     );
 
+    const search = dialog.getByRole('searchbox', {
+      name: 'Search by channel name or platform',
+    });
+    const submit = dialog.getByRole('button', { name: 'Use this bot' });
+    await search.fill('  DEMO CHAT ');
+    await expect(dialog.getByRole('radio')).toHaveCount(2);
+    await expect(dialog.getByRole('radio', { name: /Line Bot/ })).toBeChecked();
+    await search.fill('missing channel');
+    await expect(dialog.getByRole('status')).toHaveText('No matching results');
+    await expect(submit).toBeDisabled();
+    await expect(dialog.getByTestId('attach-moves-from')).toHaveCount(0);
+    await search.fill('Line');
+    await expect(dialog.getByRole('radio')).toHaveCount(1);
+    await expect(submit).toBeDisabled();
+    await dialog.getByRole('radio', { name: /Line Bot/ }).check();
+    await expect(dialog.getByTestId('attach-moves-from')).toContainText(
+      'Equipment Repair',
+    );
     const attach = nextRequest(page, 'PUT', '/api/v1/platform/bots/bot-line');
     await dialog.getByRole('button', { name: 'Use this bot' }).click();
     expect(body(await attach).event_bindings).toEqual([
@@ -1902,6 +1920,64 @@ test.describe('channels', () => {
     await expect(dialog).toHaveCount(0);
     await expect(channelRow(page, 'Line Bot')).toBeVisible();
   });
+
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 568, height: 320 },
+  ])
+    test(`keeps channel selection usable at ${viewport.width}x${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await open(
+        page,
+        '/home/digital-employees?id=emp-purchase&section=channels',
+        {
+          bots: [
+            ...BOTS,
+            ...Array.from({ length: 35 }, (_, i) =>
+              chatBot('line-' + i, 'Line ' + i, routes('agent-shared')),
+            ),
+          ],
+        },
+      );
+      await page
+        .getByRole('button', { name: 'Connect an existing channel' })
+        .click();
+      const dialog = page.getByRole('dialog', {
+        name: 'Connect an existing channel',
+      });
+      const search = dialog.getByRole('searchbox');
+      await search.fill('line 34');
+      await dialog.getByRole('radio', { name: /Line 34/ }).check();
+      await search.fill('');
+      await expect(dialog.getByRole('radio')).toHaveCount(35);
+      await expect(
+        dialog.getByText(
+          'Messages from Line 34 will go to Purchase Helper. Other event routes stay as they are.',
+        ),
+      ).toBeInViewport({ ratio: 1 });
+      if (viewport.height > 500) {
+        await expect(dialog.getByTestId('attach-moves-from')).toBeInViewport({
+          ratio: 1,
+        });
+        await expect(
+          dialog.getByRole('button', { name: 'Use this bot' }),
+        ).toBeInViewport({ ratio: 1 });
+      } else {
+        await search.fill('line 12');
+        const alternate = dialog.getByRole('radio', { name: /Line 12/ });
+        await alternate.check();
+        await expect(alternate).toBeChecked();
+        await expect(
+          dialog.getByRole('button', { name: 'Use this bot' }),
+        ).toBeInViewport({ ratio: 1 });
+      }
+      await page.keyboard.press('Escape');
+      await expect(
+        page.getByRole('button', { name: 'Connect an existing channel' }),
+      ).toBeFocused();
+    });
 
   test('using a bot routed to a workflow names the workflow and switches its route on', async ({
     page,

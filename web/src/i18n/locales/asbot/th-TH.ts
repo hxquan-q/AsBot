@@ -216,6 +216,9 @@ export default {
     enableChannelNow: 'เปิดใช้',
     attachBotDescription:
       'ข้อความของบอตจะส่งมายังพนักงานดิจิทัลนี้ เส้นทางของเหตุการณ์อื่นยังคงเดิม',
+    attachSelectionDescription:
+      'ข้อความจาก {{channel}} จะส่งไปยัง {{employee}} เส้นทางของเหตุการณ์อื่นยังคงเดิม',
+    searchExistingChannels: 'ค้นหาตามชื่อช่องทางหรือแพลตฟอร์ม',
     noBotsToAttach: 'ไม่มีบอตอื่นให้ใช้ กรุณาเพิ่มช่องทางแทน',
     attachSubmit: 'ใช้บอตนี้',
     channelAttached: 'เพิ่มช่องทางแล้ว',

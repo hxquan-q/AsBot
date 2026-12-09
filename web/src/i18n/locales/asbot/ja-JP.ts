@@ -221,6 +221,9 @@ export default {
     enableChannelNow: '有効にする',
     attachBotDescription:
       'メッセージはこのデジタル従業員に届くようになります。ほかのイベントのルートはそのままです。',
+    attachSelectionDescription:
+      '「{{channel}}」からのメッセージは「{{employee}}」が処理します。他のイベントのルートは維持されます。',
+    searchExistingChannels: 'チャネル名またはプラットフォームで検索',
     noBotsToAttach:
       '使えるボットがありません。「チャネルを追加」を使ってください。',
     attachSubmit: 'このボットを使う',

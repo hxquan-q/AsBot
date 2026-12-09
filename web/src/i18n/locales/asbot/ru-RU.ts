@@ -222,6 +222,9 @@ export default {
     enableChannelNow: 'Включить',
     attachBotDescription:
       'Его сообщения будут передаваться этому цифровому сотруднику. Маршруты других событий не меняются.',
+    attachSelectionDescription:
+      'Сообщения канала «{{channel}}» будут направляться сотруднику «{{employee}}». Маршруты других событий сохранятся.',
+    searchExistingChannels: 'Поиск по названию канала или платформе',
     noBotsToAttach: 'Нет других ботов. Добавьте канал.',
     attachSubmit: 'Использовать этого бота',
     channelAttached: 'Канал добавлен',

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
@@ -112,6 +112,7 @@ export default function ChannelsTab({
   const { t } = useTranslation();
   const channels = channelBots(bots, bot);
   const [addOpen, setAddOpen] = useState(false);
+  const attachTrigger = useRef<HTMLButtonElement>(null);
   const [attachOpen, setAttachOpen] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [detaching, setDetaching] = useState<Bot | null>(null);
@@ -166,6 +167,7 @@ export default function ChannelsTab({
                   variant="outline"
                   size="sm"
                   disabled={!processor}
+                  ref={attachTrigger}
                   onClick={() => setAttachOpen(true)}
                 >
                   <Link2 />
@@ -304,6 +306,8 @@ export default function ChannelsTab({
         <AttachBotDialog
           open
           onOpenChange={setAttachOpen}
+          returnFocus={() => attachTrigger.current?.focus()}
+          adapters={adapters}
           employee={bot}
           bots={bots}
           processor={processor}

@@ -226,6 +226,9 @@ export default {
     enableChannelNow: 'Activar',
     attachBotDescription:
       'Sus mensajes irán a este empleado digital. Sus rutas de otros eventos no cambian.',
+    attachSelectionDescription:
+      'Los mensajes de {{channel}} se enviarán a {{employee}}. Las demás rutas de eventos se conservarán.',
+    searchExistingChannels: 'Buscar por nombre de canal o plataforma',
     noBotsToAttach: 'No hay otro bot disponible. Añade un canal en su lugar.',
     attachSubmit: 'Usar este bot',
     channelAttached: 'Canal añadido',
