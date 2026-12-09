@@ -1,5 +1,8 @@
 export default {
   dashboard: {
+    failures: 'Lỗi thực thi',
+    pending: 'Mục chờ xử lý',
+    pendingFailed: 'Không thể tải các mục kiểm tra nâng cấp.',
     actions: 'Tác vụ thường dùng',
     employeeAccess: 'Quản lý quyền truy cập của nhân viên',
   },

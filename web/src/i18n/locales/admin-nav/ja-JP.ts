@@ -1,5 +1,8 @@
 export default {
   dashboard: {
+    failures: '実行エラー',
+    pending: '要対応の項目',
+    pendingFailed: 'アップグレード確認項目を読み込めませんでした。',
     actions: 'よく使う操作',
     employeeAccess: '社員のアクセス権を設定',
   },

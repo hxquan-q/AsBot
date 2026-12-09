@@ -300,6 +300,8 @@ test.describe('monitoring request contracts', () => {
     await installLangBotApiMocks(page, { authenticated: true });
     let failing = true;
     await page.route('**/api/v1/monitoring/executions?*', async (route) => {
+      if (new URL(route.request().url()).searchParams.get('limit') !== '50')
+        return route.fallback();
       expect(route.request().headers().authorization).toBe(
         'Bearer playwright-token',
       );
@@ -332,6 +334,8 @@ test.describe('monitoring request contracts', () => {
     await installLangBotApiMocks(page, { authenticated: true });
     const pending: Route[] = [];
     await page.route('**/api/v1/monitoring/executions?*', (route) => {
+      if (new URL(route.request().url()).searchParams.get('limit') !== '50')
+        return route.fallback();
       pending.push(route);
     });
     await page.goto('/home/monitoring');

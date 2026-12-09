@@ -1,5 +1,8 @@
 export default {
   dashboard: {
+    failures: 'Ошибки выполнения',
+    pending: 'Требуют внимания',
+    pendingFailed: 'Не удалось загрузить проверки обновления.',
     actions: 'Частые задачи',
     employeeAccess: 'Настроить доступ сотрудников',
   },

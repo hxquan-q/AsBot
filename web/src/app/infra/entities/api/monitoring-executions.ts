@@ -131,10 +131,10 @@ export interface ExecutionSummary {
 export interface ExecutionListResult {
   items: ExecutionRow[];
   total: number;
-  limit: number;
-  offset: number;
+  limit?: number;
+  offset?: number;
   has_more: boolean;
-  summary: ExecutionSummary;
+  summary?: ExecutionSummary;
 }
 
 export interface PipelineMessageRow {

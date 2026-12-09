@@ -1,5 +1,8 @@
 export default {
   dashboard: {
+    failures: 'การทำงานที่ล้มเหลว',
+    pending: 'รายการที่รอดำเนินการ',
+    pendingFailed: 'โหลดรายการตรวจสอบการอัปเกรดไม่สำเร็จ',
     actions: 'งานที่ใช้บ่อย',
     employeeAccess: 'จัดการสิทธิ์ของพนักงาน',
   },

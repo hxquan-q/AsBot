@@ -1,5 +1,8 @@
 export default {
   dashboard: {
+    failures: 'Errores de ejecución',
+    pending: 'Tareas pendientes',
+    pendingFailed: 'No se pudieron cargar las comprobaciones de actualización.',
     actions: 'Tareas frecuentes',
     employeeAccess: 'Gestionar el acceso del personal',
   },

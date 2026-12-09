@@ -26,6 +26,7 @@ export function useExecutions(params: {
   limit: number;
   offset: number;
   refreshKey?: number;
+  includeSummary?: boolean;
 }) {
   const [result, setResult] = useState<ExecutionListResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -88,6 +89,7 @@ export function useExecutions(params: {
         endTime,
         limit: params.limit,
         offset: params.offset,
+        includeSummary: params.includeSummary,
       });
       if (!isCurrent()) return;
 
@@ -114,6 +116,7 @@ export function useExecutions(params: {
     params.customDateRange,
     params.limit,
     params.offset,
+    params.includeSummary,
     scope,
     requestScope,
     workspaceUuid,
@@ -138,6 +141,7 @@ export function useExecutions(params: {
     customDateRangeStr,
     params.limit,
     params.offset,
+    params.includeSummary,
     params.refreshKey,
     nonce,
     workspaceUuid,

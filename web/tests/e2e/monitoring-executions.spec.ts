@@ -787,3 +787,87 @@ test('reset removes linked resource filters from the URL', async ({ page }) => {
     'All Processors',
   );
 });
+
+test('homepage loads failures and pending checks independently, retries and opens their records', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, {
+    authenticated: true,
+    monitoringData: monitoring,
+  });
+  let checksAvailable = false;
+  let confirmed = false;
+  const checkEndpoint = '**/api/v1/platform/bots/_/upgrade-checks';
+  await page.route(checkEndpoint, (route) =>
+    checksAvailable
+      ? route.fulfill({
+          json: {
+            code: 0,
+            data: {
+              items: [
+                {
+                  id: 'qa-check',
+                  code: 'command_admin_missing',
+                  confirmed,
+                  actions: [],
+                  params: {},
+                },
+              ],
+            },
+          },
+        })
+      : route.fulfill({ status: 503, json: { code: 503, msg: 'Unavailable' } }),
+  );
+  await page.route(checkEndpoint + '/confirm', (route) => {
+    expect(route.request().postDataJSON().id).toBe('qa-check');
+    confirmed = true;
+    checksAvailable = false;
+    return route.fulfill({
+      json: { code: 0, data: { confirmed: ['qa-check'] } },
+    });
+  });
+  let runsAvailable = false;
+  await page.route('**/api/v1/monitoring/executions?*', async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('limit') !== '3') return route.fallback();
+    expect(params.get('status')).toBe('failed');
+    expect(params.get('summary')).toBe('false');
+    return runsAvailable
+      ? route.fulfill({
+          json: {
+            code: 0,
+            data: {
+              ...buildExecutionList(monitoring),
+              items: [{ ...row, status_group: 'failed', status: 'error' }],
+            },
+          },
+        })
+      : route.fulfill({ status: 503, json: { code: 503, msg: 'Unavailable' } });
+  });
+  await page.goto('/home/monitoring');
+  const failures = page.getByRole('region', { name: 'Run failures' });
+  const pending = page.getByRole('region', { name: 'Pending items' });
+  await expect(failures.getByRole('alert')).toBeVisible();
+  await expect(pending.getByRole('alert')).toBeVisible();
+  runsAvailable = true;
+  await failures.getByRole('button', { name: 'Retry' }).click();
+  await failures.getByRole('button', { name: /Processor A/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  checksAvailable = true;
+  await pending.getByRole('button', { name: 'Retry' }).click();
+  await pending.getByRole('button', { name: 'Review' }).click();
+  await page
+    .getByTestId('upgrade-check-command_admin_missing')
+    .getByRole('button')
+    .last()
+    .click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+  checksAvailable = true;
+  await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByRole('dialog')).toContainText(
+    'Nothing left to review.',
+  );
+  await page.keyboard.press('Escape');
+  await expect(pending).toContainText('Nothing left to review.');
+});

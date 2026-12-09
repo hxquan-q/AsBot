@@ -31,6 +31,8 @@ import {
 import { TabState } from './components/TabState';
 import SystemStatusCard from './components/overview-cards/SystemStatusCards';
 import TrafficChart from './components/overview-cards/TrafficChart';
+import UpgradeChecksBanner from '@/app/home/components/upgrade-checks/UpgradeChecks';
+import RecentFailures from './components/RecentFailures';
 import DashboardActions from './components/DashboardActions';
 import MonitoringFilters from './components/filters/MonitoringFilters';
 import TokenMonitoring from './components/TokenMonitoring';
@@ -232,6 +234,24 @@ function MonitoringPageContent() {
         description={t('monitoring.description')}
       />
       <DashboardActions />
+      {currentWorkspace?.permissions.includes('resource.view') && (
+        <div className="mb-5 grid gap-3 md:grid-cols-2">
+          <RecentFailures
+            filters={filterState}
+            refreshKey={feedbackRefreshKey}
+            onSelect={setSelectedExecution}
+          />
+          <section
+            aria-labelledby="dashboard-pending"
+            className="min-w-0 rounded-lg border p-3"
+          >
+            <h2 id="dashboard-pending" className="mb-2 text-sm font-semibold">
+              {t('adminNav.dashboard.pending')}
+            </h2>
+            <UpgradeChecksBanner dashboard refreshKey={feedbackRefreshKey} />
+          </section>
+        </div>
+      )}
       {/* One row: what is shown comes first, how to narrow it down stays small. */}
       {!error && (
         <div className="sticky top-0 z-10 flex flex-wrap items-start gap-2 bg-background pb-3">

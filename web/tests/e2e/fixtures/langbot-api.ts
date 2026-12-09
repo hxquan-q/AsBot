@@ -1305,6 +1305,9 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
     return fulfillJson(route, { uuid: bot.uuid });
   }
 
+  if (path === '/api/v1/platform/bots/_/upgrade-checks')
+    return fulfillJson(route, { items: [], reports: [] });
+
   if (path === '/api/v1/platform/bots') {
     if (method === 'POST') {
       const bot = makeBot(state, parseJsonBody(route));
@@ -1844,7 +1847,22 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
   }
 
   if (path === '/api/v1/monitoring/executions') {
-    return fulfillJson(route, buildExecutionList(state.monitoringData));
+    const result = buildExecutionList(state.monitoringData);
+    const query = new URL(route.request().url()).searchParams;
+    const statuses = query.getAll('status');
+    const items = result.items.filter(
+      (item) => !statuses.length || statuses.includes(item.status_group),
+    );
+    const offset = Number(query.get('offset') ?? 0);
+    const limit = Number(query.get('limit') ?? items.length);
+    return fulfillJson(route, {
+      ...result,
+      items: items.slice(offset, offset + limit),
+      total: items.length,
+      limit,
+      offset,
+      has_more: offset + limit < items.length,
+    });
   }
 
   const executionDetail = path.match(

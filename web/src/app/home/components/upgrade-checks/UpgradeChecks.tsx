@@ -54,32 +54,44 @@ const CONFIRMED_ACTIONS = new Set([
 /** Notify every mounted banner that the check list changed. */
 const CHANGED_EVENT = 'langbot:upgrade-checks-changed';
 
-function useUpgradeChecks() {
+function useUpgradeChecks(refreshKey: number) {
   const workspace = useCurrentWorkspace()?.workspace.uuid;
   const [data, setData] = useState<UpgradeChecksResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const reload = useCallback(async () => {
-    setLoading(true);
-    try {
-      setData(await backendClient.getUpgradeChecks());
-    } catch {
-      // Older Cores have no upgrade checks; the banner just stays hidden.
-      setData(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  useEffect(() => {
+    window.addEventListener(CHANGED_EVENT, reload);
+    return () => window.removeEventListener(CHANGED_EVENT, reload);
+  }, [reload]);
   useEffect(() => {
     if (!workspace) return;
-    void reload();
-    const listener = () => void reload();
-    window.addEventListener(CHANGED_EVENT, listener);
-    return () => window.removeEventListener(CHANGED_EVENT, listener);
-  }, [workspace, reload]);
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    backendClient
+      .getUpgradeChecks()
+      .then((response) => {
+        if (active) setData(response);
+      })
+      .catch(() => {
+        if (active) {
+          setData(null);
+          setFailed(true);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [workspace, refreshKey, attempt]);
   const changed = useCallback(() => {
     window.dispatchEvent(new Event(CHANGED_EVENT));
   }, []);
-  return { data, loading, changed };
+  return { data, loading, failed, reload, changed };
 }
 
 function errorMessage(error: unknown): string {
@@ -94,12 +106,19 @@ function errorMessage(error: unknown): string {
  * Sheet listing behavior changes from the message policy migration. Each item
  * can be acted on, acknowledged one by one, or all at once.
  */
-export default function UpgradeChecksBanner() {
+export default function UpgradeChecksBanner({
+  dashboard = false,
+  refreshKey = 0,
+}: {
+  dashboard?: boolean;
+  refreshKey?: number;
+}) {
   const { t } = useTranslation();
   const currentWorkspace = useCurrentWorkspace();
   const canManage =
     currentWorkspace?.permissions.includes('resource.manage') ?? false;
-  const { data, loading, changed } = useUpgradeChecks();
+  const { data, loading, failed, reload, changed } =
+    useUpgradeChecks(refreshKey);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [pending, setPending] = useState<{
@@ -133,7 +152,27 @@ export default function UpgradeChecksBanner() {
     };
   }, [open]);
 
-  if (openItems.length === 0 && !open) return null;
+  const loadError = failed && (
+    <div
+      role="alert"
+      className="flex items-center justify-between gap-2 text-sm"
+    >
+      {t('adminNav.dashboard.pendingFailed')}
+      <Button size="sm" variant="ghost" onClick={reload}>
+        {t('common.retry')}
+      </Button>
+    </div>
+  );
+
+  if (openItems.length === 0 && !open) {
+    if (!dashboard) return null;
+    if (failed) return loadError;
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {t(loading ? 'common.loading' : k('empty'))}
+      </p>
+    );
+  }
 
   const botName = (uuid?: string) => (uuid && bots[uuid]) || t(k('unknownBot'));
 
@@ -343,6 +382,7 @@ export default function UpgradeChecksBanner() {
           </SheetHeader>
           <ScrollArea className="min-h-0 flex-1">
             <div className="space-y-4 p-5">
+              {loadError}
               {loading && !data && <Skeleton className="h-24 w-full" />}
               {openItems.length === 0 && data && (
                 <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">

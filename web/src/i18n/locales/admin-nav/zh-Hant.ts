@@ -1,5 +1,8 @@
 export default {
   dashboard: {
+    failures: '執行異常',
+    pending: '待處理事項',
+    pendingFailed: '升級檢查載入失敗',
     actions: '常用操作',
     employeeAccess: '分配員工權限',
   },

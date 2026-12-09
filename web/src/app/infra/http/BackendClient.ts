@@ -3171,8 +3171,10 @@ export class BackendClient extends BaseHttpClient {
     endTime?: string;
     limit?: number;
     offset?: number;
+    includeSummary?: boolean;
   }): Promise<ExecutionListResult> {
     const queryParams = new URLSearchParams();
+    if (params.includeSummary === false) queryParams.set('summary', 'false');
     if (params.botId) {
       params.botId.forEach((id) => queryParams.append('botId', id));
     }

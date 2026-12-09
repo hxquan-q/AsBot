@@ -1,5 +1,8 @@
 export default {
   dashboard: {
+    failures: 'Run failures',
+    pending: 'Pending items',
+    pendingFailed: 'Could not load upgrade checks.',
     actions: 'Common tasks',
     employeeAccess: 'Manage employee access',
   },

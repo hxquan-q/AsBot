@@ -1,0 +1,96 @@
+import { useTranslation } from 'react-i18next';
+import { ChevronRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useExecutions } from '../hooks/useExecutions';
+import type { FilterState } from '../types/monitoring';
+import type { ExecutionSelection } from './executions/ExecutionDetailSheet';
+
+export default function RecentFailures({
+  filters,
+  refreshKey,
+  onSelect,
+}: {
+  filters: FilterState;
+  refreshKey: number;
+  onSelect: (selection: ExecutionSelection) => void;
+}) {
+  const { t } = useTranslation();
+  const { result, error, refetch } = useExecutions({
+    ...filters,
+    selectedAgents: [],
+    source: 'all',
+    mode: filters.mode ?? 'all',
+    statusGroup: 'failed',
+    limit: 3,
+    includeSummary: false,
+    offset: 0,
+    refreshKey,
+  });
+  const range = filters.timeRange;
+  const rangeLabel =
+    range === 'custom'
+      ? t('monitoring.customRange')
+      : range.endsWith('Days')
+        ? t('monitoring.rangeDays', { days: Number(range.slice(4, -4)) })
+        : t('monitoring.filters.' + range);
+  return (
+    <section
+      aria-labelledby="dashboard-failures"
+      className="min-w-0 rounded-lg border p-3"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <h2 id="dashboard-failures" className="text-sm font-semibold">
+          {t('adminNav.dashboard.failures')}
+        </h2>
+        <span className="text-xs text-muted-foreground">{rangeLabel}</span>
+      </div>
+      {error ? (
+        <div
+          className="flex items-center justify-between gap-2 text-sm"
+          role="alert"
+        >
+          {t('monitoring.loadError')}
+          <Button size="sm" variant="ghost" onClick={refetch}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : !result ? (
+        <p role="status" className="mt-2 text-sm text-muted-foreground">
+          {t('common.loading')}
+        </p>
+      ) : result.items.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t('monitoring.errors.noErrors')}
+        </p>
+      ) : (
+        <ul className="mt-1 divide-y">
+          {result.items.map((row) => (
+            <li key={row.source + ':' + row.id}>
+              <button
+                type="button"
+                onClick={() => onSelect(row)}
+                className="flex w-full min-w-0 items-center gap-2 rounded py-2 text-start text-sm hover:bg-accent focus-visible:outline-ring"
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  {row.target_name || row.title || row.id}
+                </span>
+                {row.created_at_ms != null && (
+                  <time
+                    className="shrink-0 text-xs text-muted-foreground"
+                    dateTime={new Date(row.created_at_ms).toISOString()}
+                  >
+                    {new Date(row.created_at_ms).toLocaleString()}
+                  </time>
+                )}
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
