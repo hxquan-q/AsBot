@@ -2065,8 +2065,14 @@ for (const viewport of [
     const create = dialog.getByRole('button', { name: 'Create', exact: true });
     await expect(cancel).toBeInViewport({ ratio: 1 });
     await expect(create).toBeInViewport({ ratio: 1 });
-    expect(await cancel.evaluate((button) => button.offsetTop)).toBe(
-      await create.evaluate((button) => button.offsetTop),
+    expect(
+      await cancel.evaluate(
+        (button) => (button as HTMLButtonElement).offsetTop,
+      ),
+    ).toBe(
+      await create.evaluate(
+        (button) => (button as HTMLButtonElement).offsetTop,
+      ),
     );
     const avatar = form.getByRole('button', {
       name: 'Upload image',
