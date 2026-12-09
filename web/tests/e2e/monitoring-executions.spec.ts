@@ -788,6 +788,35 @@ test('reset removes linked resource filters from the URL', async ({ page }) => {
   );
 });
 
+for (const width of [390, 900, 1440]) {
+  test(`homepage attention cards follow common tasks at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await installLangBotApiMocks(page, { authenticated: true });
+    await page.goto('/home/monitoring');
+    const actions = page.getByRole('region', { name: 'Common tasks' });
+    const failures = page.getByRole('region', { name: 'Run failures' });
+    const pending = page.getByRole('region', { name: 'Pending items' });
+    await expect(actions).toBeVisible();
+    await expect(failures).toBeVisible();
+    await expect(pending).toBeVisible();
+
+    const shortcuts = (await actions.boundingBox())!;
+    const runs = (await failures.boundingBox())!;
+    const checks = (await pending.boundingBox())!;
+    expect(runs.y).toBeGreaterThanOrEqual(shortcuts.y + shortcuts.height);
+    if (width === 1440) {
+      expect(checks.y).toBe(runs.y);
+      expect(checks.x).toBeGreaterThanOrEqual(runs.x + runs.width);
+    } else {
+      expect(checks.y).toBeGreaterThanOrEqual(runs.y + runs.height);
+      expect(checks.x).toBe(runs.x);
+    }
+    expect(checks.x + checks.width).toBeLessThanOrEqual(width);
+  });
+}
+
 test('homepage loads failures and pending checks independently, retries and opens their records', async ({
   page,
 }) => {

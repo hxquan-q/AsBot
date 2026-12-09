@@ -235,7 +235,7 @@ function MonitoringPageContent() {
       />
       <DashboardActions />
       {currentWorkspace?.permissions.includes('resource.view') && (
-        <div className="mb-5 grid gap-3 md:grid-cols-2">
+        <div className="mb-5 grid gap-3 @3xl/monitoring:grid-cols-2">
           <RecentFailures
             filters={filterState}
             refreshKey={feedbackRefreshKey}
