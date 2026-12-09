@@ -4691,7 +4691,8 @@ const zhHans = {
       noFeedbackDescription: '用户反馈将在此显示',
       statsFailed: '反馈统计加载失败。',
       noMatch: '没有符合此筛选条件的反馈。',
-      pageLimit: '已达到可翻页范围。请缩短时间范围或调整筛选条件以查看更早的反馈。',
+      pageLimit:
+        '已达到可翻页范围。请缩短时间范围或调整筛选条件以查看更早的反馈。',
       listFailed: '反馈列表加载失败。',
       feedbackList: '反馈列表',
       feedbackContent: '反馈内容',
