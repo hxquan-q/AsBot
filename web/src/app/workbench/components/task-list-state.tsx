@@ -5,7 +5,7 @@ import { useWorkbench } from '../context';
 import { errorText } from '../errors';
 
 /** Loading and recovery for surfaces backed by the same task list. */
-export function TaskListState({ onRetryStart }: { onRetryStart?: () => void }) {
+export function TaskListState() {
   const { t } = useTranslation();
   const { tasksError, refreshTasks } = useWorkbench();
   if (tasksError)
@@ -14,10 +14,7 @@ export function TaskListState({ onRetryStart }: { onRetryStart?: () => void }) {
         compact
         title={t('workbench.tasks.loadFailed')}
         description={errorText(t, tasksError)}
-        onRetry={() => {
-          onRetryStart?.();
-          return refreshTasks();
-        }}
+        onRetry={refreshTasks}
       />
     );
   return (

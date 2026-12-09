@@ -46,6 +46,7 @@ export default {
     recentFiles: '最近のファイル',
   },
   bots: {
+    loading: 'デジタル社員を読み込み中',
     loadFailed: 'デジタル社員の一覧を読み込めませんでした',
     title: 'デジタル社員',
     all: 'すべて',

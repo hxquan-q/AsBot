@@ -45,6 +45,7 @@ export default {
     recentFiles: '最近文件',
   },
   bots: {
+    loading: '正在加载数字员工',
     loadFailed: '数字员工列表加载失败',
     title: '数字员工',
     all: '全部',

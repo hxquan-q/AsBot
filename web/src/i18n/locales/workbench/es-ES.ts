@@ -46,6 +46,7 @@ export default {
     recentFiles: 'Archivos recientes',
   },
   bots: {
+    loading: 'Cargando empleados digitales',
     loadFailed: 'No se pudo cargar la lista de empleados digitales',
     title: 'Empleados digitales',
     all: 'Todos',

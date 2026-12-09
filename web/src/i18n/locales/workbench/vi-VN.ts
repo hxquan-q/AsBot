@@ -46,6 +46,7 @@ export default {
     recentFiles: 'Tệp gần đây',
   },
   bots: {
+    loading: 'Đang tải nhân viên số',
     loadFailed: 'Không thể tải danh sách nhân viên số',
     title: 'Nhân viên số',
     all: 'Tất cả',

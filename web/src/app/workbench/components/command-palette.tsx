@@ -34,7 +34,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { TaskListState } from './task-list-state';
+import LoadErrorState from '@/components/LoadErrorState';
+import { errorText } from '../errors';
 import { useWorkbench } from '../context';
 
 const TASK_LIMIT = 10;
@@ -115,7 +116,8 @@ export function CommandPalette({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { tasks, bots, tasksError } = useWorkbench();
+  const { tasks, bots, tasksError, botsError, refreshTasks, refreshBots } =
+    useWorkbench();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
@@ -189,6 +191,27 @@ export function CommandPalette({
       )
     : pages;
 
+  // The blank palette lists recent tasks and pages. Searching also needs the employee directory.
+  const directoryError = q ? botsError : null;
+  const loadingTasks = tasks === null && !tasksError;
+  const loadingBots = Boolean(q) && bots === null && !directoryError;
+  const failureTitles = [
+    tasksError && t('workbench.tasks.loadFailed'),
+    directoryError && t('workbench.bots.loadFailed'),
+  ].filter(Boolean);
+  const failureCodes = [tasksError, directoryError].filter(
+    (code): code is string => !!code,
+  );
+  const complete = !loadingTasks && !loadingBots && !failureCodes.length;
+
+  async function retrySearch() {
+    inputRef.current?.focus();
+    await Promise.all([
+      tasksError && refreshTasks(),
+      directoryError && refreshBots(),
+    ]);
+  }
+
   function go(path: string) {
     onOpenChange(false);
     navigate(path);
@@ -217,7 +240,7 @@ export function CommandPalette({
             className="h-11"
           />
           <CommandList className="max-h-[min(60dvh,420px)]">
-            {tasks !== null && !tasksError && (
+            {complete && (
               <CommandEmpty>{t('workbench.palette.empty')}</CommandEmpty>
             )}
             {shownTasks.length > 0 ? (
@@ -289,8 +312,28 @@ export function CommandPalette({
             ) : null}
           </CommandList>
         </Command>
-        {(tasks === null || tasksError) && (
-          <TaskListState onRetryStart={() => inputRef.current?.focus()} />
+        {(loadingTasks || loadingBots) && (
+          <p
+            role="status"
+            className="shrink-0 px-4 py-2 text-sm text-muted-foreground"
+          >
+            {[
+              loadingTasks && t('workbench.tasks.loading'),
+              loadingBots && t('workbench.bots.loading'),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        )}
+        {failureCodes.length > 0 && (
+          <LoadErrorState
+            compact
+            title={failureTitles.join(' · ')}
+            description={[
+              ...new Set(failureCodes.map((code) => errorText(t, code))),
+            ].join(' ')}
+            onRetry={retrySearch}
+          />
         )}
       </DialogContent>
     </Dialog>
