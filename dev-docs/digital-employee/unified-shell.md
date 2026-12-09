@@ -23,9 +23,10 @@
 - `EntityGrid` + `EntityCard`：实体卡片网格，整张卡片是一个链接。
 - `EmptyState`（`components/page/empty-state.tsx`，基于 shadcn `empty`）：没有数据、搜索无结果和读取失败，管理端和工作台共用这一个；`compact` 用在标签页和对话框里。
 - `EntityLoadState`：列表和标签页的加载中状态。
+- `ListDetail`（`components/page/list-detail.tsx`）：左侧记录列表、右侧所选记录详情的版式，由 `ListDetail`、`ListDetailList`、`ListDetailItem`、`ListDetailPane` 组成。宽屏上两栏占满所给高度并各自滚动，宿主是 flex 列或定高容器都可以；窄于 1024px 时列表是限高的滚动框，整页滚动。Agent 运行日志和对话轮次列表用它。
 - `NavGroup`：侧栏分组，条目都是链接，可折叠的条目收起侧栏时变成图标和下拉。
 
-这些零件改编自成熟开源项目，来源、提交和许可证记在 `web/src/components/third_party/README.md`：shadcn-admin（MIT）的导航分组、页头和卡片网格；搜索、筛选和空状态是 AsBot 在 shadcn/ui 原件上自写的。LinkSense（CPAL）和 Dify（附加 logo 条款）只作设计参照，不复制代码、文案或图标。
+这些零件改编自成熟开源项目，来源、提交和许可证记在 `web/src/components/third_party/README.md`：shadcn-admin（MIT）的导航分组、页头和卡片网格；搜索、筛选、空状态和列表-详情版式是 AsBot 在 shadcn/ui 原件上自写的。LinkSense（CPAL）和 Dify（附加 logo 条款）只作设计参照，不复制代码、文案或图标。
 
 ## 取舍
 

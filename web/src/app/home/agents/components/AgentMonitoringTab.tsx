@@ -16,6 +16,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import LoadErrorState from '@/components/LoadErrorState';
 import {
+  ListDetail,
+  ListDetailItem,
+  ListDetailList,
+  ListDetailPane,
+} from '@/components/page/list-detail';
+import {
   Collapsible,
   CollapsibleTrigger,
   CollapsibleContent,
@@ -249,7 +255,7 @@ export default function AgentMonitoringTab({
 
   return (
     <div
-      className="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
+      className="flex flex-col gap-4 lg:h-full lg:min-h-0 lg:flex-1"
       data-testid="agent-monitoring"
     >
       <div className="flex shrink-0 items-center justify-between gap-3">
@@ -275,78 +281,64 @@ export default function AgentMonitoringTab({
           onRetry={refresh}
         />
       )}
-      <div className="grid gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[18rem_minmax(0,1fr)]">
-        <section
-          className="flex min-w-0 flex-col gap-2 lg:min-h-0"
+      <ListDetail>
+        <ListDetailList
+          title={t('agents.eventProcessor.runs')}
+          count={total}
           aria-label={t('agents.eventProcessor.runs')}
         >
-          <p className="text-sm font-medium">
-            {t('agents.eventProcessor.runs')}
-            {total !== undefined && (
-              <span className="ml-2 text-muted-foreground">{total}</span>
-            )}
-          </p>
-          <div className="max-h-72 min-h-0 overflow-y-auto rounded-md border lg:max-h-none lg:flex-1">
-            {runs.map((run) => (
-              <Button
-                key={run.run_id}
-                variant="ghost"
-                aria-pressed={selectedId === run.run_id}
-                onClick={() => setSelectedId(run.run_id)}
-                className="h-auto w-full flex-col items-stretch gap-2 rounded-none border-b border-l-2 border-l-transparent p-4 text-left font-normal last:border-b-0 aria-pressed:border-l-primary aria-pressed:bg-primary/5"
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="truncate font-medium">
-                    {eventPatternLabel(run.metadata.event_type ?? '', t)}
-                  </span>
-                  <Badge
-                    status={run.status}
-                    variant={
-                      failedStatuses.has(run.status) ? 'destructive' : 'outline'
-                    }
-                  >
-                    {stateLabel(run)}
-                  </Badge>
+          {runs.map((run) => (
+            <ListDetailItem
+              key={run.run_id}
+              selected={selectedId === run.run_id}
+              onClick={() => setSelectedId(run.run_id)}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="truncate font-medium">
+                  {eventPatternLabel(run.metadata.event_type ?? '', t)}
                 </span>
-                {run.metadata.input?.text && (
-                  <span className="truncate text-sm">
-                    {run.metadata.input.text}
-                  </span>
+                <Badge
+                  status={run.status}
+                  variant={
+                    failedStatuses.has(run.status) ? 'destructive' : 'outline'
+                  }
+                >
+                  {stateLabel(run)}
+                </Badge>
+              </span>
+              {run.metadata.input?.text && (
+                <span className="truncate text-sm">
+                  {run.metadata.input.text}
+                </span>
+              )}
+              <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <time>{new Date(run.created_at * 1000).toLocaleString()}</time>
+                {debugRun(run) && (
+                  <Badge status="debug">{t('agents.debugTab')}</Badge>
                 )}
-                <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <time>
-                    {new Date(run.created_at * 1000).toLocaleString()}
-                  </time>
-                  {debugRun(run) && (
-                    <Badge status="debug">{t('agents.debugTab')}</Badge>
-                  )}
-                  {processorRunDuration(run) !== null && (
-                    <span>{formatRunDuration(processorRunDuration(run)!)}</span>
-                  )}
-                </span>
-              </Button>
-            ))}
-            {!runs.length && (
-              <p className="p-4 text-sm text-muted-foreground">
-                {loading ? t('common.loading') : t('agents.monitoring.empty')}
-              </p>
-            )}
-            {cursor !== null && (
-              <Button
-                variant="ghost"
-                className="w-full"
-                disabled={loading}
-                onClick={() => void moreRuns()}
-              >
-                {t('agents.eventProcessor.loadMore')}
-              </Button>
-            )}
-          </div>
-        </section>
-        <section
-          aria-label={t('agents.monitoring.execution')}
-          className="min-w-0 space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pr-2"
-        >
+                {processorRunDuration(run) !== null && (
+                  <span>{formatRunDuration(processorRunDuration(run)!)}</span>
+                )}
+              </span>
+            </ListDetailItem>
+          ))}
+          {!runs.length && (
+            <p className="p-4 text-sm text-muted-foreground">
+              {loading ? t('common.loading') : t('agents.monitoring.empty')}
+            </p>
+          )}
+          {cursor !== null && (
+            <Button
+              variant="ghost"
+              className="w-full"
+              disabled={loading}
+              onClick={() => void moreRuns()}
+            >
+              {t('agents.eventProcessor.loadMore')}
+            </Button>
+          )}
+        </ListDetailList>
+        <ListDetailPane aria-label={t('agents.monitoring.execution')}>
           {loadingTrace ? (
             <p role="status">{t('common.loading')}</p>
           ) : (
@@ -530,8 +522,8 @@ export default function AgentMonitoringTab({
               onRetry={() => setTraceRevision((value) => value + 1)}
             />
           )}
-        </section>
-      </div>
+        </ListDetailPane>
+      </ListDetail>
     </div>
   );
 }

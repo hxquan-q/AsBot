@@ -34,6 +34,7 @@ third-party source; their layout follows the reference pages measured in
 | `shell/brand.tsx`, `shell/shell-bar.ts`         | lucide icons; React context                        |
 | `page/page-controls.tsx`                        | shadcn `input`; the assistant-ui `pressable` press |
 | `page/empty-state.tsx`                          | shadcn `empty`                                     |
+| `page/list-detail.tsx`                          | shadcn `button`                                    |
 | `employee-avatar/EmployeeAvatarPicker.tsx`      | shadcn `button`; the preset portraits              |
 
 The preset portraits are AsBot's own generated images, see

@@ -1,8 +1,13 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, Cpu, MessageCircle, Send, Wrench } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import {
+  ListDetail,
+  ListDetailItem,
+  ListDetailList,
+  ListDetailPane,
+} from '@/components/page/list-detail';
 import { ProcessorPayload } from '@/app/home/agents/components/PluginProcessorTrace';
 import { toolSummary } from '@/app/home/agents/components/tool-summary';
 import { MessageContentRenderer } from './MessageContentRenderer';
@@ -56,59 +61,38 @@ export function ConversationTurnList({
   ].sort((a, b) => a.call.timestamp.getTime() - b.call.timestamp.getTime());
 
   return (
-    <div className="grid min-h-0 gap-5 lg:h-full lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <aside className="min-h-0 lg:overflow-y-auto lg:pr-1">
-        <div className="mb-3 text-sm font-medium">
-          {t('monitoring.messageList.turns', { count: turns.length })}
-        </div>
-        <div className="max-h-72 overflow-y-auto rounded-xl border lg:max-h-none">
-          {turns.map((item) => (
-            <div
-              key={item.id}
-              role="button"
-              tabIndex={0}
-              aria-pressed={turn.id === item.id}
-              onClick={() => onToggleTurn(item.id)}
-              onKeyDown={(event) => {
-                if (
-                  event.target === event.currentTarget &&
-                  (event.key === 'Enter' || event.key === ' ')
-                ) {
-                  event.preventDefault();
-                  onToggleTurn(item.id);
-                }
-              }}
-              className={cn(
-                'cursor-pointer border-b border-l-2 border-l-transparent p-3 text-left last:border-b-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                turn.id === item.id && 'border-l-primary bg-primary/5',
-              )}
-            >
-              <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-                <span className="truncate font-medium">{item.botName}</span>
-                {statusBadge(item.status)}
-              </div>
-              <div className="pointer-events-none max-h-12 overflow-hidden break-words text-sm">
-                {item.userMessage ? (
-                  <MessageContentRenderer
-                    content={item.userMessage.messageContent}
-                    maxLines={2}
-                  />
-                ) : (
-                  t('monitoring.messageList.noUserMessage')
-                )}
-              </div>
-              <div className="mt-2 text-xs tabular-nums text-muted-foreground">
-                {item.startedAt.toLocaleString()}
-              </div>
-            </div>
-          ))}
-        </div>
-      </aside>
-
-      <article
-        key={turn.id}
-        className="min-w-0 space-y-5 lg:overflow-y-auto lg:pr-2"
+    <ListDetail>
+      <ListDetailList
+        title={t('monitoring.messageList.turns', { count: turns.length })}
       >
+        {turns.map((item) => (
+          <ListDetailItem
+            key={item.id}
+            selected={turn.id === item.id}
+            onClick={() => onToggleTurn(item.id)}
+          >
+            <span className="flex items-center justify-between gap-2 text-xs">
+              <span className="truncate font-medium">{item.botName}</span>
+              {statusBadge(item.status)}
+            </span>
+            <span className="pointer-events-none block max-h-12 overflow-hidden break-words">
+              {item.userMessage ? (
+                <MessageContentRenderer
+                  content={item.userMessage.messageContent}
+                  maxLines={2}
+                />
+              ) : (
+                t('monitoring.messageList.noUserMessage')
+              )}
+            </span>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {item.startedAt.toLocaleString()}
+            </span>
+          </ListDetailItem>
+        ))}
+      </ListDetailList>
+
+      <ListDetailPane as="article" key={turn.id}>
         <header className="space-y-3 border-b pb-4">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold">{turn.botName}</h3>
@@ -310,7 +294,7 @@ export function ConversationTurnList({
             messages: turn.messages,
           }}
         />
-      </article>
-    </div>
+      </ListDetailPane>
+    </ListDetail>
   );
 }
