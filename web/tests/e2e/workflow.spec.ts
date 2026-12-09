@@ -111,6 +111,17 @@ for (const failed of ['agents', 'workflows'] as const) {
       exact: true,
     });
     await expect(create).toBeVisible();
+    await page
+      .getByRole('toolbar', { name: 'Processors' })
+      .getByRole('searchbox')
+      .fill('no match');
+    await expect(notice).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Clear search and filters', exact: true })
+      .click();
+    await expect(
+      page.getByRole('link', { name: new RegExp(other + ' record') }),
+    ).toBeVisible();
     const previous = calls[other];
     broken = false;
     await notice.getByRole('button', { name: 'Retry' }).click();

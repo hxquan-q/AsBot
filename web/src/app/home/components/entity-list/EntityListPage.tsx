@@ -242,7 +242,13 @@ export default function EntityListPage<T extends EntityListItem>({
               />
             ))}
           </EntityGrid>
-        ) : loadNotice ? null : !loaded ? (
+        ) : loadNotice ? (
+          (query || filter) && (
+            <div className="flex justify-center">
+              <ResetListFilters onReset={() => updateList('', ALL)} />
+            </div>
+          )
+        ) : !loaded ? (
           <EntityLoadState />
         ) : items.length > 0 ? (
           <EmptyState
