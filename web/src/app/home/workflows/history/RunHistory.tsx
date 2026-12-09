@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, History, RefreshCw } from 'lucide-react';
@@ -46,6 +46,17 @@ function HistoryView({
   const [total, setTotal] = useState(0);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+
+  const backButton = useRef<HTMLButtonElement>(null);
+  const selectedRow = useRef<HTMLButtonElement>(null);
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const focusAfterToggle = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusAfterToggle.current) return;
+    focusAfterToggle.current = false;
+    if (reading) backButton.current?.focus();
+    else (selectedRow.current ?? listHeading.current)?.focus();
+  }, [reading]);
 
   useEffect(() => {
     let active = true;
@@ -114,11 +125,11 @@ function HistoryView({
         )}
       >
         <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
-          <span className="text-sm font-medium">
+          <h3 ref={listHeading} tabIndex={-1} className="text-sm font-medium">
             {loading && !executions.length
               ? t('common.loading')
               : t('workflows.run.total', { count: total })}
-          </span>
+          </h3>
           <Button
             variant="ghost"
             size="icon"
@@ -141,6 +152,7 @@ function HistoryView({
             return (
               <Button
                 key={execution.uuid}
+                ref={active ? selectedRow : undefined}
                 type="button"
                 variant="ghost"
                 aria-pressed={active}
@@ -150,6 +162,7 @@ function HistoryView({
                   active && 'bg-muted',
                 )}
                 onClick={() => {
+                  focusAfterToggle.current = !reading;
                   setReading(true);
                   setChosen(execution.uuid);
                   setDetailRevision((value) => value + 1);
@@ -209,7 +222,11 @@ function HistoryView({
           variant="ghost"
           size="sm"
           className="mb-2 lg:hidden"
-          onClick={() => setReading(false)}
+          ref={backButton}
+          onClick={() => {
+            focusAfterToggle.current = true;
+            setReading(false);
+          }}
         >
           <ChevronLeft className="size-4" />
           {t('workflows.runsTab')}

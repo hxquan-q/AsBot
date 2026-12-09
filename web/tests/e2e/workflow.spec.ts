@@ -369,8 +369,10 @@ for (const width of [390, 1440]) {
     } finally {
       release();
     }
-    if (width === 390)
+    if (width === 390) {
       await page.getByRole('button', { name: 'Runs', exact: true }).click();
+      await expect(page.getByRole('heading', { name: /25/ })).toBeFocused();
+    }
     await expect(page.getByTestId('workflow-execution-row')).toContainText(
       'Newer delivery',
     );
@@ -424,7 +426,9 @@ test('a slower workflow detail cannot replace a later selection or a refreshed r
     r.url().endsWith('/executions/a'),
   );
   try {
-    await last.click();
+    await last.focus();
+    await last.press('Enter');
+    await expect(last).toBeFocused();
     await expect(detail).toContainText('Error B v1');
   } finally {
     release();
@@ -490,11 +494,14 @@ test('reopening a workflow run refreshes its details and history recovers a remo
     .getByTestId('workflow-execution-row')
     .filter({ hasText: 'Latest delivery' });
   const back = page.getByRole('button', { name: 'Runs', exact: true });
-  await first.click();
+  await first.focus();
+  await first.press('Enter');
+  await expect(back).toBeFocused();
   await expect(page.getByTestId('workflow-execution-detail')).toContainText(
     'Delivery v1',
   );
-  await back.click();
+  await back.press('Enter');
+  await expect(first).toBeFocused();
   version = 2;
   await first.click();
   await expect(page.getByTestId('workflow-execution-detail')).toContainText(
