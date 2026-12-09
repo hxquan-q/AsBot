@@ -195,6 +195,9 @@ export default {
     deleteChannelDescription:
       'Se elimina el bot y esta plataforma ya no podrá usar el empleado digital. No se puede deshacer.',
     defaultChannel: 'Predeterminado',
+    channelMissingFields: 'Campos pendientes: {{fields}}',
+    fieldSeparator: ', ',
+    editEventTrigger: 'Editar disparador: {{name}}',
     channelUnfinished: 'Configuración sin terminar',
     channelDefaultName: '{{employee}} · {{platform}}',
     addChannelProgress: 'Paso {{step}} de 3: {{title}}',

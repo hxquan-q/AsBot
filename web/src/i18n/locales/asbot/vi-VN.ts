@@ -191,6 +191,9 @@ export default {
     deleteChannelDescription:
       'Bot sẽ bị xóa và nền tảng này không thể dùng nhân viên số nữa. Không thể hoàn tác.',
     defaultChannel: 'Mặc định',
+    channelMissingFields: 'Các trường cần điền: {{fields}}',
+    fieldSeparator: ', ',
+    editEventTrigger: 'Sửa trình kích hoạt: {{name}}',
     channelUnfinished: 'Chưa thiết lập xong',
     channelDefaultName: '{{employee}} · {{platform}}',
     addChannelProgress: 'Bước {{step}}/3: {{title}}',

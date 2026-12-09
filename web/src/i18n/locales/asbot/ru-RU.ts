@@ -193,6 +193,9 @@ export default {
     deleteChannelDescription:
       'Бот будет удалён, и эта платформа больше не сможет обращаться к цифровому сотруднику. Это нельзя отменить.',
     defaultChannel: 'По умолчанию',
+    channelMissingFields: 'Заполните поля: {{fields}}',
+    fieldSeparator: ', ',
+    editEventTrigger: 'Изменить триггер: {{name}}',
     channelUnfinished: 'Настройка не завершена',
     channelDefaultName: '{{employee}} · {{platform}}',
     addChannelProgress: 'Шаг {{step}} из 3: {{title}}',

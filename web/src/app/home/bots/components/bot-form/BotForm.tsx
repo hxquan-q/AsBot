@@ -184,6 +184,7 @@ export interface BotFormHandle {
 
 interface BotFormProps {
   initBotId?: string;
+  initialBindingId?: string;
   onFormSubmit: (value: z.infer<ReturnType<typeof getFormSchema>>) => void;
   onNewBotCreated: (botId: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -194,6 +195,7 @@ interface BotFormProps {
 const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
   {
     initBotId,
+    initialBindingId,
     onFormSubmit,
     onNewBotCreated,
     onDirtyChange,
@@ -748,7 +750,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
       description: form.getValues().description ?? '',
       adapter: form.getValues().adapter,
       adapter_config: form.getValues().adapter_config,
-      enable: true,
+      ...(initialBindingId ? {} : { enable: true }),
       event_bindings: (form.getValues().event_bindings ?? []).map((binding) =>
         binding.target_type === 'discard'
           ? binding
@@ -771,7 +773,10 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
         if (subscriptionsChanged)
           savedSubscriptions.current = nextSubscriptions;
         // Reset dirty baseline to current values so isDirty becomes false
-        form.reset({ ...form.getValues(), enable: true });
+        form.reset({
+          ...form.getValues(),
+          ...(initialBindingId ? {} : { enable: true }),
+        });
         onFormSubmit(form.getValues());
         toast.success(t('bots.saveSuccess'));
       })
@@ -1192,6 +1197,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
                       {t('bots.routingLayers.rulesDescription')}
                     </p>
                     <EventBindingsEditor
+                      initialBindingId={initialBindingId}
                       form={form}
                       onAgentCreated={(agent) =>
                         setAgentNameList((items) => [

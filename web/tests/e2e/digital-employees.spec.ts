@@ -1415,6 +1415,23 @@ test.describe('channels', () => {
     return page.getByTestId('channel-row').filter({ hasText: name });
   }
 
+  test('an incomplete channel names the missing platform fields', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=channels',
+      {
+        bots: BOTS.map((bot) =>
+          bot.uuid === 'bot-chat' ? { ...bot, adapter_config: {} } : bot,
+        ),
+      },
+    );
+    const row = channelRow(page, 'Chat Bot');
+    await expect(row).toContainText('Required fields: App ID');
+    await expect(row).not.toContainText('Callback URL');
+  });
+
   test('the business system comes first, then the bots of other platforms', async ({
     page,
   }) => {
@@ -1897,6 +1914,61 @@ test.describe('triggers', () => {
       ),
     ).toEqual(['message.received', 'group.member_left']);
     await expect(rows).toHaveCount(1);
+  });
+
+  test('editing a disabled trigger opens its own rule and preserves the channel state', async ({
+    page,
+  }) => {
+    const disabled = { ...CHAT_JOIN, enabled: false };
+    const twin = {
+      ...CHAT_JOIN,
+      id: 'another-join',
+      description: 'Other rule',
+    };
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=triggers',
+      {
+        bots: BOTS.map((bot) =>
+          bot.uuid === 'bot-chat'
+            ? {
+                ...bot,
+                enable: false,
+                event_bindings: [...routes('agent-own'), twin, disabled],
+              }
+            : bot,
+        ),
+      },
+    );
+    const row = page
+      .getByTestId('event-trigger-row')
+      .filter({ has: page.getByRole('switch', { checked: false }) });
+    await row.getByRole('button', { name: /Edit trigger/ }).click();
+    const card = page.locator('[data-binding-id="route-chat-join"]');
+    await expect(card.getByTestId('route-summary')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(
+      page
+        .locator('[data-binding-id="another-join"]')
+        .getByTestId('route-summary'),
+    ).toHaveAttribute('aria-expanded', 'false');
+    await card.getByTestId('route-note-input').fill('New join rule note');
+    const write = nextRequest(page, 'PUT', '/api/v1/platform/bots/bot-chat');
+    await page.locator('[data-guide="bot-config-save"]').click();
+    const payload = body(await write);
+    expect(payload).not.toHaveProperty('enable');
+    expect(payload.event_bindings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: disabled.id,
+          enabled: false,
+          description: 'New join rule note',
+        }),
+        expect.objectContaining({ id: twin.id, description: twin.description }),
+      ]),
+    );
   });
 
   test('a trigger on a bot whose messages went to another employee still shows', async ({

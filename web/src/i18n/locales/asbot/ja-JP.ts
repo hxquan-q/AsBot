@@ -192,6 +192,9 @@ export default {
     deleteChannelDescription:
       'ボットが削除され、このプラットフォームからはデジタル従業員を利用できなくなります。元に戻せません。',
     defaultChannel: '既定',
+    channelMissingFields: '未入力の必須項目：{{fields}}',
+    fieldSeparator: '、',
+    editEventTrigger: 'トリガーを編集：{{name}}',
     channelUnfinished: '接続未完了',
     channelDefaultName: '{{employee}} · {{platform}}',
     addChannelProgress: 'ステップ {{step}}/3：{{title}}',

@@ -191,6 +191,9 @@ export default {
     deleteChannelDescription:
       'The bot is deleted, and this platform can no longer reach the digital employee. This cannot be undone.',
     defaultChannel: 'Default',
+    channelMissingFields: 'Required fields: {{fields}}',
+    fieldSeparator: ', ',
+    editEventTrigger: 'Edit trigger: {{name}}',
     channelUnfinished: 'Setup not finished',
     channelDefaultName: '{{employee}} · {{platform}}',
     addChannelProgress: 'Step {{step}} of 3: {{title}}',

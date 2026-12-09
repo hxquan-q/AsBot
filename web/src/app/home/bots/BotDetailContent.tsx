@@ -50,10 +50,12 @@ import UpgradeChecksBanner from '@/app/home/components/upgrade-checks/UpgradeChe
 
 export default function BotDetailContent({
   id,
+  initialBindingId,
   inEmployee = false,
 }: {
   id: string;
   inEmployee?: boolean;
+  initialBindingId?: string;
 }) {
   const isCreateMode = id === 'new';
   const navigate = useNavigate();
@@ -251,7 +253,7 @@ export default function BotDetailContent({
                 initBotId={undefined}
                 onFormSubmit={handleFormSubmit}
                 onNewBotCreated={handleNewBotCreated}
-                guideEnabled={canManage}
+                guideEnabled={canManage && !initialBindingId}
                 onAdapterLabelChange={setAdapterLabel}
               />
             </fieldset>
@@ -342,7 +344,7 @@ export default function BotDetailContent({
                 data-guide="bot-config-save"
               >
                 {t(
-                  formDirty && !botEnabled
+                  formDirty && !botEnabled && !initialBindingId
                     ? 'bots.saveAndEnable'
                     : 'common.save',
                 )}
@@ -440,11 +442,12 @@ export default function BotDetailContent({
                 <BotForm
                   ref={botFormRef}
                   initBotId={id}
+                  initialBindingId={initialBindingId}
                   onFormSubmit={handleFormSubmit}
                   onNewBotCreated={handleNewBotCreated}
                   onDirtyChange={setFormDirty}
                   onAdapterLabelChange={setAdapterLabel}
-                  guideEnabled={canManage}
+                  guideEnabled={canManage && !initialBindingId}
                 />
               </fieldset>
             </div>

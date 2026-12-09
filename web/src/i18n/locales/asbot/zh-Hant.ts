@@ -176,6 +176,9 @@ export default {
     deleteChannelDescription:
       '會刪除這個機器人，該平台將不能再使用這個數位員工。此操作無法復原。',
     defaultChannel: '預設',
+    channelMissingFields: '待填寫：{{fields}}',
+    fieldSeparator: '、',
+    editEventTrigger: '編輯觸發器：{{name}}',
     channelUnfinished: '未完成接入',
     channelDefaultName: '{{employee}} · {{platform}}',
     addChannelProgress: '第 {{step}} 步，共 3 步：{{title}}',

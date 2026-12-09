@@ -115,7 +115,7 @@ import {
 type EmployeeEditor = {
   kind: 'bot' | 'processor' | 'workflow';
   id: string;
-  startId?: string;
+  itemId?: string;
 };
 
 const FORM_ID = 'digital-employee-form';
@@ -566,10 +566,10 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   function openEditor(
     kind: 'bot' | 'processor' | 'workflow',
     uuid: string,
-    startId?: string,
+    itemId?: string,
   ) {
     if (saving || busy) return;
-    const next = { kind, id: uuid, startId };
+    const next = { kind, id: uuid, itemId };
     if (dirty) {
       transitionOrigin.current =
         document.activeElement instanceof HTMLElement
@@ -581,7 +581,8 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       setEditor(next);
     }
   }
-  const openSettings = (uuid: string) => openEditor('bot', uuid);
+  const openSettings = (uuid: string, bindingId?: string) =>
+    openEditor('bot', uuid, bindingId);
   const openProcessorSettings = () => {
     if (processor) openEditor('processor', processor.ref.uuid);
   };
@@ -710,12 +711,17 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
           )}
         <div className="min-h-0 min-w-0 flex-1">
           {editor.kind === 'bot' ? (
-            <BotDetailContent key={editor.id} id={editor.id} inEmployee />
+            <BotDetailContent
+              key={editor.id}
+              id={editor.id}
+              initialBindingId={editor.itemId}
+              inEmployee
+            />
           ) : editor.kind === 'workflow' ? (
             <WorkflowDetailContent
               key={editor.id}
               id={editor.id}
-              employeeStart={editor.startId ?? null}
+              employeeStart={editor.itemId ?? null}
             />
           ) : (
             <AgentDetailContent

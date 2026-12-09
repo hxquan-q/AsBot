@@ -66,11 +66,11 @@ const DISPLAY_TYPES = new Set([
 ]);
 
 /** A required setting of the platform that is still empty. */
-function missingSetting(bot: Bot, adapter: Adapter | undefined) {
+function missingSettings(bot: Bot, adapter: Adapter | undefined) {
   // Members without manage rights do not get the settings.
-  if (!adapter || !bot.adapter_config) return false;
+  if (!adapter || !bot.adapter_config) return [];
   const values = adapterConfigOf(bot);
-  return adapter.spec.config.some((item) => {
+  return adapter.spec.config.filter((item) => {
     if (!item.required || DISPLAY_TYPES.has(item.type)) return false;
     if (item.name.startsWith(SYSTEM_FIELD_PREFIX)) return false;
     if (!fieldShown(adapter.spec.config, values, item)) return false;
@@ -494,7 +494,8 @@ function ChannelRow({
   actions: ReactNode;
 }) {
   const { t } = useTranslation();
-  const unfinished = !anchor && missingSetting(bot, adapter);
+  const missing = anchor ? [] : missingSettings(bot, adapter);
+  const unfinished = missing.length > 0;
   const mode =
     adapter && bot.adapter_config
       ? detectConnectionMode(
@@ -535,6 +536,15 @@ function ChannelRow({
         <p className="truncate text-xs text-muted-foreground">
           {details.join(' · ')}
         </p>
+        {unfinished && (
+          <p className="mt-1 break-words text-xs text-muted-foreground">
+            {t('asbot.digitalEmployees.channelMissingFields', {
+              fields: missing
+                .map((item) => extractI18nObject(item.label) || item.name)
+                .join(t('asbot.digitalEmployees.fieldSeparator')),
+            })}
+          </p>
+        )}
       </div>
       <Badge status={status} className="rounded-full font-normal">
         {t(

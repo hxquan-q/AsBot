@@ -78,7 +78,7 @@ export default function TriggersTab({
   canManage: boolean;
   /** Reloads the bots after an event trigger changed. */
   onChanged: () => void;
-  onOpenSettings: (uuid: string) => void;
+  onOpenSettings: (uuid: string, bindingId?: string) => void;
 }) {
   const channels = channelBots(bots, bot);
   const sources = [
@@ -390,7 +390,7 @@ function EventsSection({
   adapters: Adapter[];
   canManage: boolean;
   onChanged: () => void;
-  onOpenSettings: (uuid: string) => void;
+  onOpenSettings: (uuid: string, bindingId?: string) => void;
 }) {
   const { t } = useTranslation();
   const [addOpen, setAddOpen] = useState(false);
@@ -410,19 +410,21 @@ function EventsSection({
   async function change(
     channel: Bot,
     binding: EventBinding,
-    next: EventBinding | null,
+    enabled: boolean | null,
   ) {
     setPending(binding.id ?? '');
     try {
       const applied = await changeRoutes(channel.uuid!, (bindings) =>
-        next
-          ? bindings.map((item) => (item.id === binding.id ? next : item))
+        enabled !== null
+          ? bindings.map((item) =>
+              item.id === binding.id ? { ...item, enabled } : item,
+            )
           : bindings.filter((item) => item.id !== binding.id),
       );
       if (applied)
         toast.success(
           t(
-            next
+            enabled !== null
               ? 'asbot.digitalEmployees.saved'
               : 'asbot.digitalEmployees.triggerRemoved',
           ),
@@ -514,9 +516,12 @@ function EventsSection({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    onClick={() => onOpenSettings(channel.uuid!)}
+                    aria-label={t('asbot.digitalEmployees.editEventTrigger', {
+                      name: label,
+                    })}
+                    onClick={() => onOpenSettings(channel.uuid!, binding.id)}
                   >
-                    {t('asbot.digitalEmployees.editRoutes')}
+                    {t('common.edit')}
                   </Button>
                   <Switch
                     checked={binding.enabled !== false}
@@ -525,10 +530,7 @@ function EventsSection({
                       name: label,
                     })}
                     onCheckedChange={(checked) =>
-                      void change(channel, binding, {
-                        ...binding,
-                        enabled: checked,
-                      })
+                      void change(channel, binding, checked)
                     }
                   />
                   {canManage && (

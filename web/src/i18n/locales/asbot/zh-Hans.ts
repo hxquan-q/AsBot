@@ -176,6 +176,9 @@ export default {
     deleteChannelDescription:
       '会删除这个机器人，该平台将不能再使用这个数字员工。此操作不可撤销。',
     defaultChannel: '默认',
+    channelMissingFields: '待填写：{{fields}}',
+    fieldSeparator: '、',
+    editEventTrigger: '编辑触发器：{{name}}',
     channelUnfinished: '未完成接入',
     channelDefaultName: '{{employee}} · {{platform}}',
     addChannelProgress: '第 {{step}} 步，共 3 步：{{title}}',

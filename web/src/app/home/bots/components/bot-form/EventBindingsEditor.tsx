@@ -135,6 +135,7 @@ export interface RouteDraft {
 }
 
 interface EventBindingsEditorProps {
+  initialBindingId?: string;
   form: UseFormReturn<any>;
   botId?: string;
   routeDraft?: RouteDraft | null;
@@ -1395,6 +1396,7 @@ function BindingCardContent({
         isOverlay ? 'pointer-events-none shadow-lg ring-1 ring-primary/20' : ''
       }`}
       data-drag-overlay={isOverlay ? 'true' : undefined}
+      data-binding-id={isOverlay ? undefined : binding.id}
       data-binding-expanded={isExpanded && !isOverlay ? 'true' : undefined}
     >
       <div className="flex items-center gap-2 p-2.5">
@@ -1613,6 +1615,7 @@ function SortableBindingCard({
 // ── main editor ───────────────────────────────────────────────────────────────
 
 export default function EventBindingsEditor({
+  initialBindingId,
   form,
   botId,
   routeDraft,
@@ -1625,7 +1628,23 @@ export default function EventBindingsEditor({
   const watchedBindings: EventBinding[] | undefined =
     form.watch('event_bindings');
   const bindings = useMemo(() => watchedBindings ?? [], [watchedBindings]);
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [expandedIds, setExpandedIds] = useState(
+    () => new Set(initialBindingId ? [initialBindingId] : []),
+  );
+  const editorRef = useRef<HTMLDivElement>(null);
+  const focusedBinding = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!initialBindingId || focusedBinding.current === initialBindingId)
+      return;
+    const summary = editorRef.current?.querySelector<HTMLButtonElement>(
+      `[data-binding-id="${window.CSS.escape(initialBindingId)}"] [data-testid="route-summary"]`,
+    );
+    if (summary) {
+      focusedBinding.current = initialBindingId;
+      summary.focus({ preventScroll: true });
+      summary.scrollIntoView({ block: 'nearest' });
+    }
+  }, [bindings, initialBindingId]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [recordsOpen, setRecordsOpen] = useState(false);
   const [routeStatuses, setRouteStatuses] = useState<BotEventRouteStatus[]>([]);
@@ -1919,7 +1938,7 @@ export default function EventBindingsEditor({
   const activeGlobalIdx = activeBinding ? bindings.indexOf(activeBinding) : -1;
 
   return (
-    <div className="space-y-3">
+    <div ref={editorRef} className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-1">
         <AdapterCapabilitySummary
           supportedEvents={supportedEvents}

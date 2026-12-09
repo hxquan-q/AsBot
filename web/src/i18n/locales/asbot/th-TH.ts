@@ -187,6 +187,9 @@ export default {
     deleteChannelDescription:
       'บอตจะถูกลบ และแพลตฟอร์มนี้จะใช้พนักงานดิจิทัลไม่ได้อีก ไม่สามารถย้อนกลับได้',
     defaultChannel: 'ค่าเริ่มต้น',
+    channelMissingFields: 'ข้อมูลที่ต้องกรอก: {{fields}}',
+    fieldSeparator: ', ',
+    editEventTrigger: 'แก้ไขทริกเกอร์: {{name}}',
     channelUnfinished: 'ตั้งค่ายังไม่เสร็จ',
     channelDefaultName: '{{employee}} · {{platform}}',
     addChannelProgress: 'ขั้นตอน {{step}} จาก 3: {{title}}',
