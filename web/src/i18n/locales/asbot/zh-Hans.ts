@@ -246,6 +246,7 @@ export default {
     triggerRemoved: '已删除事件触发',
     addEventTriggerDescription: '选择渠道和该平台支持的事件。',
     triggerChannel: '渠道',
+    selectListenerChannel: '选择渠道以查看订阅',
     triggerEvent: '事件',
     chooseEvent: '选择事件',
     triggerOptionsChanged: '渠道或可用事件已变化，请查看最新的触发器列表。',

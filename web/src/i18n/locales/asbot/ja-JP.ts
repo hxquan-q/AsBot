@@ -272,6 +272,7 @@ export default {
     addEventTriggerDescription:
       'チャネルと、そのプラットフォームのイベントを選んでください。',
     triggerChannel: 'チャネル',
+    selectListenerChannel: '購読を表示するチャネルを選択',
     triggerEvent: 'イベント',
     chooseEvent: 'イベントを選択',
     triggerOptionsChanged:

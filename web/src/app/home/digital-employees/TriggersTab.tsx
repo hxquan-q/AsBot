@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Info, Loader2, Plus, Trash2 } from 'lucide-react';
@@ -94,12 +95,24 @@ export default function TriggersTab({
     ...channels,
   ];
   const ids = linkedWorkflowIds(sources);
-  const [selected, setSelected] = useState(bot.uuid);
+  const [params, setParams] = useSearchParams();
+  const selected = params.get('listenerChannel') ?? bot.uuid;
   const [saving, setSaving] = useState(false);
-  const source = sources.find((item) => item.uuid === selected) ?? sources[0];
+  const source = sources.find((item) => item.uuid === selected);
+  function selectSource(uuid: string) {
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (uuid === bot.uuid) next.delete('listenerChannel');
+        else next.set('listenerChannel', uuid);
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  }
   const { t } = useTranslation();
   async function saveListeners(next: PluginProcessorBinding[]) {
-    if (!canManage || saving) return;
+    if (!canManage || saving || !source) return;
     setSaving(true);
     try {
       await httpClient.updateBot(source.uuid!, {
@@ -129,17 +142,19 @@ export default function TriggersTab({
           title={t('workflows.listeners.title')}
           hint={t('workflows.listeners.description')}
         />
-        {sources.length > 1 && (
+        {(sources.length > 1 || !source) && (
           <Select
-            value={source.uuid}
-            onValueChange={setSelected}
+            value={source?.uuid ?? ''}
+            onValueChange={selectSource}
             disabled={saving}
           >
             <SelectTrigger
               className="w-full sm:max-w-sm"
               aria-label={t('asbot.digitalEmployees.triggerChannel')}
             >
-              <SelectValue />
+              <SelectValue
+                placeholder={t('asbot.digitalEmployees.selectListenerChannel')}
+              />
             </SelectTrigger>
             <SelectContent>
               {sources.map((item) => (
@@ -158,24 +173,26 @@ export default function TriggersTab({
             </SelectContent>
           </Select>
         )}
-        <fieldset className="min-w-0" disabled={saving} aria-busy={saving}>
-          <WorkflowListeners
-            channelId={source.uuid}
-            value={source.plugin_processors ?? []}
-            onChange={(next) => void saveListeners(next)}
-            onEdit={onOpenWorkflow}
-            readOnly={!canManage}
-            routed={Array.from(
-              new Set(
-                (source.event_bindings ?? []).flatMap((binding) =>
-                  binding.target_type === 'workflow' && binding.target_uuid
-                    ? [binding.target_uuid]
-                    : [],
+        {source && (
+          <fieldset className="min-w-0" disabled={saving} aria-busy={saving}>
+            <WorkflowListeners
+              channelId={source.uuid}
+              value={source.plugin_processors ?? []}
+              onChange={(next) => void saveListeners(next)}
+              onEdit={onOpenWorkflow}
+              readOnly={!canManage}
+              routed={Array.from(
+                new Set(
+                  (source.event_bindings ?? []).flatMap((binding) =>
+                    binding.target_type === 'workflow' && binding.target_uuid
+                      ? [binding.target_uuid]
+                      : [],
+                  ),
                 ),
-              ),
-            )}
-          />
-        </fieldset>
+              )}
+            />
+          </fieldset>
+        )}
       </section>
       <EventsSection
         botId={bot.uuid!}

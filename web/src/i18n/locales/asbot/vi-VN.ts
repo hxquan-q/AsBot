@@ -269,6 +269,7 @@ export default {
     triggerRemoved: 'Đã xóa kích hoạt theo sự kiện',
     addEventTriggerDescription: 'Chọn kênh và một sự kiện của nền tảng đó.',
     triggerChannel: 'Kênh',
+    selectListenerChannel: 'Chọn kênh để xem các đăng ký',
     triggerEvent: 'Sự kiện',
     chooseEvent: 'Chọn sự kiện',
     triggerOptionsChanged:

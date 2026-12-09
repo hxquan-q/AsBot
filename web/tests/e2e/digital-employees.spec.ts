@@ -1410,6 +1410,37 @@ test('switching listener channels keeps the catalog and refreshes names on deman
   ).not.toBeChecked();
   await expect(refresh).toBeFocused();
   expect(calls).toBe(before + 2);
+  const detail = {
+    uuid: 'wf-a',
+    name,
+    graph: { nodes: [], edges: [] },
+    timezone: 'UTC',
+    is_enabled: true,
+  };
+  await page.route('**/wf-a/versions', (r) =>
+    r.fulfill({ json: { code: 0, data: { versions: [] } } }),
+  );
+  await page.route('**/api/v1/workflows/wf-a', (r) =>
+    r.fulfill({ json: { code: 0, data: { workflow: detail, issues: [] } } }),
+  );
+  await section.getByRole('button', { name: 'Edit Renamed workflow' }).click();
+  const back = page
+    .getByRole('button', { name: 'Purchase Helper', exact: true })
+    .first();
+  await expect(
+    page.getByRole('heading', { name: 'Renamed workflow', exact: true }),
+  ).toBeVisible();
+  await back.click();
+  await expect(source).toContainText('Chat Bot');
+  await expect(
+    section.getByRole('switch', { name: 'Turn Renamed workflow on or off' }),
+  ).not.toBeChecked();
+  await page.reload();
+  await expect(source).toContainText('Chat Bot');
+  await expect(
+    section.getByRole('switch', { name: 'Turn Renamed workflow on or off' }),
+  ).not.toBeChecked();
+  const afterReload = calls;
   await source.click();
   await page
     .getByRole('option', { name: /Purchase Helper.*Subscriptions: 1/ })
@@ -1417,7 +1448,10 @@ test('switching listener channels keeps the catalog and refreshes names on deman
   await expect(
     section.getByRole('switch', { name: 'Turn Renamed workflow on or off' }),
   ).toBeChecked();
-  expect(calls).toBe(before + 2);
+  expect(calls).toBe(afterReload);
+  await expect
+    .poll(() => new URL(page.url()).searchParams.has('listenerChannel'))
+    .toBe(false);
 });
 test('manages a workflow subscription on one employee channel', async ({
   page,
@@ -1459,12 +1493,42 @@ test('manages a workflow subscription on one employee channel', async ({
   await toggle.click();
   await expect(toggle).not.toBeChecked();
   await page.reload();
-  await section.getByRole('combobox').click();
-  await page.getByRole('option', { name: /Chat Bot/ }).click();
+  await expect(section.getByRole('combobox')).toContainText('Chat Bot');
   await expect(toggle).not.toBeChecked();
+  const remove = nextRequest(page, 'PUT', '/api/v1/platform/bots/bot-chat');
   await section.getByRole('button', { name: `Remove ${name}` }).click();
+  expect(body(await remove).plugin_processors).toEqual([existing]);
   await expect(toggle).toHaveCount(0);
   await expect(page).toHaveURL(/id=emp-purchase/);
+});
+
+test('an unavailable listener channel requires selecting an employee channel', async ({
+  page,
+}) => {
+  await open(
+    page,
+    '/home/digital-employees?id=emp-purchase&section=triggers&listenerChannel=emp-repair',
+    {
+      bots: BOTS.filter((bot) => bot.uuid !== 'bot-chat'),
+      workflows: [{ uuid: 'wf-option', name: 'Receiving', event_patterns: [] }],
+    },
+  );
+  const section = page.getByTestId('employee-workflow-listeners');
+  const source = section.getByRole('combobox');
+  await expect(source).toContainText(
+    'Choose a channel to view its subscriptions',
+  );
+  await expect(
+    section.getByRole('button', { name: 'Add a workflow' }),
+  ).toHaveCount(0);
+  await source.click();
+  await page.getByRole('option', { name: /Purchase Helper/ }).click();
+  await expect(
+    section.getByRole('button', { name: 'Add a workflow' }),
+  ).toBeVisible();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.has('listenerChannel'))
+    .toBe(false);
 });
 
 test('the preview chats with the Agent and sends a starter prompt when clicked', async ({

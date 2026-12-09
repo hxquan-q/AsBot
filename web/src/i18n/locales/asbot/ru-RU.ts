@@ -272,6 +272,7 @@ export default {
     addEventTriggerDescription:
       'Выберите канал и одно из событий его платформы.',
     triggerChannel: 'Канал',
+    selectListenerChannel: 'Выберите канал для просмотра подписок',
     triggerEvent: 'Событие',
     chooseEvent: 'Выберите событие',
     triggerOptionsChanged:

@@ -270,6 +270,7 @@ export default {
     addEventTriggerDescription:
       "Choose a channel and one of its platform's events.",
     triggerChannel: 'Channel',
+    selectListenerChannel: 'Choose a channel to view its subscriptions',
     triggerEvent: 'Event',
     chooseEvent: 'Choose an event',
     triggerOptionsChanged:

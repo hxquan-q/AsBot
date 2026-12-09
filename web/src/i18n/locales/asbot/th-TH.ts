@@ -263,6 +263,7 @@ export default {
     triggerRemoved: 'ลบทริกเกอร์เหตุการณ์แล้ว',
     addEventTriggerDescription: 'เลือกช่องทางและเหตุการณ์หนึ่งของแพลตฟอร์มนั้น',
     triggerChannel: 'ช่องทาง',
+    selectListenerChannel: 'เลือกช่องทางเพื่อดูรายการที่สมัครไว้',
     triggerEvent: 'เหตุการณ์',
     chooseEvent: 'เลือกเหตุการณ์',
     triggerOptionsChanged:
