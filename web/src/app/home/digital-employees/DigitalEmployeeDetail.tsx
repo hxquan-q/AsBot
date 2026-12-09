@@ -546,7 +546,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
           type="button"
           variant="ghost"
           size="sm"
-          className="self-start"
+          className="max-w-full self-start"
           onClick={() => {
             if (
               hasUnsavedForms() &&
@@ -557,7 +557,9 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
           }}
         >
           <ArrowLeft />
-          {bot.name}
+          <span className="truncate" title={bot.name}>
+            {bot.name}
+          </span>
         </Button>
         {editor.kind === 'processor' &&
           processor?.legacy &&
@@ -826,6 +828,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     <>
       <ProcessorDetailWorkbench
         configFirst
+        hideDebug={section !== 'orchestration'}
         title={bot.name}
         titleIcon={
           <EmployeeAvatar
@@ -878,7 +881,10 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
         }
         saveLabel={t('common.save')}
         saveFormId={FORM_ID}
-        canSave={canManage}
+        canSave={
+          canManage &&
+          (dirty || section === 'orchestration' || section === 'connection')
+        }
         isDirty={dirty}
         isSaving={saving || busy}
         configTitle={t('pipelines.configuration')}

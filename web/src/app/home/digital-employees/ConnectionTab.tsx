@@ -137,7 +137,9 @@ function RouteRow({
         </Badge>
       ))}
       <ArrowRight className="size-3.5 text-muted-foreground" />
-      <span className="min-w-0 truncate font-medium">{target}</span>
+      <span className="min-w-0 break-words font-medium [overflow-wrap:anywhere]">
+        {target}
+      </span>
       {route.enabled === false && (
         <Badge variant="outline" className="font-normal">
           {t('asbot.digitalEmployees.routeOff')}

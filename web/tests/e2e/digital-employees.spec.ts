@@ -2052,3 +2052,85 @@ test('edits the workflow start that owns an employee schedule in place', async (
   expect(updated.nodes[0]).toEqual(graph.nodes[0]);
   expect(updated.nodes[1].name).toBe('Updated repair timer');
 });
+
+test('all configuration sections fit a phone and preview follows orchestration', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, '/home/digital-employees?id=emp-repair&section=channels');
+  const preview = page.getByRole('region', { name: 'Preview and debug' });
+  await expect(
+    page.getByRole('tab', { name: 'Channels', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    page.locator('[data-guide="digital-employee-form-debug"]'),
+  ).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Design', exact: true }).click();
+  await expect(preview).toBeVisible();
+  for (const label of [
+    'Channels',
+    'Triggers',
+    'Access',
+    'Workbench connection',
+  ]) {
+    const tab = page.getByRole('tab', { name: label, exact: true });
+    const fits = await tab.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const parent = el.closest('[role=tablist]')!.getBoundingClientRect();
+      return (
+        r.left >= parent.left - 1 &&
+        r.right <= Math.min(innerWidth, parent.right) + 1
+      );
+    });
+    expect(fits).toBeTruthy();
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(preview).toHaveCount(0);
+  }
+});
+
+test('a failed employee list retries without showing a misleading empty list', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees');
+  const endpoint = '**/api/v1/platform/bots';
+  await page.route(endpoint, (route) =>
+    route.fulfill({
+      status: 503,
+      json: { code: 'unavailable', msg: 'Unavailable' },
+    }),
+  );
+  await page.reload();
+  const retry = page.getByRole('alert').getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeVisible();
+  await page.unroute(endpoint);
+  await retry.click();
+  await expect(
+    page.getByRole('heading', { name: 'Equipment Repair' }),
+  ).toBeVisible();
+});
+
+test('retrying connection settings retains the draft employee', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees');
+  const endpoint = '**/api/v1/platform/adapters/bizsystem';
+  await page.route(endpoint, (r) =>
+    r.fulfill({
+      status: 503,
+      json: { code: 'unavailable', msg: 'Unavailable' },
+    }),
+  );
+  await page.getByRole('link', { name: 'New Digital employees' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New digital employee' });
+  await dialog.getByLabel('Name').fill('Draft identity');
+  await expect(
+    dialog.getByRole('button', { name: 'Create', exact: true }),
+  ).toBeDisabled();
+  await page.unroute(endpoint);
+  await dialog.getByRole('button', { name: 'Retry' }).click();
+  await expect(
+    dialog.getByRole('button', { name: 'Create', exact: true }),
+  ).toBeEnabled();
+  await expect(dialog.getByLabel('Name')).toHaveValue('Draft identity');
+});

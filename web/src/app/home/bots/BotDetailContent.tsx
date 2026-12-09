@@ -372,8 +372,8 @@ export default function BotDetailContent({
           onValueChange={setActiveTab}
           className="flex min-h-0 min-w-0 flex-1 flex-col"
         >
-          <div className="flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto">
-            <TabsList>
+          <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-1">
+            <TabsList className="h-auto max-w-full flex-wrap justify-start [&_[role=tab]]:h-auto [&_[role=tab]]:flex-none">
               <TabsTrigger value="config" className="gap-1.5">
                 <Settings className="size-3.5" />
                 {t('bots.configuration')}

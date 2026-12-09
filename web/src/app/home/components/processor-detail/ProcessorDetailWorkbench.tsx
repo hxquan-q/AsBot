@@ -1,5 +1,5 @@
 import { useUnsavedChanges } from '@/app/home/components/assistant/unsaved-changes';
-import { ReactNode, useContext, useState } from 'react';
+import { ReactNode, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PageHeaderContext } from '@/components/shell/shell-bar';
 import { useSearchParams } from 'react-router-dom';
@@ -55,6 +55,7 @@ interface ProcessorDetailWorkbenchProps {
   /** Controls shown at the right end of the config card header. */
   configActions?: ReactNode;
   configFirst?: boolean;
+  hideDebug?: boolean;
   localView?: boolean;
   configTabs?: {
     value: string;
@@ -100,6 +101,7 @@ export default function ProcessorDetailWorkbench({
   locked = false,
   configActions,
   configFirst = false,
+  hideDebug = false,
   localView = false,
   configTabs,
   debugTitle,
@@ -200,13 +202,20 @@ export default function ProcessorDetailWorkbench({
       </TooltipContent>
     </Tooltip>
   );
-  const saveButton = canSave && (view ?? activeView) === 'workbench' && (
+  const visibleView = view ?? (localView ? nestedView : activeView);
+  const showDebug = hasDebug && !hideDebug && visibleView === 'workbench';
+  const [debugVisited, setDebugVisited] = useState(false);
+  useEffect(() => {
+    if (showDebug) setDebugVisited(true);
+  }, [showDebug]);
+  const saveButton = canSave && visibleView === 'workbench' && (
     <Button
       type="submit"
       size={canvas ? 'sm' : 'default'}
       form={saveFormId}
       data-guide={`${saveFormId}-save`}
       disabled={!isDirty || isSaving || locked}
+      aria-busy={isSaving}
     >
       {saveLabel}
     </Button>
@@ -226,19 +235,24 @@ export default function ProcessorDetailWorkbench({
       role="region"
       aria-label={configTitle}
       data-guide={`${saveFormId}-config`}
-      className="h-full min-h-[36rem] min-w-0 gap-0 overflow-hidden py-0 lg:min-h-0"
+      className="@container/config h-full min-h-[36rem] min-w-0 gap-0 overflow-hidden py-0 lg:min-h-0"
     >
-      <CardHeader className="flex h-12 shrink-0 flex-row items-center gap-2 border-b px-4 font-medium [.border-b]:pb-0">
+      <CardHeader
+        className={cn(
+          'flex min-h-12 shrink-0 flex-row flex-wrap items-center gap-2 border-b px-4 py-1.5 font-medium [.border-b]:pb-1.5',
+          configTabs && '@max-lg/config:px-2',
+        )}
+      >
         {configTabs ? (
-          // Tabs that do not fit scroll; the scroll padding keeps the focus
-          // ring of a tab scrolled into view inside the list's padding.
+          // Keep every section visible when the configuration pane is narrow.
           <TabsList
             aria-label={configTitle}
-            className="max-w-full min-w-0 scroll-px-[3px] justify-start overflow-x-auto"
+            className="h-auto max-w-full min-w-0 flex-wrap justify-start gap-1"
           >
             {configTabs.items.map((tab) => (
               <TabsTrigger
                 key={tab.value}
+                className="h-auto flex-none whitespace-normal text-start"
                 value={tab.value}
                 data-guide={`${saveFormId}-tab-${tab.value}`}
                 onFocus={(event) =>
@@ -293,12 +307,15 @@ export default function ProcessorDetailWorkbench({
     </Card>
   );
 
-  const debugPanel = hasDebug && (
+  const debugPanel = hasDebug && (showDebug || debugVisited) && (
     <Card
       role="region"
       aria-label={debugTitle}
       data-guide={`${saveFormId}-debug`}
-      className="min-h-[32rem] min-w-0 gap-0 overflow-hidden py-0 lg:min-h-0"
+      className={cn(
+        'min-h-[32rem] min-w-0 gap-0 overflow-hidden py-0 lg:min-h-0',
+        hideDebug && 'hidden',
+      )}
     >
       <CardHeader className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4 [.border-b]:pb-0">
         <div className="flex min-w-0 items-center gap-2 font-medium">
@@ -343,7 +360,7 @@ export default function ProcessorDetailWorkbench({
 
   return (
     <Tabs
-      value={view ?? (localView ? nestedView : activeView)}
+      value={visibleView}
       onValueChange={(value) => {
         const view = value as 'workbench' | 'monitoring';
         if (localView) {
@@ -378,11 +395,11 @@ export default function ProcessorDetailWorkbench({
             {statusBadge}
             <div className="ml-auto flex shrink-0 items-center gap-1.5 @max-3xl/header:gap-1">
               <div inert={locked} className={group}>
-                {(view ?? activeView) === 'workbench' && configActions}
+                {visibleView === 'workbench' && configActions}
               </div>
               {saveButton}
               <div inert={locked} className={group}>
-                {(view ?? activeView) === 'workbench' && headerActions}
+                {visibleView === 'workbench' && headerActions}
               </div>
             </div>
           </>,
@@ -402,7 +419,7 @@ export default function ProcessorDetailWorkbench({
           </div>
           <div className="flex items-center gap-2">
             {saveButton}
-            {(view ?? activeView) === 'workbench' && headerActions}
+            {visibleView === 'workbench' && headerActions}
           </div>
         </div>
       )}
@@ -442,7 +459,7 @@ export default function ProcessorDetailWorkbench({
           className={cn(
             'grid min-h-0 lg:h-full',
             canvas ? 'h-full' : 'gap-3',
-            hasDebug
+            hasDebug && !hideDebug
               ? configFirst
                 ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]'
                 : 'lg:grid-cols-[minmax(20rem,0.72fr)_minmax(0,1.28fr)]'

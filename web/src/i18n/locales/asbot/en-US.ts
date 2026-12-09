@@ -265,8 +265,8 @@ export default {
     deleteSchedulesUnchecked: 'Could not check which scheduled tasks use it.',
     schedulesNotDeleted:
       'Some scheduled tasks could not be deleted, so what they use was kept',
-    connectionUnavailable:
-      'Could not load the connection settings. Close this dialog and try again.',
+    connectionLoadFailed: 'Could not load connection settings.',
+    noWorkflowSubscriptions: 'This channel has no workflow subscriptions.',
     guide: {
       title: 'Set up digital employees',
       description:

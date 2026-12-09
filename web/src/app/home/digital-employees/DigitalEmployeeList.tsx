@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { SquareUserRound, Users, Zap } from 'lucide-react';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { useCurrentWorkspace } from '@/app/infra/http';
@@ -56,6 +55,7 @@ export default function DigitalEmployeeList() {
   const sharedLabel = useSharedLabel();
 
   const [bots, setBots] = useState<Bot[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [roles, setRoles] = useState<WorkbenchRole[] | null>(null);
   const [schedules, setSchedules] = useState<ScheduledTask[]>([]);
   const createOpen = canManage && searchParams.get('action') === 'create';
@@ -72,13 +72,14 @@ export default function DigitalEmployeeList() {
           // Without schedules the cards only count event triggers.
           httpClient.getSchedules().catch(() => null),
         ]);
+      setLoadFailed(false);
       setBots(botsResponse.bots);
       setRoles(rolesResponse?.roles ?? null);
       setSchedules(schedulesResponse?.schedules ?? []);
     } catch {
-      toast.error(t('asbot.digitalEmployees.loadFailed'));
+      setLoadFailed(true);
     }
-  }, [canSeeRoles, t]);
+  }, [canSeeRoles]);
 
   const items = useMemo<EmployeeItem[]>(() => {
     const all = bots ?? [];
@@ -145,6 +146,8 @@ export default function DigitalEmployeeList() {
         description={t('asbot.digitalEmployees.description')}
         icon={SquareUserRound}
         items={items}
+        loadFailed={loadFailed}
+        stackedBadges
         refresh={refresh}
         itemRoute={(item) => detailRoute(item.id)}
         itemIcon={(item) => (

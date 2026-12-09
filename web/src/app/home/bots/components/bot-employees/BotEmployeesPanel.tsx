@@ -169,7 +169,9 @@ export default function BotEmployeesPanel({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t('bots.employees.name')}</TableHead>
+              <TableHead className="sticky left-0 z-10 bg-card">
+                {t('bots.employees.name')}
+              </TableHead>
               <TableHead>{t('bots.employees.userId')}</TableHead>
               <TableHead>{t('bots.employees.department')}</TableHead>
               <TableHead>{t('bots.employees.lastSeen')}</TableHead>
@@ -186,7 +188,10 @@ export default function BotEmployeesPanel({
           <TableBody>
             {shown.map((employee) => (
               <TableRow key={employee.user_id}>
-                <TableCell className="font-medium">
+                <TableCell
+                  className="sticky left-0 z-10 max-w-32 truncate bg-card font-medium"
+                  title={employee.user_name || employee.user_id}
+                >
                   {employee.user_name || employee.user_id}
                 </TableCell>
                 <TableCell className="font-mono text-xs text-muted-foreground">

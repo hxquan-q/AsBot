@@ -40,6 +40,7 @@ export function EntityCard({
   description,
   badges,
   muted = false,
+  stackedBadges = false,
 }: {
   to: string;
   icon: ReactNode;
@@ -49,6 +50,7 @@ export function EntityCard({
   badges?: ReactNode;
   /** The item is switched off. */
   muted?: boolean;
+  stackedBadges?: boolean;
 }) {
   return (
     <li data-slot="entity-card" className="min-w-0">
@@ -75,16 +77,23 @@ export function EntityCard({
             >
               {name}
             </h2>
-            {badges ? (
+            {badges && !stackedBadges ? (
               <div className="flex shrink-0 items-center gap-1">{badges}</div>
             ) : null}
           </div>
-          <p
-            className="min-h-5 truncate text-sm text-muted-foreground"
-            title={description}
-          >
-            {description}
-          </p>
+          {(description || !stackedBadges) && (
+            <p
+              className="min-h-5 truncate text-sm text-muted-foreground"
+              title={description}
+            >
+              {description}
+            </p>
+          )}
+          {stackedBadges && badges && (
+            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1">
+              {badges}
+            </div>
+          )}
         </div>
       </Link>
     </li>

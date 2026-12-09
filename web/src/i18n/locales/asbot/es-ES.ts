@@ -269,8 +269,9 @@ export default {
       'No se pudo comprobar qué tareas programadas lo usan.',
     schedulesNotDeleted:
       'Algunas tareas programadas no se pudieron eliminar, así que se conservó lo que usan',
-    connectionUnavailable:
-      'No se pudo cargar la configuración de conexión. Cierre este diálogo e inténtelo de nuevo.',
+    connectionLoadFailed: 'No se pudo cargar la configuración de conexión.',
+    noWorkflowSubscriptions:
+      'Este canal no tiene suscripciones a flujos de trabajo.',
     guide: {
       title: 'Configurar empleados digitales',
       description:

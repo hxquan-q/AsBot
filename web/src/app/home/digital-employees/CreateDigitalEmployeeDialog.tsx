@@ -89,10 +89,13 @@ export default function CreateDigitalEmployeeDialog({
   const [editConnection, setEditConnection] = useState(!canInherit);
   const [nameError, setNameError] = useState(false);
   const [keyError, setKeyError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const nameInput = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    setSchemaState('loading');
     httpClient
       .getAdapter(BIZSYSTEM_ADAPTER)
       .then((response) => {
@@ -106,7 +109,7 @@ export default function CreateDigitalEmployeeDialog({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const identityText = identity ?? identityTemplate(t, name);
   const connectionFields = useMemo(
@@ -122,6 +125,7 @@ export default function CreateDigitalEmployeeDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting || schemaState !== 'ready') return;
     const trimmed = name.trim();
     const missingName = !trimmed;
     const missingKey = !connectionValue('jwt_public_key').trim();
@@ -133,6 +137,7 @@ export default function CreateDigitalEmployeeDialog({
     setNameError(missingName);
     setKeyError(missingKey);
     if (missingKey) setEditConnection(true);
+    if (missingName) nameInput.current?.focus();
     if (missingName || missingKey || !formValid) return;
 
     setSubmitting(true);
@@ -198,6 +203,11 @@ export default function CreateDigitalEmployeeDialog({
             </Label>
             <Input
               id="digital-employee-name"
+              ref={nameInput}
+              required
+              aria-describedby={
+                nameError ? 'digital-employee-name-error' : undefined
+              }
               value={name}
               maxLength={100}
               placeholder={t('asbot.digitalEmployees.namePlaceholder')}
@@ -208,7 +218,11 @@ export default function CreateDigitalEmployeeDialog({
               }}
             />
             {nameError && (
-              <p className="text-xs text-destructive">
+              <p
+                id="digital-employee-name-error"
+                role="alert"
+                className="text-xs text-destructive"
+              >
                 {t('asbot.digitalEmployees.nameRequired')}
               </p>
             )}
@@ -258,6 +272,22 @@ export default function CreateDigitalEmployeeDialog({
 
           <Collapsible open={editConnection} onOpenChange={setEditConnection}>
             <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+              {schemaState === 'failed' && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                >
+                  {t('asbot.digitalEmployees.connectionLoadFailed')}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAttempt((n) => n + 1)}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                </div>
+              )}
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-sm font-medium">
@@ -311,13 +341,15 @@ export default function CreateDigitalEmployeeDialog({
                         setKeyError(false);
                     }}
                   />
-                ) : schemaState === 'failed' ? (
-                  <p className="text-xs text-destructive">
-                    {t('asbot.digitalEmployees.connectionUnavailable')}
-                  </p>
-                ) : (
-                  <Loader2 className="size-4 animate-spin text-muted-foreground" />
-                )}
+                ) : schemaState === 'loading' ? (
+                  <span
+                    role="status"
+                    className="flex items-center gap-2 text-sm text-muted-foreground"
+                  >
+                    <Loader2 className="size-4 animate-spin" />
+                    {t('common.loading')}
+                  </span>
+                ) : null}
                 {keyError && (
                   <p className="text-xs text-destructive">
                     {t('asbot.digitalEmployees.keyRequired')}
@@ -339,7 +371,7 @@ export default function CreateDigitalEmployeeDialog({
           <Button
             type="submit"
             form="create-digital-employee"
-            disabled={submitting}
+            disabled={submitting || schemaState !== 'ready'}
           >
             {submitting && <Loader2 className="animate-spin" />}
             {t('asbot.digitalEmployees.createSubmit')}

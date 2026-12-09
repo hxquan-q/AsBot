@@ -822,15 +822,22 @@ export default function WorkflowDetailContent({
       <EditorContext.Provider value={editor}>
         <section className="mx-auto flex h-full w-full max-w-4xl flex-col gap-3">
           <header className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">{workflow.name}</h2>
+            <h2 className="min-w-0 flex-1 break-words text-lg font-semibold">
+              {workflow.name}
+            </h2>
             {canManage && (
-              <Button disabled={!dirty || saving} onClick={() => void save()}>
+              <Button
+                disabled={!dirty || saving}
+                aria-busy={saving}
+                onClick={() => void save()}
+              >
                 {t('common.save')}
               </Button>
             )}
           </header>
           {starts.length > 1 && (
             <select
+              disabled={saving}
               aria-label={t('workflows.starts.current')}
               value={current.id}
               className="w-full rounded-md border bg-background p-2"

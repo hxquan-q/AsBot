@@ -285,7 +285,7 @@ function DeleteDigitalEmployeeDialog({
         if (!deleting) onOpenChange(next);
       }}
     >
-      <DialogContent>
+      <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle>
             {t('asbot.digitalEmployees.deleteTitle', { name: bot.name })}
@@ -294,98 +294,100 @@ function DeleteDigitalEmployeeDialog({
             {t('asbot.digitalEmployees.deleteDescription')}
           </DialogDescription>
         </DialogHeader>
-        {offerChannels && (
-          <div className="space-y-2">
-            <CheckOption
-              id="delete-channels"
-              checked={withChannels}
-              onChange={setWithChannels}
-              title={t('asbot.digitalEmployees.deleteChannels', {
-                count: removable.length,
-              })}
-              hint={t('asbot.digitalEmployees.deleteChannelsHint')}
-            />
-            <ul className="ml-6 space-y-1 text-sm">
-              {removable.map((channel) => (
-                <li key={channel.uuid}>
-                  <BotOption bot={channel} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {busyChannels.length > 0 && (
-          <p
-            className="text-sm text-muted-foreground"
-            data-testid="delete-keeps-busy-channels"
-          >
-            {t('asbot.digitalEmployees.deleteKeepsBusyChannels', {
-              names: quoteNames(
-                t,
-                busyChannels.map((channel) => channel.name),
-              ),
-            })}
-          </p>
-        )}
-        {channels.length > 0 && sharers.length > 0 && (
-          <p className="text-sm text-muted-foreground">
-            {t('asbot.digitalEmployees.deleteKeepsSharedChannels', {
-              count: channels.length,
-            })}
-          </p>
-        )}
-        {processor &&
-          (sharers.length > 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t('asbot.digitalEmployees.deleteKeepsShared', {
-                names: quoteNames(
-                  t,
-                  sharers.map((other) => other.name),
-                ),
-              })}
-            </p>
-          ) : processor.kind !== 'agent' ? (
-            <p className="text-sm text-muted-foreground">
-              {t('asbot.digitalEmployees.deleteKeepsChat')}
-            </p>
-          ) : offerProcessor ? (
-            <CheckOption
-              id="delete-processor"
-              checked={withProcessor}
-              onChange={setWithProcessor}
-              title={t('asbot.digitalEmployees.deleteProcessor')}
-              hint={t('asbot.digitalEmployees.deleteProcessorHint')}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {t('asbot.digitalEmployees.deleteKeepsUsed')}
-            </p>
-          ))}
-        {tasksFailed ? (
-          <div className="flex items-center gap-3 text-sm text-destructive">
-            {t('asbot.digitalEmployees.deleteSchedulesUnchecked')}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void loadTasks()}
-            >
-              {t('common.retry')}
-            </Button>
-          </div>
-        ) : (
-          doomed.length > 0 && (
-            <div className="space-y-1 text-sm" data-testid="delete-schedules">
-              <p>{t('asbot.digitalEmployees.deleteSchedules')}</p>
-              <ul className="ml-6 list-disc text-muted-foreground">
-                {doomed.map((task) => (
-                  <li key={task.uuid}>{task.name}</li>
+        <div className="min-h-0 space-y-4 overflow-y-auto [overflow-wrap:anywhere]">
+          {offerChannels && (
+            <div className="space-y-2">
+              <CheckOption
+                id="delete-channels"
+                checked={withChannels}
+                onChange={setWithChannels}
+                title={t('asbot.digitalEmployees.deleteChannels', {
+                  count: removable.length,
+                })}
+                hint={t('asbot.digitalEmployees.deleteChannelsHint')}
+              />
+              <ul className="ml-6 space-y-1 text-sm">
+                {removable.map((channel) => (
+                  <li key={channel.uuid}>
+                    <BotOption bot={channel} />
+                  </li>
                 ))}
               </ul>
             </div>
-          )
-        )}
-        <DialogFooter>
+          )}
+          {busyChannels.length > 0 && (
+            <p
+              className="text-sm text-muted-foreground"
+              data-testid="delete-keeps-busy-channels"
+            >
+              {t('asbot.digitalEmployees.deleteKeepsBusyChannels', {
+                names: quoteNames(
+                  t,
+                  busyChannels.map((channel) => channel.name),
+                ),
+              })}
+            </p>
+          )}
+          {channels.length > 0 && sharers.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {t('asbot.digitalEmployees.deleteKeepsSharedChannels', {
+                count: channels.length,
+              })}
+            </p>
+          )}
+          {processor &&
+            (sharers.length > 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t('asbot.digitalEmployees.deleteKeepsShared', {
+                  names: quoteNames(
+                    t,
+                    sharers.map((other) => other.name),
+                  ),
+                })}
+              </p>
+            ) : processor.kind !== 'agent' ? (
+              <p className="text-sm text-muted-foreground">
+                {t('asbot.digitalEmployees.deleteKeepsChat')}
+              </p>
+            ) : offerProcessor ? (
+              <CheckOption
+                id="delete-processor"
+                checked={withProcessor}
+                onChange={setWithProcessor}
+                title={t('asbot.digitalEmployees.deleteProcessor')}
+                hint={t('asbot.digitalEmployees.deleteProcessorHint')}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {t('asbot.digitalEmployees.deleteKeepsUsed')}
+              </p>
+            ))}
+          {tasksFailed ? (
+            <div className="flex items-center gap-3 text-sm text-destructive">
+              {t('asbot.digitalEmployees.deleteSchedulesUnchecked')}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void loadTasks()}
+              >
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : (
+            doomed.length > 0 && (
+              <div className="space-y-1 text-sm" data-testid="delete-schedules">
+                <p>{t('asbot.digitalEmployees.deleteSchedules')}</p>
+                <ul className="ml-6 list-disc text-muted-foreground">
+                  {doomed.map((task) => (
+                    <li key={task.uuid}>{task.name}</li>
+                  ))}
+                </ul>
+              </div>
+            )
+          )}
+        </div>
+        <DialogFooter className="shrink-0">
           <Button
             type="button"
             variant="outline"

@@ -545,7 +545,9 @@ function ChannelRow({
               : 'asbot.digitalEmployees.disabled',
         )}
       </Badge>
-      <div className="ml-auto flex items-center gap-1">{actions}</div>
+      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
+        {actions}
+      </div>
     </li>
   );
 }

@@ -265,8 +265,8 @@ export default {
       'Không kiểm tra được những tác vụ định kỳ nào đang dùng nó.',
     schedulesNotDeleted:
       'Không xóa được một số tác vụ định kỳ, nên những gì chúng dùng được giữ lại',
-    connectionUnavailable:
-      'Không tải được thiết lập kết nối. Hãy đóng hộp thoại này và thử lại.',
+    connectionLoadFailed: 'Không thể tải cài đặt kết nối.',
+    noWorkflowSubscriptions: 'Kênh này chưa đăng ký quy trình nào.',
     guide: {
       title: 'Thiết lập nhân viên số',
       description:

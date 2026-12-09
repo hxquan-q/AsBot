@@ -38,7 +38,7 @@ export default function WorkflowListeners({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
+  const [workflows, setWorkflows] = useState<WorkflowSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -59,7 +59,7 @@ export default function WorkflowListeners({
     };
   }, [attempt]);
   const listeners = value.filter(isListener);
-  const free = workflows.filter(
+  const free = (workflows ?? []).filter(
     (item) => !listeners.some((entry) => entry.processor_uuid === item.uuid),
   );
   const replace = (uuid: string, next?: PluginProcessorBinding) =>
@@ -68,77 +68,90 @@ export default function WorkflowListeners({
         item.processor_uuid === uuid ? (next ? [next] : []) : [item],
       ),
     );
+  if (workflows === null && !failed)
+    return (
+      <p role="status" className="py-2 text-sm text-muted-foreground">
+        {t('common.loading')}
+      </p>
+    );
   return (
     <div className="space-y-3" data-testid="workflow-listeners">
-      {listeners.map((binding) => {
-        const workflow = workflows.find(
-          (item) => item.uuid === binding.processor_uuid,
-        );
-        const name = workflow?.name ?? t('workflows.listeners.missing');
-        return (
-          <Card
-            key={binding.processor_uuid}
-            className="gap-0 rounded-lg py-0 shadow-none"
-          >
-            <CardContent className="flex items-center gap-3 p-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted text-lg">
-                {workflow?.emoji || '🔄'}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{name}</span>
-                <span className="block truncate text-xs text-muted-foreground">
-                  {(workflow?.event_patterns ?? [])
-                    .map((pattern) => eventPatternLabel(pattern, t))
-                    .join(' · ')}
+      {!failed &&
+        listeners.map((binding) => {
+          const workflow = workflows?.find(
+            (item) => item.uuid === binding.processor_uuid,
+          );
+          const name = workflow?.name ?? t('workflows.listeners.missing');
+          return (
+            <Card
+              key={binding.processor_uuid}
+              className="gap-0 rounded-lg py-0 shadow-none"
+            >
+              <CardContent className="flex items-center gap-3 p-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted text-lg">
+                  {workflow?.emoji || '🔄'}
                 </span>
-              </span>
-              {onEdit ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8"
-                  aria-label={t('workflows.listeners.edit', { name })}
-                  onClick={() => onEdit(binding.processor_uuid)}
-                >
-                  <Settings2 className="size-4" />
-                </Button>
-              ) : (
-                <Button asChild variant="ghost" size="icon" className="size-8">
-                  <Link
-                    to={`/home/workflows?id=${binding.processor_uuid}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {(workflow?.event_patterns ?? [])
+                      .map((pattern) => eventPatternLabel(pattern, t))
+                      .join(' · ')}
+                  </span>
+                </span>
+                {onEdit ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
                     aria-label={t('workflows.listeners.edit', { name })}
+                    onClick={() => onEdit(binding.processor_uuid)}
                   >
                     <Settings2 className="size-4" />
-                  </Link>
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                  >
+                    <Link
+                      to={`/home/workflows?id=${binding.processor_uuid}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={t('workflows.listeners.edit', { name })}
+                    >
+                      <Settings2 className="size-4" />
+                    </Link>
+                  </Button>
+                )}
+                <Switch
+                  disabled={readOnly}
+                  aria-label={t('workflows.listeners.enable', { name })}
+                  checked={binding.enabled}
+                  onCheckedChange={(enabled) =>
+                    replace(binding.processor_uuid, { ...binding, enabled })
+                  }
+                />
+                <Button
+                  disabled={readOnly}
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-8"
+                  aria-label={t('workflows.listeners.remove', { name })}
+                  onClick={() => replace(binding.processor_uuid)}
+                >
+                  <X className="size-4" />
                 </Button>
-              )}
-              <Switch
-                disabled={readOnly}
-                aria-label={t('workflows.listeners.enable', { name })}
-                checked={binding.enabled}
-                onCheckedChange={(enabled) =>
-                  replace(binding.processor_uuid, { ...binding, enabled })
-                }
-              />
-              <Button
-                disabled={readOnly}
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-8"
-                aria-label={t('workflows.listeners.remove', { name })}
-                onClick={() => replace(binding.processor_uuid)}
-              >
-                <X className="size-4" />
-              </Button>
-            </CardContent>
-          </Card>
-        );
-      })}
-      {onEdit &&
+              </CardContent>
+            </Card>
+          );
+        })}
+      {!failed &&
+        onEdit &&
         routed
           .filter(
             (uuid) => !listeners.some((item) => item.processor_uuid === uuid),
@@ -151,7 +164,7 @@ export default function WorkflowListeners({
               size="sm"
               onClick={() => onEdit(uuid)}
             >
-              {workflows.find((item) => item.uuid === uuid)?.name ??
+              {workflows?.find((item) => item.uuid === uuid)?.name ??
                 t('workflows.listeners.missing')}
             </Button>
           ))}
@@ -168,7 +181,15 @@ export default function WorkflowListeners({
           </Button>
         </div>
       )}
-      {!readOnly && !failed && (
+      {!failed &&
+        !listeners.length &&
+        !routed.length &&
+        (readOnly || !free.length) && (
+          <p className="text-sm text-muted-foreground">
+            {t('asbot.digitalEmployees.noWorkflowSubscriptions')}
+          </p>
+        )}
+      {!readOnly && !failed && free.length > 0 && (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <Button

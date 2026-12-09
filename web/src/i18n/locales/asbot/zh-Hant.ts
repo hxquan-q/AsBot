@@ -241,7 +241,8 @@ export default {
     deleteSchedules: '以下排程任務用到了要刪除的內容，會一併刪除：',
     deleteSchedulesUnchecked: '無法確認哪些排程任務用到了它。',
     schedulesNotDeleted: '部分排程任務未能刪除，它們用到的內容已保留',
-    connectionUnavailable: '無法載入接入設定。請關閉對話框後重試。',
+    connectionLoadFailed: '接入設定載入失敗。',
+    noWorkflowSubscriptions: '目前渠道沒有已訂閱的工作流程。',
     guide: {
       title: '設定數位員工',
       description:

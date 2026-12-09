@@ -7,7 +7,7 @@ export default function EntityLoadState({
   onRetry,
 }: {
   error?: boolean;
-  onRetry?: () => void;
+  onRetry?: () => unknown;
 }) {
   const { t } = useTranslation();
   if (error) return <LoadErrorState onRetry={onRetry} className="flex-1" />;

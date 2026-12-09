@@ -151,7 +151,10 @@ export default function AccessTab({
       </section>
 
       {access === 'assigned' && (
-        <section className="space-y-3" aria-busy={roles === null}>
+        <section
+          className="space-y-3"
+          aria-busy={canSeeRoles && roles === null && !rolesFailed}
+        >
           <SectionHeader
             title={t('asbot.digitalEmployees.grantingRoles')}
             hint={t('asbot.digitalEmployees.grantingRolesHint')}

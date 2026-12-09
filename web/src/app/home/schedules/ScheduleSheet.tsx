@@ -64,9 +64,9 @@ function useNames() {
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-1.5 text-sm">
+    <div className="grid grid-cols-[minmax(4.5rem,6.5rem)_minmax(0,1fr)] gap-3 py-1.5 text-sm">
       <span className="text-muted-foreground">{label}</span>
-      <span className="min-w-0 break-words">{children}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </div>
   );
 }

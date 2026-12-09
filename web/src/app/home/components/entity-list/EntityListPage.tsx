@@ -47,6 +47,8 @@ export default function EntityListPage<T extends EntityListItem>({
   icon,
   items,
   refresh,
+  loadFailed = false,
+  stackedBadges = false,
   itemRoute,
   itemIcon,
   itemBadges,
@@ -62,6 +64,8 @@ export default function EntityListPage<T extends EntityListItem>({
   items: T[];
   /** Reloads `items`; the page runs it when it opens. */
   refresh: () => Promise<void>;
+  loadFailed?: boolean;
+  stackedBadges?: boolean;
   itemRoute: (item: T) => string;
   itemIcon?: (item: T) => ReactNode;
   itemBadges?: (item: T) => ReactNode;
@@ -170,7 +174,9 @@ export default function EntityListPage<T extends EntityListItem>({
         ) : null}
       </div>
       <div className="-mx-2 flex min-h-0 flex-1 flex-col overflow-y-auto px-2">
-        {shown.length > 0 ? (
+        {loadFailed ? (
+          <EntityLoadState error onRetry={refresh} />
+        ) : shown.length > 0 ? (
           <EntityGrid>
             {shown.map((item) => (
               <EntityCard
@@ -180,6 +186,7 @@ export default function EntityListPage<T extends EntityListItem>({
                 name={item.name}
                 description={item.description}
                 badges={itemBadges?.(item)}
+                stackedBadges={stackedBadges}
                 muted={itemMuted?.(item)}
               />
             ))}

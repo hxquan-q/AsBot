@@ -268,8 +268,9 @@ export default {
       'これを使っているスケジュールタスクを確認できませんでした。',
     schedulesNotDeleted:
       '一部のスケジュールタスクを削除できなかったため、それらが使うものは残しました',
-    connectionUnavailable:
-      '接続設定を読み込めませんでした。ダイアログを閉じてからやり直してください。',
+    connectionLoadFailed: '接続設定を読み込めませんでした。',
+    noWorkflowSubscriptions:
+      'このチャネルには購読中のワークフローがありません。',
     guide: {
       title: 'デジタル社員を設定',
       description:

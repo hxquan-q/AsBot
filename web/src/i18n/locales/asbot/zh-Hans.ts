@@ -241,7 +241,8 @@ export default {
     deleteSchedules: '以下定时任务用到了要删除的内容，会一并删除：',
     deleteSchedulesUnchecked: '无法确认哪些定时任务用到了它。',
     schedulesNotDeleted: '部分定时任务未能删除，它们用到的内容已保留',
-    connectionUnavailable: '无法加载接入设置。请关闭对话框后重试。',
+    connectionLoadFailed: '接入设置加载失败。',
+    noWorkflowSubscriptions: '当前渠道没有已订阅的工作流。',
     guide: {
       title: '设置数字员工',
       description:
