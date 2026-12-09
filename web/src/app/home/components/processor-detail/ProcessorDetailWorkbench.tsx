@@ -1,5 +1,5 @@
 import { useUnsavedChanges } from '@/app/home/components/assistant/unsaved-changes';
-import { ReactNode, useContext, useEffect, useState } from 'react';
+import { ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PageHeaderContext } from '@/components/shell/shell-bar';
 import { useSearchParams } from 'react-router-dom';
@@ -116,6 +116,10 @@ export default function ProcessorDetailWorkbench({
   onViewChange,
 }: ProcessorDetailWorkbenchProps) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = useRef<string | null>(null);
+  useEffect(() => {
+    requestedTab.current = null;
+  }, [searchParams]);
   const [nestedView, setNestedView] = useState<'workbench' | 'monitoring'>(
     'workbench',
   );
@@ -366,6 +370,10 @@ export default function ProcessorDetailWorkbench({
         if (localView) {
           setNestedView(view);
         } else {
+          // Radix may activate the same tab on both pointer-down and focus
+          // before the router commits its controlled value.
+          if (requestedTab.current === view) return;
+          requestedTab.current = view;
           setSearchParams(
             (current) => {
               const next = new URLSearchParams(current);

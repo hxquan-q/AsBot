@@ -3705,6 +3705,44 @@ test.describe('triggers', () => {
   });
 });
 
+test('back visits each employee workbench view once after clicking the tabs', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees');
+  await card(page, 'Purchase Helper')
+    .getByRole('link', { name: /Channels.*Purchase Helper/ })
+    .click();
+  const config = page.getByRole('tab', {
+    name: 'Configure & debug',
+    exact: true,
+  });
+  const logs = page.getByRole('tab', { name: 'Run logs', exact: true });
+  await page.route('**/api/v1/agents/agent-own/runs**', (r) =>
+    r.fulfill({
+      json: {
+        code: 0,
+        data: { items: [], total: 0, has_more: false, next_cursor: null },
+      },
+    }),
+  );
+  await logs.click();
+  await expect(logs).toHaveAttribute('aria-selected', 'true');
+  await config.click();
+  await expect(config).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();
+  await expect(logs).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();
+  await expect(config).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();
+  await expect(card(page, 'Purchase Helper')).toBeVisible();
+  await page.goForward();
+  await expect(config).toHaveAttribute('aria-selected', 'true');
+  await page.goForward();
+  await expect(logs).toHaveAttribute('aria-selected', 'true');
+  await page.goForward();
+  await expect(config).toHaveAttribute('aria-selected', 'true');
+});
+
 test('returns from the full Chat and bot editors to the same employee configuration', async ({
   page,
 }) => {
