@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, History, RefreshCw } from 'lucide-react';
 import { backendClient } from '@/app/infra/http';
 import type { WorkflowExecution } from '@/app/infra/entities/api';
+import LoadErrorState from '@/components/LoadErrorState';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
@@ -17,59 +18,82 @@ import {
 const PAGE_SIZE = 20;
 
 export default function RunHistory({ workflowId }: { workflowId: string }) {
-  const { t } = useTranslation();
-  const [executions, setExecutions] = useState<WorkflowExecution[]>([]);
-  // Below the two-column width, the list and one run take turns.
-  const [reading, setReading] = useState(false);
-  const [selected, setSelected] = useState<WorkflowExecution>();
-  const [error, setError] = useState('');
-  const [offset, setOffset] = useState(0);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
-  // A run opened from the dashboard or the in-flight list.
-  const [searchParams] = useSearchParams();
-  const wanted = searchParams.get('run');
-
-  const select = useCallback(
-    async (uuid: string) => {
-      try {
-        setSelected(
-          (await backendClient.getWorkflowExecution(workflowId, uuid))
-            .execution,
-        );
-      } catch (error) {
-        setError(String(error));
-      }
-    },
-    [workflowId],
+  const [params] = useSearchParams();
+  const wanted = params.get('run');
+  return (
+    <HistoryView
+      key={JSON.stringify([workflowId, wanted])}
+      workflowId={workflowId}
+      wanted={wanted}
+    />
   );
+}
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await backendClient.getWorkflowExecutions(
-        workflowId,
-        PAGE_SIZE,
-        offset,
-      );
-      setExecutions(result.executions);
-      setTotal(result.total);
-      setError('');
-      if (wanted && offset === 0) void select(wanted);
-      else if (result.executions[0]) void select(result.executions[0].uuid);
-      else setSelected(undefined);
-    } catch (error) {
-      setError(String(error));
-    } finally {
-      setLoading(false);
-    }
-  }, [workflowId, offset, select, wanted]);
+function HistoryView({
+  workflowId,
+  wanted,
+}: {
+  workflowId: string;
+  wanted: string | null;
+}) {
+  const { t } = useTranslation();
+  const [reading, setReading] = useState(Boolean(wanted));
+  const [chosen, setChosen] = useState<string | null>(wanted);
+  const [offset, setOffset] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const [detailRevision, setDetailRevision] = useState(0);
+  const [executions, setExecutions] = useState<WorkflowExecution[]>([]);
+  const [total, setTotal] = useState(0);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    setLoading(true);
+    backendClient
+      .getWorkflowExecutions(workflowId, PAGE_SIZE, offset)
+      .then(
+        (result) => {
+          if (!active) return;
+          const lastPage =
+            Math.max(0, Math.ceil(result.total / PAGE_SIZE) - 1) * PAGE_SIZE;
+          if (offset > lastPage) {
+            setChosen(null);
+            setExecutions([]);
+            setOffset(lastPage);
+            return;
+          }
+          setExecutions(result.executions);
+          setTotal(result.total);
+          setError('');
+        },
+        (err) => {
+          if (active) setError(String(err));
+        },
+      )
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [workflowId, offset, revision]);
 
-  if (!loading && !error && executions.length === 0) {
+  const selectedId = chosen ?? executions[0]?.uuid;
+  function changePage(next: number) {
+    setLoading(true);
+    setExecutions([]);
+    setChosen(null);
+    setOffset(next);
+  }
+
+  if (
+    !chosen &&
+    !loading &&
+    !error &&
+    executions.length === 0 &&
+    offset === 0
+  ) {
     return (
       <div className="flex h-full min-h-80 flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-8 text-center">
         <History className="size-8 text-muted-foreground" />
@@ -91,7 +115,9 @@ export default function RunHistory({ workflowId }: { workflowId: string }) {
       >
         <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
           <span className="text-sm font-medium">
-            {t('workflows.run.total', { count: total })}
+            {loading && !executions.length
+              ? t('common.loading')
+              : t('workflows.run.total', { count: total })}
           </span>
           <Button
             variant="ghost"
@@ -99,7 +125,7 @@ export default function RunHistory({ workflowId }: { workflowId: string }) {
             className="size-8"
             aria-label={t('common.refresh')}
             disabled={loading}
-            onClick={() => void load()}
+            onClick={() => setRevision((value) => value + 1)}
           >
             <RefreshCw className={cn('size-4', loading && 'animate-spin')} />
           </Button>
@@ -111,7 +137,7 @@ export default function RunHistory({ workflowId }: { workflowId: string }) {
         )}
         <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
           {executions.map((execution) => {
-            const active = selected?.uuid === execution.uuid;
+            const active = selectedId === execution.uuid;
             return (
               <Button
                 key={execution.uuid}
@@ -125,7 +151,8 @@ export default function RunHistory({ workflowId }: { workflowId: string }) {
                 )}
                 onClick={() => {
                   setReading(true);
-                  void select(execution.uuid);
+                  setChosen(execution.uuid);
+                  setDetailRevision((value) => value + 1);
                 }}
               >
                 <StatusDot status={execution.status} />
@@ -154,7 +181,7 @@ export default function RunHistory({ workflowId }: { workflowId: string }) {
               className="size-7"
               aria-label={t('common.previous')}
               disabled={offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+              onClick={() => changePage(Math.max(0, offset - PAGE_SIZE))}
             >
               <ChevronLeft className="size-4" />
             </Button>
@@ -167,7 +194,7 @@ export default function RunHistory({ workflowId }: { workflowId: string }) {
               className="size-7"
               aria-label={t('common.next')}
               disabled={offset + PAGE_SIZE >= total}
-              onClick={() => setOffset(offset + PAGE_SIZE)}
+              onClick={() => changePage(offset + PAGE_SIZE)}
             >
               <ChevronRight className="size-4" />
             </Button>
@@ -187,8 +214,13 @@ export default function RunHistory({ workflowId }: { workflowId: string }) {
           <ChevronLeft className="size-4" />
           {t('workflows.runsTab')}
         </Button>
-        {selected ? (
-          <ExecutionDetail execution={selected} />
+        {selectedId ? (
+          <RunDetails
+            key={selectedId}
+            workflowId={workflowId}
+            runId={selectedId}
+            revision={revision + detailRevision}
+          />
         ) : (
           <div className="flex h-full min-h-60 items-center justify-center rounded-xl border border-dashed text-sm text-muted-foreground">
             {t('workflows.run.selectExecution')}
@@ -197,4 +229,58 @@ export default function RunHistory({ workflowId }: { workflowId: string }) {
       </div>
     </div>
   );
+}
+
+function RunDetails({
+  workflowId,
+  runId,
+  revision,
+}: {
+  workflowId: string;
+  runId: string;
+  revision: number;
+}) {
+  const { t } = useTranslation();
+  const [execution, setExecution] = useState<WorkflowExecution>();
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    backendClient
+      .getWorkflowExecution(workflowId, runId)
+      .then(
+        (result) => {
+          if (!active) return;
+          setExecution(result.execution);
+          setError('');
+        },
+        (err) => {
+          if (active) setError(String(err));
+        },
+      )
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [workflowId, runId, revision, attempt]);
+  if (error)
+    return (
+      <LoadErrorState
+        compact
+        description={error}
+        busy={loading}
+        onRetry={() => setAttempt((value) => value + 1)}
+      />
+    );
+  if (!execution)
+    return (
+      <p role="status" className="p-3 text-sm text-muted-foreground">
+        {t('common.loading')}
+      </p>
+    );
+  return <ExecutionDetail execution={execution} />;
 }

@@ -288,6 +288,231 @@ const twoFlows = () => ({
   ],
 });
 
+for (const width of [390, 1440]) {
+  test(`dashboard opens the selected workflow run while its history is loading at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await installLangBotApiMocks(page, { authenticated: true });
+    await mockWorkflow(page, twoFlows());
+    let release!: () => void;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const run = {
+      uuid: 'older-run',
+      status: 'failed',
+      trigger: 'message',
+      input_text: 'Inspect the original delivery',
+      error: 'Receipt lookup timed out',
+      steps: [],
+    };
+    let fail = true;
+    await page.route('**/workflow-1/executions?*', async (route) => {
+      await held;
+      await route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            executions: [
+              { ...run, uuid: 'latest', input_text: 'Newer delivery' },
+            ],
+            total: 25,
+          },
+        },
+      });
+    });
+    await page.route('**/workflow-1/executions/older-run', (r) =>
+      fail
+        ? r.fulfill({ status: 503, json: { code: 503 } })
+        : r.fulfill({ json: { code: 0, data: { execution: run } } }),
+    );
+    await page.route('**/executions?*', (r) =>
+      new URL(r.request().url()).searchParams.get('summary') === 'false'
+        ? r.fulfill({
+            json: {
+              code: 0,
+              data: {
+                items: [
+                  {
+                    id: run.uuid,
+                    source: 'workflow',
+                    target_id: 'workflow-1',
+                    target_name: 'Community helper',
+                    status: 'failed',
+                    status_group: 'failed',
+                  },
+                ],
+                total: 1,
+                has_more: false,
+              },
+            },
+          })
+        : r.fallback(),
+    );
+    await page.goto('/home/monitoring');
+    await page
+      .getByRole('region', { name: 'Run failures' })
+      .getByRole('button', { name: /Community helper/ })
+      .click();
+    const detail = page.getByTestId('workflow-execution-detail');
+    try {
+      await expect(page).toHaveURL(/tab=logs&run=older-run/);
+      const retry = page
+        .getByRole('alert')
+        .getByRole('button', { name: 'Retry' });
+      await expect(retry).toBeVisible();
+      fail = false;
+      await retry.click();
+      await expect(detail).toContainText(run.error);
+      await expect(detail).toBeVisible();
+    } finally {
+      release();
+    }
+    if (width === 390)
+      await page.getByRole('button', { name: 'Runs', exact: true }).click();
+    await expect(page.getByTestId('workflow-execution-row')).toContainText(
+      'Newer delivery',
+    );
+  });
+}
+
+test('a slower workflow detail cannot replace a later selection or a refreshed run', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installLangBotApiMocks(page, { authenticated: true });
+  await mockWorkflow(page, twoFlows());
+  const rows = ['a', 'b'].map((uuid) => ({
+    uuid,
+    status: 'failed',
+    trigger: 'message',
+    input_text: 'Delivery ' + uuid,
+    steps: [],
+  }));
+  await page.route('**/workflow-1/executions?*', (r) =>
+    r.fulfill({ json: { code: 0, data: { executions: rows, total: 2 } } }),
+  );
+  let release!: () => void;
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  let version = 1;
+  await page.route('**/workflow-1/executions/*', async (route) => {
+    const a = route.request().url().endsWith('/a');
+    if (a) await held;
+    await route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          execution: {
+            ...rows[a ? 0 : 1],
+            error: a ? 'Delayed A' : 'Error B v' + version,
+          },
+        },
+      },
+    });
+  });
+  const waiting = page.waitForRequest((r) => r.url().endsWith('/executions/a'));
+  await page.goto('/home/workflows?id=workflow-1&tab=logs');
+  await waiting;
+  const last = page
+    .getByTestId('workflow-execution-row')
+    .filter({ hasText: 'Delivery b' });
+  const detail = page.getByTestId('workflow-execution-detail');
+  const finished = page.waitForResponse((r) =>
+    r.url().endsWith('/executions/a'),
+  );
+  try {
+    await last.click();
+    await expect(detail).toContainText('Error B v1');
+  } finally {
+    release();
+  }
+  await finished;
+  await expect(last).toHaveAttribute('aria-pressed', 'true');
+  version = 2;
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(detail).toContainText('Error B v2');
+  await expect(last).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('reopening a workflow run refreshes its details and history recovers a removed last page', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await installLangBotApiMocks(page, { authenticated: true });
+  await mockWorkflow(page, twoFlows());
+  let total = 21,
+    version = 1;
+  const run = {
+    uuid: 'first',
+    input_text: 'Latest delivery',
+    trigger: 'message',
+    status: 'running',
+    steps: [],
+  };
+  await page.route('**/workflow-1/executions?*', (r) => {
+    const offset = Number(
+      new URL(r.request().url()).searchParams.get('offset'),
+    );
+    return r.fulfill({
+      json: {
+        code: 0,
+        data: {
+          executions:
+            offset >= total
+              ? []
+              : [
+                  {
+                    ...run,
+                    uuid: offset ? 'last' : 'first',
+                    input_text: offset
+                      ? 'Previous delivery'
+                      : 'Latest delivery',
+                  },
+                ],
+          total,
+        },
+      },
+    });
+  });
+  await page.route('**/workflow-1/executions/*', (r) =>
+    r.fulfill({
+      json: {
+        code: 0,
+        data: { execution: { ...run, input_text: 'Delivery v' + version } },
+      },
+    }),
+  );
+  await page.goto('/home/workflows?id=workflow-1&tab=logs');
+  const first = page
+    .getByTestId('workflow-execution-row')
+    .filter({ hasText: 'Latest delivery' });
+  const back = page.getByRole('button', { name: 'Runs', exact: true });
+  await first.click();
+  await expect(page.getByTestId('workflow-execution-detail')).toContainText(
+    'Delivery v1',
+  );
+  await back.click();
+  version = 2;
+  await first.click();
+  await expect(page.getByTestId('workflow-execution-detail')).toContainText(
+    'Delivery v2',
+  );
+  await back.click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByTestId('workflow-execution-row')).toContainText(
+    'Previous delivery',
+  );
+  total = 20;
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(first).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Next', exact: true }),
+  ).toHaveCount(0);
+});
+
 async function openEditor(page: Page) {
   await page.goto('/home/workflows?id=workflow-1');
   // The editor chunk is compiled on first use by the dev server.
