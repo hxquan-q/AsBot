@@ -226,6 +226,17 @@ export default function MonitoringFilters({
   ].filter(
     (id) => id === focusedId || !processors.some((item) => item.id === id),
   );
+  const [processorSearch, setProcessorSearch] = useState('');
+  const processorQuery = processorSearch.trim().toLowerCase();
+  const matchesProcessor = (id: string, name = '') =>
+    id.toLowerCase().includes(processorQuery) ||
+    name.toLowerCase().includes(processorQuery);
+  const shownProcessors = processors.filter((item) =>
+    matchesProcessor(item.id, item.name),
+  );
+  const shownMissingIds = missingProcessorIds.filter((id) =>
+    matchesProcessor(id, processors.find((item) => item.id === id)?.name),
+  );
   const [initialBotIds, setInitialBotIds] = useState<string[]>([]);
   const [botSearch, setBotSearch] = useState('');
   const botOptions = [
@@ -581,6 +592,7 @@ export default function MonitoringFilters({
             <Popover
               onOpenChange={(open) => {
                 setInitialProcessorIds(open ? selectedPipelines : []);
+                setProcessorSearch('');
                 if (!open) setFocusedId(null);
               }}
             >
@@ -603,8 +615,14 @@ export default function MonitoringFilters({
               <PopoverContent
                 align="start"
                 aria-label={t('monitoring.filters.processor')}
-                className="max-h-96 w-72 overflow-y-auto p-2"
+                className="max-h-[min(24rem,var(--radix-popover-content-available-height))] w-[min(18rem,calc(100vw-1rem))] overflow-y-auto p-2"
               >
+                <ClearableInput
+                  value={processorSearch}
+                  aria-label={t('common.search')}
+                  placeholder={t('common.search')}
+                  onChange={(event) => setProcessorSearch(event.target.value)}
+                />
                 <Button
                   variant="ghost"
                   size="sm"
@@ -640,7 +658,19 @@ export default function MonitoringFilters({
                     }
                   />
                 )}
-                {missingProcessorIds.map((id) => (
+                {processorQuery &&
+                  !loadingProcessors &&
+                  !failedSources.length &&
+                  !shownProcessors.length &&
+                  !shownMissingIds.length && (
+                    <p
+                      role="status"
+                      className="px-2 py-2 text-sm text-muted-foreground"
+                    >
+                      {t('sidebar.searchEmpty')}
+                    </p>
+                  )}
+                {shownMissingIds.map((id) => (
                   <label
                     key={id}
                     className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm hover:bg-muted"
@@ -659,7 +689,9 @@ export default function MonitoringFilters({
                   </label>
                 ))}
                 {PROCESSOR_GROUPS.map(([kind, label]) => {
-                  const group = processors.filter((item) => item.kind === kind);
+                  const group = shownProcessors.filter(
+                    (item) => item.kind === kind,
+                  );
                   if (!group.length) return null;
                   const selected = group.filter((item) =>
                     selectedPipelines.includes(item.id),

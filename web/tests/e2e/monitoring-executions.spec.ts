@@ -1384,6 +1384,63 @@ test('historical processor filters can be removed individually without changing 
   await restored;
 });
 
+test('processor search selects matching group members and preserves hidden selections', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await installLangBotApiMocks(page, { authenticated: true });
+  await page.route('**/api/v1/agents', (r) =>
+    r.fulfill({
+      json: {
+        code: 0,
+        data: {
+          agents: [
+            { uuid: 'a', name: 'Receipt audit', kind: 'agent' },
+            { uuid: 'b', name: 'Receipt review', kind: 'agent' },
+            { uuid: 'line-12', name: 'Assembly', kind: 'agent' },
+            { uuid: 'z', name: 'Dispatch', kind: 'agent' },
+          ],
+        },
+      },
+    }),
+  );
+  await page.goto('/home/monitoring?pipelineId=z&pipelineId=legacy');
+  await page.getByTestId('monitoring-filters').click();
+  const trigger = page.locator('#monitoring-filter-processor');
+  await trigger.click();
+  const picker = page.getByRole('dialog', { name: 'Processor', exact: true });
+  const search = picker.getByRole('textbox', { name: 'Search' });
+  await search.fill(' ReCeIpT ');
+  const selects = page.waitForRequest((r) => {
+    const u = new URL(r.url());
+    return (
+      u.pathname.endsWith('/executions') &&
+      u.searchParams.get('summary') === 'false' &&
+      u.searchParams.getAll('pipelineId').sort().join(',') === 'a,b,legacy,z'
+    );
+  });
+  await picker.getByRole('checkbox', { name: /Agent.*Select all/i }).check();
+  await selects;
+  await search.fill('LINE-12');
+  await expect(
+    picker.getByRole('checkbox', { name: 'Assembly' }),
+  ).not.toBeChecked();
+  await search.fill('legacy');
+  await expect(picker.getByRole('checkbox', { name: 'legacy' })).toBeChecked();
+  await search.fill('not-found');
+  await expect(picker.getByRole('status')).toHaveText('No matching results');
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(search).toHaveValue('');
+  await expect(
+    picker.getByRole('checkbox', { name: 'Dispatch' }),
+  ).toBeChecked();
+  await expect(
+    picker.getByRole('checkbox', { name: 'Receipt review' }),
+  ).toBeChecked();
+});
+
 test('reset removes linked resource filters from the URL', async ({ page }) => {
   await installLangBotApiMocks(page, { authenticated: true });
   await page.goto(
