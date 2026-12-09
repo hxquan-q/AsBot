@@ -170,6 +170,9 @@ export default {
     tabConnection: 'ワークベンチ接続',
     sharedShort: '設定を共有',
     channelCount: 'ほかのチャネル：{{count}}',
+    triggerCountsLoading: '有効なトリガーを集計中…',
+    triggerCountsFailed:
+      'スケジュール済みタスクを読み込めなかったため、有効なトリガーを集計できません。',
     activeTriggers: '有効なトリガー：{{count}}',
     personaHint:
       '誰としてどう返答するか。トリガーのイベントをどう扱うかもここに書きます。',

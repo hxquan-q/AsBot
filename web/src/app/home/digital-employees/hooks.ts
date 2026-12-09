@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
 import { httpClient } from '@/app/infra/http/HttpClient';
@@ -7,24 +7,32 @@ import type { Bot } from '@/app/infra/entities/api';
 import type { ScheduledTask } from '@/app/infra/entities/schedule';
 import { isRestricted, sharingBots } from './model';
 
-/**
- * The workspace's schedules, read each time `active` turns on, so that a
- * deletion knows which schedules it would break. `tasks` stays null until a
- * read succeeds.
- */
-export function useSchedulesWhile(active: boolean) {
+/** Load the workspace schedules on demand, or whenever a consuming view opens. */
+export function useEmployeeSchedules(active = false) {
   const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const pending = useRef<AbortController | null>(null);
   const reload = useCallback(async () => {
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    setTasks(null);
     setFailed(false);
     try {
-      setTasks((await httpClient.getSchedules()).schedules ?? []);
+      const response = await httpClient.getSchedules(
+        {},
+        { signal: controller.signal },
+      );
+      if (!controller.signal.aborted) setTasks(response.schedules ?? []);
     } catch {
-      setFailed(true);
+      if (!controller.signal.aborted) setFailed(true);
     }
   }, []);
   useEffect(() => {
     if (active) void reload();
+    return () => {
+      pending.current?.abort();
+    };
   }, [active, reload]);
   return { tasks, failed, reload };
 }

@@ -45,7 +45,7 @@ import AddChannelDialog from './AddChannelDialog';
 import AttachBotDialog from './AttachBotDialog';
 import { SectionHeader } from '@/app/home/components/setting-row/SettingRow';
 import { changeRoutes, setBotEnabled } from './actions';
-import { useSchedulesWhile } from './hooks';
+import { useEmployeeSchedules } from './hooks';
 import {
   type ProcessorRef,
   type Values,
@@ -374,7 +374,7 @@ function DeleteChannelDialog({
 }) {
   const { t } = useTranslation();
   const [deleting, setDeleting] = useState(false);
-  const { tasks, failed, reload } = useSchedulesWhile(true);
+  const { tasks, failed, reload } = useEmployeeSchedules(true);
   // Routes and plugins are known at once; schedules only once they are read.
   const busy = servesOthers(channel, processor.uuid, tasks ?? []);
   const doomed = (tasks ?? []).filter((task) =>

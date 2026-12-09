@@ -175,6 +175,9 @@ export default {
     tabConnection: 'Conexión del espacio de trabajo',
     sharedShort: 'Configuración compartida',
     channelCount: 'Otros canales: {{count}}',
+    triggerCountsLoading: 'Calculando los activadores activos…',
+    triggerCountsFailed:
+      'No se pudieron contar los activadores activos porque no se cargaron las tareas programadas.',
     activeTriggers: 'Disparadores activos: {{count}}',
     personaHint:
       'Quién es y cómo responde. Cómo atiende los eventos de sus disparadores también va aquí.',

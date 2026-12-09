@@ -39,7 +39,7 @@ import {
   deleteDigitalEmployee,
   showFailure,
 } from './actions';
-import { useSchedulesWhile } from './hooks';
+import { useEmployeeSchedules } from './hooks';
 import {
   channelBots,
   detailRoute,
@@ -177,7 +177,7 @@ function DeleteDigitalEmployeeDialog({
     tasks,
     failed: tasksFailed,
     reload: loadTasks,
-  } = useSchedulesWhile(open);
+  } = useEmployeeSchedules(open);
 
   // With shared settings a channel may answer for another digital employee
   // as well, so no channel is deleted with it then. Otherwise a channel goes

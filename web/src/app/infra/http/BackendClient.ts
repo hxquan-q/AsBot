@@ -201,8 +201,9 @@ export class BackendClient extends BaseHttpClient {
       action_type?: ScheduleActionType;
       include_archived?: boolean;
     } = {},
+    config?: RequestConfig,
   ): Promise<{ schedules: ScheduledTask[] }> {
-    return this.get('/api/v1/schedules', params);
+    return this.get('/api/v1/schedules', params, config);
   }
 
   public getSchedule(uuid: string): Promise<ScheduledTask> {

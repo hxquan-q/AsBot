@@ -169,6 +169,9 @@ export default {
     tabConnection: 'Kết nối bàn làm việc',
     sharedShort: 'Dùng chung thiết lập',
     channelCount: 'Kênh khác: {{count}}',
+    triggerCountsLoading: 'Đang đếm các trình kích hoạt đang bật…',
+    triggerCountsFailed:
+      'Không thể đếm trình kích hoạt đang bật vì chưa tải được tác vụ theo lịch.',
     activeTriggers: 'Kích hoạt đang bật: {{count}}',
     personaHint:
       'Nó là ai và trả lời thế nào. Cách xử lý sự kiện từ các kích hoạt cũng ghi ở đây.',

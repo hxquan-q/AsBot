@@ -155,6 +155,8 @@ export default {
     tabConnection: '工作台接入',
     sharedShort: '共用设定',
     channelCount: '{{count}} 个其他渠道',
+    triggerCountsLoading: '正在统计启用的触发器…',
+    triggerCountsFailed: '定时任务加载失败，暂时无法统计启用的触发器。',
     activeTriggers: '{{count}} 个启用中的触发',
     personaHint: '它是谁、如何回复；它如何处理触发的事件也写在这里。',
     toolsAndWorkbench: '工具与工作台',

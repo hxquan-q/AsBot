@@ -414,6 +414,93 @@ test('the list shows the business system bots with their access, channels and tr
   await expect(repair).toBeVisible();
 });
 
+test('employee list stays searchable while trigger counts load and retries only schedules', async ({
+  page,
+}) => {
+  await open(page, '/home');
+  let failed = true,
+    release!: () => void;
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  let botCalls = 0;
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/api/v1/platform/bots') botCalls++;
+  });
+  await page.route('**/api/v1/schedules', async (r) => {
+    await held;
+    if (failed) return r.fulfill({ status: 503, json: { code: 503 } });
+    return r.fallback();
+  });
+  await page.goto('/home/digital-employees');
+  const purchase = card(page, 'Purchase Helper'),
+    count = purchase.getByTestId('digital-employee-triggers');
+  const search = page.getByRole('searchbox');
+  try {
+    await expect(purchase).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Loading trigger counts' }),
+    ).toBeVisible();
+    await search.fill('Purchase');
+    await expect(count).toHaveCount(0);
+  } finally {
+    release();
+  }
+  const notice = page
+    .getByRole('alert')
+    .filter({ hasText: 'Could not count active triggers' });
+  await expect(notice).toBeVisible();
+  await expect(count).toHaveCount(0);
+  const before = botCalls;
+  failed = false;
+  await notice.getByRole('button', { name: 'Retry' }).click();
+  await expect(count).toHaveText('2');
+  await expect(notice).toHaveCount(0);
+  await expect(search).toHaveValue('Purchase');
+  expect(botCalls).toBe(before);
+});
+
+test('retrying a failed employee list discards a stale schedule count', async ({
+  page,
+}) => {
+  await open(page, '/home');
+  let primaryFailed = true,
+    scheduleCalls = 0,
+    release!: () => void;
+  const pending = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route('**/api/v1/platform/bots', (r) =>
+    primaryFailed
+      ? r.fulfill({ status: 503, json: { code: 503 } })
+      : r.fallback(),
+  );
+  await page.route('**/api/v1/schedules', async (r) => {
+    if (++scheduleCalls === 1) {
+      await pending;
+      return r.fulfill({ json: { code: 0, data: { schedules: SCHEDULES } } });
+    }
+    return r.fulfill({ json: { code: 0, data: { schedules: [] } } });
+  });
+  await page.goto('/home/digital-employees');
+  const result = card(page, 'Purchase Helper').getByTestId(
+    'digital-employee-triggers',
+  );
+  const retry = page.getByRole('alert').getByRole('button', { name: 'Retry' });
+  try {
+    await expect(retry).toBeVisible();
+    await expect.poll(() => scheduleCalls).toBe(1);
+    primaryFailed = false;
+    await retry.click();
+    await expect(result).toHaveText('1');
+    release();
+    await expect(result).toHaveText('1');
+    expect(scheduleCalls).toBe(2);
+  } finally {
+    release();
+  }
+});
+
 test('employee search finds linked channels beyond the card preview and keeps category scope', async ({
   page,
 }) => {

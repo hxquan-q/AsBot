@@ -169,6 +169,9 @@ export default {
     tabConnection: 'Workbench connection',
     sharedShort: 'Shared settings',
     channelCount: 'Other channels: {{count}}',
+    triggerCountsLoading: 'Loading trigger counts…',
+    triggerCountsFailed:
+      'Could not count active triggers because scheduled tasks did not load.',
     activeTriggers: 'Active triggers: {{count}}',
     personaHint:
       'Who it is and how it replies. How it handles the events of its triggers belongs here too.',

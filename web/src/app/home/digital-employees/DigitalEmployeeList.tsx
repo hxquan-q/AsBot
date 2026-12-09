@@ -6,7 +6,7 @@ import { httpClient } from '@/app/infra/http/HttpClient';
 import { useCurrentWorkspace } from '@/app/infra/http';
 import type { WorkbenchRole } from '@/app/infra/http/BackendClient';
 import type { Bot } from '@/app/infra/entities/api';
-import type { ScheduledTask } from '@/app/infra/entities/schedule';
+import LoadErrorState from '@/components/LoadErrorState';
 import { Badge } from '@/components/ui/badge';
 import EntityListPage, {
   type EntityListFilter,
@@ -28,7 +28,12 @@ import {
   primaryProcessor,
   triggerBots,
 } from './model';
-import { useAccessLabel, useCanSeeRoles, useSharedLabel } from './hooks';
+import {
+  useAccessLabel,
+  useCanSeeRoles,
+  useEmployeeSchedules,
+  useSharedLabel,
+} from './hooks';
 
 const SHOWN_CHANNELS = 4;
 
@@ -38,7 +43,7 @@ interface EmployeeItem extends EntityListItem {
   access: string | null;
   shared: string | null;
   channels: Bot[];
-  triggers: number;
+  triggers: number | null;
 }
 
 /** Every digital employee of the workspace, on the shared list page. */
@@ -57,29 +62,30 @@ export default function DigitalEmployeeList() {
   const [bots, setBots] = useState<Bot[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [roles, setRoles] = useState<WorkbenchRole[] | null>(null);
-  const [schedules, setSchedules] = useState<ScheduledTask[]>([]);
+  const {
+    tasks: schedules,
+    failed: schedulesFailed,
+    reload: reloadSchedules,
+  } = useEmployeeSchedules();
   const createOpen = canManage && searchParams.get('action') === 'create';
 
   const refresh = useCallback(async () => {
+    void reloadSchedules();
     try {
-      const [botsResponse, rolesResponse, schedulesResponse] =
-        await Promise.all([
-          httpClient.getBots(),
-          // Without the right to read roles, access shows as "by role".
-          canSeeRoles
-            ? httpClient.listWorkbenchRoles().catch(() => null)
-            : Promise.resolve(null),
-          // Without schedules the cards only count event triggers.
-          httpClient.getSchedules().catch(() => null),
-        ]);
+      const [botsResponse, rolesResponse] = await Promise.all([
+        httpClient.getBots(),
+        // Without the right to read roles, access shows as "by role".
+        canSeeRoles
+          ? httpClient.listWorkbenchRoles().catch(() => null)
+          : Promise.resolve(null),
+      ]);
       setLoadFailed(false);
       setBots(botsResponse.bots);
       setRoles(rolesResponse?.roles ?? null);
-      setSchedules(schedulesResponse?.schedules ?? []);
     } catch {
       setLoadFailed(true);
     }
-  }, [canSeeRoles]);
+  }, [canSeeRoles, reloadSchedules]);
 
   const items = useMemo<EmployeeItem[]>(() => {
     const all = bots ?? [];
@@ -89,7 +95,7 @@ export default function DigitalEmployeeList() {
       const sources = [bot, ...channels];
       const channelUuids = sources.map((channel) => channel.uuid!);
       const workflowIds = linkedWorkflowIds(sources);
-      const activeSchedules = schedules.filter(
+      const activeSchedules = schedules?.filter(
         (task) =>
           task.status === 'active' &&
           isEmployeeSchedule(
@@ -117,7 +123,8 @@ export default function DigitalEmployeeList() {
         access: accessLabel(bot, roles),
         shared: sharedLabel(all, bot),
         channels,
-        triggers: activeSchedules + activeEvents,
+        triggers:
+          activeSchedules === undefined ? null : activeSchedules + activeEvents,
       };
     });
   }, [bots, roles, schedules, accessLabel, sharedLabel]);
@@ -153,6 +160,21 @@ export default function DigitalEmployeeList() {
         icon={SquareUserRound}
         items={items}
         loadFailed={loadFailed}
+        banner={
+          !loadFailed && items.length > 0 && schedules === null ? (
+            schedulesFailed ? (
+              <LoadErrorState
+                compact
+                title={t('asbot.digitalEmployees.triggerCountsFailed')}
+                onRetry={reloadSchedules}
+              />
+            ) : (
+              <p role="status" className="text-sm text-muted-foreground">
+                {t('asbot.digitalEmployees.triggerCountsLoading')}
+              </p>
+            )
+          ) : undefined
+        }
         stackedBadges
         refresh={refresh}
         itemRoute={(item) => detailRoute(item.id)}
@@ -266,7 +288,7 @@ function EmployeeBadges({
             .join(t('asbot.digitalEmployees.nameSeparator'))}
         </span>
       )}
-      {item.triggers > 0 && (
+      {item.triggers !== null && item.triggers > 0 && (
         <Badge
           variant="outline"
           className="font-normal text-muted-foreground"
