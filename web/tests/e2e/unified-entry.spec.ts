@@ -433,6 +433,20 @@ for (const manage of [false, true]) {
         await expect(page.getByTestId('sidebar-guide')).toHaveCount(0);
         await expect(picker).toBeInViewport();
         await expect(picker.getByRole('button').first()).toBeFocused();
+        await page.getByTestId('shell-sidebar-trigger').click();
+        await page
+          .getByRole('link', { name: 'Dashboard', exact: true })
+          .click();
+        await expect(
+          page.getByTestId('sidebar-guide').getByRole('dialog'),
+        ).toBeVisible();
+        await page.goBack();
+        await expect(page.getByTestId('sidebar-guide')).toHaveCount(0);
+        await expect(
+          page.locator('[data-mobile="true"][data-slot="sidebar"]'),
+        ).toHaveCount(0);
+        await expect(picker.getByRole('button').first()).toBeVisible();
+        await picker.getByRole('button').first().click({ trial: true });
       } else {
         await expect(avatar).toHaveCount(0);
       }

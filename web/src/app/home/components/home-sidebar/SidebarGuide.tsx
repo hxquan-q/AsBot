@@ -3,7 +3,13 @@ import TourOverlay, {
   type TargetRect,
   type PopoverPosition,
 } from '../guided-tour/TourOverlay';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSidebar } from '@/components/ui/sidebar';
 
@@ -82,11 +88,6 @@ export function SidebarGuide() {
   const [popoverPosition, setPopoverPosition] =
     useState<PopoverPosition | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
-  const originalSidebarStateRef = useRef<{
-    open: boolean;
-    openMobile: boolean;
-  } | null>(null);
-
   const activeStepId =
     stepIndex === null ? null : (GUIDE_STEP_IDS[stepIndex] ?? null);
 
@@ -101,24 +102,12 @@ export function SidebarGuide() {
     : 0;
   const isPopoverReady = popoverPosition !== null;
 
-  const restoreSidebarState = useCallback(() => {
-    const original = originalSidebarStateRef.current;
-    if (!original) return;
-    if (isMobile) {
-      setOpenMobile(original.openMobile);
-    } else {
-      setOpen(original.open);
-    }
-    originalSidebarStateRef.current = null;
-  }, [isMobile, setOpen, setOpenMobile]);
-
   const completeGuide = useCallback(() => {
     storeGuideProgress('completed');
     setStepIndex(null);
     setTargetRect(null);
     setPopoverPosition(null);
-    restoreSidebarState();
-  }, [restoreSidebarState]);
+  }, []);
 
   const measure = useCallback(() => {
     if (!activeStepId) return;
@@ -140,19 +129,18 @@ export function SidebarGuide() {
     setPopoverPosition(placeTourCard(nextRect, popoverRef.current));
   }, [activeStepId]);
 
+  const openForGuide = useEffectEvent((mobile: boolean) => {
+    const wasOpen = mobile ? openMobile : open;
+    const changeOpen = mobile ? setOpenMobile : setOpen;
+    changeOpen(true);
+    return () => changeOpen(wasOpen);
+  });
+  const guiding = stepIndex !== null;
   useEffect(() => {
-    if (stepIndex === null) return;
-
-    if (!originalSidebarStateRef.current) {
-      originalSidebarStateRef.current = { open, openMobile };
-    }
-
-    if (isMobile) {
-      setOpenMobile(true);
-    } else {
-      setOpen(true);
-    }
-  }, [isMobile, open, openMobile, setOpen, setOpenMobile, stepIndex]);
+    if (guiding) return openForGuide(isMobile);
+    // React 19 Effect Events read the current sidebar state without resubscribing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guiding, isMobile]);
 
   useEffect(() => {
     if (stepIndex === null) return;
