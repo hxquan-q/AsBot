@@ -43,7 +43,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { SectionHeader } from '@/app/home/components/setting-row/SettingRow';
-import { changeRoutes, saveRoutes } from './actions';
+import { saveRoutes } from './actions';
 import WorkflowListeners from '../bots/components/bot-form/WorkflowListeners';
 import {
   type LoadedProcessor,
@@ -402,8 +402,8 @@ function EventsSection({
   const agent = processor?.ref.kind === 'agent' ? processor : null;
   // Also triggers on a bot whose messages went to another employee since.
   const rows = agent
-    ? triggerBots(bots, agent.ref.uuid).flatMap((channel) =>
-        eventTriggers(channel, agent.ref.uuid).map((binding) => ({
+    ? triggerBots(bots, agent.ref).flatMap((channel) =>
+        eventTriggers(channel, agent.ref).map((binding) => ({
           channel,
           binding,
         })),
@@ -415,14 +415,29 @@ function EventsSection({
     binding: EventBinding,
     enabled: boolean | null,
   ) {
-    setPending(binding.id ?? '');
+    if (!agent || !binding.id) return;
+    setPending(binding.id);
     try {
-      const applied = await changeRoutes(channel.uuid!, (bindings) =>
-        enabled !== null
-          ? bindings.map((item) =>
-              item.id === binding.id ? { ...item, enabled } : item,
-            )
-          : bindings.filter((item) => item.id !== binding.id),
+      const { bot: latest } = await httpClient.getBot(channel.uuid!);
+      const current = eventTriggers(latest, agent.ref).find(
+        (item) => item.id === binding.id,
+      );
+      if (
+        isDigitalEmployee(latest) ||
+        !current ||
+        current.event_pattern !== binding.event_pattern
+      ) {
+        toast.info(t('asbot.digitalEmployees.triggerOptionsChanged'));
+        return;
+      }
+      const bindings = latest.event_bindings ?? [];
+      const applied = await saveRoutes(
+        channel.uuid!,
+        enabled === null
+          ? bindings.filter((item) => item !== current)
+          : bindings.map((item) =>
+              item === current ? { ...item, enabled } : item,
+            ),
       );
       if (applied)
         toast.success(
@@ -529,7 +544,7 @@ function EventsSection({
                   </Button>
                   <Switch
                     checked={binding.enabled !== false}
-                    disabled={!canManage || pending !== null}
+                    disabled={!canManage || !binding.id || pending !== null}
                     aria-label={t('asbot.digitalEmployees.enableTrigger', {
                       name: label,
                     })}
@@ -543,7 +558,7 @@ function EventsSection({
                       variant="ghost"
                       size="icon"
                       className="size-8"
-                      disabled={pending !== null}
+                      disabled={!binding.id || pending !== null}
                       aria-label={t('asbot.digitalEmployees.removeTrigger', {
                         name: label,
                       })}
@@ -601,9 +616,7 @@ function AddEventTriggerDialog({
     agent.agent.capability?.supported_event_patterns ?? ['*'];
   function availableEvents(channel: Bot) {
     const bound = new Set(
-      eventTriggers(channel, agent.ref.uuid)
-        .filter((binding) => binding.target_type === agent.ref.kind)
-        .map((binding) => binding.event_pattern),
+      eventTriggers(channel, agent.ref).map((binding) => binding.event_pattern),
     );
     // Concrete events the platform sends besides messages, that the Agent
     // takes and the channel does not hand to it yet.

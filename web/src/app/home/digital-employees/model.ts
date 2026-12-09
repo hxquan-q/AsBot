@@ -175,12 +175,15 @@ export function channelBots(bots: Bot[], bot: Bot): Bot[] {
 }
 
 /** The routes of a channel other than messages that lead to the processor. */
-export function eventTriggers(bot: Bot, processorUuid: string): EventBinding[] {
+export function eventTriggers(
+  bot: Bot,
+  processor: ProcessorRef,
+): EventBinding[] {
   return (bot.event_bindings ?? []).filter(
     (binding) =>
       binding.event_pattern !== MESSAGE_EVENT &&
-      binding.target_type !== 'discard' &&
-      binding.target_uuid === processorUuid,
+      binding.target_type === processor.kind &&
+      binding.target_uuid === processor.uuid,
   );
 }
 
@@ -189,11 +192,10 @@ export function eventTriggers(bot: Bot, processorUuid: string): EventBinding[] {
  * also one whose messages now go elsewhere: its triggers still work for this
  * processor and must show where the processor is edited.
  */
-export function triggerBots(bots: Bot[], processorUuid: string): Bot[] {
+export function triggerBots(bots: Bot[], processor: ProcessorRef): Bot[] {
   return bots.filter(
     (other) =>
-      !isDigitalEmployee(other) &&
-      eventTriggers(other, processorUuid).length > 0,
+      !isDigitalEmployee(other) && eventTriggers(other, processor).length > 0,
   );
 }
 

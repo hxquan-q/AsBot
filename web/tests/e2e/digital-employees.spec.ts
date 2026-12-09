@@ -2373,6 +2373,60 @@ test.describe('triggers', () => {
     expect(writes).toEqual([]);
   });
 
+  test('employee trigger counts and controls exclude workflow routes with the same target ID', async ({
+    page,
+  }) => {
+    const foreign = { ...CHAT_JOIN, id: 'flow-join', target_type: 'workflow' };
+    await open(page, '/home/digital-employees', {
+      bots: BOTS.map((bot) =>
+        bot.uuid === 'bot-chat'
+          ? { ...bot, event_bindings: [...bot.event_bindings, foreign] }
+          : bot,
+      ),
+    });
+    await expect(
+      card(page, 'Purchase Helper').getByTestId('digital-employee-triggers'),
+    ).toHaveText('2');
+    await page.goto('/home/digital-employees?id=emp-purchase&section=triggers');
+    const row = page.getByTestId('event-trigger-row');
+    await expect(row).toHaveCount(1);
+    const update = nextRequest(page, 'PUT', '/api/v1/platform/bots/bot-chat');
+    await row.getByRole('switch').click();
+    expect(body(await update).event_bindings).toEqual([
+      ...routes('agent-own'),
+      { ...CHAT_JOIN, enabled: false },
+      foreign,
+    ]);
+  });
+
+  for (const action of ['disable', 'remove'])
+    test(`skips ${action} when a trigger was reassigned before confirmation`, async ({
+      page,
+    }) => {
+      await open(
+        page,
+        '/home/digital-employees?id=emp-purchase&section=triggers',
+      );
+      const row = page.getByTestId('event-trigger-row');
+      await expect(row).toHaveCount(1);
+      await page.evaluate(
+        async (bindings) => {
+          const response = await fetch('/api/v1/platform/bots/bot-chat', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ event_bindings: bindings }),
+          });
+          if (!response.ok) throw Error('Unable to update fixture');
+        },
+        [...routes('agent-own'), { ...CHAT_JOIN, target_type: 'workflow' }],
+      );
+      const writes = recordRequests(page, 'PUT');
+      if (action === 'disable') await row.getByRole('switch').click();
+      else await row.getByRole('button', { name: /^Remove/ }).click();
+      await expect(row).toHaveCount(0);
+      expect(writes).toEqual([]);
+    });
+
   test('event triggers are added, switched off and removed on its channels', async ({
     page,
   }) => {

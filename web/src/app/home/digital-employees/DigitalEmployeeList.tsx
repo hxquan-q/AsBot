@@ -84,7 +84,7 @@ export default function DigitalEmployeeList() {
   const items = useMemo<EmployeeItem[]>(() => {
     const all = bots ?? [];
     return all.filter(isDigitalEmployee).map((bot) => {
-      const processor = primaryProcessor(bot)?.uuid ?? null;
+      const processor = primaryProcessor(bot);
       const channels = channelBots(all, bot);
       const sources = [bot, ...channels];
       const channelUuids = sources.map((channel) => channel.uuid!);
@@ -92,7 +92,12 @@ export default function DigitalEmployeeList() {
       const activeSchedules = schedules.filter(
         (task) =>
           task.status === 'active' &&
-          isEmployeeSchedule(task, processor, channelUuids, workflowIds),
+          isEmployeeSchedule(
+            task,
+            processor?.uuid ?? null,
+            channelUuids,
+            workflowIds,
+          ),
       ).length;
       const activeEvents = processor
         ? triggerBots(all, processor).flatMap((channel) =>
