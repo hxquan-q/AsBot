@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useExecutions } from '../hooks/useExecutions';
 import type { resolveMonitoringWindow } from '../utils/dateUtils';
@@ -74,31 +75,57 @@ export default function RecentFailures({
       ) : (
         <>
           <ul className="mt-1 divide-y">
-            {result.items.map((row) => (
-              <li key={row.source + ':' + row.id}>
-                <button
-                  type="button"
-                  onClick={(event) => onSelect(row, event.currentTarget)}
-                  className="flex w-full min-w-0 items-center gap-2 rounded py-2 text-start text-sm hover:bg-accent focus-visible:outline-ring"
-                >
-                  <span className="min-w-0 flex-1 truncate">
-                    {row.target_name || row.title || row.id}
-                  </span>
-                  {row.created_at_ms != null && (
-                    <time
-                      className="shrink-0 text-xs text-muted-foreground"
-                      dateTime={new Date(row.created_at_ms).toISOString()}
-                    >
-                      {new Date(row.created_at_ms).toLocaleString()}
-                    </time>
-                  )}
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-muted-foreground"
-                  />
-                </button>
-              </li>
-            ))}
+            {result.items.map((row) => {
+              const label = row.target_name || row.title || row.id;
+              const botName = row.bot_name === label ? null : row.bot_name;
+              return (
+                <li key={row.source + ':' + row.id}>
+                  <button
+                    type="button"
+                    onClick={(event) => onSelect(row, event.currentTarget)}
+                    className="flex w-full min-w-0 items-center gap-2 rounded py-2 text-start text-sm hover:bg-accent focus-visible:outline-ring"
+                  >
+                    <span className="grid min-w-0 flex-1 grid-cols-1 gap-1">
+                      <span className="flex items-start gap-2">
+                        <span className="line-clamp-2 min-w-0 break-words font-medium">
+                          {label}
+                        </span>
+                        {row.debug && (
+                          <Badge status="debug">
+                            {t('monitoring.execution.debug')}
+                          </Badge>
+                        )}
+                      </span>
+                      {(botName || row.created_at_ms != null) && (
+                        <span className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+                          {botName && (
+                            <span
+                              className="max-w-full truncate"
+                              title={botName}
+                            >
+                              {botName}
+                            </span>
+                          )}
+                          {row.created_at_ms != null && (
+                            <time
+                              dateTime={new Date(
+                                row.created_at_ms,
+                              ).toISOString()}
+                            >
+                              {new Date(row.created_at_ms).toLocaleString()}
+                            </time>
+                          )}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           {result.has_more && (
             <Button

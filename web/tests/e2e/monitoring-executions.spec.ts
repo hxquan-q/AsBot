@@ -1598,6 +1598,75 @@ for (const width of [390, 1280]) {
   });
 }
 
+test('homepage distinguishes employees and debug runs sharing a failed processor on mobile', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await installLangBotApiMocks(page, { authenticated: true });
+  const target = 'Warehouse receiving and inspection processor';
+  const failed = {
+    ...row,
+    status: 'error',
+    status_group: 'failed',
+    has_error: true,
+  };
+  const inspectorName = 'Inspection assistant ' + 'Receiving'.repeat(12);
+  const items = [
+    {
+      ...failed,
+      id: 'live',
+      bot_id: 'receiving-bot',
+      target_name: target,
+      bot_name: 'Line receiving',
+      debug: false,
+    },
+    {
+      ...failed,
+      id: 'test',
+      bot_id: 'inspection-bot',
+      target_name: target,
+      bot_name: inspectorName,
+      debug: true,
+    },
+    {
+      ...failed,
+      id: 'legacy',
+      bot_id: null,
+      target_name: null,
+      title: 'Archived run',
+      bot_name: null,
+      created_at_ms: null,
+      debug: false,
+    },
+  ];
+  await page.route('**/executions?*', (r) => {
+    const params = new URL(r.request().url()).searchParams;
+    return params.get('status') === 'failed' &&
+      params.get('summary') === 'false'
+      ? r.fulfill({
+          json: { code: 0, data: { items, total: 3, has_more: false } },
+        })
+      : r.fallback();
+  });
+  await page.goto('/home/monitoring');
+  const card = page.getByRole('region', { name: 'Run failures' });
+  const live = card.getByRole('button', { name: /Line receiving/ });
+  const debug = card.getByRole('button', { name: /Inspection assistant/ });
+  await expect(live).toContainText(target);
+  await expect(live).not.toContainText('Debug');
+  await expect(debug).toContainText(target);
+  await expect(debug.getByText('Debug', { exact: true })).toBeVisible();
+  await expect(
+    card.getByRole('button', { name: 'Archived run', exact: true }),
+  ).toBeVisible();
+  const titleBox = (await debug.getByText(target).boundingBox())!;
+  const nameBox = (await debug.getByText(inspectorName).boundingBox())!;
+  const arrowBox = (await debug.locator('svg').boundingBox())!;
+  expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(arrowBox.x);
+  const timeBox = (await debug.locator('time').boundingBox())!;
+  expect(timeBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+  expect(timeBox.x + timeBox.width).toBeLessThanOrEqual(390);
+});
 test('removes the older failure shortcut on refresh when the remaining runs fit on the card', async ({
   page,
 }) => {
