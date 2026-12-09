@@ -130,6 +130,18 @@ test('sidebar guide popover stays inside a narrow viewport', async ({
   expect(dialogBox!.y).toBeGreaterThanOrEqual(0);
   expect(dialogBox!.x + dialogBox!.width).toBeLessThanOrEqual(390);
   expect(dialogBox!.y + dialogBox!.height).toBeLessThanOrEqual(760);
+  const guide = page.getByTestId('sidebar-guide');
+  await guide.getByRole('button', { name: 'Next' }).click();
+  const stepTwo = guide.getByRole('dialog', { name: guideSteps[1] });
+  await expect(stepTwo).toBeVisible();
+  await page.keyboard.press('Control+b');
+  await expect(guide).toHaveCount(0);
+  await expect(
+    page.locator('[data-mobile="true"][data-slot="sidebar"]'),
+  ).toHaveCount(0);
+  await page.getByTestId('shell-sidebar-trigger').click();
+  await expect(stepTwo).toBeVisible();
+  await expect(stepTwo).toContainText('Step 2 of 7');
 });
 
 test('sidebar guide supports the shared skip and Escape controls', async ({

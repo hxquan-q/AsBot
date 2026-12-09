@@ -61,26 +61,37 @@ function storeGuideProgress(value: string) {
   }
 }
 
-function getTarget(stepId: GuideStepId): HTMLElement | null {
-  if (typeof document === 'undefined') return null;
-  return document.querySelector<HTMLElement>(
+function getTarget(
+  navigation: HTMLElement | null,
+  stepId: GuideStepId,
+): HTMLElement | null {
+  if (!navigation) return null;
+  return navigation.querySelector<HTMLElement>(
     `[data-sidebar-guide="${stepId}"]`,
   );
 }
 
-function findAvailableStep(startIndex: number, direction = 1): number | null {
+function findAvailableStep(
+  navigation: HTMLElement | null,
+  startIndex: number,
+  direction = 1,
+): number | null {
   for (
     let index = startIndex;
     index >= 0 && index < GUIDE_STEP_IDS.length;
     index += direction
   ) {
-    const target = getTarget(GUIDE_STEP_IDS[index]);
+    const target = getTarget(navigation, GUIDE_STEP_IDS[index]);
     if (target) return index;
   }
   return null;
 }
 
-export function SidebarGuide() {
+export function SidebarGuide({
+  navigation,
+}: {
+  navigation: HTMLElement | null;
+}) {
   const { t } = useTranslation();
   const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar();
   const [stepIndex, setStepIndex] = useState<number | null>(loadStoredStep);
@@ -88,16 +99,17 @@ export function SidebarGuide() {
   const [popoverPosition, setPopoverPosition] =
     useState<PopoverPosition | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const navigationReady = navigation !== null && (isMobile ? openMobile : open);
   const activeStepId =
     stepIndex === null ? null : (GUIDE_STEP_IDS[stepIndex] ?? null);
 
   const visibleStepCount = GUIDE_STEP_IDS.filter((stepId) =>
-    getTarget(stepId),
+    getTarget(navigation, stepId),
   ).length;
 
   const visibleStepNumber = activeStepId
     ? GUIDE_STEP_IDS.slice(0, stepIndex ?? 0).filter((stepId) =>
-        getTarget(stepId),
+        getTarget(navigation, stepId),
       ).length + 1
     : 0;
   const isPopoverReady = popoverPosition !== null;
@@ -111,7 +123,7 @@ export function SidebarGuide() {
 
   const measure = useCallback(() => {
     if (!activeStepId) return;
-    const target = getTarget(activeStepId);
+    const target = getTarget(navigation, activeStepId);
     if (!target) return;
 
     const rect = target.getBoundingClientRect();
@@ -127,7 +139,7 @@ export function SidebarGuide() {
     setTargetRect(nextRect);
 
     setPopoverPosition(placeTourCard(nextRect, popoverRef.current));
-  }, [activeStepId]);
+  }, [activeStepId, navigation]);
 
   const openForGuide = useEffectEvent((mobile: boolean) => {
     const wasOpen = mobile ? openMobile : open;
@@ -143,10 +155,10 @@ export function SidebarGuide() {
   }, [guiding, isMobile]);
 
   useEffect(() => {
-    if (stepIndex === null) return;
+    if (stepIndex === null || !navigationReady) return;
 
     const frame = window.requestAnimationFrame(() => {
-      const availableIndex = findAvailableStep(stepIndex);
+      const availableIndex = findAvailableStep(navigation, stepIndex);
       if (availableIndex === null) {
         completeGuide();
         return;
@@ -158,11 +170,16 @@ export function SidebarGuide() {
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [completeGuide, stepIndex]);
+  }, [completeGuide, stepIndex, navigation, navigationReady]);
 
   useEffect(() => {
+    if (!navigationReady) {
+      setTargetRect(null);
+      setPopoverPosition(null);
+      return;
+    }
     if (!activeStepId) return;
-    const target = getTarget(activeStepId);
+    const target = getTarget(navigation, activeStepId);
     if (!target) return;
 
     target.scrollIntoView({ block: 'nearest' });
@@ -181,7 +198,7 @@ export function SidebarGuide() {
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-  }, [activeStepId, measure]);
+  }, [activeStepId, measure, navigation, navigationReady]);
 
   useEffect(() => {
     if (!isPopoverReady) return;
@@ -195,26 +212,26 @@ export function SidebarGuide() {
   }, [activeStepId, isPopoverReady, measure]);
 
   useEffect(() => {
-    if (stepIndex === null) return;
+    if (stepIndex === null || !navigationReady) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [stepIndex]);
+  }, [stepIndex, navigationReady]);
 
   function handlePrevious() {
     if (stepIndex === null) return;
-    const previousIndex = findAvailableStep(stepIndex - 1, -1);
+    const previousIndex = findAvailableStep(navigation, stepIndex - 1, -1);
     if (previousIndex === null) return;
     storeGuideProgress(String(previousIndex));
     setStepIndex(previousIndex);
   }
 
   function handleConfirm() {
-    if (stepIndex === null) return;
-    const nextIndex = findAvailableStep(stepIndex + 1);
+    if (stepIndex === null || !navigationReady) return;
+    const nextIndex = findAvailableStep(navigation, stepIndex + 1);
     if (nextIndex === null) {
       completeGuide();
       return;
@@ -225,6 +242,7 @@ export function SidebarGuide() {
   }
 
   if (
+    !navigationReady ||
     !activeStepId ||
     !targetRect ||
     !popoverPosition ||
@@ -246,7 +264,7 @@ export function SidebarGuide() {
       popoverRef={popoverRef}
       modal
       onPrevious={
-        findAvailableStep((stepIndex ?? 0) - 1, -1) !== null
+        findAvailableStep(navigation, (stepIndex ?? 0) - 1, -1) !== null
           ? handlePrevious
           : undefined
       }

@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  lazy,
-  Suspense,
-} from 'react';
+import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import { SidebarChildVO } from '@/app/home/components/home-sidebar/HomeSidebarChild';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { sidebarConfigList } from '@/app/home/components/home-sidebar/sidbarConfigList';
@@ -204,11 +197,12 @@ export default function HomeSidebar({
   }, [searchParams, currentWorkspace, location.pathname, navigate]);
   const [userEmail, setUserEmail] = useState<string>('');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const navigationContentRef = useRef<HTMLDivElement | null>(null);
+  const [navigationContent, setNavigationContent] =
+    useState<HTMLDivElement | null>(null);
   const [showScrollHint, setShowScrollHint] = useState(false);
 
   function scrollNavigationToBottom() {
-    const contentEl = navigationContentRef.current;
+    const contentEl = navigationContent;
     if (!contentEl) return;
 
     const maxScrollTop = contentEl.scrollHeight - contentEl.clientHeight;
@@ -337,7 +331,7 @@ export default function HomeSidebar({
   }, []);
 
   useEffect(() => {
-    const contentEl = navigationContentRef.current;
+    const contentEl = navigationContent;
     if (!contentEl) return;
 
     let animationFrame = 0;
@@ -376,7 +370,7 @@ export default function HomeSidebar({
       mutationObserver.disconnect();
       window.removeEventListener('resize', updateScrollHint);
     };
-  }, []);
+  }, [navigationContent]);
 
   // Update selected state + notify parent without navigating
   function selectChild(child: SidebarChildVO) {
@@ -543,7 +537,7 @@ export default function HomeSidebar({
 
         {/* Navigation items grouped by section */}
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-          <SidebarContent ref={navigationContentRef} className="min-h-0 pb-8">
+          <SidebarContent ref={setNavigationContent} className="min-h-0 pb-8">
             {navGroups.map((group) => (
               <NavGroup key={group.title} {...group} />
             ))}
@@ -709,7 +703,7 @@ export default function HomeSidebar({
         releases={changelogReleases}
         fallbackRelease={latestRelease}
       />
-      {!employeeTaskLink && <SidebarGuide />}
+      {!employeeTaskLink && <SidebarGuide navigation={navigationContent} />}
     </>
   );
 }
