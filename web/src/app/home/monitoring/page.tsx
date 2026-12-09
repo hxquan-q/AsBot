@@ -32,6 +32,8 @@ import { TabState } from './components/TabState';
 import SystemStatusCard from './components/overview-cards/SystemStatusCards';
 import TrafficChart from './components/overview-cards/TrafficChart';
 import UpgradeChecksBanner from '@/app/home/components/upgrade-checks/UpgradeChecks';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
+import { MonitoringRecordHeader } from './components/MonitoringRecordHeader';
 import RecentFailures from './components/RecentFailures';
 import DashboardActions from './components/DashboardActions';
 import MonitoringFilters from './components/filters/MonitoringFilters';
@@ -220,14 +222,6 @@ function MonitoringPageContent() {
   // Resolve the owning record server-side, including records outside this page.
   const openMessageExecution = (identifier: string, trigger: HTMLElement) => {
     openExecution({ source: 'auto', id: identifier }, trigger);
-  };
-
-  const toggleErrorExpand = (errorId: string) => {
-    if (expandedErrorId === errorId) {
-      setExpandedErrorId(null);
-    } else {
-      setExpandedErrorId(errorId);
-    }
   };
 
   return (
@@ -859,85 +853,50 @@ function MonitoringPageContent() {
                     data.errors.length > 0 && (
                       <div className="space-y-4">
                         {data.errors.map((error) => (
-                          <Card
+                          <Collapsible
                             key={error.id}
-                            className="gap-0 overflow-hidden border-red-200 py-0 transition-all duration-200 dark:border-red-900"
+                            open={expandedErrorId === error.id}
+                            onOpenChange={(open) =>
+                              setExpandedErrorId(open ? error.id : null)
+                            }
+                            asChild
                           >
-                            {/* Error Header - Always Visible */}
-                            <div
-                              className="p-3 cursor-pointer hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors bg-red-50/50 dark:bg-red-950/30 sm:p-5"
-                              onClick={() => toggleErrorExpand(error.id)}
-                            >
-                              <div className="flex items-start justify-between">
-                                <div className="flex items-start flex-1">
-                                  {/* Expand Icon */}
-                                  <div className="mr-3 mt-0.5">
-                                    {expandedErrorId === error.id ? (
-                                      <ChevronDown className="w-5 h-5 text-red-500" />
-                                    ) : (
-                                      <ChevronRight className="w-5 h-5 text-red-500" />
-                                    )}
-                                  </div>
-
-                                  {/* Error Info */}
-                                  <div className="flex-1">
-                                    {/* Query ID */}
-                                    <div className="flex items-center gap-2 mb-1">
-                                      <span className="text-xs text-muted-foreground font-mono">
-                                        Query ID: {error.messageId || '-'}
-                                      </span>
-                                      {error.messageId && (
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          className="h-5 px-1.5 text-xs"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            openMessageExecution(
-                                              error.messageId!,
-                                              e.currentTarget,
-                                            );
-                                          }}
-                                        >
-                                          <ExternalLink className="w-3 h-3 mr-1" />
-                                          {t(
-                                            'monitoring.messageList.viewConversation',
-                                          )}
-                                        </Button>
-                                      )}
-                                    </div>
-                                    <div className="flex items-center gap-2 mb-2">
-                                      <span className="font-medium text-sm text-red-700 dark:text-red-300">
-                                        {error.errorType}
-                                      </span>
-                                      <span className="text-red-400">→</span>
-                                      <span className="text-sm text-muted-foreground">
-                                        {error.botName}
-                                      </span>
-                                      <span className="text-red-400">→</span>
-                                      <span className="text-sm text-muted-foreground">
-                                        {error.pipelineName}
-                                      </span>
-                                    </div>
-                                    <p className="text-sm text-red-600 dark:text-red-400 line-clamp-2">
-                                      {error.errorMessage}
-                                    </p>
-                                  </div>
-                                </div>
-
-                                {/* Timestamp */}
-                                <div className="flex flex-col items-end gap-2 ml-4">
-                                  <span className="text-xs text-muted-foreground whitespace-nowrap">
-                                    {error.timestamp.toLocaleString()}
+                            <Card className="gap-0 overflow-hidden border-red-200 py-0 dark:border-red-900">
+                              <MonitoringRecordHeader
+                                title={
+                                  <>
+                                    <span className="text-red-700 dark:text-red-300">
+                                      {error.errorType}
+                                    </span>
+                                    <span className="text-muted-foreground">
+                                      {[error.botName, error.pipelineName]
+                                        .filter(Boolean)
+                                        .join(' → ')}
+                                    </span>
+                                  </>
+                                }
+                                timestamp={error.timestamp}
+                                onViewMessage={
+                                  error.messageId
+                                    ? (trigger) =>
+                                        openMessageExecution(
+                                          error.messageId!,
+                                          trigger,
+                                        )
+                                    : undefined
+                                }
+                              >
+                                <span className="line-clamp-2 text-sm [overflow-wrap:anywhere]">
+                                  {error.errorMessage}
+                                </span>
+                                {error.messageId && (
+                                  <span className="truncate font-mono text-xs text-muted-foreground group-data-[state=open]:whitespace-normal group-data-[state=open]:[overflow-wrap:anywhere]">
+                                    Query ID: {error.messageId}
                                   </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Expanded Details */}
-                            {expandedErrorId === error.id && (
-                              <div className="border-t border-red-200 dark:border-red-900 p-5 bg-background">
-                                <div className="space-y-4 pl-8 border-l-2 border-red-300 dark:border-red-800 ml-4">
+                                )}
+                              </MonitoringRecordHeader>
+                              <CollapsibleContent className="border-t p-3 sm:p-5">
+                                <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
                                   {/* Error Details */}
                                   <div className="bg-red-50 dark:bg-red-900/20 rounded-lg p-3">
                                     <h4 className="text-sm font-semibold text-red-700 dark:text-red-400 mb-3">
@@ -975,7 +934,7 @@ function MonitoringPageContent() {
                                           <div className="text-muted-foreground">
                                             {t('monitoring.sessions.sessionId')}
                                           </div>
-                                          <div className="font-medium text-foreground truncate">
+                                          <div className="font-medium text-foreground">
                                             {error.sessionId}
                                           </div>
                                         </div>
@@ -995,9 +954,9 @@ function MonitoringPageContent() {
                                     </div>
                                   )}
                                 </div>
-                              </div>
-                            )}
-                          </Card>
+                              </CollapsibleContent>
+                            </Card>
+                          </Collapsible>
                         ))}
                       </div>
                     )}

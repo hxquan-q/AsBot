@@ -791,6 +791,110 @@ test('reset removes linked resource filters from the URL', async ({ page }) => {
   );
 });
 
+for (const width of [390, 1280]) {
+  test(`inspects error and feedback details with the keyboard at ${width}px`, async ({
+    page,
+  }) => {
+    const timestamp = monitoring.messages[0].timestamp;
+    const sessionId = 'session-' + '1234567890'.repeat(12);
+    const queryId = 'query-' + 'abcdefghij'.repeat(12);
+    const platform = 'platform-' + 'abcdefghij'.repeat(12);
+    await page.setViewportSize({ width, height: 844 });
+    await installLangBotApiMocks(page, {
+      authenticated: true,
+      monitoringData: {
+        messages: [{ ...monitoring.messages[0], id: queryId }],
+        errors: [
+          {
+            id: 'first',
+            error_type: 'Timeout',
+            error_message: 'Request timed out',
+            stack_trace: 'Trace for first request',
+            message_id: queryId,
+            session_id: sessionId,
+            timestamp,
+          },
+          {
+            id: 'second',
+            error_type: 'Disconnected',
+            error_message: 'Network lost',
+            stack_trace: 'Trace for second request',
+            timestamp,
+          },
+        ],
+      },
+    });
+    await page.route('**/feedback?*', (route) =>
+      route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            total: 1,
+            feedback: [
+              {
+                id: 'feedback',
+                bot_name: 'Quality assistant',
+                feedback_type: 1,
+                session_id: sessionId,
+                feedback_content: 'Inspection complete',
+                platform,
+                stream_id: queryId,
+                timestamp,
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await page.goto('/home/monitoring');
+    await page.getByRole('tab', { name: 'Error Logs' }).click();
+    const first = page.getByRole('button', { name: /Timeout/ });
+    const second = page.getByRole('button', { name: /Disconnected/ });
+    await first.focus();
+    await page.keyboard.press('Space');
+    await expect(first).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByText('Trace for first request')).toBeVisible();
+    const query = first.getByText('Query ID: ' + queryId);
+    await expect(query).toBeVisible();
+    expect(await query.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    await page.keyboard.press('Tab');
+    const conversation = page.getByRole('button', {
+      name: 'View Conversation',
+    });
+    await expect(conversation).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(conversation).toBeFocused();
+    await expect(first).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Tab');
+    await expect(second).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Trace for second request')).toBeVisible();
+    await expect(first).toHaveAttribute('aria-expanded', 'false');
+
+    await page.getByRole('tab', { name: 'User Feedback' }).click();
+    const feedback = page.getByRole('button', { name: /Quality assistant/ });
+    const badge = feedback.getByText(platform, { exact: true });
+    await expect(badge).toBeVisible();
+    expect(await badge.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    await feedback.focus();
+    await page.keyboard.press('Enter');
+    const identifier = page.getByText(sessionId, { exact: true });
+    await expect(identifier).toBeVisible();
+    expect(
+      await identifier.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.keyboard.press('Space');
+    await expect(feedback).toHaveAttribute('aria-expanded', 'false');
+    await expect(identifier).toBeHidden();
+  });
+}
+
 test('returns from execution details to each originating monitoring tab', async ({
   page,
 }) => {
