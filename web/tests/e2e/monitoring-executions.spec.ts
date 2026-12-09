@@ -1034,6 +1034,139 @@ test('linked bot filters show every selected bot and retain other filters when e
   await expect(trigger).toContainText('All Bots');
 });
 
+for (const broken of ['agents', 'workflows'] as const) {
+  test(`processor filter recovers ${broken} while preserving the other selection`, async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, { authenticated: true });
+    const calls = { agents: 0, workflows: 0 };
+    let fail = true;
+    for (const source of ['agents', 'workflows'] as const) {
+      await page.route('**/api/v1/' + source, (r) => {
+        calls[source]++;
+        return source === broken && fail
+          ? r.fulfill({ status: 503, json: { code: 503 } })
+          : r.fulfill({
+              json: {
+                code: 0,
+                data: {
+                  [source]: [
+                    {
+                      uuid: source + '-id',
+                      name: source + ' item',
+                      kind: source === 'agents' ? 'agent' : 'workflow',
+                    },
+                  ],
+                },
+              },
+            });
+      });
+    }
+    await page.goto('/home/monitoring');
+    await page.getByTestId('monitoring-filters').click();
+    await page.locator('#monitoring-filter-processor').click();
+    const picker = page.getByRole('dialog', { name: 'Processor', exact: true });
+    const other = broken === 'agents' ? 'workflows' : 'agents';
+    const ready = picker.getByRole('checkbox', {
+      name: other + ' item',
+      exact: true,
+    });
+    await ready.check();
+    const alert = picker.getByRole('alert');
+    await expect(alert).toContainText('Could not load');
+    const previous = calls[other];
+    fail = false;
+    await alert.getByRole('button', { name: 'Retry' }).click();
+    await expect(
+      picker.getByRole('checkbox', { name: broken + ' item', exact: true }),
+    ).toBeVisible();
+    await expect(ready).toBeChecked();
+    await expect(alert).toHaveCount(0);
+    expect(calls[other]).toBe(previous);
+  });
+}
+
+test('entering the dashboard refreshes an already loaded workflow catalog', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let name = 'Original receipt flow';
+  await page.route('**/api/v1/workflows', (r) =>
+    r.fulfill({
+      json: { code: 0, data: { workflows: [{ uuid: 'receipt', name }] } },
+    }),
+  );
+  await page.goto('/home/agents');
+  await expect(
+    page.getByRole('link', { name: /Original receipt flow/ }).first(),
+  ).toBeVisible();
+  name = 'Updated receipt flow';
+  const refreshed = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === '/api/v1/workflows' && r.ok(),
+  );
+  await page
+    .getByRole('link', { name: 'Dashboard', exact: true })
+    .first()
+    .click();
+  await refreshed;
+  await page.getByTestId('monitoring-filters').click();
+  await page.locator('#monitoring-filter-processor').click();
+  const picker = page.getByRole('dialog', { name: 'Processor', exact: true });
+  await expect(
+    picker.getByRole('checkbox', { name, exact: true }),
+  ).toBeVisible();
+  await expect(picker.getByText('Original receipt flow')).toHaveCount(0);
+});
+
+test('a slow workflow catalog leaves available processors selectable on a phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await installLangBotApiMocks(page, { authenticated: true });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/v1/agents', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          agents: [{ uuid: 'qa', name: 'Order assistant', kind: 'agent' }],
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/workflows', async (route) => {
+    await held;
+    await route.fulfill({
+      json: {
+        code: 0,
+        data: { workflows: [{ uuid: 'receipt', name: 'Receipt workflow' }] },
+      },
+    });
+  });
+  await page.goto('/home/monitoring');
+  const picker = page.getByRole('dialog', { name: 'Processor', exact: true });
+  const agent = picker.getByRole('checkbox', {
+    name: 'Order assistant',
+    exact: true,
+  });
+  try {
+    await page.getByTestId('monitoring-filters').click();
+    await page.locator('#monitoring-filter-processor').click();
+    await expect(picker.getByRole('status')).toContainText('Loading');
+    await agent.check();
+  } finally {
+    release();
+  }
+  await expect(
+    picker.getByRole('checkbox', { name: 'Receipt workflow', exact: true }),
+  ).toBeVisible();
+  await expect(agent).toBeChecked();
+  await expect(picker.getByRole('status')).toHaveCount(0);
+});
+
 test('command processors can be selected individually and as a group for failed runs', async ({
   page,
 }) => {

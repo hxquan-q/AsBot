@@ -12,6 +12,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
+import LoadErrorState from '@/components/LoadErrorState';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import {
@@ -86,6 +88,8 @@ interface Bot {
   iconURL: string;
 }
 
+const PROCESSOR_SOURCES = ['pipelines', 'workflows'] as const;
+
 const PROCESSOR_GROUPS = [
   ['pipeline', 'monitoring.execution.kind.pipeline'],
   ['agent', 'monitoring.execution.kind.agent'],
@@ -93,13 +97,6 @@ const PROCESSOR_GROUPS = [
   ['event_processor', 'agents.eventProcessor.type'],
   ['command_processor', 'agents.commandProcessor.type'],
 ] as const;
-
-interface Processor {
-  uuid: string;
-  name: string;
-  emoji?: string;
-  kind: string;
-}
 
 export default function MonitoringFilters({
   selectedBots,
@@ -126,14 +123,29 @@ export default function MonitoringFilters({
       : undefined;
   const workspace = useCurrentWorkspace()?.workspace.uuid;
   const [bots, setBots] = useState<Bot[]>([]);
-  const [processors, setProcessors] = useState<Processor[]>([]);
+  const { pipelines, quotaSources, refreshProcessorSource } = useSidebarData();
+  const processors = pipelines.filter((item) => item.id);
+  // Refresh previously loaded catalogs on entry; an initial load already belongs to the workspace.
+  const sourcesOnEntry = useRef(
+    PROCESSOR_SOURCES.filter((source) => quotaSources[source] !== 'loading'),
+  );
+  useEffect(() => {
+    const previous = sourcesOnEntry.current;
+    sourcesOnEntry.current = [];
+    previous.forEach((source) => void refreshProcessorSource(source));
+  }, [refreshProcessorSource]);
+  const failedSources = PROCESSOR_SOURCES.filter(
+    (source) => quotaSources[source] === 'failed',
+  );
+  const loadingProcessors = PROCESSOR_SOURCES.some(
+    (source) => quotaSources[source] === 'loading',
+  );
   const [botStatus, setBotStatus] = useState<
     'loading' | 'ready' | 'failed' | 'retrying'
   >('loading');
   const [botAttempt, setBotAttempt] = useState(0);
   const botPicker = useRef<HTMLDivElement>(null);
   const botRetry = useRef<HTMLButtonElement>(null);
-  const [loadingProcessors, setLoadingProcessors] = useState(false);
 
   // Fetch bots list
   useEffect(() => {
@@ -166,49 +178,6 @@ export default function MonitoringFilters({
       active = false;
     };
   }, [workspace, botAttempt]);
-
-  // Fetch all processor kinds from the same catalog as the sidebar
-  useEffect(() => {
-    let active = true;
-    setProcessors([]);
-    const fetchProcessors = async () => {
-      setLoadingProcessors(true);
-      try {
-        const [response, workflows] = await Promise.all([
-          backendClient.getAgents(),
-          backendClient
-            .getWorkflows()
-            .then((result) => result.workflows || [])
-            .catch(() => []),
-        ]);
-        // Preserve the custom icon displayed to the left of the sidebar name.
-        const validProcessors = [
-          ...(response.agents || []),
-          ...workflows.map((workflow) => ({ ...workflow, kind: 'workflow' })),
-        ]
-          .filter(
-            (pipeline): pipeline is typeof pipeline & { uuid: string } =>
-              !!pipeline.uuid,
-          )
-          .map((pipeline) => ({
-            uuid: pipeline.uuid,
-            name: pipeline.name,
-            emoji: pipeline.emoji ?? undefined,
-            kind: pipeline.kind,
-          }));
-        if (active) setProcessors(validProcessors);
-      } catch (error) {
-        console.error('Failed to fetch processors:', error);
-      } finally {
-        if (active) setLoadingProcessors(false);
-      }
-    };
-
-    fetchProcessors();
-    return () => {
-      active = false;
-    };
-  }, [workspace]);
 
   const customPending = useRef(false);
   const [dateOpen, setDateOpen] = useState(false);
@@ -284,7 +253,7 @@ export default function MonitoringFilters({
             key: 'processor',
             label:
               selectedPipelines.length === 1
-                ? (processors.find((item) => item.uuid === selectedPipelines[0])
+                ? (processors.find((item) => item.id === selectedPipelines[0])
                     ?.name ?? t('monitoring.filters.processor'))
                 : `${t('monitoring.filters.processor')} · ${selectedPipelines.length}`,
             clear: () => onPipelinesChange([]),
@@ -607,7 +576,6 @@ export default function MonitoringFilters({
                 <Button
                   id="monitoring-filter-processor"
                   variant="outline"
-                  disabled={loadingProcessors}
                   className="h-9 w-full justify-between font-normal"
                 >
                   <span className="truncate">
@@ -633,11 +601,38 @@ export default function MonitoringFilters({
                 >
                   {t('monitoring.filters.allProcessors')}
                 </Button>
+                {loadingProcessors && (
+                  <p
+                    role="status"
+                    className="px-2 py-2 text-sm text-muted-foreground"
+                  >
+                    {t('common.loading')}
+                  </p>
+                )}
+                {failedSources.length > 0 && (
+                  <LoadErrorState
+                    compact
+                    title={
+                      failedSources.length === 2
+                        ? t('common.loadFailedTitle')
+                        : t('adminNav.list.sourceUnavailable', {
+                            source: t(
+                              failedSources[0] === 'workflows'
+                                ? 'workflows.title'
+                                : 'agents.title',
+                            ),
+                          })
+                    }
+                    onRetry={() =>
+                      Promise.all(failedSources.map(refreshProcessorSource))
+                    }
+                  />
+                )}
                 {PROCESSOR_GROUPS.map(([kind, label]) => {
                   const group = processors.filter((item) => item.kind === kind);
                   if (!group.length) return null;
                   const selected = group.filter((item) =>
-                    selectedPipelines.includes(item.uuid),
+                    selectedPipelines.includes(item.id),
                   ).length;
                   return (
                     <div key={kind} className="border-t py-2">
@@ -652,7 +647,7 @@ export default function MonitoringFilters({
                           }
                           onCheckedChange={(checked) =>
                             toggleProcessors(
-                              group.map((item) => item.uuid),
+                              group.map((item) => item.id),
                               checked === true,
                             )
                           }
@@ -662,13 +657,13 @@ export default function MonitoringFilters({
                       </label>
                       {group.map((item) => (
                         <label
-                          key={item.uuid}
+                          key={item.id}
                           className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm hover:bg-muted"
                         >
                           <Checkbox
-                            checked={selectedPipelines.includes(item.uuid)}
+                            checked={selectedPipelines.includes(item.id)}
                             onCheckedChange={(checked) =>
-                              toggleProcessors([item.uuid], checked === true)
+                              toggleProcessors([item.id], checked === true)
                             }
                           />
                           <span aria-hidden="true">{item.emoji}</span>
