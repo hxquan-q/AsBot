@@ -11,6 +11,7 @@ import { z } from 'zod';
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -56,6 +57,17 @@ import {
   resolveDisabledState,
   resolveShowIfValue,
 } from './DynamicFormConditions';
+
+// These renderers forward the form association to one primary HTML control.
+const singleControlFields = new Set([
+  DynamicFormItemType.STRING,
+  DynamicFormItemType.SECRET,
+  DynamicFormItemType.TEXT,
+  DynamicFormItemType.INT,
+  DynamicFormItemType.FLOAT,
+  DynamicFormItemType.NUMBER,
+  DynamicFormItemType.SELECT,
+]);
 
 type DynamicFormValueSpec = Pick<
   IDynamicFormItemSchema,
@@ -1069,24 +1081,29 @@ function DynamicFormFieldList({
                   <div
                     className={cn(
                       'flex w-full min-w-0 max-w-full flex-row items-center justify-between rounded-lg border p-4',
-                      isFieldDisabled && 'pointer-events-none opacity-60',
+                      isFieldDisabled && 'opacity-60',
                     )}
                   >
                     <div className="min-w-0 space-y-0.5">
-                      <FormLabel className="flex min-w-0 items-center gap-1.5 text-base">
-                        {extractI18nObject(config.label)}
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <FormLabel className="min-w-0 break-words text-base">
+                          {extractI18nObject(config.label)}
+                        </FormLabel>
                         {renderDisabledTooltipIcon()}
-                      </FormLabel>
+                      </div>
                       {config.description && (
-                        <p className="text-sm break-words text-muted-foreground">
+                        <FormDescription className="text-sm break-words text-muted-foreground">
                           {extractI18nObject(config.description)}
-                        </p>
+                        </FormDescription>
                       )}
                     </div>
-                    <FormControl>
+                    <FormControl hasDescription={Boolean(config.description)}>
                       <DynamicFormItemComponent
                         config={normalizedConfig}
-                        field={field}
+                        field={{
+                          ...field,
+                          disabled: field.disabled || isFieldDisabled,
+                        }}
                         formValues={watchedValues as Record<string, unknown>}
                         onFileUploaded={onFileUploaded}
                         setFormValue={setFormValue}
@@ -1113,45 +1130,58 @@ function DynamicFormFieldList({
                 formValues: watchedValues as Record<string, unknown>,
                 setFormValue,
               });
+              const singleControl =
+                customItem === undefined &&
+                singleControlFields.has(normalizedConfig.type);
+              const content =
+                customItem !== undefined ? (
+                  customItem
+                ) : (
+                  <DynamicFormItemComponent
+                    config={normalizedConfig}
+                    field={field}
+                    formValues={watchedValues as Record<string, unknown>}
+                    onFileUploaded={onFileUploaded}
+                    setFormValue={setFormValue}
+                    systemContext={systemContext}
+                  />
+                );
               return (
                 <FormItem
                   className={cn('min-w-0', isHiddenByCondition && 'hidden')}
                   hidden={isHiddenByCondition}
                 >
-                  <FormLabel className="flex min-w-0 items-center gap-1.5">
-                    <span className="min-w-0 break-words">
-                      {extractI18nObject(config.label)}{' '}
-                      {config.required && (
-                        <span className="text-destructive">*</span>
-                      )}
-                    </span>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <FormLabel className="min-w-0 break-words">
+                      <span className="min-w-0 break-words">
+                        {extractI18nObject(config.label)}{' '}
+                        {config.required && (
+                          <span
+                            aria-hidden={singleControl || undefined}
+                            className="text-destructive"
+                          >
+                            *
+                          </span>
+                        )}
+                      </span>
+                    </FormLabel>
                     {renderDisabledTooltipIcon()}
-                  </FormLabel>
-                  <FormControl>
-                    <div
-                      className={cn(
-                        'min-w-0 max-w-full overflow-x-hidden',
-                        isFieldDisabled && 'pointer-events-none opacity-60',
-                      )}
-                    >
-                      {customItem !== undefined ? (
-                        customItem
-                      ) : (
-                        <DynamicFormItemComponent
-                          config={normalizedConfig}
-                          field={field}
-                          formValues={watchedValues as Record<string, unknown>}
-                          onFileUploaded={onFileUploaded}
-                          setFormValue={setFormValue}
-                          systemContext={systemContext}
-                        />
-                      )}
-                    </div>
-                  </FormControl>
+                  </div>
+                  <fieldset
+                    disabled={isFieldDisabled}
+                    className={cn(
+                      'min-w-0 max-w-full overflow-x-hidden',
+                      isFieldDisabled && 'pointer-events-none opacity-60',
+                    )}
+                  >
+                    <FormControl hasDescription={Boolean(config.description)}>
+                      {singleControl ? content : <div>{content}</div>}
+                    </FormControl>
+                  </fieldset>
                   {config.description && (
-                    <p className="text-sm break-words text-muted-foreground">
+                    <FormDescription className="text-sm break-words text-muted-foreground">
                       {extractI18nObject(config.description)}
-                    </p>
+                    </FormDescription>
                   )}
                   <FormMessage />
                 </FormItem>

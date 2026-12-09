@@ -15,7 +15,11 @@ import {
 export default function PresetSelect({
   config,
   field,
-}: {
+  ...association
+}: Pick<
+  React.HTMLAttributes<HTMLElement>,
+  'id' | 'aria-describedby' | 'aria-invalid'
+> & {
   config: IDynamicFormItemSchema;
   field: ControllerRenderProps;
 }) {
@@ -42,6 +46,12 @@ export default function PresetSelect({
         }}
       >
         <SelectTrigger
+          {...(custom
+            ? {
+                'aria-label': `${extractI18nObject(config.label)} — ${t('common.select')}`,
+              }
+            : association)}
+          aria-required={(!custom && config.required) || undefined}
           className="w-full"
           onBlur={field.onBlur}
           disabled={field.disabled}
@@ -64,6 +74,8 @@ export default function PresetSelect({
       {custom && (
         <Input
           {...field}
+          {...association}
+          aria-required={config.required || undefined}
           value={field.value ?? ''}
           aria-label={`${extractI18nObject(config.label)} — ${t('common.customValue')}`}
           onChange={(event) => {

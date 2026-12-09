@@ -133,6 +133,76 @@ test.describe('sandbox condition renderer compatibility (UI fixture only)', () =
     });
   }
 
+  test('field labels target primary controls and preserve keyboard restrictions', async ({
+    page,
+  }) => {
+    await openConditionForm(page, true);
+    const count = page.getByRole('spinbutton', {
+      name: 'Plugin count',
+      exact: true,
+    });
+    await expect(count).toHaveAccessibleDescription(
+      'Maximum number of results',
+    );
+    for (const [label, control] of [
+      ['Plugin count', count],
+      ['Plugin secret', page.getByLabel('Plugin secret', { exact: true })],
+      ['Summary', page.getByRole('textbox', { name: 'Summary' })],
+    ] as const) {
+      await page.locator('label').filter({ hasText: label }).click();
+      await expect(control).toBeFocused();
+    }
+    await expect(
+      page.getByRole('combobox', { name: 'Mode', exact: true }),
+    ).toBeVisible();
+    const toggle = page.getByRole('switch', {
+      name: 'Send notifications',
+      exact: true,
+    });
+    const label = page.getByText('Send notifications', { exact: true });
+    await label.click();
+    await expect(toggle).toBeChecked();
+    await toggle.press('Space');
+    await expect(toggle).not.toBeChecked();
+    await updateContext(page, { locked: true });
+    await expect(toggle).toBeDisabled();
+    await expect(page.getByLabel(/Plugin secret/)).toBeDisabled();
+    await label.dispatchEvent('click');
+    await expect(toggle).not.toBeChecked();
+  });
+
+  test('custom preset validation belongs to the editable value', async ({
+    page,
+  }) => {
+    await openConditionForm(page, true);
+    const selector = page.getByRole('combobox', {
+      name: 'Format',
+      exact: true,
+    });
+    await expect(selector).toHaveAccessibleDescription(
+      'Use a preset or enter a format.',
+    );
+    await selector.click();
+    await page.getByRole('option', { name: '自定义', exact: true }).click();
+    const custom = page.getByRole('textbox', { name: /^Format/ });
+    await page
+      .locator('label')
+      .filter({ hasText: /^Format/ })
+      .click();
+    await expect(custom).toBeFocused();
+    await custom.fill('');
+    await page.getByRole('button', { name: 'Validate fields' }).click();
+    await expect(custom).toHaveAttribute('aria-invalid', 'true');
+    await expect(custom).toHaveAttribute('aria-required', 'true');
+    const ids = await custom.getAttribute('aria-describedby');
+    expect(ids?.split(' ')).toHaveLength(2);
+    await expect(custom).toHaveAccessibleDescription(
+      /Use a preset or enter a format\..+/,
+    );
+    await expect(
+      page.getByRole('combobox', { name: /^Format/ }),
+    ).not.toHaveAttribute('aria-invalid', 'true');
+  });
   test('manifest secret and number aliases retain live show/disable conditions', async ({
     page,
   }) => {

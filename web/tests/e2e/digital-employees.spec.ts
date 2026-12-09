@@ -1574,10 +1574,14 @@ test.describe('channels', () => {
         .getByRole('combobox')
         .first();
       await expect(picker).toBeDisabled();
-      const appId = form
-        .getByText(/^App ID/)
-        .locator('xpath=following::input[1]');
-      await appId.fill('channel-draft');
+      const appId = form.getByRole('textbox', { name: 'App ID', exact: true });
+      await form
+        .locator('label')
+        .filter({ hasText: /^App ID/ })
+        .click();
+      await expect(appId).toBeFocused();
+      await appId.press('ControlOrMeta+a');
+      await page.keyboard.type('channel-draft');
       release();
       if (outcome === 'failed') {
         await expect(alert).toBeVisible();

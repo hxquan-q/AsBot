@@ -143,7 +143,13 @@ export default function DynamicFormItemComponent({
   requiredModelAbility,
   compactModelSelector = false,
   selectedModelLabel,
-}: {
+  id,
+  'aria-describedby': describedBy,
+  'aria-invalid': invalid,
+}: Pick<
+  React.HTMLAttributes<HTMLElement>,
+  'id' | 'aria-describedby' | 'aria-invalid'
+> & {
   config: IDynamicFormItemSchema;
   field: ControllerRenderProps<any, any>;
   formValues?: Record<string, unknown>;
@@ -154,6 +160,11 @@ export default function DynamicFormItemComponent({
   compactModelSelector?: boolean;
   selectedModelLabel?: string;
 }) {
+  const association = {
+    id,
+    'aria-describedby': describedBy,
+    'aria-invalid': invalid,
+  };
   const [llmModels, setLlmModels] = useState<LLMModel[]>([]);
   const [embeddingModels, setEmbeddingModels] = useState<EmbeddingModel[]>([]);
   const [rerankModels, setRerankModels] = useState<RerankModel[]>([]);
@@ -414,6 +425,8 @@ export default function DynamicFormItemComponent({
     case DynamicFormItemType.NUMBER:
       return (
         <Input
+          {...association}
+          aria-required={config.required || undefined}
           type="number"
           className="w-full max-w-xs"
           {...field}
@@ -427,6 +440,8 @@ export default function DynamicFormItemComponent({
         return (
           <div className="flex w-full max-w-md min-w-0 items-center gap-1.5">
             <Input
+              {...association}
+              aria-required={config.required || undefined}
               className="min-w-0 flex-1"
               {...field}
               value={field.value ?? ''}
@@ -434,6 +449,7 @@ export default function DynamicFormItemComponent({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
+                  aria-label={`${extractI18nObject(config.label)} — ${t('common.select')}`}
                   variant="outline"
                   size="icon"
                   type="button"
@@ -463,6 +479,8 @@ export default function DynamicFormItemComponent({
       }
       return (
         <Input
+          {...association}
+          aria-required={config.required || undefined}
           className="w-full max-w-md"
           {...field}
           value={field.value ?? ''}
@@ -473,6 +491,8 @@ export default function DynamicFormItemComponent({
       return (
         <div className="relative w-full max-w-md">
           <Input
+            {...association}
+            aria-required={config.required || undefined}
             type={secretVisible ? 'text' : 'password'}
             autoComplete="new-password"
             className="pr-10"
@@ -510,6 +530,8 @@ export default function DynamicFormItemComponent({
     case DynamicFormItemType.TEXT:
       return (
         <Textarea
+          {...association}
+          aria-required={config.required || undefined}
           {...field}
           value={field.value ?? ''}
           className="min-h-[120px] w-full max-w-full resize-y overflow-x-hidden break-all"
@@ -521,7 +543,12 @@ export default function DynamicFormItemComponent({
 
     case DynamicFormItemType.BOOLEAN:
       return (
-        <Switch checked={!!field.value} onCheckedChange={field.onChange} />
+        <Switch
+          {...association}
+          disabled={field.disabled}
+          checked={!!field.value}
+          onCheckedChange={field.onChange}
+        />
       );
 
     case DynamicFormItemType.STRING_ARRAY:
@@ -570,14 +597,18 @@ export default function DynamicFormItemComponent({
 
     case DynamicFormItemType.SELECT:
       if (config.allow_custom) {
-        return <PresetSelect config={config} field={field} />;
+        return <PresetSelect {...association} config={config} field={field} />;
       }
       const selectedOption = config.options?.find(
         (option) => option.name === field.value,
       );
       return (
         <Select value={field.value ?? ''} onValueChange={field.onChange}>
-          <SelectTrigger className="w-full max-w-md">
+          <SelectTrigger
+            {...association}
+            aria-required={config.required || undefined}
+            className="w-full max-w-md"
+          >
             {selectedOption ? (
               <SelectOptionContent
                 label={extractI18nObject(selectedOption.label)}

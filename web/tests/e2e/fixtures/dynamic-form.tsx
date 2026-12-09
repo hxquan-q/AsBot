@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import DynamicFormComponent from '@/app/home/components/dynamic-form/DynamicFormComponent';
 import { getBoxScopeContext } from '@/app/home/pipelines/components/pipeline-form/BoxScopeContext';
@@ -49,8 +49,35 @@ const fields = [
     name: 'count',
     type: 'number',
     label: { en_US: 'Plugin count' },
+    description: { en_US: 'Maximum number of results' },
     default: 3,
     show_if: { field: 'mode', operator: 'neq', value: 'hidden' },
+  },
+  {
+    id: 'send',
+    name: 'send',
+    type: 'boolean',
+    label: { en_US: 'Send notifications' },
+    default: false,
+    disable_if: { field: '__system.locked', operator: 'eq', value: true },
+  },
+  {
+    id: 'summary',
+    name: 'summary',
+    type: 'text',
+    label: { en_US: 'Summary' },
+    default: '',
+  },
+  {
+    id: 'format',
+    name: 'format',
+    type: 'select',
+    allow_custom: true,
+    required: true,
+    label: { en_US: 'Format' },
+    description: { en_US: 'Use a preset or enter a format.' },
+    default: 'default',
+    options: [{ name: 'default', label: { en_US: 'Default format' } }],
   },
 ] as IDynamicFormItemSchema[];
 
@@ -62,6 +89,7 @@ function Fixture() {
     ),
     locked: false,
   });
+  const validate = useRef<() => Promise<boolean>>(null);
   const [saved, setSaved] = useState({});
   useEffect(() => {
     const update = (event: Event) =>
@@ -80,7 +108,13 @@ function Fixture() {
         externalDependentValues={{ mode: 'hidden', '__system.locked': true }}
         systemContext={context}
         onSubmit={setSaved}
+        onValidate={(fn) => {
+          validate.current = fn;
+        }}
       />
+      <button type="button" onClick={() => void validate.current?.()}>
+        Validate fields
+      </button>
       <output data-testid="saved-values">{JSON.stringify(saved)}</output>
     </main>
   );
