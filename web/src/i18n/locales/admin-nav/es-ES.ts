@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: 'Errores de ejecución',
+    moreFailures: 'Ver ejecuciones fallidas ({{total}})',
     pending: 'Tareas pendientes',
     pendingFailed: 'No se pudieron cargar las comprobaciones de actualización.',
     actions: 'Tareas frecuentes',

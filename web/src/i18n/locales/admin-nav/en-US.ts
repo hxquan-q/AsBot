@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: 'Run failures',
+    moreFailures: 'View failed runs ({{total}})',
     pending: 'Pending items',
     pendingFailed: 'Could not load upgrade checks.',
     actions: 'Common tasks',

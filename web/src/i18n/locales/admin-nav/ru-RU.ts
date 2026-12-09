@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: 'Ошибки выполнения',
+    moreFailures: 'Показать неудачные запуски ({{total}})',
     pending: 'Требуют внимания',
     pendingFailed: 'Не удалось загрузить проверки обновления.',
     actions: 'Частые задачи',

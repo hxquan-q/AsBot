@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: 'Lỗi thực thi',
+    moreFailures: 'Xem các lượt chạy thất bại ({{total}})',
     pending: 'Mục chờ xử lý',
     pendingFailed: 'Không thể tải các mục kiểm tra nâng cấp.',
     actions: 'Tác vụ thường dùng',

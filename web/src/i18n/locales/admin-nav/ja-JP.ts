@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: '実行エラー',
+    moreFailures: '失敗した実行を表示（{{total}} 件）',
     pending: '要対応の項目',
     pendingFailed: 'アップグレード確認項目を読み込めませんでした。',
     actions: 'よく使う操作',

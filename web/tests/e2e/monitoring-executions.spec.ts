@@ -1513,6 +1513,143 @@ for (const width of [390, 900, 1440]) {
   });
 }
 
+for (const width of [390, 1280]) {
+  test(`opens the complete failed run list from another tab at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 850 });
+    const messages = Array.from({ length: 55 }, (_, i) => ({
+      ...monitoring.messages[0],
+      id: 'run-' + i,
+      status: i < 51 ? 'success' : 'error',
+      message_content: 'Input ' + i,
+      pipeline_name: 'Processor ' + i,
+    }));
+    await installLangBotApiMocks(page, {
+      authenticated: true,
+      monitoringData: { messages },
+    });
+    const queries: URLSearchParams[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.pathname.endsWith('/executions')) queries.push(url.searchParams);
+    });
+    await page.goto('/home/monitoring?botId=bot&pipelineId=pipe');
+    await page.locator('#monitoring-filter-time').click();
+    await page.getByRole('option', { name: 'Last 7 days' }).click();
+    await page.getByTestId('monitoring-filters').click();
+    for (const [id, label] of [
+      ['mode', 'Debug only'],
+      ['status', 'Completed'],
+    ]) {
+      await page.locator('#monitoring-filter-' + id).click();
+      await page.getByRole('option', { name: label, exact: true }).click();
+      await expect(page.locator('#monitoring-filter-' + id)).toBeFocused();
+    }
+    await page.keyboard.press('Escape');
+    const tab = page.getByRole('tab', { name: 'Executions', exact: true });
+    const panel = page.getByRole('tabpanel', {
+      name: 'Executions',
+      exact: true,
+    });
+    await panel.getByRole('button', { name: 'Next page' }).click();
+    await expect(panel).toContainText('Input 50');
+    await page.getByRole('tab', { name: 'User Feedback' }).click();
+    const card = page.getByRole('region', { name: 'Run failures' });
+    await expect(card.getByRole('listitem')).toHaveCount(3);
+    const more = card.getByRole('button', { name: 'View failed runs (4)' });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(tab).toBeFocused();
+    await expect
+      .poll(() =>
+        tab.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return el.contains(
+            document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+          );
+        }),
+      )
+      .toBe(true);
+    const fourth = panel.getByRole('button').filter({ hasText: 'Input 54' });
+    await expect(fourth).toBeVisible();
+    await expect(panel).not.toContainText('Input 50');
+    const preview = queries
+      .filter((q) => q.get('summary') === 'false' && q.get('mode') === 'debug')
+      .at(-1)!;
+    const full = queries
+      .filter((q) => q.get('limit') === '50' && q.get('status') === 'failed')
+      .at(-1)!;
+    expect(full.has('offset')).toBe(false);
+    for (const key of [
+      'botId',
+      'pipelineId',
+      'mode',
+      'handling',
+      'startTime',
+      'endTime',
+      'status',
+    ])
+      expect(full.getAll(key)).toEqual(preview.getAll(key));
+    await fourth.click();
+    await expect(page.getByRole('dialog')).toContainText('Input 54');
+  });
+}
+
+test('removes the older failure shortcut on refresh when the remaining runs fit on the card', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let total = 4;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const queries: URLSearchParams[] = [];
+  await page.route('**/executions?*', async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('summary') !== 'false') return route.fallback();
+    queries.push(query);
+    if (total === 3) await pending;
+    return route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          items: Array.from({ length: Math.min(total, 3) }, (_, i) => ({
+            ...row,
+            id: 'f' + i,
+            status: 'error',
+            status_group: 'failed',
+          })),
+          total,
+          has_more: total > 3,
+        },
+      },
+    });
+  });
+  await page.goto('/home/monitoring');
+  const card = page.getByRole('region', { name: 'Run failures' });
+  await expect(
+    card.getByRole('button', { name: 'View failed runs (4)' }),
+  ).toBeVisible();
+  const before = queries.at(-1)!.get('endTime');
+  total = 3;
+  await page.getByRole('button', { name: 'Refresh Data' }).click();
+  await expect(card).toHaveAttribute('aria-busy', 'true');
+  await expect(card.getByRole('button', { name: /Loading/ })).toBeDisabled();
+  await expect(
+    card.getByRole('button', { name: /View failed runs/ }),
+  ).toBeHidden();
+  release();
+  await expect(card).toHaveAttribute('aria-busy', 'false');
+  await expect(
+    card.getByRole('button', { name: /View failed runs/ }),
+  ).toBeHidden();
+  await expect(card.getByRole('listitem')).toHaveCount(3);
+  expect(queries.at(-1)!.get('endTime')).not.toBe(before);
+});
+
 test('homepage loads failures and pending checks independently, retries and opens their records', async ({
   page,
 }) => {

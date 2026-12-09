@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useExecutions } from '../hooks/useExecutions';
+import type { resolveMonitoringWindow } from '../utils/dateUtils';
 import type { FilterState } from '../types/monitoring';
 import type { ExecutionSelection } from './executions/ExecutionDetailSheet';
 
@@ -9,23 +10,30 @@ export default function RecentFailures({
   filters,
   refreshKey,
   onSelect,
+  timeWindow,
+  onShowMore,
 }: {
   filters: FilterState;
   refreshKey: number;
+  timeWindow: ReturnType<typeof resolveMonitoringWindow>;
+  onShowMore: () => void;
   onSelect: (selection: ExecutionSelection, trigger: HTMLElement) => void;
 }) {
   const { t } = useTranslation();
-  const { result, error, refetch } = useExecutions({
-    ...filters,
-    selectedAgents: [],
-    source: 'all',
-    mode: filters.mode ?? 'all',
-    statusGroup: 'failed',
-    limit: 3,
-    includeSummary: false,
-    offset: 0,
-    refreshKey,
-  });
+  const { result, error, refetch, matchesWindow, loading } = useExecutions(
+    {
+      ...filters,
+      selectedAgents: [],
+      source: 'all',
+      mode: filters.mode ?? 'all',
+      statusGroup: 'failed',
+      limit: 3,
+      includeSummary: false,
+      offset: 0,
+      refreshKey,
+    },
+    timeWindow,
+  );
   const range = filters.timeRange;
   const rangeLabel =
     range === 'custom'
@@ -36,6 +44,7 @@ export default function RecentFailures({
   return (
     <section
       aria-labelledby="dashboard-failures"
+      aria-busy={loading || (!error && !matchesWindow)}
       className="min-w-0 rounded-lg border p-3"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -63,33 +72,50 @@ export default function RecentFailures({
           {t('monitoring.errors.noErrors')}
         </p>
       ) : (
-        <ul className="mt-1 divide-y">
-          {result.items.map((row) => (
-            <li key={row.source + ':' + row.id}>
-              <button
-                type="button"
-                onClick={(event) => onSelect(row, event.currentTarget)}
-                className="flex w-full min-w-0 items-center gap-2 rounded py-2 text-start text-sm hover:bg-accent focus-visible:outline-ring"
-              >
-                <span className="min-w-0 flex-1 truncate">
-                  {row.target_name || row.title || row.id}
-                </span>
-                {row.created_at_ms != null && (
-                  <time
-                    className="shrink-0 text-xs text-muted-foreground"
-                    dateTime={new Date(row.created_at_ms).toISOString()}
-                  >
-                    {new Date(row.created_at_ms).toLocaleString()}
-                  </time>
-                )}
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground"
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="mt-1 divide-y">
+            {result.items.map((row) => (
+              <li key={row.source + ':' + row.id}>
+                <button
+                  type="button"
+                  onClick={(event) => onSelect(row, event.currentTarget)}
+                  className="flex w-full min-w-0 items-center gap-2 rounded py-2 text-start text-sm hover:bg-accent focus-visible:outline-ring"
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    {row.target_name || row.title || row.id}
+                  </span>
+                  {row.created_at_ms != null && (
+                    <time
+                      className="shrink-0 text-xs text-muted-foreground"
+                      dateTime={new Date(row.created_at_ms).toISOString()}
+                    >
+                      {new Date(row.created_at_ms).toLocaleString()}
+                    </time>
+                  )}
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {result.has_more && (
+            <Button
+              type="button"
+              size="sm"
+              variant="link"
+              className="mt-1 h-auto max-w-full whitespace-normal px-0 py-1 text-start"
+              disabled={!matchesWindow || loading}
+              onClick={onShowMore}
+            >
+              {matchesWindow && !loading
+                ? t('adminNav.dashboard.moreFailures', { total: result.total })
+                : t('common.loading')}
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+            </Button>
+          )}
+        </>
       )}
     </section>
   );

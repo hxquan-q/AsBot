@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { TimeRangeOption, DateRange } from '../types/monitoring';
 import { backendClient, useCurrentWorkspace } from '@/app/infra/http';
 import { getCurrentWorkspaceSnapshot } from '@/app/infra/http/currentWorkspaceStore';
-import { resolveMonitoringWindow } from '../utils/dateUtils';
+import type { resolveMonitoringWindow } from '../utils/dateUtils';
 import type {
   ExecutionHandlingFilter,
   ExecutionListResult,
@@ -13,22 +13,27 @@ import type {
 /**
  * Custom hook for fetching the unified execution list
  */
-export function useExecutions(params: {
-  selectedBots: string[];
-  selectedPipelines: string[];
-  selectedAgents: string[];
-  source: ExecutionSourceFilter;
-  mode: ExecutionModeFilter;
-  handling?: ExecutionHandlingFilter;
-  statusGroup: string;
-  timeRange: TimeRangeOption;
-  customDateRange: DateRange | null;
-  limit: number;
-  offset: number;
-  refreshKey?: number;
-  includeSummary?: boolean;
-}) {
+export function useExecutions(
+  params: {
+    selectedBots: string[];
+    selectedPipelines: string[];
+    selectedAgents: string[];
+    source: ExecutionSourceFilter;
+    mode: ExecutionModeFilter;
+    handling?: ExecutionHandlingFilter;
+    statusGroup: string;
+    timeRange: TimeRangeOption;
+    customDateRange: DateRange | null;
+    limit: number;
+    offset: number;
+    refreshKey?: number;
+    includeSummary?: boolean;
+  },
+  { startTime, endTime }: ReturnType<typeof resolveMonitoringWindow>,
+) {
   const [result, setResult] = useState<ExecutionListResult | null>(null);
+  const windowKey = startTime + '/' + endTime;
+  const [loadedWindow, setLoadedWindow] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [nonce, setNonce] = useState(0);
@@ -68,11 +73,6 @@ export function useExecutions(params: {
     setError(null);
 
     try {
-      const { startTime, endTime } = resolveMonitoringWindow(
-        params.timeRange,
-        params.customDateRange,
-      );
-
       const response = await backendClient.getExecutions({
         botId: params.selectedBots.length > 0 ? params.selectedBots : undefined,
         pipelineId:
@@ -94,6 +94,7 @@ export function useExecutions(params: {
       if (!isCurrent()) return;
 
       setResult(response);
+      setLoadedWindow(windowKey);
       setRequestScope(scope);
     } catch (err) {
       if (!isCurrent()) return;
@@ -112,13 +113,14 @@ export function useExecutions(params: {
     params.mode,
     params.handling,
     params.statusGroup,
-    params.timeRange,
-    params.customDateRange,
     params.limit,
     params.offset,
     params.includeSummary,
+    startTime,
+    endTime,
     scope,
     requestScope,
+    windowKey,
     workspaceUuid,
   ]);
 
@@ -142,6 +144,8 @@ export function useExecutions(params: {
     params.limit,
     params.offset,
     params.includeSummary,
+    startTime,
+    endTime,
     params.refreshKey,
     nonce,
     workspaceUuid,
@@ -154,6 +158,7 @@ export function useExecutions(params: {
 
   return {
     result: requestScope === scope ? result : null,
+    matchesWindow: requestScope === scope && loadedWindow === windowKey,
     loading: requestScope !== scope || loading,
     error: requestScope === scope ? error : null,
     refetch,

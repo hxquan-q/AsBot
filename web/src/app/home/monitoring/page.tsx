@@ -85,6 +85,19 @@ function MonitoringPageContent() {
     mode: executionMode,
     statusGroup: executionStatus,
   });
+  const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
+
+  // Freeze the window between dashboard refreshes so drill-downs use the same bounds.
+  const monitoringWindow = useMemo(
+    () =>
+      resolveMonitoringWindow(
+        filterState.timeRange,
+        filterState.customDateRange,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filterState.timeRange, filterState.customDateRange, dashboardRefreshKey],
+  );
+
   const [executionOffset, setExecutionOffset] = useState(0);
   const [selectedExecution, setSelectedExecution] =
     useState<ExecutionSelection | null>(null);
@@ -100,19 +113,22 @@ function MonitoringPageContent() {
     loading: executionRefreshing,
     error: executionError,
     refetch: refetchExecutions,
-  } = useExecutions({
-    selectedBots: filterState.selectedBots,
-    selectedPipelines: filterState.selectedPipelines,
-    selectedAgents: [],
-    source: 'all',
-    mode: executionMode,
-    handling: executionHandling,
-    statusGroup: executionStatus,
-    timeRange: filterState.timeRange,
-    customDateRange: filterState.customDateRange,
-    limit: EXECUTIONS_PAGE_SIZE,
-    offset: executionOffset,
-  });
+  } = useExecutions(
+    {
+      selectedBots: filterState.selectedBots,
+      selectedPipelines: filterState.selectedPipelines,
+      selectedAgents: [],
+      source: 'all',
+      mode: executionMode,
+      handling: executionHandling,
+      statusGroup: executionStatus,
+      timeRange: filterState.timeRange,
+      customDateRange: filterState.customDateRange,
+      limit: EXECUTIONS_PAGE_SIZE,
+      offset: executionOffset,
+    },
+    monitoringWindow,
+  );
 
   // Reset paging whenever the execution filters narrow the result set.
   useEffect(() => {
@@ -126,20 +142,6 @@ function MonitoringPageContent() {
     filterState.timeRange,
     filterState.customDateRange,
   ]);
-
-  // Counter to force feedbackTimeRange recomputation on manual refresh
-  const [feedbackRefreshKey, setFeedbackRefreshKey] = useState(0);
-
-  // Get time range for feedback data
-  const feedbackTimeRange = useMemo(
-    () =>
-      resolveMonitoringWindow(
-        filterState.timeRange,
-        filterState.customDateRange,
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filterState.timeRange, filterState.customDateRange, feedbackRefreshKey],
-  );
 
   const [feedbackType, setFeedbackType] = useState<'all' | 'like' | 'dislike'>(
     'all',
@@ -164,12 +166,12 @@ function MonitoringPageContent() {
         filterState.selectedPipelines.length > 0
           ? filterState.selectedPipelines
           : undefined,
-      startTime: feedbackTimeRange.startTime,
-      endTime: feedbackTimeRange.endTime,
+      startTime: monitoringWindow.startTime,
+      endTime: monitoringWindow.endTime,
       feedbackType: feedbackType === 'all' ? undefined : feedbackType,
     },
     JSON.stringify([filterState.timeRange, filterState.customDateRange]),
-    feedbackRefreshKey,
+    dashboardRefreshKey,
   );
 
   const feedbackPage = feedbackList.data;
@@ -193,7 +195,7 @@ function MonitoringPageContent() {
     setRemainingSeconds(countdown.current);
     refetch();
     refetchExecutions();
-    setFeedbackRefreshKey((k) => k + 1);
+    setDashboardRefreshKey((k) => k + 1);
   }, [refetch, refetchExecutions]);
 
   const [refreshInterval, setRefreshInterval] = useState(() => {
@@ -237,6 +239,18 @@ function MonitoringPageContent() {
   // State for controlled tabs
   const [activeTab, setActiveTab] = useState<string>('executions');
 
+  const executionTab = useRef<HTMLButtonElement>(null);
+  const showFailedExecutions = () => {
+    setExecutionStatus('failed');
+    setExecutionOffset(0);
+    setActiveTab('executions');
+    executionTab.current?.focus({ preventScroll: true });
+    executionTab.current?.scrollIntoView({
+      block: 'center',
+      inline: 'nearest',
+    });
+  };
+
   // Resolve the owning record server-side, including records outside this page.
   const openMessageExecution = (identifier: string, trigger: HTMLElement) => {
     openExecution({ source: 'auto', id: identifier }, trigger);
@@ -254,8 +268,10 @@ function MonitoringPageContent() {
         <div className="mb-5 grid gap-3 @3xl/monitoring:grid-cols-2">
           <RecentFailures
             filters={filterState}
-            refreshKey={feedbackRefreshKey}
+            refreshKey={dashboardRefreshKey}
             onSelect={openExecution}
+            timeWindow={monitoringWindow}
+            onShowMore={showFailedExecutions}
           />
           <section
             aria-labelledby="dashboard-pending"
@@ -264,7 +280,7 @@ function MonitoringPageContent() {
             <h2 id="dashboard-pending" className="mb-2 text-sm font-semibold">
               {t('adminNav.dashboard.pending')}
             </h2>
-            <UpgradeChecksBanner dashboard refreshKey={feedbackRefreshKey} />
+            <UpgradeChecksBanner dashboard refreshKey={dashboardRefreshKey} />
           </section>
         </div>
       )}
@@ -382,7 +398,7 @@ function MonitoringPageContent() {
             loading={executionLoading}
             activeSessions={data?.overview?.activeSessions ?? null}
           />
-          <SystemStatusCard refreshKey={feedbackRefreshKey} />
+          <SystemStatusCard refreshKey={dashboardRefreshKey} />
         </div>
 
         {/* Traffic Chart */}
@@ -442,7 +458,11 @@ function MonitoringPageContent() {
           >
             <div className="border-b px-3 pt-4 pb-3 sm:px-6">
               <TabsList className="h-12 w-full justify-start gap-1 overflow-x-auto p-1 sm:w-auto">
-                <TabsTrigger value="executions" className="px-3 py-2 sm:px-6">
+                <TabsTrigger
+                  ref={executionTab}
+                  value="executions"
+                  className="px-3 py-2 sm:px-6"
+                >
                   {t('monitoring.execution.tabs.executions')}
                 </TabsTrigger>
 
@@ -829,9 +849,9 @@ function MonitoringPageContent() {
                     ? filterState.selectedPipelines
                     : undefined
                 }
-                startTime={feedbackTimeRange.startTime}
-                endTime={feedbackTimeRange.endTime}
-                refreshKey={feedbackRefreshKey}
+                startTime={monitoringWindow.startTime}
+                endTime={monitoringWindow.endTime}
+                refreshKey={dashboardRefreshKey}
               />
             </TabsContent>
 

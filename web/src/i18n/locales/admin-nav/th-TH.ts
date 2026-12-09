@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: 'การทำงานที่ล้มเหลว',
+    moreFailures: 'ดูรายการที่ทำงานล้มเหลว ({{total}})',
     pending: 'รายการที่รอดำเนินการ',
     pendingFailed: 'โหลดรายการตรวจสอบการอัปเกรดไม่สำเร็จ',
     actions: 'งานที่ใช้บ่อย',
