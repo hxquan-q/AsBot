@@ -1282,6 +1282,108 @@ test('command processors can be selected individually and as a group for failed 
   ).toHaveAttribute('href', '/home/agents?id=cmd-a');
 });
 
+test('a focused processor ID remains operable when its catalog resolves', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let release!: () => void;
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route('**/api/v1/agents', async (route) => {
+    await held;
+    await route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          agents: [
+            { uuid: 'former', name: 'Recovered processor', kind: 'agent' },
+          ],
+        },
+      },
+    });
+  });
+  await page.goto('/home/monitoring?pipelineId=former');
+  await page.getByTestId('monitoring-filters').click();
+  const trigger = page.locator('#monitoring-filter-processor');
+  await trigger.click();
+  const picker = page.getByRole('dialog', { name: 'Processor', exact: true });
+  try {
+    await picker.getByRole('checkbox', { name: 'former', exact: true }).focus();
+  } finally {
+    release();
+  }
+  const named = picker.getByRole('checkbox', {
+    name: 'Recovered processor',
+    exact: true,
+  });
+  await expect(named).toHaveCount(1);
+  await expect(named).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(named).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+});
+
+test('historical processor filters can be removed individually without changing the bot or other processors', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  await page.route('**/api/v1/agents', (r) =>
+    r.fulfill({
+      json: {
+        code: 0,
+        data: {
+          agents: [
+            { uuid: 'active', name: 'Current processor', kind: 'agent' },
+          ],
+        },
+      },
+    }),
+  );
+  const preview = (ids: string[]) =>
+    page.waitForRequest((r) => {
+      const u = new URL(r.url());
+      return (
+        u.pathname.endsWith('/executions') &&
+        u.searchParams.get('summary') === 'false' &&
+        u.searchParams.get('botId') === 'line' &&
+        u.searchParams.getAll('pipelineId').join(',') === ids.join(',')
+      );
+    });
+  const linked = preview(['active', 'former']);
+  await page.goto(
+    '/home/monitoring?botId=line&pipelineId=active&pipelineId=former&pipelineId=former',
+  );
+  await linked;
+  const trigger = page.locator('#monitoring-filter-processor');
+  await page.getByTestId('monitoring-filters').click();
+  await expect(trigger).toContainText('2');
+  await trigger.click();
+  const picker = page.getByRole('dialog', { name: 'Processor', exact: true });
+  const archived = picker.getByRole('checkbox', {
+    name: 'former',
+    exact: true,
+  });
+  await expect(archived).toBeChecked();
+  const current = picker.getByRole('checkbox', { name: 'Current processor' });
+  await expect(current).toBeChecked();
+  const edited = preview(['active']);
+  await archived.focus();
+  await archived.press('Space');
+  await edited;
+  await expect(archived).toBeFocused();
+  await expect(archived).not.toBeChecked();
+  await expect(current).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(archived).toHaveCount(0);
+  const restored = preview(['active']);
+  await page.reload();
+  await restored;
+});
+
 test('reset removes linked resource filters from the URL', async ({ page }) => {
   await installLangBotApiMocks(page, { authenticated: true });
   await page.goto(

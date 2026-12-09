@@ -219,6 +219,13 @@ export default function MonitoringFilters({
     ids.forEach((id) => (checked ? next.add(id) : next.delete(id)));
     onPipelinesChange([...next]);
   };
+  const [initialProcessorIds, setInitialProcessorIds] = useState<string[]>([]);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const missingProcessorIds = [
+    ...new Set([...initialProcessorIds, ...selectedPipelines]),
+  ].filter(
+    (id) => id === focusedId || !processors.some((item) => item.id === id),
+  );
   const [initialBotIds, setInitialBotIds] = useState<string[]>([]);
   const [botSearch, setBotSearch] = useState('');
   const botOptions = [
@@ -254,7 +261,7 @@ export default function MonitoringFilters({
             label:
               selectedPipelines.length === 1
                 ? (processors.find((item) => item.id === selectedPipelines[0])
-                    ?.name ?? t('monitoring.filters.processor'))
+                    ?.name ?? selectedPipelines[0])
                 : `${t('monitoring.filters.processor')} · ${selectedPipelines.length}`,
             clear: () => onPipelinesChange([]),
           },
@@ -571,7 +578,12 @@ export default function MonitoringFilters({
             >
               {t('monitoring.filters.processor')}
             </Label>
-            <Popover>
+            <Popover
+              onOpenChange={(open) => {
+                setInitialProcessorIds(open ? selectedPipelines : []);
+                if (!open) setFocusedId(null);
+              }}
+            >
               <PopoverTrigger asChild>
                 <Button
                   id="monitoring-filter-processor"
@@ -628,6 +640,24 @@ export default function MonitoringFilters({
                     }
                   />
                 )}
+                {missingProcessorIds.map((id) => (
+                  <label
+                    key={id}
+                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm hover:bg-muted"
+                  >
+                    <Checkbox
+                      onFocus={() => setFocusedId(id)}
+                      onBlur={() => setFocusedId(null)}
+                      checked={selectedPipelines.includes(id)}
+                      onCheckedChange={(checked) =>
+                        toggleProcessors([id], checked === true)
+                      }
+                    />
+                    <span className="min-w-0 break-all">
+                      {processors.find((item) => item.id === id)?.name ?? id}
+                    </span>
+                  </label>
+                ))}
                 {PROCESSOR_GROUPS.map(([kind, label]) => {
                   const group = processors.filter((item) => item.kind === kind);
                   if (!group.length) return null;
@@ -655,21 +685,23 @@ export default function MonitoringFilters({
                         <span className="flex-1">{t(label)}</span>
                         <span>{t('agents.apiToolsSelectAll')}</span>
                       </label>
-                      {group.map((item) => (
-                        <label
-                          key={item.id}
-                          className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm hover:bg-muted"
-                        >
-                          <Checkbox
-                            checked={selectedPipelines.includes(item.id)}
-                            onCheckedChange={(checked) =>
-                              toggleProcessors([item.id], checked === true)
-                            }
-                          />
-                          <span aria-hidden="true">{item.emoji}</span>
-                          <span className="truncate">{item.name}</span>
-                        </label>
-                      ))}
+                      {group
+                        .filter((item) => item.id !== focusedId)
+                        .map((item) => (
+                          <label
+                            key={item.id}
+                            className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm hover:bg-muted"
+                          >
+                            <Checkbox
+                              checked={selectedPipelines.includes(item.id)}
+                              onCheckedChange={(checked) =>
+                                toggleProcessors([item.id], checked === true)
+                              }
+                            />
+                            <span aria-hidden="true">{item.emoji}</span>
+                            <span className="truncate">{item.name}</span>
+                          </label>
+                        ))}
                     </div>
                   );
                 })}

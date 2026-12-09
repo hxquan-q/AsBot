@@ -91,9 +91,9 @@ export function useMonitoringFilters() {
         ...new Set(searchParams.getAll('botId').filter(Boolean)),
       ];
     if (searchParams.has('pipelineId'))
-      state.selectedPipelines = searchParams
-        .getAll('pipelineId')
-        .filter(Boolean);
+      state.selectedPipelines = [
+        ...new Set(searchParams.getAll('pipelineId').filter(Boolean)),
+      ];
     return state;
   });
   useEffect(() => {
