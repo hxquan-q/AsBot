@@ -256,6 +256,34 @@ test('dashboard shortcuts open existing creation and employee access flows', asy
   await expect(
     page.getByRole('tab', { name: 'Employee roles', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
+  const roleTab = page.getByRole('tab', {
+    name: 'Employee roles',
+    exact: true,
+  });
+  const roles = page.getByRole('tabpanel', {
+    name: 'Employee roles',
+    exact: true,
+  });
+  await expect(roles).toBeVisible();
+  await expect(roles).toHaveAttribute(
+    'id',
+    (await roleTab.getAttribute('aria-controls'))!,
+  );
+  const newRole = page.getByRole('button', {
+    name: 'New role',
+    exact: true,
+    includeHidden: true,
+  });
+  await expect(newRole).toBeVisible();
+  await page.reload();
+  await expect(roles).toBeVisible();
+  await roleTab.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(newRole).toHaveCount(0);
+  await expect(roles).toHaveCount(0);
+  await expect(page.getByRole('tabpanel')).toHaveCount(1);
+  await page.keyboard.press('ArrowLeft');
+  await expect(roles).toBeVisible();
   await page.goBack();
   await actions.getByRole('link', { name: 'New digital employee' }).click();
   await expect(page.locator('#digital-employee-name')).toBeVisible();

@@ -116,8 +116,10 @@ test('the bot Employees tab lists the granting roles read-only', async ({
     panel.getByRole('row', { name: /Demo Employee A/ }),
   ).toContainText('Inspector');
   await expect(
-    panel.getByRole('row', { name: /Demo Employee B/ }),
-  ).toContainText('Not granted');
+    panel
+      .getByRole('row', { name: /Demo Employee B/ })
+      .getByRole('cell', { name: 'No access', exact: true }),
+  ).toBeVisible();
   // Nothing on the tab changes who may use the bot.
   await expect(panel.getByRole('switch')).toHaveCount(0);
 

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
 import { PageHeader } from '@/components/page/page-header';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ActivityTab from './ActivityTab';
 import DepartmentsTab from './DepartmentsTab';
 import EmployeeTasksSheet, { type EmployeeRef } from './EmployeeTasksSheet';
@@ -60,33 +60,42 @@ export default function EmployeesPage() {
         title={t('employeesAdmin.title')}
         description={t('employeesAdmin.description')}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <Tabs value={view} onValueChange={setView} className="max-w-full">
-          <TabsList
-            variant="line"
-            className="max-w-full justify-start overflow-x-auto"
+      <Tabs
+        value={view}
+        onValueChange={setView}
+        className="min-h-0 flex-1 gap-4"
+      >
+        <TabsList
+          variant="line"
+          aria-label={t('employeesAdmin.title')}
+          className="max-w-full shrink-0 justify-start overflow-x-auto"
+        >
+          {VIEWS.map((tab) => (
+            <TabsTrigger key={tab} value={tab}>
+              {t(`employeesAdmin.tabs.${tab}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {VIEWS.map((tab) => (
+          <TabsContent
+            key={tab}
+            value={tab}
+            className="min-h-0 flex-1 overflow-y-auto"
           >
-            {VIEWS.map((tab) => (
-              <TabsTrigger key={tab} value={tab}>
-                {t(`employeesAdmin.tabs.${tab}`)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {view === 'employees' ? (
-          <EmployeesTab onViewTasks={setViewing} />
-        ) : view === 'roles' ? (
-          <RolesTab />
-        ) : view === 'departments' ? (
-          <DepartmentsTab />
-        ) : view === 'usage' ? (
-          <UsageTab onViewTasks={setViewing} />
-        ) : (
-          <ActivityTab onViewTask={setViewing} />
-        )}
-      </div>
+            {tab === 'employees' ? (
+              <EmployeesTab onViewTasks={setViewing} />
+            ) : tab === 'roles' ? (
+              <RolesTab />
+            ) : tab === 'departments' ? (
+              <DepartmentsTab />
+            ) : tab === 'usage' ? (
+              <UsageTab onViewTasks={setViewing} />
+            ) : (
+              <ActivityTab onViewTask={setViewing} />
+            )}
+          </TabsContent>
+        ))}
+      </Tabs>
       <EmployeeTasksSheet employee={viewing} onClose={() => setViewing(null)} />
     </div>
   );
