@@ -92,6 +92,7 @@ export default {
     },
   },
   tasks: {
+    loadFailed: 'Could not load your tasks',
     untitled: 'New task',
     newTask: 'New task',
     loading: 'Loading tasks',

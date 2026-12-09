@@ -190,8 +190,9 @@ function TaskThread({ taskUuid, task }: { taskUuid: string; task: TaskState }) {
     if (!inList || !visible || isDraft(taskUuid)) return;
     if (markedOnOpen.current && !unread) return;
     markedOnOpen.current = true;
-    if (unread) patchTask(taskUuid, { unread: false });
-    markTaskRead(taskUuid).catch(showError);
+    void markTaskRead(taskUuid).then(() => {
+      if (unread) patchTask(taskUuid, { unread: false });
+    }, showError);
   }, [taskUuid, inList, unread, visible, patchTask, showError]);
 
   const [input, setInput] = useState('');

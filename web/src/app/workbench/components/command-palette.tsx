@@ -8,7 +8,7 @@
 // prefix, substring, then description and fuzzy), above the four workbench
 // pages; the server search, search operators, projects, labels and creation
 // actions are dropped; texts are translated.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -34,6 +34,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { TaskListState } from './task-list-state';
 import { useWorkbench } from '../context';
 
 const TASK_LIMIT = 10;
@@ -114,7 +115,8 @@ export function CommandPalette({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { tasks, bots } = useWorkbench();
+  const { tasks, bots, tasksError } = useWorkbench();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
 
@@ -197,7 +199,7 @@ export function CommandPalette({
       <DialogContent
         hideCloseButton
         data-testid="workbench-palette"
-        className="top-[20%] translate-y-0 gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-xl"
+        className="top-[min(20%,6rem)] flex max-h-[78dvh] translate-y-0 flex-col gap-0 overflow-y-auto rounded-2xl p-0 sm:max-w-xl"
       >
         <DialogTitle className="sr-only">
           {t('workbench.palette.title')}
@@ -206,15 +208,18 @@ export function CommandPalette({
           {t('workbench.palette.placeholder')}
         </DialogDescription>
         {/* Ranked here, so cmdk only handles the keyboard selection. */}
-        <Command shouldFilter={false}>
+        <Command shouldFilter={false} className="h-auto min-h-0">
           <CommandInput
+            ref={inputRef}
             placeholder={t('workbench.palette.placeholder')}
             value={query}
             onValueChange={setQuery}
             className="h-11"
           />
           <CommandList className="max-h-[min(60dvh,420px)]">
-            <CommandEmpty>{t('workbench.palette.empty')}</CommandEmpty>
+            {tasks !== null && !tasksError && (
+              <CommandEmpty>{t('workbench.palette.empty')}</CommandEmpty>
+            )}
             {shownTasks.length > 0 ? (
               <CommandGroup heading={t('workbench.palette.tasks')}>
                 {shownTasks.map((task) => {
@@ -284,6 +289,9 @@ export function CommandPalette({
             ) : null}
           </CommandList>
         </Command>
+        {(tasks === null || tasksError) && (
+          <TaskListState onRetryStart={() => inputRef.current?.focus()} />
+        )}
       </DialogContent>
     </Dialog>
   );

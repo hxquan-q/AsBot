@@ -91,6 +91,7 @@ export default {
     },
   },
   tasks: {
+    loadFailed: 'Không thể tải danh sách tác vụ',
     untitled: 'Nhiệm vụ mới',
     newTask: 'Nhiệm vụ mới',
     loading: 'Đang tải nhiệm vụ',

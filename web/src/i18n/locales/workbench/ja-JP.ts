@@ -92,6 +92,7 @@ export default {
     },
   },
   tasks: {
+    loadFailed: 'タスク一覧を読み込めませんでした',
     untitled: '新しいタスク',
     newTask: '新しいタスク',
     loading: 'タスクを読み込み中',

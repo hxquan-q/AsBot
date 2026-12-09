@@ -40,6 +40,7 @@ import {
   PRIMARY_ACTION_CLASS,
   WorkbenchPage,
 } from '../../components/workbench-page';
+import { TaskListState } from '../../components/task-list-state';
 import { useWorkbench } from '../../context';
 import { useSchedules } from '../../schedules/use-schedules';
 import { subscribe } from '../../store';
@@ -61,7 +62,7 @@ export default function WorkbenchBotPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { botUuid = '' } = useParams();
-  const { bots, botsError, tasks, canManage } = useWorkbench();
+  const { bots, botsError, tasks, tasksError, canManage } = useWorkbench();
   const followed = useSyncExternalStore(subscribe, followedTasks);
   const bot = bots?.find((item) => item.uuid === botUuid);
   const capabilities = useCapabilities(botUuid);
@@ -259,9 +260,9 @@ export default function WorkbenchBotPage() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="tasks">
-          {botTasks === null ? (
-            <Skeleton className="h-24 rounded-xl" />
-          ) : botTasks.length ? (
+          {(botTasks === null || tasksError) && <TaskListState />}
+          {botTasks === null ||
+          (!botTasks.length && tasksError) ? null : botTasks.length ? (
             <ul
               aria-label={t('workbench.bots.detail.recentTasks')}
               className="border-border divide-border divide-y rounded-xl border"

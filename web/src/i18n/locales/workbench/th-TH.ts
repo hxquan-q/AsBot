@@ -91,6 +91,7 @@ export default {
     },
   },
   tasks: {
+    loadFailed: 'โหลดงานของคุณไม่สำเร็จ',
     untitled: 'งานใหม่',
     newTask: 'งานใหม่',
     loading: 'กำลังโหลดงาน',

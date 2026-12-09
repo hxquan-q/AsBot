@@ -274,8 +274,11 @@ export async function listAllArtifacts() {
   ).artifacts;
 }
 
-export async function listTasks() {
-  return (await call<{ tasks: WorkbenchTask[] }>('GET', '/tasks')).tasks;
+export async function listTasks(
+  signal?: AbortSignal,
+): Promise<WorkbenchTask[]> {
+  const response = await workbenchFetch('/tasks', { signal });
+  return (await response.json()).data.tasks;
 }
 
 export function createTask(botUuid: string) {

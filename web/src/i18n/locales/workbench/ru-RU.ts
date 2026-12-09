@@ -91,6 +91,7 @@ export default {
     },
   },
   tasks: {
+    loadFailed: 'Не удалось загрузить задачи',
     untitled: 'Новая задача',
     newTask: 'Новая задача',
     loading: 'Загрузка задач',

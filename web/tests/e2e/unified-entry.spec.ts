@@ -628,3 +628,288 @@ test('a background list failure keeps the last selection until the next successf
     await expect(draft).toHaveValue('Keep my draft');
   }
 });
+
+test('task search retries an unreadable list without losing the query or treating it as empty', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  await mockWorkbench(page, { employee: true, workspaces: false });
+  const now = new Date().toISOString();
+  let mode: 'failed' | 'ready' | 'empty' = 'failed';
+  await page.route('**/api/v1/workbench/tasks', (route) =>
+    mode === 'failed'
+      ? route.fulfill({ status: 503, json: { code: 'unavailable' } })
+      : route.fulfill({
+          json: {
+            code: 0,
+            data: {
+              tasks:
+                mode === 'ready'
+                  ? [
+                      {
+                        uuid: 'qa-task',
+                        bot_uuid: 'qa-bot',
+                        title: 'Receiving report',
+                        created_at: now,
+                        updated_at: now,
+                      },
+                    ]
+                  : [],
+            },
+          },
+        }),
+  );
+  await page.goto('/workbench');
+  await expect(page.getByTestId('workbench-greeting')).toBeVisible();
+  await page.keyboard.press('Control+k');
+  const palette = page.getByTestId('workbench-palette');
+  const search = palette.getByRole('combobox');
+  await search.fill('Receiving');
+  const problem = palette.getByRole('alert');
+  await expect(problem).toBeVisible();
+  await expect(palette.getByText('No matches', { exact: true })).toHaveCount(0);
+  mode = 'ready';
+  await problem.getByRole('button', { name: 'Retry' }).press('Enter');
+  await expect(search).toHaveValue('Receiving');
+  await expect(search).toBeFocused();
+  await expect(
+    palette.getByRole('option', { name: /Receiving report/ }),
+  ).toBeVisible();
+  await expect(problem).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  if (!(await page.getByTestId('workbench-rail').isVisible()))
+    await page.getByTestId('shell-sidebar-trigger').click();
+  const row = page
+    .getByTestId('workbench-task-row')
+    .filter({ hasText: 'Receiving report' });
+  await expect(row).toBeVisible();
+  mode = 'failed';
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange')),
+  );
+  const rail = page.getByTestId('workbench-rail');
+  await expect(rail.getByRole('alert')).toBeVisible();
+  await expect(row).toBeVisible();
+  mode = 'empty';
+  await rail.getByRole('button', { name: 'Retry' }).click();
+  await expect(rail.getByRole('alert')).toHaveCount(0);
+  await expect(row).toHaveCount(0);
+  await expect(rail.locator('[data-slot="empty-state"]')).toBeVisible();
+});
+
+test('a task list response started before pin or delete cannot change the confirmed result', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await installLangBotApiMocks(page, { authenticated: true });
+  await mockWorkbench(page, { employee: true, workspaces: false });
+  const now = new Date().toISOString();
+  let rows = [
+    {
+      uuid: 'qa-edit',
+      bot_uuid: 'qa-bot',
+      title: 'Receiving report',
+      created_at: now,
+      updated_at: now,
+      pinned: false,
+    },
+  ];
+  let hold: Promise<void> | undefined;
+  let release = () => {};
+  await page.route('**/api/v1/workbench/tasks', async (route) => {
+    const snapshot = rows;
+    if (hold) {
+      const gate = hold;
+      hold = undefined;
+      await gate;
+    }
+    return route.fulfill({ json: { code: 0, data: { tasks: snapshot } } });
+  });
+  await page.route('**/api/v1/workbench/tasks/qa-edit/pin', (route) => {
+    rows = rows.map((row) => ({ ...row, pinned: true }));
+    return route.fulfill({ json: { code: 0, data: {} } });
+  });
+  await page.route('**/api/v1/workbench/tasks/qa-edit', (route) => {
+    expect(route.request().method()).toBe('DELETE');
+    rows = [];
+    return route.fulfill({ json: { code: 0, data: {} } });
+  });
+  await page.goto('/workbench');
+  const row = page
+    .getByTestId('workbench-task-row')
+    .filter({ hasText: 'Receiving report' });
+  await expect(row).toBeVisible();
+  for (const action of ['Pin', 'Delete']) {
+    hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const pending = page.waitForRequest(
+      (req) => new URL(req.url()).pathname === '/api/v1/workbench/tasks',
+    );
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event('visibilitychange')),
+    );
+    const stale = await test.step(
+      'start delayed read before ' + action,
+      () => pending,
+      { timeout: 7000 },
+    );
+    await row.hover();
+    await row.getByRole('button').click();
+    const refreshed = page.waitForResponse(
+      (res) =>
+        res.request() !== stale &&
+        new URL(res.url()).pathname === '/api/v1/workbench/tasks',
+    );
+    await page.getByRole('menuitem', { name: action, exact: true }).click();
+    if (action === 'Delete')
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Delete', exact: true })
+        .click();
+    await test.step('receive confirmed list for ' + action, () => refreshed, {
+      timeout: 7000,
+    });
+    const delivered = page.waitForResponse((res) => res.request() === stale);
+    release();
+    await test.step(
+      'receive delayed response after ' + action,
+      () => delivered,
+      { timeout: 7000 },
+    );
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    if (action === 'Pin')
+      await expect(page.getByRole('region', { name: 'Pinned' })).toContainText(
+        'Receiving report',
+      );
+    else await expect(row).toHaveCount(0);
+  }
+});
+
+test('task search keeps keyboard retry reachable on a short screen with cached matches', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 740, height: 390 });
+  await installLangBotApiMocks(page, { authenticated: true });
+  await mockWorkbench(page, { employee: true, workspaces: false });
+  let available = true;
+  const now = new Date().toISOString();
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    uuid: 'qa-' + i,
+    bot_uuid: 'qa-bot',
+    title: 'Receiving ' + i,
+    created_at: now,
+    updated_at: now,
+  }));
+  await page.route('**/api/v1/workbench/tasks', (route) =>
+    available
+      ? route.fulfill({ json: { code: 0, data: { tasks: rows } } })
+      : route.fulfill({ status: 503, json: { code: 'unavailable' } }),
+  );
+  await page.goto('/workbench');
+  await expect(page.getByTestId('workbench-greeting')).toBeVisible();
+  await page.keyboard.press('Control+k');
+  const palette = page.getByTestId('workbench-palette'),
+    search = palette.getByRole('combobox');
+  await search.fill('Receiving');
+  await expect(palette.getByRole('option').first()).toBeVisible();
+  available = false;
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange')),
+  );
+  const retry = palette.getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeVisible();
+  await search.focus();
+  await search.press('Tab');
+  await expect(retry).toBeFocused();
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  available = true;
+  await retry.press('Enter');
+  await expect(palette.getByRole('alert')).toHaveCount(0);
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('Receiving');
+});
+
+test('retry in an employee profile restores only tasks belonging to that employee', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  await mockWorkbench(page, { employee: true, workspaces: false });
+  await page.route('**/api/v1/workbench/bots', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          bots: [
+            {
+              uuid: 'profile-bot',
+              name: 'Line Planner',
+              kind: 'digital_employee',
+              category: null,
+              description: '',
+              starter_prompts: [],
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/workbench/bots/*/capabilities', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          skills: [],
+          knowledge_bases: [],
+          tools: [],
+          month_tokens: { used: 0, limit: 0 },
+        },
+      },
+    }),
+  );
+  let ready = false;
+  const now = new Date().toISOString();
+  await page.route('**/api/v1/workbench/tasks', (route) =>
+    ready
+      ? route.fulfill({
+          json: {
+            code: 0,
+            data: {
+              tasks: [
+                {
+                  uuid: 'mine',
+                  bot_uuid: 'profile-bot',
+                  title: 'Shift report',
+                  created_at: now,
+                  updated_at: now,
+                },
+                {
+                  uuid: 'other',
+                  bot_uuid: 'another-bot',
+                  title: 'Other report',
+                  created_at: now,
+                  updated_at: now,
+                },
+              ],
+            },
+          },
+        })
+      : route.fulfill({ status: 503, json: { code: 'unavailable' } }),
+  );
+  await page.goto('/workbench/bots/profile-bot');
+  const tab = page.getByRole('tabpanel', { name: 'Tasks', exact: true });
+  const error = tab.getByRole('alert');
+  await expect(error).toBeVisible();
+  ready = true;
+  await error.getByRole('button', { name: 'Retry' }).click();
+  await expect(tab.getByTestId('workbench-bot-task')).toHaveCount(1);
+  await expect(tab.getByTestId('workbench-bot-task')).toContainText(
+    'Shift report',
+  );
+  await expect(tab.getByRole('alert')).toHaveCount(0);
+});

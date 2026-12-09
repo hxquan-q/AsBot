@@ -90,6 +90,7 @@ export default {
     },
   },
   tasks: {
+    loadFailed: '任务列表加载失败',
     untitled: '新任务',
     newTask: '新建任务',
     loading: '正在加载任务',

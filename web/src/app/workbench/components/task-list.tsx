@@ -47,7 +47,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
+import { TaskListState } from './task-list-state';
 import { cn } from '@/lib/utils';
 import { deleteTask, pinTask, renameTask, type WorkbenchTask } from '../api';
 import { useWorkbench } from '../context';
@@ -71,7 +71,7 @@ export function TaskList() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { taskUuid } = useParams();
-  const { tasks, patchTask, removeTask, refreshTasks, showError } =
+  const { tasks, tasksError, patchTask, removeTask, showError } =
     useWorkbench();
   const followed = useSyncExternalStore(subscribe, followedTasks);
   const [renaming, setRenaming] = useState<WorkbenchTask | null>(null);
@@ -104,36 +104,18 @@ export function TaskList() {
 
   function togglePin(task: WorkbenchTask) {
     const pinned = !task.pinned;
-    patchTask(task.uuid, { pinned });
-    pinTask(task.uuid, pinned).catch((error) => {
-      showError(error);
-      void refreshTasks();
-    });
+    patchTask(task.uuid, { pinned }, pinTask(task.uuid, pinned));
   }
 
   function confirmDelete() {
     const task = deleting;
     if (!task) return;
     setDeleting(null);
-    removeTask(task.uuid);
+    removeTask(task.uuid, deleteTask(task.uuid));
     if (task.uuid === taskUuid) navigate('/workbench', { replace: true });
-    deleteTask(task.uuid).catch((error) => {
-      showError(error);
-      void refreshTasks();
-    });
   }
 
-  if (tasks === null)
-    return (
-      <div
-        className="flex flex-col gap-2 px-4 py-2"
-        aria-label={t('workbench.tasks.loading')}
-      >
-        {[0, 1, 2].map((index) => (
-          <Skeleton key={index} className="h-6 rounded-md" />
-        ))}
-      </div>
-    );
+  if (tasks === null || (!tasks.length && tasksError)) return <TaskListState />;
 
   if (!tasks.length)
     return (
@@ -148,6 +130,7 @@ export function TaskList() {
   const following = new Set(followed.split(','));
   return (
     <>
+      {tasksError && <TaskListState />}
       {groupTasks(tasks).map((group) => (
         <SidebarSection
           key={group.key}

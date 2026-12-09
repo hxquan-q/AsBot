@@ -29,6 +29,8 @@ import { failureText } from './errors';
 import { notify } from './notify';
 import { getSnapshot, getTaskState, isDraft, subscribe } from './store';
 
+type TaskListEdit = (rows: WorkbenchTask[]) => WorkbenchTask[];
+
 interface WorkbenchData {
   me: WorkbenchEmployee | null;
   /** Whether the employee may manage resources in the local workspace. */
@@ -38,12 +40,17 @@ interface WorkbenchData {
   botsError: string | null;
   refreshBots: () => Promise<void>;
   tasks: WorkbenchTask[] | null;
+  tasksError: string | null;
   refreshTasks: () => Promise<void>;
   /** Put a created or renamed task in the list before the next reload. */
   upsertTask: (task: WorkbenchTask) => void;
   /** Change fields of a listed task in place before the next reload. */
-  patchTask: (taskUuid: string, fields: Partial<WorkbenchTask>) => void;
-  removeTask: (taskUuid: string) => void;
+  patchTask: (
+    taskUuid: string,
+    fields: Partial<WorkbenchTask>,
+    saving?: Promise<void>,
+  ) => void;
+  removeTask: (taskUuid: string, saving: Promise<void>) => void;
   /** Toast the text for a failed call. */
   showError: (error: unknown) => void;
 }
@@ -77,7 +84,16 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   const [bots, setBots] = useState<WorkbenchBot[] | null>(null);
   const [botsError, setBotsError] = useState<string | null>(null);
   const botsRequest = useRef<Promise<void> | null>(null);
-  const [tasks, setTasks] = useState<WorkbenchTask[] | null>(null);
+  const [taskRecords, setTaskRecords] = useState<WorkbenchTask[] | null>(null);
+  const [pendingEdits, setPendingEdits] = useState<TaskListEdit[]>([]);
+  const tasks = useMemo(
+    () =>
+      taskRecords &&
+      pendingEdits.reduce((rows, edit) => edit(rows), taskRecords),
+    [taskRecords, pendingEdits],
+  );
+  const [tasksError, setTasksError] = useState<string | null>(null);
+  const tasksRequest = useRef<Promise<void> | null>(null);
   const [noAccess, setNoAccess] = useState(false);
   const [canManage, setCanManage] = useState(false);
 
@@ -115,35 +131,95 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     return botsRequest.current;
   }, []);
 
-  const refreshTasks = useCallback(
-    () => listTasks().then(setTasks, showError),
-    [showError],
+  const refreshTasks = useCallback((background = false): Promise<void> => {
+    if (background && tasksRequest.current) return tasksRequest.current;
+    const session = getToken();
+    const request = listTasks(AbortSignal.timeout(LIST_RELOAD_MS))
+      .then((next) => {
+        if (tasksRequest.current !== request || getToken() !== session) return;
+        setTaskRecords(next);
+        setTasksError(null);
+      })
+      .catch((error: unknown) => {
+        if (
+          tasksRequest.current === request &&
+          session &&
+          getToken() === session &&
+          !isNotEmployee(error)
+        ) {
+          setTasksError(
+            error instanceof WorkbenchError ? error.code : 'network',
+          );
+        }
+      })
+      .finally(() => {
+        if (tasksRequest.current === request) tasksRequest.current = null;
+      });
+    tasksRequest.current = request;
+    return request;
+  }, []);
+
+  const upsertTask = useCallback(
+    (task: WorkbenchTask) => {
+      const reading = tasksRequest.current !== null;
+      tasksRequest.current = null;
+      setTaskRecords((current) => [
+        task,
+        ...(current ?? []).filter((item) => item.uuid !== task.uuid),
+      ]);
+      if (reading) void refreshTasks();
+    },
+    [refreshTasks],
   );
 
-  const upsertTask = useCallback((task: WorkbenchTask) => {
-    setTasks((current) => [
-      task,
-      ...(current ?? []).filter((item) => item.uuid !== task.uuid),
-    ]);
-  }, []);
+  const editTasks = useCallback(
+    (edit: TaskListEdit, saving?: Promise<void>) => {
+      const commit = () => {
+        tasksRequest.current = null;
+        setTaskRecords((current) => current && edit(current));
+      };
+      if (!saving) {
+        const reading = tasksRequest.current !== null;
+        commit();
+        if (reading) void refreshTasks();
+        return;
+      }
+      const session = getToken();
+      setPendingEdits((current) => [...current, edit]);
+      void saving
+        .then(
+          () => {
+            if (session === getToken()) commit();
+          },
+          (error) => {
+            if (session === getToken()) showError(error);
+          },
+        )
+        .finally(() => {
+          setPendingEdits((current) => current.filter((item) => item !== edit));
+          if (session === getToken()) void refreshTasks();
+        });
+    },
+    [refreshTasks, showError],
+  );
 
   const patchTask = useCallback(
-    (taskUuid: string, fields: Partial<WorkbenchTask>) => {
-      setTasks(
-        (current) =>
-          current?.map((item) =>
-            item.uuid === taskUuid ? { ...item, ...fields } : item,
-          ) ?? null,
-      );
-    },
-    [],
+    (id: string, fields: Partial<WorkbenchTask>, saving?: Promise<void>) =>
+      editTasks(
+        (rows) =>
+          rows.map((item) =>
+            item.uuid === id ? { ...item, ...fields } : item,
+          ),
+        saving,
+      ),
+    [editTasks],
   );
 
-  const removeTask = useCallback((taskUuid: string) => {
-    setTasks(
-      (current) => current?.filter((item) => item.uuid !== taskUuid) ?? null,
-    );
-  }, []);
+  const removeTask = useCallback(
+    (id: string, saving: Promise<void>) =>
+      editTasks((rows) => rows.filter((item) => item.uuid !== id), saving),
+    [editTasks],
+  );
 
   useEffect(() => {
     getMe().then(
@@ -174,7 +250,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   // stays current. A failed reload is left for the next one instead of a toast.
   useEffect(() => {
     const reload = () => {
-      listTasks().then(setTasks, () => {});
+      void refreshTasks(true);
       void refreshBots();
     };
     const reloadWhenShown = () => {
@@ -186,7 +262,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', reloadWhenShown);
     };
-  }, [refreshBots]);
+  }, [refreshBots, refreshTasks]);
 
   // The tasks with a run this tab followed, until the list shows it ended, each
   // with the task's last run before. A message the server refused starts no
@@ -236,6 +312,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
       botsError,
       refreshBots,
       tasks,
+      tasksError,
       refreshTasks,
       upsertTask,
       patchTask,
@@ -249,6 +326,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
       botsError,
       refreshBots,
       tasks,
+      tasksError,
       refreshTasks,
       upsertTask,
       patchTask,
