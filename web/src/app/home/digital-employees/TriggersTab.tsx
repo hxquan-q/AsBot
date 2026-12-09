@@ -5,7 +5,7 @@ import { Info, Loader2, Plus, Trash2 } from 'lucide-react';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import type {
   Adapter,
-  Agent,
+  PluginProcessorBinding,
   Bot,
   EventBinding,
 } from '@/app/infra/entities/api';
@@ -44,6 +44,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { SectionHeader } from '@/app/home/components/setting-row/SettingRow';
 import { changeRoutes } from './actions';
+import WorkflowListeners from '../bots/components/bot-form/WorkflowListeners';
 import {
   type LoadedProcessor,
   MESSAGE_EVENT,
@@ -64,7 +65,6 @@ export default function TriggersTab({
   bots,
   processor,
   adapters,
-  workflows,
   onOpenWorkflow,
   canManage,
   onChanged,
@@ -74,7 +74,6 @@ export default function TriggersTab({
   bots: Bot[];
   processor: LoadedProcessor | null;
   adapters: Adapter[];
-  workflows: Agent[];
   onOpenWorkflow: (uuid: string, startId?: string) => void;
   canManage: boolean;
   /** Reloads the bots after an event trigger changed. */
@@ -82,12 +81,31 @@ export default function TriggersTab({
   onOpenSettings: (uuid: string) => void;
 }) {
   const channels = channelBots(bots, bot);
-  const ids = linkedWorkflowIds([bot, ...channels]);
-  const linked = Array.from(ids, (uuid) => ({
-    uuid,
-    name: workflows.find((item) => item.uuid === uuid)?.name ?? uuid,
-  }));
+  const sources = [
+    bots.find((item) => item.uuid === bot.uuid) ?? bot,
+    ...channels,
+  ];
+  const ids = linkedWorkflowIds(sources);
+  const [selected, setSelected] = useState(bot.uuid);
+  const [saving, setSaving] = useState(false);
+  const source = sources.find((item) => item.uuid === selected) ?? sources[0];
   const { t } = useTranslation();
+  async function saveListeners(next: PluginProcessorBinding[]) {
+    if (!canManage || saving) return;
+    setSaving(true);
+    try {
+      await httpClient.updateBot(source.uuid!, {
+        plugin_processors: next,
+        expected_plugin_processors: source.plugin_processors ?? [],
+      });
+      toast.success(t('asbot.digitalEmployees.saved'));
+    } catch (error) {
+      showBotError(error, t('asbot.digitalEmployees.saveFailed'), t);
+    } finally {
+      await onChanged();
+      setSaving(false);
+    }
+  }
   return (
     <>
       <SchedulesSection
@@ -98,24 +116,51 @@ export default function TriggersTab({
         workflowIds={ids}
         onOpenWorkflow={onOpenWorkflow}
       />
-      {linked.length > 0 && (
-        <section className="space-y-2">
-          <h3 className="text-sm font-medium">
-            {t('schedules.owners.workflow')}
-          </h3>
-          {linked.map((workflow) => (
-            <Button
-              key={workflow.uuid}
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => onOpenWorkflow(workflow.uuid)}
+      <section className="space-y-3" data-testid="employee-workflow-listeners">
+        <SectionHeader
+          title={t('workflows.listeners.title')}
+          hint={t('workflows.listeners.description')}
+        />
+        {sources.length > 1 && (
+          <Select
+            value={source.uuid}
+            onValueChange={setSelected}
+            disabled={saving}
+          >
+            <SelectTrigger
+              className="w-full sm:max-w-sm"
+              aria-label={t('asbot.digitalEmployees.triggerChannel')}
             >
-              {workflow.name}
-            </Button>
-          ))}
-        </section>
-      )}
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {sources.map((item) => (
+                <SelectItem key={item.uuid} value={item.uuid!}>
+                  <BotOption bot={item} />
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        <fieldset className="min-w-0" disabled={saving} aria-busy={saving}>
+          <WorkflowListeners
+            key={source.uuid}
+            value={source.plugin_processors ?? []}
+            onChange={(next) => void saveListeners(next)}
+            onEdit={onOpenWorkflow}
+            readOnly={!canManage}
+            routed={Array.from(
+              new Set(
+                (source.event_bindings ?? []).flatMap((binding) =>
+                  binding.target_type === 'workflow' && binding.target_uuid
+                    ? [binding.target_uuid]
+                    : [],
+                ),
+              ),
+            )}
+          />
+        </fieldset>
+      </section>
       <EventsSection
         botId={bot.uuid!}
         processor={processor}

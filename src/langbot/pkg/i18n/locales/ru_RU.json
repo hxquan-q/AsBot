@@ -1,4 +1,5 @@
 {
+  "Workflow subscriptions changed. Reload them before saving.": "Подписки на рабочие процессы изменились. Обновите их перед сохранением.",
   "Regenerating reply": "Ответ генерируется заново",
   "Last turn removed": "Последний обмен удалён",
   "Switched to {model} for this session": "Для текущего сеанса выбрана модель {model}",

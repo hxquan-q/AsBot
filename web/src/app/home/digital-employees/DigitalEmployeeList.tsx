@@ -181,6 +181,16 @@ function EmployeeBadges({ item }: { item: EmployeeItem }) {
   const hidden = item.channels.length - SHOWN_CHANNELS;
   return (
     <>
+      <Badge
+        status={item.bot.enable ? 'enabled' : 'disabled'}
+        className="font-normal"
+      >
+        {t(
+          item.bot.enable
+            ? 'asbot.digitalEmployees.enabled'
+            : 'asbot.digitalEmployees.disabled',
+        )}
+      </Badge>
       {item.category && (
         <Badge
           variant="secondary"

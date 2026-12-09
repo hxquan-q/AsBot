@@ -28,7 +28,7 @@ export default {
     discardBotEdits: '放弃未保存的设置？',
     eligibility: '使用资格',
     noAccess: '无使用权限',
-    openBot: '机器人设置',
+    openBot: '渠道与路由设置',
     openProcessor: '处理器设置',
     copied: '已复制数字员工',
     copyFailed: '复制数字员工失败',
@@ -154,7 +154,7 @@ export default {
     channelsTitle: '接入渠道',
     channelsHint:
       '员工在这些地方使用它，所有渠道共用同一套身份、模型、知识和工具。',
-    attachBot: '绑定已有机器人',
+    attachBot: '接入已有渠道',
     addChannel: '添加渠道',
     workbenchChannel: '业务系统工作台',
     channelSettings: '设置',
@@ -178,7 +178,7 @@ export default {
     addChannelStep1: '选择平台',
     addChannelStep2: '名称与凭据',
     addChannelStep3: '完成接入',
-    channelName: '机器人名称',
+    channelName: '渠道名称',
     addChannelCreatesDisabled:
       '机器人创建后先不启用，它的私聊消息和群聊中 @ 它的消息交给这个数字员工处理。下一步确认后再启用。',
     addChannelFailed: '添加渠道失败',

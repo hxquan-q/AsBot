@@ -87,6 +87,112 @@ async def test_bind_event_route_compares_and_swaps_the_database_snapshot(tmp_pat
     engine.dispose()
 
 
+async def test_employee_creation_rolls_back_or_commits_before_start(tmp_path):
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from langbot.pkg.api.http.service.bot_errors import BotApplyError
+    from langbot.pkg.entity.persistence.agent import Agent
+    from langbot.pkg.persistence.mgr import PersistenceManager
+
+    engine = create_async_engine(f'sqlite+aiosqlite:///{tmp_path / "employees.db"}')
+    async with engine.begin() as connection:
+        for table in (Agent.__table__, Bot.__table__):
+            await connection.run_sync(table.create)
+    persistence = PersistenceManager(SimpleNamespace())
+    persistence.db = SimpleNamespace(get_engine=lambda: engine)
+
+    async def create_agent(context, data):
+        await persistence.execute_async(sa.insert(Agent).values(uuid='agent', workspace_uuid=context, **data))
+        return {'uuid': 'agent'}
+
+    async def insert_bot(context, data):
+        assert {route['target_uuid'] for route in data['event_bindings']} == {'agent'}
+        assert data['adapter_config']['employee_access'] == 'assigned'
+        if not data['name']:
+            raise ValueError('missing name')
+        await persistence.execute_async(sa.insert(Bot).values(uuid='bot', workspace_uuid=context, **data))
+        return 'bot'
+
+    async def start(context, bot_uuid):
+        async with engine.connect() as connection:
+            assert (await connection.execute(sa.select(Bot.uuid))).scalar_one() == bot_uuid
+            assert (await connection.execute(sa.select(Agent.uuid))).scalar_one() == 'agent'
+        raise BotApplyError('adapter unavailable', bot_uuid)
+
+    service = BotService(
+        SimpleNamespace(persistence_mgr=persistence, agent_service=SimpleNamespace(create_agent=create_agent))
+    )
+    service._insert_bot = insert_bot
+    service._start_created_bot = start
+    try:
+        with pytest.raises(ValueError, match='missing name'):
+            await service.create_digital_employee(WORKSPACE_UUID, '', '', {}, {})
+        async with engine.connect() as connection:
+            assert (await connection.execute(sa.select(Agent.uuid))).first() is None
+        with pytest.raises(ApplicationAPIException) as failure:
+            await service.create_digital_employee(WORKSPACE_UUID, 'Shift', '', {}, {})
+        assert failure.value.error.code == 'bot_apply_failed'
+        assert failure.value.error.details == {'uuid': 'bot'}
+    finally:
+        await engine.dispose()
+
+
+async def test_subscription_edit_checks_snapshot_before_overwriting_other_subscribers(tmp_path):
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from langbot.pkg.persistence.mgr import PersistenceManager
+
+    engine = create_async_engine(f'sqlite+aiosqlite:///{tmp_path / "listeners.db"}')
+    existing = [{'processor_uuid': 'other', 'kind': 'workflow', 'enabled': True}]
+    new = {'processor_uuid': 'new', 'kind': 'workflow', 'enabled': True}
+    async with engine.begin() as db:
+        await db.run_sync(Bot.__table__.create)
+        await db.execute(
+            sa.insert(Bot).values(
+                uuid='bot',
+                workspace_uuid=WORKSPACE_UUID,
+                name='QA',
+                description='',
+                adapter='bizsystem',
+                adapter_config={},
+                plugin_processors=existing,
+            )
+        )
+
+    persistence = PersistenceManager(SimpleNamespace())
+    persistence.db = SimpleNamespace(get_engine=lambda: engine)
+    service = BotService(
+        SimpleNamespace(
+            persistence_mgr=persistence,
+            workflow_service=SimpleNamespace(get_workflow=AsyncMock(return_value={'uuid': 'visible'})),
+        )
+    )
+    service._apply_bot_configuration = AsyncMock()
+    try:
+        await service.update_bot(
+            WORKSPACE_UUID,
+            'bot',
+            {
+                'expected_plugin_processors': existing,
+                'plugin_processors': [*existing, new],
+            },
+        )
+        with pytest.raises(ApplicationAPIException) as conflict:
+            await service.update_bot(
+                WORKSPACE_UUID,
+                'bot',
+                {
+                    'expected_plugin_processors': existing,
+                    'plugin_processors': [],
+                },
+            )
+        assert conflict.value.error.code == 'listener_conflict' and conflict.value.error.status_code == 409
+        async with engine.connect() as db:
+            assert (await db.execute(sa.select(Bot.plugin_processors))).scalar_one() == [*existing, new]
+        service._apply_bot_configuration.assert_awaited_once()
+    finally:
+        await engine.dispose()
+
+
 class _FakeResult:
     def __init__(self, value):
         self.value = value

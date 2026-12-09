@@ -1,4 +1,5 @@
 {
+  "Workflow subscriptions changed. Reload them before saving.": "Các đăng ký quy trình đã thay đổi. Hãy tải lại trước khi lưu.",
   "Regenerating reply": "Đang tạo lại phản hồi",
   "Last turn removed": "Đã xóa lượt trao đổi cuối",
   "Switched to {model} for this session": "Đã chuyển sang {model} cho phiên này",

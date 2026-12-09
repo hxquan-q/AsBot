@@ -29,7 +29,7 @@ export default {
     discardBotEdits: '未保存の変更を破棄しますか？',
     eligibility: '利用資格',
     noAccess: '利用不可',
-    openBot: 'ボット設定',
+    openBot: 'チャネルとルーティング設定',
     openProcessor: 'プロセッサー設定',
     copied: 'デジタル社員を複製しました',
     copyFailed: 'デジタル社員を複製できませんでした',
@@ -169,7 +169,7 @@ export default {
     channelsTitle: 'チャネル',
     channelsHint:
       '従業員が利用する場所です。すべてのチャネルで同じアイデンティティ、モデル、ナレッジ、ツールを使います。',
-    attachBot: '既存のボットを使う',
+    attachBot: '既存のチャネルを接続',
     addChannel: 'チャネルを追加',
     workbenchChannel: '業務システムのワークベンチ',
     channelSettings: '設定',
@@ -194,7 +194,7 @@ export default {
     addChannelStep1: 'プラットフォームを選択',
     addChannelStep2: '名前と認証情報',
     addChannelStep3: 'セットアップを完了',
-    channelName: 'ボット名',
+    channelName: 'チャネル名',
     addChannelCreatesDisabled:
       'ボットは無効の状態で作成され、個人チャットとメンションされたグループのメッセージはこのデジタル従業員に届きます。次のステップで有効にします。',
     addChannelFailed: 'チャネルを追加できませんでした',

@@ -55,6 +55,10 @@ response formats, SSE handling and capability negotiation.
 
 ## Workspace operations
 
+The administrator UI creates a digital employee through `digital_employee.create` (resource.manage, account/API key only). Its HTTP endpoint is `POST /api/v1/platform/bots/_/digital-employees`. The service persists the dedicated Agent and its explicitly routed business-system bot in the same workspace transaction. Runtime startup happens after commit. If startup fails the response includes the saved employee UUID. This operation is not exposed to model or plugin tools.
+
+For channel subscriptions, `bot.update` accepts an optional `expected_plugin_processors` list alongside `plugin_processors`. The write compares the previous subscription list within the workspace. A stale update returns `409 listener_conflict`. The client reloads the subscriptions before another edit.
+
 The employee trigger editor sends `expected_version` inside `workflow.update`'s `workflow_data`. Use the latest version from `workflow.version.list` (zero if there is no history). The service compares it while holding the workflow write lock. A stale save returns HTTP 409 with `workflow_version_conflict` and leaves the graph intact.
 
 Workspace sandbox reset is `workspace.sandbox.reset`, available to members, API keys and support administrators with `workspace.update` through `DELETE /api/v1/workspaces/current/sandbox`. It atomically removes this Workspace's backend, private E2B configuration and limit overrides. Repeated reset is supported. In-flight tasks retain their snapshots. The operation has `exposure='none'`, so MCP, Workspace assistant and plugin tools do not acquire it. The SDK proxy catalog is unchanged. `lbctl` requires `workspace.view` for its independent readback.

@@ -28,7 +28,7 @@ export default {
     discardBotEdits: '捨棄尚未儲存的設定？',
     eligibility: '使用資格',
     noAccess: '無使用權限',
-    openBot: '機器人設定',
+    openBot: '渠道與路由設定',
     openProcessor: '處理器設定',
     copied: '已複製數位員工',
     copyFailed: '複製數位員工失敗',
@@ -154,7 +154,7 @@ export default {
     channelsTitle: '接入渠道',
     channelsHint:
       '員工在這些地方使用它，所有渠道共用同一套身分、模型、知識和工具。',
-    attachBot: '綁定現有機器人',
+    attachBot: '接入既有渠道',
     addChannel: '新增渠道',
     workbenchChannel: '業務系統工作台',
     channelSettings: '設定',
@@ -178,7 +178,7 @@ export default {
     addChannelStep1: '選擇平台',
     addChannelStep2: '名稱與憑證',
     addChannelStep3: '完成接入',
-    channelName: '機器人名稱',
+    channelName: '渠道名稱',
     addChannelCreatesDisabled:
       '機器人建立後先不啟用，它的私聊訊息和群聊中 @ 它的訊息交給這個數位員工處理。下一步確認後再啟用。',
     addChannelFailed: '新增渠道失敗',

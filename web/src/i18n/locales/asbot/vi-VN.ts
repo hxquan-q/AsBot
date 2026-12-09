@@ -29,7 +29,7 @@ export default {
     discardBotEdits: 'Bỏ các thay đổi chưa lưu?',
     eligibility: 'Quyền sử dụng',
     noAccess: 'Không có quyền',
-    openBot: 'Cài đặt bot',
+    openBot: 'Kênh và định tuyến',
     openProcessor: 'Cài đặt bộ xử lý',
     copied: 'Đã nhân bản nhân viên số',
     copyFailed: 'Không thể nhân bản nhân viên số',
@@ -168,7 +168,7 @@ export default {
     channelsTitle: 'Kênh',
     channelsHint:
       'Nơi nhân viên dùng nó. Mọi kênh dùng chung danh tính, mô hình, kiến thức và công cụ.',
-    attachBot: 'Dùng bot có sẵn',
+    attachBot: 'Kết nối kênh hiện có',
     addChannel: 'Thêm kênh',
     workbenchChannel: 'Bàn làm việc của hệ thống nghiệp vụ',
     channelSettings: 'Cài đặt',
@@ -193,7 +193,7 @@ export default {
     addChannelStep1: 'Chọn nền tảng',
     addChannelStep2: 'Tên và thông tin xác thực',
     addChannelStep3: 'Hoàn tất thiết lập',
-    channelName: 'Tên bot',
+    channelName: 'Tên kênh',
     addChannelCreatesDisabled:
       'Bot được tạo ở trạng thái tắt. Tin nhắn riêng và tin nhắn nhóm nhắc tới nó sẽ chuyển cho nhân viên số này. Bạn bật nó ở bước tiếp theo.',
     addChannelFailed: 'Không thêm được kênh',

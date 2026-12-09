@@ -423,35 +423,25 @@ test('creating a digital employee makes one Agent and one bot routed to it', asy
     dialog.getByTestId('digital-employee-connection-source'),
   ).toContainText('Equipment Repair');
 
-  const agentRequest = nextRequest(page, 'POST', '/api/v1/agents');
-  const botRequest = nextRequest(page, 'POST', '/api/v1/platform/bots');
+  const createRequest = nextRequest(
+    page,
+    'POST',
+    '/api/v1/platform/bots/_/digital-employees',
+  );
+  const independentWrites = recordRequests(page, 'POST');
   await dialog.getByRole('button', { name: 'Create', exact: true }).click();
-
-  const createdAgent = body(await agentRequest);
-  expect(createdAgent.kind).toBe('agent');
-  expect(createdAgent.name).toBe('Line Planner');
-  expect(createdAgent.config.runner.id).toBe(RUNNER);
-  expect(createdAgent.config.runner_config[RUNNER].prompt).toEqual([
+  const employee = body(await createRequest);
+  expect(employee.name).toBe('Line Planner');
+  expect(employee.agent_config.runner.id).toBe(RUNNER);
+  expect(employee.agent_config.runner_config[RUNNER].prompt).toEqual([
     {
       role: 'system',
       content: expect.stringContaining('only that you are Line Planner'),
     },
   ]);
-
-  const createdBot = body(await botRequest);
-  expect(createdBot.adapter).toBe('bizsystem');
-  expect(createdBot.adapter_config).toMatchObject({
-    ...CONNECTION,
-    employee_access: 'assigned',
-  });
-  expect(createdBot.event_bindings).toHaveLength(2);
-  for (const binding of createdBot.event_bindings) {
-    expect(binding).toMatchObject({
-      event_pattern: 'message.received',
-      target_type: 'agent',
-      target_uuid: 'pipeline-1',
-    });
-  }
+  expect(employee.adapter_config).toMatchObject(CONNECTION);
+  expect(independentWrites).not.toContain('/api/v1/agents');
+  expect(independentWrites).not.toContain('/api/v1/platform/bots');
 
   await expect(page).toHaveURL(/\/home\/digital-employees\?id=bot-1/);
   await expect(
@@ -673,6 +663,54 @@ function debugRun(page: Page) {
       ),
   );
 }
+
+test('manages a workflow subscription on one employee channel', async ({
+  page,
+}) => {
+  const name = 'Shift handoff';
+  const workflow = {
+    uuid: 'wf-handoff',
+    name,
+    is_enabled: true,
+    event_patterns: ['message.received'],
+  };
+  const existing = { processor_uuid: 'other-listener', enabled: false };
+  const bots = BOTS.map((bot) =>
+    bot.uuid === 'bot-chat' ? { ...bot, plugin_processors: [existing] } : bot,
+  );
+  await open(page, '/home/digital-employees?id=emp-purchase&section=triggers', {
+    bots,
+    workflows: [workflow],
+  });
+  const section = page.getByTestId('employee-workflow-listeners');
+  await section.getByRole('combobox').click();
+  await page.getByRole('option', { name: /Chat Bot/ }).click();
+  await section.getByRole('button', { name: 'Add a workflow' }).click();
+  const first = nextRequest(page, 'PUT', '/api/v1/platform/bots/bot-chat');
+  await page.getByRole('option', { name: new RegExp(name) }).click();
+  const entry = {
+    processor_uuid: workflow.uuid,
+    kind: 'workflow',
+    enabled: true,
+  };
+  expect(body(await first)).toEqual({
+    plugin_processors: [existing, entry],
+    expected_plugin_processors: [existing],
+  });
+  const toggle = section.getByRole('switch', {
+    name: `Turn ${name} on or off`,
+  });
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await page.reload();
+  await section.getByRole('combobox').click();
+  await page.getByRole('option', { name: /Chat Bot/ }).click();
+  await expect(toggle).not.toBeChecked();
+  await section.getByRole('button', { name: `Remove ${name}` }).click();
+  await expect(toggle).toHaveCount(0);
+  await expect(page).toHaveURL(/id=emp-purchase/);
+});
 
 test('the preview chats with the Agent and sends a starter prompt when clicked', async ({
   page,
@@ -1091,11 +1129,11 @@ test('a digital employee routed nowhere gets its own Agent', async ({
   );
 });
 
-test('a failed bot creation removes the Agent made for it', async ({
+test('a rejected employee creation keeps the form open without a client-side rollback', async ({
   page,
 }) => {
   await open(page, '/home/digital-employees?action=create');
-  await page.route('**/api/v1/platform/bots', (route) =>
+  await page.route('**/api/v1/platform/bots/_/digital-employees', (route) =>
     route.request().method() === 'POST'
       ? route.fulfill({
           status: 500,
@@ -1110,13 +1148,14 @@ test('a failed bot creation removes the Agent made for it', async ({
   );
   const dialog = page.getByRole('dialog', { name: 'New digital employee' });
   await dialog.getByLabel('Name').fill('Line Planner', { timeout: 15_000 });
-  const rollback = nextRequest(page, 'DELETE', '/api/v1/agents/pipeline-1');
+  const deletions = recordRequests(page, 'DELETE');
   await dialog.getByRole('button', { name: 'Create', exact: true }).click();
-  await rollback;
+
   await expect(
     page.getByText('Could not create the digital employee'),
   ).toBeVisible();
   await expect(dialog).toBeVisible();
+  expect(deletions).toEqual([]);
   await expect(page).toHaveURL(/action=create/);
 });
 
@@ -1156,7 +1195,11 @@ test('the first digital employee asks for the connection, with its defaults', as
 
   await field('jwt_public_key').fill(PUBLIC_KEY);
   await expect(dialog.getByText('Enter the token public key.')).toHaveCount(0);
-  const botRequest = nextRequest(page, 'POST', '/api/v1/platform/bots');
+  const botRequest = nextRequest(
+    page,
+    'POST',
+    '/api/v1/platform/bots/_/digital-employees',
+  );
   await create.click();
   expect(body(await botRequest).adapter_config).toMatchObject({
     jwt_public_key: PUBLIC_KEY,
@@ -1164,7 +1207,6 @@ test('the first digital employee asks for the connection, with its defaults', as
     jwt_audience: '',
     user_id_claim: 'sub',
     user_name_claim: 'name',
-    employee_access: 'assigned',
   });
 });
 
@@ -1441,7 +1483,7 @@ test.describe('channels', () => {
     await dialog.getByRole('button', { name: /^Demo Chat/ }).click();
 
     await expect(dialog).toContainText('Step 2 of 3: Name and credentials');
-    await expect(dialog.getByLabel('Bot name')).toHaveValue(
+    await expect(dialog.getByLabel('Channel name')).toHaveValue(
       'Purchase Helper · Demo Chat',
     );
     await dialog.getByRole('radio', { name: /^Webhook/ }).click();
@@ -1510,9 +1552,9 @@ test.describe('channels', () => {
       },
     );
     await page
-      .getByRole('button', { name: 'Use an existing bot' })
+      .getByRole('button', { name: 'Connect an existing channel' })
       .click({ timeout: 15_000 });
-    const dialog = page.getByRole('dialog', { name: 'Use an existing bot' });
+    const dialog = page.getByRole('dialog', { name: 'Connect an existing channel' });
     // Its own channel and the business system bots are not offered.
     await expect(dialog.getByRole('radio')).toHaveCount(2);
 
@@ -1554,9 +1596,9 @@ test.describe('channels', () => {
       },
     );
     await page
-      .getByRole('button', { name: 'Use an existing bot' })
+      .getByRole('button', { name: 'Connect an existing channel' })
       .click({ timeout: 15_000 });
-    const dialog = page.getByRole('dialog', { name: 'Use an existing bot' });
+    const dialog = page.getByRole('dialog', { name: 'Connect an existing channel' });
     await dialog.getByRole('radio', { name: /Flow Bot/ }).click();
     const moves = dialog.getByTestId('attach-moves-from');
     await expect(moves).toContainText(

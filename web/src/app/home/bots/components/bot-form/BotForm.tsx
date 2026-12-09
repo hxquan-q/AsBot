@@ -359,6 +359,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
 
   // Notify parent when dirty state changes
   const { isDirty } = form.formState;
+  const savedSubscriptions = useRef<NonNullable<Bot['plugin_processors']>>([]);
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
@@ -389,6 +390,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
         if (initBotId) {
           return getBotConfig(initBotId)
             .then((val) => {
+              savedSubscriptions.current = val.plugin_processors ?? [];
               // Use form.reset() to set values AND update the dirty baseline,
               // so isDirty stays false after initial load.
               form.reset({
@@ -734,7 +736,13 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
       return;
     }
     setIsLoading(true);
-    const updateBot: Bot = {
+    const nextSubscriptions = form.getValues().plugin_processors ?? [];
+    const subscriptionsChanged =
+      JSON.stringify(nextSubscriptions) !==
+      JSON.stringify(savedSubscriptions.current);
+    const updateBot: Bot & {
+      expected_plugin_processors?: Bot['plugin_processors'];
+    } = {
       uuid: initBotId,
       name: form.getValues().name,
       description: form.getValues().description ?? '',
@@ -746,7 +754,12 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
           ? binding
           : { ...binding, policy: normalizeRouteOverride(binding.policy) },
       ),
-      plugin_processors: form.getValues().plugin_processors ?? [],
+      ...(subscriptionsChanged
+        ? {
+            plugin_processors: nextSubscriptions,
+            expected_plugin_processors: savedSubscriptions.current,
+          }
+        : {}),
       command_settings: form.getValues().command_settings,
       ...(form.getValues().message_policy
         ? { message_policy: form.getValues().message_policy }
@@ -755,6 +768,8 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
     httpClient
       .updateBot(initBotId, updateBot)
       .then(() => {
+        if (subscriptionsChanged)
+          savedSubscriptions.current = nextSubscriptions;
         // Reset dirty baseline to current values so isDirty becomes false
         form.reset({ ...form.getValues(), enable: true });
         onFormSubmit(form.getValues());

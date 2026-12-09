@@ -761,7 +761,6 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       content: (
         <Pane>
           <TriggersTab
-            workflows={processors}
             onOpenWorkflow={(uuid, startId) =>
               openEditor('workflow', uuid, startId)
             }
@@ -771,7 +770,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
             processor={processor}
             adapters={adapters}
             canManage={canManage}
-            onChanged={() => void reloadBots()}
+            onChanged={reloadBots}
           />
         </Pane>
       ),
@@ -1008,7 +1007,8 @@ function Monitoring({
           {t('asbot.digitalEmployees.tabSessions')}
         </TabsTrigger>
       </TabsList>
-      <TabsContent value="runs" className="mt-0 min-h-0 flex-1">
+      {/* A flex column: the run log sizes itself with `flex-1`. */}
+      <TabsContent value="runs" className="mt-0 flex min-h-0 flex-1 flex-col">
         {!processor ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
             {t('asbot.digitalEmployees.noProcessorRuns')}

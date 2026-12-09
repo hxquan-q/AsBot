@@ -36,6 +36,8 @@ Click **New Digital employees** above the list and fill in:
 
 Creating it first makes a dedicated Agent (the workspace's first runner, the default model and the identity above), then the bot, routing private messages and group messages that mention it to that Agent. A new digital employee is open only to employees whose role grants it, and its page opens next.
 
+Creating an employee saves its dedicated processor and employee record together. Validation errors leave neither record behind. If channel startup fails after saving, open the saved employee to repair the connection.
+
 ### Its page
 
 Configuration is on the left and the debugger on the right on wide screens. On narrow screens configuration comes first. The header shows the avatar, the name (the pencil edits the name and description), the enable switch, **Save** and the more menu. **Preview and debug** lets you chat with it as an employee would: type a message, or click a starter prompt to send it; unsaved changes are saved first. A digital employee that uses a Chat gets the Chat debugger instead. The configuration pane has five tabs, chosen with `section` in the address. Changes on **Design** and **Workbench connection** are written to the processor and the bot together with **Save**; changes on the other tabs apply immediately.
@@ -70,11 +72,13 @@ The **Channels** tab lists the business system workbench first, which every digi
 2. Enter the bot name, the connection mode and the platform's credentials, then click **Create (switched off)**. The bot is created switched off, with its private messages and the group messages that mention it routed to this digital employee.
 3. Finish the platform's setup with what is shown, such as the callback address or a QR code login, then click **Enable**, or **Enable later**.
 
-**Use an existing bot** routes the messages of a bot the workspace already has to this digital employee; its routes for other events stay. When its messages go somewhere else now, the dialog lists where: another digital employee, a processor or a workflow. The moved message routes are switched on.
+**Connect an existing channel** routes the messages of a bot the workspace already has to this digital employee; its routes for other events stay. When its messages go somewhere else now, the dialog lists where: another digital employee, a processor or a workflow. The moved message routes are switched on.
 
 Each channel can be switched on or off, and **Settings** opens that channel’s bot settings here. In its more menu, **Remove** deletes only its routes to this digital employee, event triggers included, and keeps the bot; **Delete channel** deletes the bot after first deleting the scheduled tasks that speak through it, listed in the dialog; if one of those cannot be deleted, the bot is kept. A channel that also works for something else cannot be deleted here, only removed.
 
 ### Triggers
+
+Under **Workflows that listen along**, choose a channel and add a workflow to receive its events alongside the employee's usual reply handler. You can edit its starts, disable the subscription, or remove it here. Removing a subscription affects only the selected channel and keeps the workflow.
 
 **Scheduled tasks** lists the scheduled tasks that run its Agent or speak in one of its channels. **New scheduled task** starts with its name and its Agent filled in: **Run in the background** runs the Agent, and **Speak in a chat** has one of its channels say something in a chat. The business system workbench is never offered, because nothing can be sent to it first. A digital employee that uses a Chat can only speak in a channel, so it needs a channel first. The tasks are also listed on the **Schedules** page.
 

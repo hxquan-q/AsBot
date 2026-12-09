@@ -29,7 +29,7 @@ export default {
     discardBotEdits: 'ละทิ้งการเปลี่ยนแปลงที่ยังไม่ได้บันทึกหรือไม่',
     eligibility: 'สิทธิ์การใช้งาน',
     noAccess: 'ไม่มีสิทธิ์',
-    openBot: 'การตั้งค่าบอต',
+    openBot: 'ช่องทางและการกำหนดเส้นทาง',
     openProcessor: 'การตั้งค่าตัวประมวลผล',
     copied: 'ทำสำเนาพนักงานดิจิทัลแล้ว',
     copyFailed: 'ทำสำเนาพนักงานดิจิทัลไม่สำเร็จ',
@@ -164,7 +164,7 @@ export default {
     channelsTitle: 'ช่องทาง',
     channelsHint:
       'ที่ที่พนักงานใช้งาน ทุกช่องทางใช้ตัวตน โมเดล ความรู้ และเครื่องมือชุดเดียวกัน',
-    attachBot: 'ใช้บอตที่มีอยู่',
+    attachBot: 'เชื่อมต่อช่องทางที่มีอยู่',
     addChannel: 'เพิ่มช่องทาง',
     workbenchChannel: 'เวิร์กเบนช์ของระบบธุรกิจ',
     channelSettings: 'ตั้งค่า',
@@ -189,7 +189,7 @@ export default {
     addChannelStep1: 'เลือกแพลตฟอร์ม',
     addChannelStep2: 'ชื่อและข้อมูลรับรอง',
     addChannelStep3: 'ตั้งค่าให้เสร็จ',
-    channelName: 'ชื่อบอต',
+    channelName: 'ชื่อช่องทาง',
     addChannelCreatesDisabled:
       'บอตจะถูกสร้างแบบปิดไว้ ข้อความส่วนตัวและข้อความกลุ่มที่กล่าวถึงบอตจะส่งมายังพนักงานดิจิทัลนี้ เปิดใช้ในขั้นตอนถัดไป',
     addChannelFailed: 'เพิ่มช่องทางไม่สำเร็จ',

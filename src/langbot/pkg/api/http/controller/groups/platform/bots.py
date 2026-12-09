@@ -20,6 +20,22 @@ class BotsRouterGroup(group.RouterGroup):
 
     async def initialize(self) -> None:
         @self.route(
+            '/_/digital-employees',
+            methods=['POST'],
+            auth_type=group.AuthType.USER_TOKEN_OR_API_KEY,
+            permission=Permission.RESOURCE_MANAGE,
+        )
+        async def create_digital_employee(request_context: RequestContext):
+            payload = await group.require_json_object()
+            try:
+                result = await self.ap.application_api.execute('digital_employee.create', request_context, payload)
+            except ApplicationAPIException as exc:
+                return quart.jsonify(
+                    code=exc.error.code, msg=exc.error.message, data=exc.error.details or {}
+                ), exc.error.status_code
+            return self.success(data=result)
+
+        @self.route(
             '/_/upgrade-checks',
             methods=['GET'],
             auth_type=group.AuthType.USER_TOKEN_OR_API_KEY,
@@ -185,6 +201,8 @@ class BotsRouterGroup(group.RouterGroup):
                     return self.http_status(400, 'invalid_bot_config', 'Bot configuration must be an object')
                 try:
                     await self.ap.bot_service.update_bot(request_context, bot_uuid, json_data)
+                except ApplicationAPIException as exc:
+                    return self.http_status(exc.error.status_code, exc.error.code, exc.error.message)
                 except BotApplyError as exc:
                     return self._apply_error_response(exc)
                 except ValueError as exc:

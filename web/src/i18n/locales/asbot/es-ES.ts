@@ -30,7 +30,7 @@ export default {
     discardBotEdits: '¿Descartar los cambios sin guardar?',
     eligibility: 'Acceso efectivo',
     noAccess: 'Sin acceso',
-    openBot: 'Configuración del bot',
+    openBot: 'Canales y enrutamiento',
     openProcessor: 'Configuración del procesador',
     copied: 'Empleado digital duplicado',
     copyFailed: 'No se pudo duplicar el empleado digital',
@@ -172,7 +172,7 @@ export default {
     channelsTitle: 'Canales',
     channelsHint:
       'Donde los empleados lo usan. Todos los canales comparten la misma identidad, modelo, conocimiento y herramientas.',
-    attachBot: 'Usar un bot existente',
+    attachBot: 'Conectar un canal existente',
     addChannel: 'Añadir canal',
     workbenchChannel: 'Espacio de trabajo del sistema de negocio',
     channelSettings: 'Ajustes',
@@ -197,7 +197,7 @@ export default {
     addChannelStep1: 'Elegir la plataforma',
     addChannelStep2: 'Nombre y credenciales',
     addChannelStep3: 'Terminar la configuración',
-    channelName: 'Nombre del bot',
+    channelName: 'Nombre del canal',
     addChannelCreatesDisabled:
       'El bot se crea desactivado. Sus mensajes privados y los mensajes de grupo que lo mencionan van a este empleado digital. Lo activas en el siguiente paso.',
     addChannelFailed: 'No se pudo añadir el canal',

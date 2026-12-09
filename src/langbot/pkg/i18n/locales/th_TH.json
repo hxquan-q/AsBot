@@ -1,4 +1,5 @@
 {
+  "Workflow subscriptions changed. Reload them before saving.": "การสมัครรับเวิร์กโฟลว์เปลี่ยนแปลงแล้ว โปรดโหลดใหม่ก่อนบันทึก",
   "Regenerating reply": "กำลังสร้างคำตอบใหม่",
   "Last turn removed": "ลบการโต้ตอบครั้งล่าสุดแล้ว",
   "Switched to {model} for this session": "เปลี่ยนเป็น {model} สำหรับเซสชันนี้แล้ว",

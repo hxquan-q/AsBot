@@ -10,13 +10,11 @@ import type { IDynamicFormItemSchema } from '@/app/infra/entities/form/dynamic';
 import { getDefaultValues } from '@/app/home/components/dynamic-form/DynamicFormItemConfig';
 import { groupRunnerFields } from '@/app/home/components/runner-layout/RunnerConfigLayout';
 import {
-  BIZSYSTEM_ADAPTER,
   type ProcessorRef,
   type Values,
   errorMessage,
   primaryProcessor,
   retargetRoutes,
-  withMessageRoutes,
 } from './model';
 
 /**
@@ -134,6 +132,18 @@ export async function createIdentityAgent(
   description: string,
   identity: string,
 ): Promise<string> {
+  const config = await identityConfig(identity);
+  const { uuid } = await httpClient.createAgent({
+    kind: 'agent',
+    name,
+    description,
+    emoji: '🤖',
+    config,
+  });
+  return uuid;
+}
+
+async function identityConfig(identity: string) {
   const metadata = await httpClient.getAgentMetadata();
   const stages = metadata.runner_config?.stages ?? [];
   const runnerField = stages
@@ -147,23 +157,15 @@ export async function createIdentityAgent(
   const promptField =
     groupRunnerFields(runnerStage.config).prompt[0]?.name ?? 'prompt';
 
-  // The backend fills the workspace default model into the empty model field.
-  const { uuid } = await httpClient.createAgent({
-    kind: 'agent',
-    name,
-    description,
-    emoji: '🤖',
-    config: {
-      runner: { id: runnerId, 'expire-time': 0 },
-      runner_config: {
-        [runnerId]: {
-          ...getDefaultValues(runnerStage.config),
-          [promptField]: [{ role: 'system', content: identity }],
-        },
+  return {
+    runner: { id: runnerId, 'expire-time': 0 },
+    runner_config: {
+      [runnerId]: {
+        ...getDefaultValues(runnerStage.config),
+        [promptField]: [{ role: 'system', content: identity }],
       },
     },
-  });
-  return uuid;
+  };
 }
 
 /**
@@ -174,33 +176,18 @@ export async function createIdentityAgent(
 export async function createDigitalEmployee(
   values: NewDigitalEmployee,
   adapterSchema: IDynamicFormItemSchema[],
-  t: TFunction,
 ): Promise<string> {
-  const agentUuid = await createIdentityAgent(
-    values.name,
-    values.description,
-    values.identity,
-  );
-  try {
-    const { uuid } = await httpClient.createBot({
-      name: values.name,
-      description: values.description,
-      adapter: BIZSYSTEM_ADAPTER,
-      enable: true,
-      adapter_config: {
-        ...getDefaultValues(adapterSchema),
-        ...values.connection,
-        employee_access: 'assigned',
-        workbench_avatar: values.avatar,
-      },
-      event_bindings: withMessageRoutes(t, [], agentUuid),
-    });
-    return uuid;
-  } catch (error) {
-    // Without the bot, the Agent made for it is removed.
-    if (!createdBotUuid(error)) await rollBack(agentUuid, error);
-    throw error;
-  }
+  const { uuid } = await httpClient.createDigitalEmployee({
+    name: values.name,
+    description: values.description,
+    agent_config: await identityConfig(values.identity),
+    adapter_config: {
+      ...getDefaultValues(adapterSchema),
+      ...values.connection,
+      workbench_avatar: values.avatar,
+    },
+  });
+  return uuid;
 }
 
 /**

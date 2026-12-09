@@ -30,7 +30,7 @@ export default {
     discardBotEdits: 'Discard unsaved settings?',
     eligibility: 'Access eligibility',
     noAccess: 'No access',
-    openBot: 'Bot settings',
+    openBot: 'Channel and routing settings',
     openProcessor: 'Processor settings',
     copied: 'Digital employee duplicated',
     copyFailed: 'Could not duplicate the digital employee',
@@ -168,7 +168,7 @@ export default {
     channelsTitle: 'Channels',
     channelsHint:
       'Where employees reach it. Every channel uses the same identity, model, knowledge and tools.',
-    attachBot: 'Use an existing bot',
+    attachBot: 'Connect an existing channel',
     addChannel: 'Add channel',
     workbenchChannel: 'Business system workbench',
     channelSettings: 'Settings',
@@ -193,7 +193,7 @@ export default {
     addChannelStep1: 'Choose the platform',
     addChannelStep2: 'Name and credentials',
     addChannelStep3: 'Finish the setup',
-    channelName: 'Bot name',
+    channelName: 'Channel name',
     addChannelCreatesDisabled:
       'The bot is created switched off. Its private messages and group messages that mention it go to this digital employee. You switch it on in the next step.',
     addChannelFailed: 'Could not add the channel',

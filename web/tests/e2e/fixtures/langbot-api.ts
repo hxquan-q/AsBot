@@ -1270,6 +1270,41 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
     return fulfillJson(route, { adapter });
   }
 
+  if (
+    path === '/api/v1/platform/bots/_/digital-employees' &&
+    method === 'POST'
+  ) {
+    const data = parseJsonBody(route);
+    const agent = makePipeline(state, {
+      kind: 'agent',
+      name: data.name,
+      description: data.description,
+      config: data.agent_config,
+    });
+    const bot = makeBot(state, {
+      name: data.name,
+      description: data.description,
+      adapter: 'bizsystem',
+      enable: true,
+      adapter_config: {
+        ...(data.adapter_config as JsonRecord),
+        employee_access: 'assigned',
+      },
+      event_bindings: [
+        {
+          event_pattern: 'message.received',
+          target_type: 'agent',
+          target_uuid: agent.uuid,
+          filters: [],
+          enabled: true,
+        },
+      ],
+    });
+    state.pipelines.push(agent);
+    state.bots.push(bot);
+    return fulfillJson(route, { uuid: bot.uuid });
+  }
+
   if (path === '/api/v1/platform/bots') {
     if (method === 'POST') {
       const bot = makeBot(state, parseJsonBody(route));

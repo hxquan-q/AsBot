@@ -25,20 +25,39 @@ export const isListener = (binding: PluginProcessorBinding) =>
 export default function WorkflowListeners({
   value,
   onChange,
+  onEdit,
+  readOnly = false,
+  routed = [],
 }: {
   /** All subscriptions of the bot; only workflows are shown here. */
   value: PluginProcessorBinding[];
   onChange: (value: PluginProcessorBinding[]) => void;
+  onEdit?: (uuid: string) => void;
+  readOnly?: boolean;
+  routed?: string[];
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    let active = true;
     backendClient
       .getWorkflows()
-      .then((result) => setWorkflows(result.workflows))
-      .catch(() => setWorkflows([]));
-  }, []);
+      .then((result) => {
+        if (active) {
+          setWorkflows(result.workflows);
+          setFailed(false);
+        }
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
   const listeners = value.filter(isListener);
   const free = workflows.filter(
     (item) => !listeners.some((entry) => entry.processor_uuid === item.uuid),
@@ -73,17 +92,31 @@ export default function WorkflowListeners({
                     .join(' · ')}
                 </span>
               </span>
-              <Button asChild variant="ghost" size="icon" className="size-8">
-                <Link
-                  to={`/home/workflows?id=${binding.processor_uuid}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+              {onEdit ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
                   aria-label={t('workflows.listeners.edit', { name })}
+                  onClick={() => onEdit(binding.processor_uuid)}
                 >
                   <Settings2 className="size-4" />
-                </Link>
-              </Button>
+                </Button>
+              ) : (
+                <Button asChild variant="ghost" size="icon" className="size-8">
+                  <Link
+                    to={`/home/workflows?id=${binding.processor_uuid}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t('workflows.listeners.edit', { name })}
+                  >
+                    <Settings2 className="size-4" />
+                  </Link>
+                </Button>
+              )}
               <Switch
+                disabled={readOnly}
                 aria-label={t('workflows.listeners.enable', { name })}
                 checked={binding.enabled}
                 onCheckedChange={(enabled) =>
@@ -91,6 +124,7 @@ export default function WorkflowListeners({
                 }
               />
               <Button
+                disabled={readOnly}
                 type="button"
                 size="icon"
                 variant="ghost"
@@ -104,44 +138,76 @@ export default function WorkflowListeners({
           </Card>
         );
       })}
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
+      {onEdit &&
+        routed
+          .filter(
+            (uuid) => !listeners.some((item) => item.processor_uuid === uuid),
+          )
+          .map((uuid) => (
+            <Button
+              key={uuid}
+              variant="outline"
+              type="button"
+              size="sm"
+              onClick={() => onEdit(uuid)}
+            >
+              {workflows.find((item) => item.uuid === uuid)?.name ??
+                t('workflows.listeners.missing')}
+            </Button>
+          ))}
+      {failed && (
+        <div role="alert" className="flex items-center gap-2 text-sm">
+          {t('workflows.loadError')}
           <Button
             type="button"
-            variant="outline"
             size="sm"
-            className="w-full border-dashed"
+            variant="outline"
+            onClick={() => setAttempt((n) => n + 1)}
           >
-            <Plus className="size-4" />
-            {t('workflows.listeners.add')}
+            {t('common.retry')}
           </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-72 p-0" align="start">
-          <ProcessorCommand
-            value=""
-            groups={[
-              {
-                heading: t('workflows.title'),
-                items: free
-                  .filter((item) => item.uuid)
-                  .map((item) => ({
-                    value: item.uuid!,
-                    kind: 'workflow' as const,
-                    name: item.name,
-                    emoji: item.emoji,
-                  })),
-              },
-            ]}
-            onSelect={(uuid) => {
-              setOpen(false);
-              onChange([
-                ...value,
-                { processor_uuid: uuid, kind: 'workflow', enabled: true },
-              ]);
-            }}
-          />
-        </PopoverContent>
-      </Popover>
+        </div>
+      )}
+      {!readOnly && !failed && (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full border-dashed"
+            >
+              <Plus className="size-4" />
+              {t('workflows.listeners.add')}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-72 p-0" align="start">
+            <ProcessorCommand
+              value=""
+              groups={[
+                {
+                  heading: t('workflows.title'),
+                  items: free
+                    .filter((item) => item.uuid)
+                    .map((item) => ({
+                      value: item.uuid!,
+                      kind: 'workflow' as const,
+                      name: item.name,
+                      emoji: item.emoji,
+                    })),
+                },
+              ]}
+              onSelect={(uuid) => {
+                setOpen(false);
+                onChange([
+                  ...value,
+                  { processor_uuid: uuid, kind: 'workflow', enabled: true },
+                ]);
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+      )}
     </div>
   );
 }

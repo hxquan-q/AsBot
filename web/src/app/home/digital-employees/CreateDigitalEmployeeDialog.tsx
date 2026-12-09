@@ -148,7 +148,6 @@ export default function CreateDigitalEmployeeDialog({
           ),
         },
         schema,
-        t,
       );
       toast.success(t('asbot.digitalEmployees.created'));
       onOpenChange(false);

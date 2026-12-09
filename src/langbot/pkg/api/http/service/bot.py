@@ -676,12 +676,16 @@ class BotService:
         if not pipeline_uuid:
             return []
 
+        return self._message_routes('pipeline', pipeline_uuid)
+
+    @staticmethod
+    def _message_routes(target_type: str, target_uuid: str) -> list[dict]:
         return [
             {
                 'id': str(uuid.uuid4()),
                 'event_pattern': 'message.received',
-                'target_type': 'pipeline',
-                'target_uuid': pipeline_uuid,
+                'target_type': target_type,
+                'target_uuid': target_uuid,
                 'filters': [
                     {'field': 'chat_type', 'operator': 'eq', 'value': 'person'},
                 ],
@@ -693,8 +697,8 @@ class BotService:
             {
                 'id': str(uuid.uuid4()),
                 'event_pattern': 'message.received',
-                'target_type': 'pipeline',
-                'target_uuid': pipeline_uuid,
+                'target_type': target_type,
+                'target_uuid': target_uuid,
                 'filters': [
                     {'field': 'chat_type', 'operator': 'eq', 'value': 'group'},
                     {'field': 'is_at_bot', 'operator': 'eq', 'value': True},
@@ -1322,6 +1326,40 @@ class BotService:
         return persistence_bot
 
     async def create_bot(self, context: TenantContext, bot_data: dict) -> str:
+        bot_uuid = await self._insert_bot(context, bot_data)
+        await self._start_created_bot(context, bot_uuid)
+        return bot_uuid
+
+    async def create_digital_employee(
+        self, context: TenantContext, name: str, description: str, agent_config: dict, adapter_config: dict
+    ) -> dict:
+        """Create the employee and its dedicated Agent together; start the adapter after commit."""
+        workspace = require_workspace_uuid(context)
+        async with self.ap.persistence_mgr.tenant_write_uow(workspace, operation='digital_employee.create'):
+            agent = await self.ap.agent_service.create_agent(
+                context,
+                {'kind': 'agent', 'name': name, 'description': description, 'emoji': '🤖', 'config': agent_config},
+            )
+            bot_uuid = await self._insert_bot(
+                context,
+                {
+                    'name': name,
+                    'description': description,
+                    'adapter': 'bizsystem',
+                    'enable': True,
+                    'adapter_config': {**adapter_config, 'employee_access': 'assigned'},
+                    'event_bindings': self._message_routes('agent', agent['uuid']),
+                },
+            )
+        try:
+            await self._start_created_bot(context, bot_uuid)
+        except BotApplyError as exc:
+            raise ApplicationAPIException(
+                ApplicationAPIError('bot_apply_failed', str(exc), 400, {'uuid': bot_uuid})
+            ) from exc
+        return {'uuid': bot_uuid}
+
+    async def _insert_bot(self, context: TenantContext, bot_data: dict) -> str:
         """Create bot"""
         workspace_uuid = require_workspace_uuid(context)
         if not isinstance(bot_data, dict):
@@ -1365,7 +1403,10 @@ class BotService:
 
         await self.ap.persistence_mgr.execute_async(sqlalchemy.insert(persistence_bot.Bot).values(bot_data))
 
-        bot = await self.get_bot(context, bot_data['uuid'], include_secret=True)
+        return bot_data['uuid']
+
+    async def _start_created_bot(self, context: TenantContext, bot_uuid: str) -> None:
+        bot = await self.get_bot(context, bot_uuid, include_secret=True)
         if bot is None:
             raise WorkspaceNotFoundError('Bot not found')
         try:
@@ -1374,8 +1415,6 @@ class BotService:
                 await runtime_bot.run()
         except Exception as exc:
             raise BotApplyError(bot_error_message(exc, bot), bot['uuid']) from exc
-
-        return bot_data['uuid']
 
     async def update_bot(self, context: TenantContext, bot_uuid: str, bot_data: dict) -> None:
         """Update bot"""
@@ -1423,15 +1462,44 @@ class BotService:
                     update_data.get('adapter_config', current.get('adapter_config')),
                 )
 
-        result = await self.ap.persistence_mgr.execute_async(
-            scope_statement(
-                sqlalchemy.update(persistence_bot.Bot).values(update_data).where(persistence_bot.Bot.uuid == bot_uuid),
-                persistence_bot.Bot,
-                workspace_uuid,
-            )
+        model = persistence_bot.Bot
+        statement = scope_statement(
+            sqlalchemy.update(model).values(update_data).where(model.uuid == bot_uuid), model, context
         )
-        if getattr(result, 'rowcount', None) == 0:
-            raise WorkspaceNotFoundError('Bot not found')
+        if 'expected_plugin_processors' in bot_data:
+            if 'plugin_processors' not in update_data or not isinstance(bot_data['expected_plugin_processors'], list):
+                raise ValueError('expected_plugin_processors requires a plugin_processors update')
+            # Take the same write lock on SQLite and PostgreSQL before comparing the JSON list.
+            async with self.ap.persistence_mgr.tenant_write_uow(workspace_uuid, operation='bot.subscriptions') as uow:
+                locked = await uow.execute(
+                    scope_statement(
+                        sqlalchemy.update(model).where(model.uuid == bot_uuid).values(updated_at=model.updated_at),
+                        model,
+                        context,
+                    )
+                )
+                if locked.rowcount != 1:
+                    raise WorkspaceNotFoundError('Bot not found')
+                stored = await uow.execute(
+                    scope_statement(
+                        sqlalchemy.select(model.plugin_processors).where(model.uuid == bot_uuid),
+                        model,
+                        context,
+                    )
+                )
+                if stored.scalar_one() != bot_data['expected_plugin_processors']:
+                    raise ApplicationAPIException(
+                        ApplicationAPIError(
+                            'listener_conflict',
+                            t('Workflow subscriptions changed. Reload them before saving.'),
+                            409,
+                        )
+                    )
+                await uow.execute(statement)
+        else:
+            result = await self.ap.persistence_mgr.execute_async(statement)
+            if getattr(result, 'rowcount', None) == 0:
+                raise WorkspaceNotFoundError('Bot not found')
 
         runtime_fields = {
             'adapter',

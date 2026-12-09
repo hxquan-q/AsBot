@@ -1,4 +1,5 @@
 {
+  "Workflow subscriptions changed. Reload them before saving.": "Las suscripciones han cambiado. Vuelve a cargarlas antes de guardar.",
   "Regenerating reply": "Regenerando la respuesta",
   "Last turn removed": "Se eliminó el último turno",
   "Switched to {model} for this session": "Se cambió a {model} solo para esta sesión",

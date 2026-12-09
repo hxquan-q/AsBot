@@ -1071,7 +1071,21 @@ export class BackendClient extends BaseHttpClient {
     return this.post('/api/v1/platform/bots', bot);
   }
 
-  public updateBot(uuid: string, bot: Partial<Bot>): Promise<object> {
+  public createDigitalEmployee(employee: {
+    name: string;
+    description: string;
+    agent_config: Record<string, unknown>;
+    adapter_config: Record<string, unknown>;
+  }): Promise<{ uuid: string }> {
+    return this.post('/api/v1/platform/bots/_/digital-employees', employee);
+  }
+
+  public updateBot(
+    uuid: string,
+    bot: Partial<Bot> & {
+      expected_plugin_processors?: Bot['plugin_processors'];
+    },
+  ): Promise<object> {
     return this.put(`/api/v1/platform/bots/${uuid}`, bot);
   }
 
