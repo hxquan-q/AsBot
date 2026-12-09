@@ -97,15 +97,16 @@ for (const reload of [false, true]) {
       exact: true,
     });
     await expect(first).toBeVisible();
-    const positions = await Promise.all([
-      first.boundingBox(),
-      second.boundingBox(),
-    ]);
-    expect(positions.every(Boolean)).toBe(true);
-    expect(Math.abs(positions[0]!.x - positions[1]!.x)).toBeLessThanOrEqual(1);
-    expect(
-      Math.abs(positions[0]!.width - positions[1]!.width),
-    ).toBeLessThanOrEqual(1);
+    await expect(second).toBeVisible();
+    const bounds = await first.or(second).evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { x, width } = button.getBoundingClientRect();
+        return { x, width };
+      }),
+    );
+    expect(bounds).toHaveLength(2);
+    expect(Math.abs(bounds[0].x - bounds[1].x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bounds[0].width - bounds[1].width)).toBeLessThanOrEqual(1);
     let occupied = true;
     await page.route('**/api/v1/mcp/servers', (route) =>
       route.fulfill({
