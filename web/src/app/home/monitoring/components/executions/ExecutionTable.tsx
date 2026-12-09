@@ -31,7 +31,7 @@ import { HttpStatusBadge } from './WebhookRequestView';
 interface ExecutionTableProps {
   rows: ExecutionRow[];
   selectedId?: string | null;
-  onSelect: (row: ExecutionRow) => void;
+  onSelect: (row: ExecutionRow, trigger: HTMLElement) => void;
 }
 
 const STATUS_GROUPS = [
@@ -432,13 +432,13 @@ export default function ExecutionTable({
                 aria-pressed={selected}
                 data-state={selected ? 'selected' : undefined}
                 className="cursor-pointer data-[state=selected]:bg-muted"
-                onClick={() => onSelect(row)}
+                onClick={(event) => onSelect(row, event.currentTarget)}
                 onKeyDown={(
                   event: React.KeyboardEvent<HTMLTableRowElement>,
                 ) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
-                    onSelect(row);
+                    onSelect(row, event.currentTarget);
                   }
                 }}
               >

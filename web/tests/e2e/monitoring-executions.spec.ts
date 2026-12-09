@@ -461,10 +461,11 @@ test('pages a long trace without dropping inputs and opens related executions', 
     });
   });
   await page.goto('/home/monitoring');
-  await page
+  const origin = page
     .getByRole('button')
-    .filter({ hasText: 'Open this execution' })
-    .click();
+    .filter({ hasText: 'Open this execution' });
+  await origin.focus();
+  await page.keyboard.press('Space');
   const sheet = page.getByRole('dialog');
   await expect(
     sheet.getByText('Generated but not sent').filter({ visible: true }),
@@ -492,6 +493,8 @@ test('pages a long trace without dropping inputs and opens related executions', 
   await expect(
     sheet.getByText('Original input').filter({ visible: true }),
   ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(origin).toBeFocused();
 });
 
 test('shows non-message events without fabricating a reply or a processor', async ({
@@ -788,6 +791,81 @@ test('reset removes linked resource filters from the URL', async ({ page }) => {
   );
 });
 
+test('returns from execution details to each originating monitoring tab', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, {
+    authenticated: true,
+    monitoringData: {
+      ...monitoring,
+      llmCalls: [
+        {
+          id: 'model-call',
+          message_id: row.id,
+          timestamp: monitoring.messages[0].timestamp,
+          model_name: 'Test model',
+          status: 'success',
+          duration: 1,
+          input_tokens: 10,
+          output_tokens: 5,
+          total_tokens: 15,
+        },
+      ],
+      errors: [
+        {
+          id: 'error-one',
+          message_id: row.id,
+          timestamp: monitoring.messages[0].timestamp,
+          error_type: 'Timeout',
+          error_message: 'Test timeout',
+        },
+      ],
+    },
+  });
+  await page.route('**/feedback?*', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          total: 1,
+          feedback: [
+            {
+              id: 'feedback-one',
+              stream_id: row.id,
+              timestamp: monitoring.messages[0].timestamp,
+              feedback_type: 1,
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.goto('/home/monitoring');
+  for (const name of ['Error Logs', 'Model Calls', 'User Feedback']) {
+    const tab = page.getByRole('tab', { name, exact: true });
+    await tab.click();
+    const entry = page.getByRole('button', { name: 'View Conversation' });
+    if (name === 'Error Logs') {
+      // Some browsers leave focus on the previous control after a pointer click.
+      await entry.evaluate((button) => {
+        button.addEventListener(
+          'mousedown',
+          (event) => event.preventDefault(),
+          { once: true },
+        );
+      });
+      await entry.click();
+    } else {
+      await entry.focus();
+      await page.keyboard.press('Enter');
+    }
+    await expect(page.getByRole('dialog')).toContainText('Open this execution');
+    await page.keyboard.press('Escape');
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(entry).toBeFocused();
+  }
+});
+
 for (const width of [390, 900, 1440]) {
   test(`homepage attention cards follow common tasks at ${width}px`, async ({
     page,
@@ -880,9 +958,12 @@ test('homepage loads failures and pending checks independently, retries and open
   await expect(pending.getByRole('alert')).toBeVisible();
   runsAvailable = true;
   await failures.getByRole('button', { name: 'Retry' }).click();
-  await failures.getByRole('button', { name: /Processor A/ }).click();
+  const failedRun = failures.getByRole('button', { name: /Processor A/ });
+  await failedRun.focus();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(failedRun).toBeFocused();
   checksAvailable = true;
   await pending.getByRole('button', { name: 'Retry' }).click();
   await pending.getByRole('button', { name: 'Review' }).click();

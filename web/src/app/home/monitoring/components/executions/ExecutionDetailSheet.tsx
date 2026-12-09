@@ -151,8 +151,10 @@ export default function ExecutionDetailSheet({
   row,
   onClose,
   onSelect,
+  returnFocusRef,
 }: {
   row: ExecutionSelection | null;
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
   onClose: () => void;
   onSelect: (row: ExecutionSelection) => void;
 }) {
@@ -757,7 +759,17 @@ export default function ExecutionDetailSheet({
         if (!open) onClose();
       }}
     >
-      <SheetContent side="right" className="w-full p-0 sm:max-w-3xl">
+      <SheetContent
+        side="right"
+        className="w-full p-0 sm:max-w-3xl"
+        onCloseAutoFocus={(event) => {
+          const origin = returnFocusRef?.current;
+          if (origin?.isConnected) {
+            event.preventDefault();
+            origin.focus({ preventScroll: true });
+          }
+        }}
+      >
         <SheetHeader className="sr-only">
           <SheetTitle>{t('monitoring.execution.detail.title')}</SheetTitle>
           <SheetDescription>

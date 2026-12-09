@@ -17,7 +17,7 @@ import { TabState } from './TabState';
 interface FeedbackListProps {
   feedback: FeedbackRecord[];
   loading?: boolean;
-  onViewMessage?: (messageId: string) => void;
+  onViewMessage?: (messageId: string, trigger: HTMLElement) => void;
 }
 
 export function FeedbackList({
@@ -120,7 +120,7 @@ export function FeedbackList({
                         className="h-5 px-1.5 text-xs"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onViewMessage(item.streamId!);
+                          onViewMessage(item.streamId!, e.currentTarget);
                         }}
                       >
                         <ExternalLink className="w-3 h-3 mr-1" />

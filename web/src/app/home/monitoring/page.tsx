@@ -85,6 +85,11 @@ function MonitoringPageContent() {
   const [executionOffset, setExecutionOffset] = useState(0);
   const [selectedExecution, setSelectedExecution] =
     useState<ExecutionSelection | null>(null);
+  const executionOpener = useRef<HTMLElement | null>(null);
+  const openExecution = (row: ExecutionSelection, trigger: HTMLElement) => {
+    executionOpener.current = trigger;
+    setSelectedExecution(row);
+  };
   const EXECUTIONS_PAGE_SIZE = 50;
 
   const {
@@ -213,9 +218,8 @@ function MonitoringPageContent() {
   const [activeTab, setActiveTab] = useState<string>('executions');
 
   // Resolve the owning record server-side, including records outside this page.
-  const jumpToMessage = (identifier: string) => {
-    setActiveTab('executions');
-    setSelectedExecution({ source: 'auto', id: identifier });
+  const openMessageExecution = (identifier: string, trigger: HTMLElement) => {
+    openExecution({ source: 'auto', id: identifier }, trigger);
   };
 
   const toggleErrorExpand = (errorId: string) => {
@@ -239,7 +243,7 @@ function MonitoringPageContent() {
           <RecentFailures
             filters={filterState}
             refreshKey={feedbackRefreshKey}
-            onSelect={setSelectedExecution}
+            onSelect={openExecution}
           />
           <section
             aria-labelledby="dashboard-pending"
@@ -471,7 +475,7 @@ function MonitoringPageContent() {
                         <ExecutionTable
                           rows={executionResult?.items ?? []}
                           selectedId={selectedExecution?.id}
-                          onSelect={setSelectedExecution}
+                          onSelect={openExecution}
                         />
                       )}
                     </div>
@@ -536,8 +540,11 @@ function MonitoringPageContent() {
                           // the whole card opens it; without a match the card
                           // stays static instead of pretending to be a link.
                           const target = call.messageId;
-                          const openTarget = () => {
-                            if (target) jumpToMessage(target);
+                          const openTarget = (
+                            event: React.SyntheticEvent<HTMLDivElement>,
+                          ) => {
+                            if (target)
+                              openMessageExecution(target, event.currentTarget);
                           };
                           return (
                             <Card
@@ -556,11 +563,12 @@ function MonitoringPageContent() {
                                       event: React.KeyboardEvent<HTMLDivElement>,
                                     ) => {
                                       if (
-                                        event.key === 'Enter' ||
-                                        event.key === ' '
+                                        event.target === event.currentTarget &&
+                                        (event.key === 'Enter' ||
+                                          event.key === ' ')
                                       ) {
                                         event.preventDefault();
-                                        openTarget();
+                                        openTarget(event);
                                       }
                                     }
                                   : undefined
@@ -590,7 +598,10 @@ function MonitoringPageContent() {
                                           // record; this button is the more
                                           // specific message target.
                                           event.stopPropagation();
-                                          jumpToMessage(call.messageId!);
+                                          openMessageExecution(
+                                            call.messageId!,
+                                            event.currentTarget,
+                                          );
                                         }}
                                       >
                                         <ExternalLink className="w-3 h-3 mr-1" />
@@ -828,7 +839,7 @@ function MonitoringPageContent() {
                       <FeedbackList
                         feedback={feedbackList}
                         loading={feedbackLoading}
-                        onViewMessage={jumpToMessage}
+                        onViewMessage={openMessageExecution}
                       />
                     </>
                   )}
@@ -882,7 +893,10 @@ function MonitoringPageContent() {
                                           className="h-5 px-1.5 text-xs"
                                           onClick={(e) => {
                                             e.stopPropagation();
-                                            jumpToMessage(error.messageId!);
+                                            openMessageExecution(
+                                              error.messageId!,
+                                              e.currentTarget,
+                                            );
                                           }}
                                         >
                                           <ExternalLink className="w-3 h-3 mr-1" />
@@ -1007,6 +1021,7 @@ function MonitoringPageContent() {
       {/* Execution trace drawer */}
       <ExecutionDetailSheet
         row={selectedExecution}
+        returnFocusRef={executionOpener}
         onSelect={setSelectedExecution}
         onClose={() => setSelectedExecution(null)}
       />

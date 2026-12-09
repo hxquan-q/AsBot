@@ -12,7 +12,7 @@ export default function RecentFailures({
 }: {
   filters: FilterState;
   refreshKey: number;
-  onSelect: (selection: ExecutionSelection) => void;
+  onSelect: (selection: ExecutionSelection, trigger: HTMLElement) => void;
 }) {
   const { t } = useTranslation();
   const { result, error, refetch } = useExecutions({
@@ -68,7 +68,7 @@ export default function RecentFailures({
             <li key={row.source + ':' + row.id}>
               <button
                 type="button"
-                onClick={() => onSelect(row)}
+                onClick={(event) => onSelect(row, event.currentTarget)}
                 className="flex w-full min-w-0 items-center gap-2 rounded py-2 text-start text-sm hover:bg-accent focus-visible:outline-ring"
               >
                 <span className="min-w-0 flex-1 truncate">
