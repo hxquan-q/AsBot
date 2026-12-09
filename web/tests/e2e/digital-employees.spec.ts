@@ -808,7 +808,9 @@ test('creating a digital employee makes one Agent and one bot routed to it', asy
     .click({ timeout: 15_000 });
   const dialog = page.getByRole('dialog', { name: 'New digital employee' });
 
-  await dialog.getByLabel('Name').fill('Line Planner');
+  await dialog
+    .getByRole('textbox', { name: 'Name', exact: true })
+    .fill('Line Planner');
   await dialog
     .getByLabel('One-line description')
     .fill('Plans production lines.');
@@ -2045,6 +2047,30 @@ test('a rejected employee creation keeps the form open without a client-side rol
   await expect(page).toHaveURL(/action=create/);
 });
 
+test('submitting a cleared inherited public key reopens and focuses the connection field', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?action=create');
+  const dialog = page.getByRole('dialog', { name: 'New digital employee' });
+  await dialog
+    .getByRole('textbox', { name: 'Name', exact: true })
+    .fill('Line Planner');
+  const edit = dialog.getByRole('button', { name: 'Edit', exact: true });
+  await edit.click();
+  const key = dialog.getByRole('textbox', {
+    name: 'jwt_public_key',
+    exact: true,
+  });
+  await key.fill('');
+  await edit.click();
+  await expect(key).toHaveCount(0);
+  const creates = recordRequests(page, 'POST');
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(key).toBeFocused();
+  await expect(key).toHaveAttribute('aria-invalid', 'true');
+  expect(creates).toEqual([]);
+});
+
 test('the first digital employee asks for the connection, with its defaults', async ({
   page,
 }) => {
@@ -2060,23 +2086,19 @@ test('the first digital employee asks for the connection, with its defaults', as
   });
   // The adapter's defaults show once its settings are loaded.
   const field = (name: string) =>
-    dialog
-      .getByText(new RegExp(`^${name}`))
-      .locator('xpath=following::*[self::input or self::textarea][1]');
+    dialog.getByRole('textbox', { name, exact: true });
   await expect(field('user_id_claim')).toHaveValue('sub');
   await expect(field('user_name_claim')).toHaveValue('name');
 
-  await dialog.getByLabel('Name').fill('Line Planner');
   const create = dialog.getByRole('button', { name: 'Create', exact: true });
   const posts = recordRequests(page, 'POST');
   await create.click();
+  await expect(field('Name')).toBeFocused();
+  await field('Name').fill('Line Planner');
+  await create.click();
   await expect(dialog.getByText('Enter the token public key.')).toBeVisible();
-  // The dynamic form marks the control wrapping the field as invalid.
-  await expect(
-    dialog.locator('[aria-invalid="true"]', {
-      has: page.locator('textarea[name="jwt_public_key"]'),
-    }),
-  ).toHaveCount(1);
+  await expect(field('jwt_public_key')).toHaveAttribute('aria-invalid', 'true');
+  await expect(field('jwt_public_key')).toBeFocused();
   expect(posts).toEqual([]);
 
   await field('jwt_public_key').fill(PUBLIC_KEY);

@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ChevronRight, Loader2, RotateCcw } from 'lucide-react';
@@ -126,18 +127,23 @@ export default function CreateDigitalEmployeeDialog({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting || schemaState !== 'ready') return;
+    const form = event.currentTarget;
     const trimmed = name.trim();
     const missingName = !trimmed;
     const missingKey = !connectionValue('jwt_public_key').trim();
-    // The open form marks its own required fields.
+    // Mount the connection form so its validator marks the missing key.
+    if (missingKey && !editConnection) flushSync(() => setEditConnection(true));
     const formValid =
-      editConnection && validateRef.current
+      (editConnection || missingKey) && validateRef.current
         ? await validateRef.current()
         : true;
     setNameError(missingName);
     setKeyError(missingKey);
-    if (missingKey) setEditConnection(true);
-    if (missingName) nameInput.current?.focus();
+    if (missingName) {
+      nameInput.current?.focus();
+    } else if (missingKey) {
+      form.querySelector<HTMLElement>('[name="jwt_public_key"]')?.focus();
+    }
     if (missingName || missingKey || !formValid) return;
 
     setSubmitting(true);
@@ -199,7 +205,9 @@ export default function CreateDigitalEmployeeDialog({
           <div className="space-y-2">
             <Label htmlFor="digital-employee-name">
               {t('asbot.digitalEmployees.name')}
-              <span className="text-destructive">*</span>
+              <span aria-hidden="true" className="text-destructive">
+                *
+              </span>
             </Label>
             <Input
               id="digital-employee-name"
