@@ -1269,6 +1269,80 @@ test('a read-only employee viewer sees subscribed workflow IDs during a catalog 
     section.getByRole('button', { name: 'Add a workflow' }),
   ).toHaveCount(0);
 });
+test('switching listener channels keeps the catalog and refreshes names on demand', async ({
+  page,
+}) => {
+  const sub = { kind: 'workflow', processor_uuid: 'wf-a', enabled: true };
+  await open(page, '/home', {
+    bots: BOTS.map((b) =>
+      b.uuid === 'bot-chat'
+        ? {
+            ...b,
+            plugin_processors: [
+              { ...sub, enabled: false },
+              { ...sub, processor_uuid: 'old-id' },
+              { processor_uuid: 'plugin', enabled: true },
+            ],
+          }
+        : b.uuid === 'emp-purchase'
+          ? { ...b, plugin_processors: [sub] }
+          : b,
+    ),
+  });
+  let fail = false;
+  let calls = 0,
+    name = 'Original workflow';
+  await page.route('**/api/v1/workflows', (r) => {
+    calls++;
+    if (fail) return r.fulfill({ status: 503, json: { code: 503 } });
+    return r.fulfill({
+      json: {
+        code: 0,
+        data: { workflows: [{ uuid: 'wf-a', name, event_patterns: [] }] },
+      },
+    });
+  });
+  await page.goto('/home/digital-employees?id=emp-purchase&section=triggers');
+  const section = page.getByTestId('employee-workflow-listeners');
+  const workflow = section.getByRole('switch', {
+    name: 'Turn Original workflow on or off',
+  });
+  await expect(workflow).toBeChecked();
+  const before = calls;
+  const source = section.getByRole('combobox');
+  await source.click();
+  await page
+    .getByRole('option', { name: /Chat Bot.*Subscriptions: 2/ })
+    .click();
+  await expect(workflow).not.toBeChecked();
+  expect(calls).toBe(before);
+  name = 'Renamed workflow';
+  const refresh = section.getByRole('button', { name: 'Refresh', exact: true });
+  fail = true;
+  await refresh.focus();
+  await refresh.press('Enter');
+  const retry = section.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeFocused();
+  await expect(
+    section.getByRole('switch', { name: 'Turn old-id on or off', exact: true }),
+  ).toBeChecked();
+  await expect(workflow).not.toBeChecked();
+  fail = false;
+  await retry.press('Enter');
+  await expect(
+    section.getByRole('switch', { name: 'Turn Renamed workflow on or off' }),
+  ).not.toBeChecked();
+  await expect(refresh).toBeFocused();
+  expect(calls).toBe(before + 2);
+  await source.click();
+  await page
+    .getByRole('option', { name: /Purchase Helper.*Subscriptions: 1/ })
+    .click();
+  await expect(
+    section.getByRole('switch', { name: 'Turn Renamed workflow on or off' }),
+  ).toBeChecked();
+  expect(calls).toBe(before + 2);
+});
 test('manages a workflow subscription on one employee channel', async ({
   page,
 }) => {

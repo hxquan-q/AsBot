@@ -10,6 +10,7 @@ export default {
     install: 'Cài đặt',
   },
   digitalEmployees: {
+    workflowSubscriptionsCount: 'Số đăng ký: {{count}}',
     searchEmployees: 'Tìm theo tên nhân viên, mô tả hoặc tên kênh',
     title: 'Nhân viên số',
     description:

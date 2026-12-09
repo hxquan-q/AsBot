@@ -9,6 +9,7 @@ export default {
     install: '安裝',
   },
   digitalEmployees: {
+    workflowSubscriptionsCount: '訂閱：{{count}}',
     searchEmployees: '依員工名稱、描述或渠道名稱搜尋',
     title: '數位員工',
     description:

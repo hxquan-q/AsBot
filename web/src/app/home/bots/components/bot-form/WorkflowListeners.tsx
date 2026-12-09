@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Plus, Settings2, X } from 'lucide-react';
+import { Plus, RefreshCw, Settings2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -26,6 +26,7 @@ export default function WorkflowListeners({
   value,
   onChange,
   onEdit,
+  channelId,
   readOnly = false,
   routed = [],
 }: {
@@ -33,13 +34,15 @@ export default function WorkflowListeners({
   value: PluginProcessorBinding[];
   onChange: (value: PluginProcessorBinding[]) => void;
   onEdit?: (uuid: string) => void;
+  channelId?: string;
   readOnly?: boolean;
   routed?: string[];
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState<
+    'loading' | 'refreshing' | 'ready' | 'failed'
+  >('loading');
   const [workflows, setWorkflows] = useState<WorkflowSummary[] | null>(null);
-  const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
@@ -48,16 +51,21 @@ export default function WorkflowListeners({
       .then((result) => {
         if (active) {
           setWorkflows(result.workflows);
-          setFailed(false);
+          setStatus('ready');
         }
       })
       .catch(() => {
-        if (active) setFailed(true);
+        if (active) setStatus('failed');
       });
     return () => {
       active = false;
     };
   }, [attempt]);
+  const reload = () => {
+    if (status === 'refreshing') return;
+    setStatus('refreshing');
+    setAttempt((n) => n + 1);
+  };
   const listeners = value.filter(isListener);
   const free = (workflows ?? []).filter(
     (item) => !listeners.some((entry) => entry.processor_uuid === item.uuid),
@@ -77,10 +85,12 @@ export default function WorkflowListeners({
   );
   const nameOf = (uuid: string) =>
     workflowNames.get(uuid)?.name ??
-    (workflows ? t('workflows.listeners.missing') + ' · ' + uuid : uuid);
+    (status === 'ready'
+      ? t('workflows.listeners.missing') + ' · ' + uuid
+      : uuid);
   return (
-    <div className="space-y-3" data-testid="workflow-listeners">
-      {workflows === null && !failed && (
+    <div key={channelId} className="space-y-3" data-testid="workflow-listeners">
+      {status === 'loading' && (
         <p role="status" className="py-2 text-sm text-muted-foreground">
           {t('common.loading')}
         </p>
@@ -169,26 +179,7 @@ export default function WorkflowListeners({
               {nameOf(uuid)}
             </Button>
           ))}
-      {failed && (
-        <div role="alert" className="flex items-center gap-2 text-sm">
-          {t('adminNav.list.sourceUnavailable', {
-            source: t('workflows.title'),
-          })}
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setFailed(false);
-              setAttempt((n) => n + 1);
-            }}
-          >
-            {t('common.retry')}
-          </Button>
-        </div>
-      )}
-      {workflows !== null &&
-        !failed &&
+      {status === 'ready' &&
         !listeners.length &&
         !routed.length &&
         (readOnly || !free.length) && (
@@ -196,46 +187,114 @@ export default function WorkflowListeners({
             {t('asbot.digitalEmployees.noWorkflowSubscriptions')}
           </p>
         )}
-      {!readOnly && !failed && free.length > 0 && (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full border-dashed"
-            >
-              <Plus className="size-4" />
-              {t('workflows.listeners.add')}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-72 p-0" align="start">
-            <ProcessorCommand
-              value=""
-              groups={[
-                {
-                  heading: t('workflows.title'),
-                  items: free
-                    .filter((item) => item.uuid)
-                    .map((item) => ({
-                      value: item.uuid!,
-                      kind: 'workflow' as const,
-                      name: item.name,
-                      emoji: item.emoji,
-                    })),
-                },
-              ]}
-              onSelect={(uuid) => {
-                setOpen(false);
-                onChange([
-                  ...value,
-                  { processor_uuid: uuid, kind: 'workflow', enabled: true },
-                ]);
-              }}
+      {status !== 'loading' && (
+        <div
+          role={
+            status === 'failed'
+              ? 'alert'
+              : status === 'refreshing'
+                ? 'status'
+                : undefined
+          }
+          className="flex items-center gap-2"
+        >
+          {status === 'failed' && (
+            <span className="text-sm">
+              {t('adminNav.list.sourceUnavailable', {
+                source: t('workflows.title'),
+              })}
+            </span>
+          )}
+          {status !== 'failed' && !readOnly && free.length > 0 && (
+            <div className="min-w-0 flex-1">
+              <AddWorkflow
+                options={free}
+                disabled={status !== 'ready'}
+                onAdd={(uuid) =>
+                  onChange([
+                    ...value,
+                    { processor_uuid: uuid, kind: 'workflow', enabled: true },
+                  ])
+                }
+              />
+            </div>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-disabled={status === 'refreshing'}
+            onClick={reload}
+          >
+            <RefreshCw
+              className={
+                status === 'refreshing'
+                  ? 'size-4 animate-spin motion-reduce:animate-none'
+                  : 'size-4'
+              }
+              aria-hidden="true"
             />
-          </PopoverContent>
-        </Popover>
+            {t(
+              status === 'refreshing'
+                ? 'common.loading'
+                : status === 'failed'
+                  ? 'common.retry'
+                  : 'common.refresh',
+            )}
+          </Button>
+        </div>
       )}
     </div>
+  );
+}
+
+function AddWorkflow({
+  options,
+  disabled,
+  onAdd,
+}: {
+  options: WorkflowSummary[];
+  disabled: boolean;
+  onAdd: (uuid: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          disabled={disabled}
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-full border-dashed"
+        >
+          <Plus className="size-4" />
+          {t('workflows.listeners.add')}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 p-0" align="start">
+        <ProcessorCommand
+          value=""
+          groups={[
+            {
+              heading: t('workflows.title'),
+              items: options
+                .filter((item) => item.uuid)
+                .map((item) => ({
+                  value: item.uuid!,
+                  kind: 'workflow' as const,
+                  name: item.name,
+                  emoji: item.emoji,
+                })),
+            },
+          ]}
+          onSelect={(uuid) => {
+            setOpen(false);
+            onAdd(uuid);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
   );
 }

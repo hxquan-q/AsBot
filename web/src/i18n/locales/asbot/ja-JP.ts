@@ -10,6 +10,7 @@ export default {
     install: 'インストール',
   },
   digitalEmployees: {
+    workflowSubscriptionsCount: '購読数：{{count}}',
     searchEmployees: '社員名、説明、チャネル名で検索',
     title: 'デジタル社員',
     description:

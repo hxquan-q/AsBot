@@ -44,7 +44,9 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { SectionHeader } from '@/app/home/components/setting-row/SettingRow';
 import { saveRoutes } from './actions';
-import WorkflowListeners from '../bots/components/bot-form/WorkflowListeners';
+import WorkflowListeners, {
+  isListener,
+} from '../bots/components/bot-form/WorkflowListeners';
 import {
   type LoadedProcessor,
   MESSAGE_EVENT,
@@ -138,7 +140,15 @@ export default function TriggersTab({
             <SelectContent>
               {sources.map((item) => (
                 <SelectItem key={item.uuid} value={item.uuid!}>
-                  <BotOption bot={item} />
+                  <span className="flex min-w-0 items-center gap-2">
+                    <BotOption bot={item} />
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {t('asbot.digitalEmployees.workflowSubscriptionsCount', {
+                        count: (item.plugin_processors ?? []).filter(isListener)
+                          .length,
+                      })}
+                    </span>
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -146,7 +156,7 @@ export default function TriggersTab({
         )}
         <fieldset className="min-w-0" disabled={saving} aria-busy={saving}>
           <WorkflowListeners
-            key={source.uuid}
+            channelId={source.uuid}
             value={source.plugin_processors ?? []}
             onChange={(next) => void saveListeners(next)}
             onEdit={onOpenWorkflow}

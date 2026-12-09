@@ -10,6 +10,7 @@ export default {
     install: 'Установить',
   },
   digitalEmployees: {
+    workflowSubscriptionsCount: 'Подписки: {{count}}',
     searchEmployees: 'Поиск по имени, описанию или каналу',
     title: 'Цифровые сотрудники',
     description:
