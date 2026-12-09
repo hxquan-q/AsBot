@@ -1,4 +1,8 @@
 export default {
+  dashboard: {
+    actions: 'Частые задачи',
+    employeeAccess: 'Настроить доступ сотрудников',
+  },
   groups: {
     operations: 'Эксплуатация',
     people: 'Пользователи',

@@ -236,3 +236,40 @@ test('monitoring uses infrastructure Box health independently of Plugin Runtime 
   expect(runtimeRequests).toBeGreaterThan(0);
   expect(scopedStatusRequests).toBe(0);
 });
+
+test('dashboard shortcuts open existing creation and employee access flows', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  await page.goto('/home');
+  const actions = page.getByRole('region', { name: 'Common tasks' });
+  await expect(actions.getByRole('link')).toHaveCount(4);
+  await actions.getByRole('link', { name: 'Manage employee access' }).click();
+  await expect(
+    page.getByRole('tab', { name: 'Employee roles', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();
+  await actions.getByRole('link', { name: 'New digital employee' }).click();
+  await expect(page.locator('#digital-employee-name')).toBeVisible();
+});
+
+test('dashboard omits shortcuts that a read-only workspace member cannot use', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, {
+    authenticated: true,
+    workspaces: [
+      {
+        ...makeWorkspaceEntry('dashboard-viewer', 'Read only', 'local'),
+        permissions: ['resource.view', 'workspace.view'],
+      },
+    ],
+  });
+  await page.goto('/home');
+  await expect(
+    page.getByRole('heading', { name: 'Dashboard', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Common tasks' })).toHaveCount(
+    0,
+  );
+});

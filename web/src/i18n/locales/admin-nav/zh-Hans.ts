@@ -1,4 +1,8 @@
 export default {
+  dashboard: {
+    actions: '常用操作',
+    employeeAccess: '分配员工权限',
+  },
   groups: {
     operations: '运营',
     people: '人员',

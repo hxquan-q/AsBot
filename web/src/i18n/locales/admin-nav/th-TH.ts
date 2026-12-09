@@ -1,4 +1,8 @@
 export default {
+  dashboard: {
+    actions: 'งานที่ใช้บ่อย',
+    employeeAccess: 'จัดการสิทธิ์ของพนักงาน',
+  },
   groups: {
     operations: 'การดำเนินงาน',
     people: 'บุคลากร',

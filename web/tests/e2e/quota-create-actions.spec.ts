@@ -99,6 +99,13 @@ test('quota-reached create actions are disabled and explain the current limit', 
     fulfill(route, { skills: [] }),
   );
 
+  await page.goto('/home');
+  const dashboard = page.getByRole('region', { name: 'Common tasks' });
+  for (const name of ['New digital employee', 'Create Knowledge Base']) {
+    await expect(dashboard.getByRole('button', { name })).toBeDisabled();
+    await expect(dashboard.getByRole('link', { name })).toHaveCount(0);
+  }
+
   // Each list page has the create control for its kind.
   await page.goto('/home/agents');
   await expect(

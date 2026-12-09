@@ -1,4 +1,8 @@
 export default {
+  dashboard: {
+    actions: 'よく使う操作',
+    employeeAccess: '社員のアクセス権を設定',
+  },
   groups: {
     operations: '運用',
     people: 'メンバー',

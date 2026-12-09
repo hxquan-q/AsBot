@@ -1,4 +1,8 @@
 export default {
+  dashboard: {
+    actions: 'Common tasks',
+    employeeAccess: 'Manage employee access',
+  },
   groups: {
     operations: 'Operations',
     people: 'People',

@@ -31,6 +31,7 @@ import {
 import { TabState } from './components/TabState';
 import SystemStatusCard from './components/overview-cards/SystemStatusCards';
 import TrafficChart from './components/overview-cards/TrafficChart';
+import DashboardActions from './components/DashboardActions';
 import MonitoringFilters from './components/filters/MonitoringFilters';
 import TokenMonitoring from './components/TokenMonitoring';
 import { ExportDropdown } from './components/ExportDropdown';
@@ -230,6 +231,7 @@ function MonitoringPageContent() {
         title={t('monitoring.title')}
         description={t('monitoring.description')}
       />
+      <DashboardActions />
       {/* One row: what is shown comes first, how to narrow it down stays small. */}
       {!error && (
         <div className="sticky top-0 z-10 flex flex-wrap items-start gap-2 bg-background pb-3">

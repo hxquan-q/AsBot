@@ -1,4 +1,8 @@
 export default {
+  dashboard: {
+    actions: 'Tác vụ thường dùng',
+    employeeAccess: 'Quản lý quyền truy cập của nhân viên',
+  },
   groups: {
     operations: 'Vận hành',
     people: 'Nhân sự',
