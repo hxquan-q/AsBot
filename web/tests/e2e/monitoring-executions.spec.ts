@@ -2460,6 +2460,140 @@ for (const width of [390, 1280]) {
   });
 }
 
+for (const list of ['pending', 'confirmed', 'mixed']) {
+  test(`returns from linked settings to the homepage check list (${list})`, async ({
+    page,
+  }) => {
+    if (list === 'mixed')
+      await page.setViewportSize({ width: 390, height: 844 });
+    const confirmed = list !== 'pending';
+    await installLangBotApiMocks(page, {
+      authenticated: true,
+      bots: [{ uuid: 'bot-1', name: 'Purchasing', adapter: 'aiocqhttp' }],
+    });
+    await page.route('**/api/v1/platform/bots/_/upgrade-checks', (route) =>
+      route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            items: [
+              ...(list === 'mixed'
+                ? [
+                    {
+                      id: 'other',
+                      code: 'command_admin_missing',
+                      confirmed: false,
+                      params: {},
+                      actions: [],
+                    },
+                  ]
+                : []),
+              {
+                id: 'qa',
+                code: 'command_admin_missing',
+                confirmed,
+                params: { bot_uuid: 'bot-1' },
+                actions: [],
+              },
+            ],
+            reports: [],
+          },
+        },
+      }),
+    );
+    await page.goto('/home/monitoring');
+    const pending = page.getByRole('region', { name: 'Pending items' });
+    const trigger = pending.getByRole('button', {
+      name: list === 'confirmed' ? 'View acknowledged (1)' : 'Review',
+    });
+    await trigger.click();
+    const sheet = page.getByRole('dialog', { name: 'Upgrade check' });
+    if (list === 'mixed')
+      await sheet.getByRole('button', { name: '1 acknowledged' }).click();
+    await sheet.getByRole('link', { name: 'Set admins in Sessions' }).click();
+    await expect(page).toHaveURL(/id=bot-1&tab=sessions/);
+    await expect(page.getByRole('tab', { name: /Sessions/i })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(sheet).not.toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(new URL('/home/monitoring', page.url()).href);
+    await expect(
+      sheet.getByRole('link', { name: 'Set admins in Sessions' }),
+    ).toBeVisible();
+    await expect(
+      sheet.getByRole('button', { name: 'Acknowledge all' }),
+    ).toHaveCount(list === 'confirmed' ? 0 : 1);
+    await expect(
+      sheet.getByRole('button', { name: '1 acknowledged' }),
+    ).toHaveCount(list === 'mixed' ? 1 : 0);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+  });
+}
+
+for (const change of ['account', 'workspace']) {
+  test(`does not restore another ${change}'s homepage check list`, async ({
+    page,
+  }) => {
+    const original = makeWorkspaceEntry(
+      'workspace-a',
+      'First workspace',
+      'local',
+    );
+    const replacement =
+      change === 'workspace'
+        ? makeWorkspaceEntry('workspace-b', 'Second workspace', 'local')
+        : {
+            ...original,
+            membership: {
+              ...original.membership,
+              account_uuid: 'another-account',
+            },
+          };
+    await installLangBotApiMocks(page, {
+      authenticated: true,
+      workspaces: [original],
+    });
+    await page.route('**/api/v1/platform/bots/_/upgrade-checks', (r) =>
+      r.fulfill({
+        json: {
+          code: 0,
+          data: {
+            items: [
+              {
+                id: 'qa',
+                code: 'command_admin_missing',
+                confirmed: false,
+                params: {},
+                actions: [],
+              },
+            ],
+            reports: [],
+          },
+        },
+      }),
+    );
+    await page.goto('/home/monitoring');
+    const trigger = page
+      .getByRole('region', { name: 'Pending items' })
+      .getByRole('button', { name: 'Review' });
+    await trigger.click();
+    const sheet = page.getByRole('dialog', { name: 'Upgrade check' });
+    await expect(sheet).toBeVisible();
+    await page.route('**/api/v1/workspaces/bootstrap', (r) =>
+      r.fulfill({ json: { code: 0, data: { workspaces: [replacement] } } }),
+    );
+    await page.route('**/api/v1/workspaces/current', (r) =>
+      r.fulfill({ json: { code: 0, data: replacement } }),
+    );
+    await page.reload();
+    await expect(trigger).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+  });
+}
+
 for (const moveFocus of [false, true]) {
   test(`preserves the focus destination after a delayed empty refresh (moved: ${moveFocus})`, async ({
     page,

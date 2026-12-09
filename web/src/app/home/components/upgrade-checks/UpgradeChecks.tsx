@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   ArrowUpRight,
@@ -142,7 +142,46 @@ export default function UpgradeChecksBanner({
     },
     [dashboardHeading],
   );
-  const [view, setView] = useState<'pending' | 'confirmed' | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [inlineView, setInlineView] = useState<'pending' | 'confirmed' | null>(
+    null,
+  );
+  const workspace = currentWorkspace?.workspace.uuid;
+  const account = currentWorkspace?.membership.account_uuid;
+  const entry = location.state?.dashboardChecks;
+  const saved =
+    workspace &&
+    account &&
+    entry?.workspace === workspace &&
+    entry.account === account
+      ? entry
+      : null;
+  const view = dashboardHeading ? (saved?.view ?? null) : inlineView;
+  function setView(next: 'pending' | 'confirmed' | null, expanded?: boolean) {
+    if (!dashboardHeading) {
+      setInlineView(next);
+      return;
+    }
+    // Keep the sheet with this dashboard history entry when following a check.
+    void navigate(
+      {
+        pathname: location.pathname,
+        search: location.search,
+        hash: location.hash,
+      },
+      {
+        replace: true,
+        preventScrollReset: true,
+        state: {
+          ...location.state,
+          dashboardChecks: next
+            ? { workspace, account, view: next, expanded }
+            : null,
+        },
+      },
+    );
+  }
   const open = view !== null;
   const historyOnly = view === 'confirmed';
   const openList = useRef<HTMLUListElement>(null);
@@ -356,7 +395,10 @@ export default function UpgradeChecksBanner({
           : { href: `${base}&section=plugins`, label: k('links.commands') };
     return (
       <Button asChild variant="ghost" size="sm" className="h-7 px-2">
-        <Link to={target.href} onClick={() => setView(null)}>
+        <Link
+          to={target.href}
+          onClick={dashboardHeading ? undefined : () => setView(null)}
+        >
           {t(target.label)}
           <ArrowUpRight className="size-3.5" />
         </Link>
@@ -537,7 +579,15 @@ export default function UpgradeChecksBanner({
                   {confirmedItems.length > 0 && (
                     <Collapsible
                       key={openItems.length === 0 ? 'confirmed' : 'pending'}
-                      defaultOpen={openItems.length === 0}
+                      defaultOpen={
+                        openItems.length === 0 ||
+                        Boolean(dashboardHeading && saved?.expanded)
+                      }
+                      onOpenChange={
+                        dashboardHeading
+                          ? (expanded) => setView('pending', expanded)
+                          : undefined
+                      }
                     >
                       <CollapsibleTrigger className="group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                         <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
