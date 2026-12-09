@@ -1037,8 +1037,11 @@ export class BackendClient extends BaseHttpClient {
     return this.get('/api/v1/platform/bots');
   }
 
-  public getBot(uuid: string): Promise<ApiRespPlatformBot> {
-    return this.get(`/api/v1/platform/bots/${uuid}`);
+  public getBot(
+    uuid: string,
+    config?: RequestConfig,
+  ): Promise<ApiRespPlatformBot> {
+    return this.get(`/api/v1/platform/bots/${uuid}`, undefined, config);
   }
 
   public getBuiltinCommands(): Promise<{

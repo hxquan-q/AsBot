@@ -1,4 +1,13 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import LoadErrorState from '@/components/LoadErrorState';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ExternalLink, Loader2 } from 'lucide-react';
@@ -106,9 +115,25 @@ export default function AddChannelDialog({
   const valuesRef = useRef<Values>({});
   const validateRef = useRef<(() => Promise<boolean>) | null>(null);
   const [busy, setBusy] = useState(false);
+  const [createdId, setCreatedId] = useState('');
+  const [finishAttempt, setFinishAttempt] = useState(0);
+  const [finishFailed, setFinishFailed] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
   // Step 3 shows every setting once enabling found the setup unfinished.
   const [showAll, setShowAll] = useState(false);
+
+  const nameId = useId();
+  const nameInput = useRef<HTMLInputElement>(null);
+  const stepBody = useRef<HTMLDivElement>(null);
+  const progress = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (step === 2) nameInput.current?.focus();
+    else if (step === 3) progress.current?.focus();
+    else if (adapterName)
+      stepBody.current
+        ?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+        ?.focus();
+  }, [step, adapterName]);
 
   const reportValues = useCallback((next: object) => {
     valuesRef.current = next as Values;
@@ -143,6 +168,11 @@ export default function AddChannelDialog({
   function choose(next: string) {
     const chosen = choices.find((item) => item.name === next);
     if (!chosen) return;
+    if (next === adapterName) {
+      setStep(2);
+      return;
+    }
+    validateRef.current = null;
     const defaults = getDefaultValues(chosen.spec.config) as Values;
     const supported = getSupportedConnectionModes(chosen.spec.config);
     const nextMode =
@@ -175,33 +205,49 @@ export default function AddChannelDialog({
     valuesRef.current = changed;
   }
 
-  async function showFinish(uuid: string) {
-    onChanged();
-    const { bot } = await httpClient.getBot(uuid);
-    const runtime = (bot.adapter_runtime_values ?? {}) as Values;
+  function showFinish(uuid: string) {
+    validateRef.current = null;
     setValues(valuesRef.current);
-    setCreated({
-      uuid,
-      webhookUrl: String(runtime.webhook_full_url ?? ''),
-      extraWebhookUrl: String(runtime.extra_webhook_full_url ?? ''),
-    });
+    setCreatedId(uuid);
     setStep(3);
+    onChanged();
   }
+
+  useEffect(() => {
+    if (!createdId) return;
+    const controller = new AbortController();
+    httpClient.getBot(createdId, { signal: controller.signal }).then(
+      ({ bot }) => {
+        if (controller.signal.aborted) return;
+        const runtime = (bot.adapter_runtime_values ?? {}) as Values;
+        setCreated({
+          uuid: createdId,
+          webhookUrl: String(runtime.webhook_full_url ?? ''),
+          extraWebhookUrl: String(runtime.extra_webhook_full_url ?? ''),
+        });
+      },
+      () => {
+        if (!controller.signal.aborted) setFinishFailed(true);
+      },
+    );
+    return () => controller.abort();
+  }, [createdId, finishAttempt]);
 
   async function create() {
     const trimmed = name.trim();
     if (!trimmed) {
       setNameError(true);
+      nameInput.current?.focus();
       return;
     }
-    if (
-      !loginFillsSettings &&
-      validateRef.current &&
-      !(await validateRef.current())
-    )
-      return;
     setBusy(true);
     try {
+      if (
+        !loginFillsSettings &&
+        validateRef.current &&
+        !(await validateRef.current())
+      )
+        return;
       // Explicit routes, so the backend does not bind the default Chat.
       const { uuid } = await httpClient.createBot({
         name: trimmed,
@@ -218,12 +264,12 @@ export default function AddChannelDialog({
         plugin_processors: [],
         command_settings: NEW_BOT_COMMAND_SETTINGS,
       });
-      await showFinish(uuid);
+      showFinish(uuid);
     } catch (error) {
       showBotError(error, t('asbot.digitalEmployees.addChannelFailed'), t);
       // A bot that was saved but not started exists all the same.
       const uuid = createdBotUuid(error);
-      if (uuid) await showFinish(uuid);
+      if (uuid) showFinish(uuid);
     } finally {
       setBusy(false);
     }
@@ -273,7 +319,7 @@ export default function AddChannelDialog({
       <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-3xl">
         <DialogHeader className="shrink-0 pr-5">
           <DialogTitle>{t('asbot.digitalEmployees.addChannel')}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription ref={progress} tabIndex={-1}>
             {t('asbot.digitalEmployees.addChannelProgress', {
               step,
               title: stepTitle,
@@ -281,15 +327,20 @@ export default function AddChannelDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="-mx-6 min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-1">
-          {step === 1 && (
-            <AdapterGallery
-              adapters={entities}
-              descriptions={descriptions}
-              value={adapterName}
-              onSelect={choose}
-              heading={false}
-            />
+        <div
+          ref={stepBody}
+          className="-mx-6 min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-1"
+        >
+          {step !== 3 && (
+            <div hidden={step !== 1}>
+              <AdapterGallery
+                adapters={entities}
+                descriptions={descriptions}
+                value={adapterName}
+                onSelect={choose}
+                heading={false}
+              />
+            </div>
           )}
 
           {step > 1 && adapter && (
@@ -322,15 +373,22 @@ export default function AddChannelDialog({
             </div>
           )}
 
-          {step === 2 && adapter && (
-            <>
+          {step !== 3 && adapter && (
+            <fieldset
+              disabled={busy}
+              hidden={step !== 2}
+              className="min-w-0 space-y-5"
+            >
               <div className="space-y-2">
-                <Label htmlFor="channel-name">
+                <Label htmlFor={nameId}>
                   {t('asbot.digitalEmployees.channelName')}
                   <span className="text-destructive">*</span>
                 </Label>
                 <Input
-                  id="channel-name"
+                  id={nameId}
+                  ref={nameInput}
+                  aria-required="true"
+                  aria-describedby={nameError ? `${nameId}-error` : undefined}
                   value={name}
                   maxLength={100}
                   aria-invalid={nameError}
@@ -340,7 +398,10 @@ export default function AddChannelDialog({
                   }}
                 />
                 {nameError && (
-                  <p className="text-xs text-destructive">
+                  <p
+                    id={`${nameId}-error`}
+                    className="text-xs text-destructive"
+                  >
                     {t('asbot.digitalEmployees.nameRequired')}
                   </p>
                 )}
@@ -370,9 +431,31 @@ export default function AddChannelDialog({
               <p className="text-xs text-muted-foreground">
                 {t('asbot.digitalEmployees.addChannelCreatesDisabled')}
               </p>
-            </>
+            </fieldset>
           )}
 
+          {step === 3 &&
+            !created &&
+            (finishFailed || finishAttempt > 0 ? (
+              <LoadErrorState
+                compact
+                title={t('asbot.digitalEmployees.channelSetupLoadFailed')}
+                busy={!finishFailed}
+                onRetry={() => {
+                  progress.current?.focus();
+                  setFinishFailed(false);
+                  setFinishAttempt((attempt) => attempt + 1);
+                }}
+              />
+            ) : (
+              <p
+                role="status"
+                aria-busy="true"
+                className="text-sm text-muted-foreground"
+              >
+                {t('common.loading')}
+              </p>
+            ))}
           {step === 3 && adapter && created && (
             <>
               <p className="text-sm">
@@ -429,7 +512,7 @@ export default function AddChannelDialog({
               </Button>
               <Button
                 type="button"
-                disabled={busy}
+                disabled={busy || !created}
                 onClick={() => void enable()}
               >
                 {busy && <Loader2 className="animate-spin" />}

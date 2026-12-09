@@ -218,6 +218,8 @@ export default {
     channelSettingsIncomplete:
       'Faltan ajustes obligatorios. Complétalos abajo, o más tarde en los Ajustes del canal.',
     channelEnabled: 'Canal activado',
+    channelSetupLoadFailed:
+      'Se creó el canal, pero no se pudieron cargar los datos de conexión',
     previousStep: 'Atrás',
     createChannel: 'Crear (desactivado)',
     enableLater: 'Activar más tarde',

@@ -212,6 +212,8 @@ export default {
     channelSettingsIncomplete:
       "Some required settings are still empty. Fill them in below, or later under the channel's Settings.",
     channelEnabled: 'Channel enabled',
+    channelSetupLoadFailed:
+      'Channel created, but its connection details could not be loaded',
     previousStep: 'Back',
     createChannel: 'Create (switched off)',
     enableLater: 'Enable later',

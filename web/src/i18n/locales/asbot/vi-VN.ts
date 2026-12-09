@@ -212,6 +212,7 @@ export default {
     channelSettingsIncomplete:
       'Vẫn còn thiết lập bắt buộc để trống. Hãy điền bên dưới, hoặc sau này trong Cài đặt của kênh.',
     channelEnabled: 'Đã bật kênh',
+    channelSetupLoadFailed: 'Đã tạo kênh nhưng không thể tải thông tin kết nối',
     previousStep: 'Quay lại',
     createChannel: 'Tạo (đang tắt)',
     enableLater: 'Bật sau',

@@ -1742,6 +1742,8 @@ test.describe('channels', () => {
     await expect(
       dialog.getByRole('button', { name: /^Business System/ }),
     ).toHaveCount(0);
+    const search = dialog.getByRole('searchbox');
+    await search.fill('Demo Chat');
     await dialog.getByRole('button', { name: /^Demo Chat/ }).click();
 
     await expect(dialog).toContainText('Step 2 of 3: Name and credentials');
@@ -1749,17 +1751,33 @@ test.describe('channels', () => {
       'Purchase Helper · Demo Chat',
     );
     await dialog.getByRole('radio', { name: /^Webhook/ }).click();
-    // The label of a required field ends in an asterisk.
-    await dialog
-      .getByText(/^App ID/)
-      .locator('xpath=following::input[1]')
-      .fill('demo-app-001');
+    const name = dialog.getByLabel('Channel name');
+    const appId = dialog.getByRole('textbox', { name: 'App ID', exact: true });
+    await name.fill('Purchasing channel');
+    await appId.fill('demo-app-001');
+    await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+    const platform = dialog.getByRole('button', { name: /^Demo Chat/ });
+    await expect(platform).toBeFocused();
+    await expect(search).toHaveValue('Demo Chat');
+    await expect(appId).toHaveCount(0);
+    await platform.press('Enter');
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue('Purchasing channel');
+    await expect(appId).toHaveValue('demo-app-001');
+    await expect(dialog.getByRole('radio', { name: /^Webhook/ })).toBeChecked();
 
+    let detailReads = 0;
+    const writes = recordRequests(page, 'POST');
+    await page.route('**/api/v1/platform/bots/bot-1', (route) => {
+      if (route.request().method() === 'GET' && ++detailReads === 1)
+        return route.fulfill({ status: 503, json: { code: 503 } });
+      return route.fallback();
+    });
     const createRequest = nextRequest(page, 'POST', '/api/v1/platform/bots');
     await dialog.getByRole('button', { name: 'Create (switched off)' }).click();
     const created = body(await createRequest);
     expect(created).toMatchObject({
-      name: 'Purchase Helper · Demo Chat',
+      name: 'Purchasing channel',
       adapter: 'demo-chat',
       enable: false,
       adapter_config: { app_id: 'demo-app-001', 'enable-webhook': true },
@@ -1774,6 +1792,26 @@ test.describe('channels', () => {
       });
 
     await expect(dialog).toContainText('Step 3 of 3: Finish the setup');
+    const notice = dialog.getByRole('alert').filter({
+      hasText:
+        'Channel created, but its connection details could not be loaded',
+    });
+    await expect(notice).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Enable', exact: true }),
+    ).toBeDisabled();
+    await expect(
+      dialog.getByRole('button', { name: 'Back', exact: true }),
+    ).toHaveCount(0);
+    await notice.getByRole('button', { name: 'Retry' }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(
+      dialog.getByText('Step 3 of 3: Finish the setup'),
+    ).toBeFocused();
+    expect(detailReads).toBe(2);
+    expect(
+      writes.filter((path) => path === '/api/v1/platform/bots'),
+    ).toHaveLength(1);
     await expect(
       dialog.locator(
         'input[value="https://playwright.test/bots/bot-1/webhook"]',
@@ -1788,9 +1826,35 @@ test.describe('channels', () => {
       adapter_config: { app_id: 'demo-app-001', 'enable-webhook': true },
     });
     await expect(dialog).toHaveCount(0);
-    const row = channelRow(page, 'Purchase Helper · Demo Chat');
+    const row = channelRow(page, 'Purchasing channel');
     await expect(row).toContainText('Enabled');
     await expect(row).toContainText('Webhook');
+  });
+
+  test('changing platform starts a separate channel configuration', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=channels',
+    );
+    await page.getByRole('button', { name: 'Add channel' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add channel' });
+    await dialog.getByRole('button', { name: /^Demo Chat/ }).click();
+    const name = dialog.getByLabel('Channel name');
+    await name.fill('First platform draft');
+    await dialog.getByRole('textbox', { name: 'App ID' }).fill('demo-only');
+    await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+    await dialog.getByRole('button', { name: /^Playwright Adapter/ }).click();
+    await expect(name).toHaveValue('Purchase Helper · Playwright Adapter');
+    await expect(dialog.getByRole('textbox', { name: 'App ID' })).toHaveCount(
+      0,
+    );
+    await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+    await dialog.getByRole('button', { name: /^Demo Chat/ }).click();
+    await expect(dialog.getByRole('textbox', { name: 'App ID' })).toHaveValue(
+      '',
+    );
   });
 
   test('using an existing bot moves only its message routes here', async ({

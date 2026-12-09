@@ -197,6 +197,7 @@ export default {
     channelSettingsIncomplete:
       '还有必填设置为空。请在下方补全，或稍后在该渠道的「设置」中补全。',
     channelEnabled: '渠道已启用',
+    channelSetupLoadFailed: '渠道已创建，未能加载接入信息',
     previousStep: '上一步',
     createChannel: '创建（未启用）',
     enableLater: '稍后启用',

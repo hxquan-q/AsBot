@@ -213,6 +213,8 @@ export default {
     channelSettingsIncomplete:
       '必須の設定が空のままです。下で入力するか、あとでチャネルの「設定」で入力してください。',
     channelEnabled: 'チャネルを有効にしました',
+    channelSetupLoadFailed:
+      'チャネルは作成されましたが、接続情報を読み込めませんでした',
     previousStep: '戻る',
     createChannel: '作成（無効）',
     enableLater: 'あとで有効にする',

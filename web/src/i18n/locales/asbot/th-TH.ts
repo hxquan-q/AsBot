@@ -208,6 +208,8 @@ export default {
     channelSettingsIncomplete:
       'ยังมีการตั้งค่าที่จำเป็นว่างอยู่ กรอกด้านล่าง หรือกรอกภายหลังในการตั้งค่าของช่องทาง',
     channelEnabled: 'เปิดใช้ช่องทางแล้ว',
+    channelSetupLoadFailed:
+      'สร้างช่องทางแล้ว แต่โหลดรายละเอียดการเชื่อมต่อไม่สำเร็จ',
     previousStep: 'ย้อนกลับ',
     createChannel: 'สร้าง (ปิดไว้)',
     enableLater: 'เปิดใช้ภายหลัง',

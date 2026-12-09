@@ -214,6 +214,8 @@ export default {
     channelSettingsIncomplete:
       'Некоторые обязательные настройки пусты. Заполните их ниже или позже в настройках канала.',
     channelEnabled: 'Канал включён',
+    channelSetupLoadFailed:
+      'Канал создан, но загрузить данные подключения не удалось',
     previousStep: 'Назад',
     createChannel: 'Создать (выключенным)',
     enableLater: 'Включить позже',
