@@ -1097,7 +1097,7 @@ test.describe('agent runner resource selectors', () => {
       const creation = kind.startsWith('create');
       const existingChoice =
         kind === 'create-choice' || kind === 'create-existing';
-      let missingTask = kind === 'create-missing';
+      const missingTask = kind === 'create-missing';
       let registered = true;
       const runnerId = 'plugin:qa/MarketplaceRunner/default';
       let installed = false;
@@ -1201,7 +1201,7 @@ test.describe('agent runner resource selectors', () => {
         }),
       );
       await page.route('**/api/v1/pipelines/_/metadata', (route) =>
-        missingTask && installed
+        missingTask && installed && !finished
           ? route.fulfill({
               status: 503,
               json: { code: 503, msg: 'Registry unavailable' },
@@ -1449,7 +1449,6 @@ test.describe('agent runner resource selectors', () => {
           .locator('#agent-create-form')
           .getByRole('button', { name: 'Retry' });
         await expect(retry).toBeVisible();
-        missingTask = false;
         finished = true;
         await retry.click();
         await expect(retry).toHaveCount(0);
