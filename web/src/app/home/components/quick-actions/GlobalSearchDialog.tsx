@@ -60,7 +60,7 @@ interface PaletteEntry extends SearchEntry {
 }
 
 const RECENT_KEY_PREFIX = 'langbot_global_search_recent';
-const ICON = 'size-4 shrink-0 text-blue-500';
+const ICON = 'size-4 shrink-0 text-primary';
 
 function readRecent(storageKey: string): string[] {
   try {

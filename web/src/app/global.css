@@ -212,7 +212,10 @@
 }
 
 .dark {
-  /* The cobalt palette at night: deep slate surfaces, a brighter cobalt. */
+  /* The cobalt palette at night: deep slate surfaces, a brighter cobalt.
+     The cobalt is bright enough for links and selected text on the dark
+     surfaces (5.1:1), so the label on a cobalt button is the background
+     colour: white on it would be 3.7:1, below 4.5:1 for 14px text. */
   --background: #0b1120;
   --foreground: #e2e8f0;
   --card: #0f172a;
@@ -221,7 +224,7 @@
   --popover-foreground: #e2e8f0;
   --primary: #3b82f6;
   --primary-strong: #60a5fa;
-  --primary-foreground: #ffffff;
+  --primary-foreground: #0b1120;
   --secondary: #1e293b;
   --secondary-foreground: #e2e8f0;
   --muted: #1e293b;
@@ -240,7 +243,7 @@
   --sidebar: #0a0f1c;
   --sidebar-foreground: #e2e8f0;
   --sidebar-primary: #3b82f6;
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary-foreground: #0b1120;
   --sidebar-accent: #172554;
   --sidebar-accent-foreground: #bfdbfe;
   --sidebar-border: rgb(148 163 184 / 0.14);

@@ -57,11 +57,11 @@ export default function TrafficChart(props: TrafficChartProps) {
             </span>
             <span className="hidden items-center gap-4 text-xs text-muted-foreground sm:flex">
               <span className="flex items-center gap-1.5">
-                <span className="size-1.5 rounded-full bg-blue-500" />
+                <span className="size-1.5 rounded-full bg-chart-1" />
                 {t('monitoring.trafficChart.messages')}
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="size-1.5 rounded-full bg-violet-500" />
+                <span className="size-1.5 rounded-full bg-chart-3" />
                 {t('monitoring.trafficChart.llmCalls')}
               </span>
             </span>

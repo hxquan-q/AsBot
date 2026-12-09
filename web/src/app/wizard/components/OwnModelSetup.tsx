@@ -326,7 +326,7 @@ export default function OwnModelSetup({
               <div className="space-y-2">
                 <Label htmlFor="wizard-manual-model-name">
                   {t('wizard.aiEngine.manualModelId')}
-                  <span className="text-red-500">*</span>
+                  <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="wizard-manual-model-name"

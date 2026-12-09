@@ -306,7 +306,7 @@ export default function ProviderForm({
             <FormItem>
               <FormLabel>
                 {t('models.providerName')}
-                <span className="text-red-500">*</span>
+                <span className="text-destructive">*</span>
               </FormLabel>
               <FormControl>
                 <Input
@@ -332,7 +332,7 @@ export default function ProviderForm({
               <FormItem>
                 <FormLabel>
                   {t('models.requester')}
-                  <span className="text-red-500">*</span>
+                  <span className="text-destructive">*</span>
                 </FormLabel>
                 <Popover
                   open={isOpen}

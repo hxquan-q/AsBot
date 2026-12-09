@@ -51,7 +51,7 @@ export function MessageContentRenderer({
         return (
           <Badge
             key={index}
-            className="mx-0.5 px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 text-sm"
+            className="mx-0.5 px-1.5 py-0.5 rounded bg-accent text-accent-foreground text-sm"
           >
             @{displayName}
           </Badge>
@@ -62,7 +62,7 @@ export function MessageContentRenderer({
         return (
           <Badge
             key={index}
-            className="mx-0.5 px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 text-sm"
+            className="mx-0.5 px-1.5 py-0.5 rounded bg-accent text-accent-foreground text-sm"
           >
             @All
           </Badge>

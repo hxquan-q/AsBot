@@ -34,7 +34,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -459,7 +459,7 @@ function DeleteChannelDialog({
           </AlertDialogCancel>
           {!busy && (
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className={buttonVariants({ variant: 'destructive' })}
               // Deleting waits until it is known which schedules it would break.
               disabled={deleting || tasks === null}
               onClick={(event) => {

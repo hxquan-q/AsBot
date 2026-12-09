@@ -536,7 +536,7 @@ const BotSessionMonitor = forwardRef<
         return (
           <span
             key={index}
-            className="inline-flex align-middle mx-0.5 px-1.5 py-0.5 bg-blue-200/60 dark:bg-blue-800/60 text-blue-700 dark:text-blue-300 rounded-md text-xs font-medium"
+            className="inline-flex align-middle mx-0.5 px-1.5 py-0.5 bg-accent text-accent-foreground rounded-md text-xs font-medium"
           >
             @{displayName}
           </span>
@@ -547,7 +547,7 @@ const BotSessionMonitor = forwardRef<
         return (
           <span
             key={index}
-            className="inline-flex align-middle mx-0.5 px-1.5 py-0.5 bg-blue-200/60 dark:bg-blue-800/60 text-blue-700 dark:text-blue-300 rounded-md text-xs font-medium"
+            className="inline-flex align-middle mx-0.5 px-1.5 py-0.5 bg-accent text-accent-foreground rounded-md text-xs font-medium"
           >
             @All
           </span>
@@ -1068,7 +1068,7 @@ const BotSessionMonitor = forwardRef<
                           t('bots.sessionMonitor.privateChat')}
                     </span>
                     {selectedSession?.is_active && (
-                      <span className="inline-flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
+                      <span className="inline-flex items-center gap-1 text-xs text-green-700 dark:text-green-400">
                         <span className="inline-block size-1.5 rounded-full bg-green-500" />
                         {t('bots.sessionMonitor.active')}
                       </span>
@@ -1146,8 +1146,8 @@ const BotSessionMonitor = forwardRef<
                               className={cn(
                                 'inline-flex items-center gap-1 transition-colors',
                                 isSessionAdmin(selectedSession)
-                                  ? 'text-blue-500'
-                                  : 'text-muted-foreground hover:text-blue-500',
+                                  ? 'text-primary'
+                                  : 'text-muted-foreground hover:text-primary',
                               )}
                               disabled={togglingAdmin === selectedSessionId}
                               title={
@@ -1410,7 +1410,7 @@ const BotSessionMonitor = forwardRef<
                                 </span>
                               ) : null}
                               {msg.status === 'error' && (
-                                <span className="text-red-500">error</span>
+                                <span className="text-destructive">error</span>
                               )}
                               {msg.runner_name && (
                                 <span className="inline-flex items-center gap-0.5 opacity-70">
@@ -1422,7 +1422,7 @@ const BotSessionMonitor = forwardRef<
                               {!isUser &&
                                 msgFeedback &&
                                 (msgFeedback.feedback_type === 1 ? (
-                                  <span className="inline-flex items-center gap-1 ml-auto text-green-600 dark:text-green-400 cursor-default relative group">
+                                  <span className="inline-flex items-center gap-1 ml-auto text-green-700 dark:text-green-400 cursor-default relative group">
                                     <ThumbsUp className="w-3 h-3 flex-shrink-0" />
                                     {t('monitoring.feedback.like')}
                                     {msgFeedback.feedback_content && (
@@ -1432,7 +1432,7 @@ const BotSessionMonitor = forwardRef<
                                     )}
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 ml-auto text-red-500 dark:text-red-400 cursor-default relative group">
+                                  <span className="inline-flex items-center gap-1 ml-auto text-destructive cursor-default relative group">
                                     <ThumbsDown className="w-3 h-3 flex-shrink-0" />
                                     {t('monitoring.feedback.dislike')}
                                     {msgFeedback.feedback_content && (

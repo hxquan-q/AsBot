@@ -387,9 +387,9 @@ const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileTree(
           {entry.is_dir ? (
             <>
               {isExpanded ? (
-                <FolderOpen className="h-4 w-4 text-blue-500" />
+                <FolderOpen className="h-4 w-4 text-primary" />
               ) : (
-                <Folder className="h-4 w-4 text-blue-500" />
+                <Folder className="h-4 w-4 text-primary" />
               )}
               {isExpanded ? (
                 <ChevronDown className="h-3 w-3" />
@@ -516,9 +516,9 @@ function LocalFileTree({
           {entry.is_dir ? (
             <>
               {isExpanded ? (
-                <FolderOpen className="h-4 w-4 text-blue-500" />
+                <FolderOpen className="h-4 w-4 text-primary" />
               ) : (
-                <Folder className="h-4 w-4 text-blue-500" />
+                <Folder className="h-4 w-4 text-primary" />
               )}
               {isExpanded ? (
                 <ChevronDown className="h-3 w-3" />

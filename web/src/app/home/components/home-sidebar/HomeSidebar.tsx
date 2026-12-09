@@ -492,7 +492,7 @@ export default function HomeSidebar({
                             {t('version.whatsNewInCurrent')}
                           </span>
                           {hasNewVersion && (
-                            <Badge className="h-4 bg-red-500 px-1 py-0 text-[0.6rem] text-white">
+                            <Badge className="h-4 bg-red-600 px-1 py-0 text-[0.6rem] text-white">
                               {t('plugins.new')}
                             </Badge>
                           )}
@@ -662,7 +662,7 @@ export default function HomeSidebar({
                         navigate('/wizard');
                       }}
                     >
-                      <Zap className="text-blue-500" />
+                      <Zap className="text-primary" />
                       {t('sidebar.quickStart')}
                     </DropdownMenuItem>
                   </DropdownMenuGroup>

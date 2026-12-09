@@ -188,7 +188,7 @@ export function ActionSummary({ task }: { task: ScheduledTask }) {
       <div className="grid">
         <Detail label={t('schedules.actions.workflow')}>
           <Link
-            className="text-blue-600 hover:underline dark:text-blue-400"
+            className="text-primary hover:underline"
             to={`/home/workflows?id=${action.workflow_uuid}`}
           >
             {task.name}
@@ -304,7 +304,7 @@ function RunItem({
       {(run.agent_run_id || run.monitoring_message_id) && (
         <Link
           to="/home/monitoring"
-          className="flex w-fit items-center gap-1 text-xs text-blue-600 hover:underline dark:text-blue-400"
+          className="flex w-fit items-center gap-1 text-xs text-primary hover:underline"
         >
           <ExternalLink className="size-3" />
           {t('schedules.openMonitoring')}
@@ -524,7 +524,7 @@ export default function ScheduleSheet({
                   <Detail label={t('schedules.owner')}>
                     {task.owner_type === 'workflow' ? (
                       <Link
-                        className="text-blue-600 hover:underline dark:text-blue-400"
+                        className="text-primary hover:underline"
                         to={`/home/workflows?id=${task.owner_ref}`}
                       >
                         {t('schedules.owners.workflow')}

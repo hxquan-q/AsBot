@@ -184,8 +184,8 @@ export default function SystemStatusCard({
                     <span
                       className={
                         pluginOk
-                          ? 'text-green-600 font-medium'
-                          : 'text-red-500 font-medium'
+                          ? 'text-green-700 dark:text-green-400 font-medium'
+                          : 'text-destructive font-medium'
                       }
                     >
                       {pluginOk
@@ -205,7 +205,7 @@ export default function SystemStatusCard({
                     pluginStatus.is_enable &&
                     pluginStatus.plugin_connector_error &&
                     pluginStatus.plugin_connector_error !== 'ok' && (
-                      <p className="text-red-400 text-xs break-all">
+                      <p className="text-destructive text-xs break-all">
                         {pluginStatus.plugin_connector_error}
                       </p>
                     )}
@@ -240,10 +240,10 @@ export default function SystemStatusCard({
                         <span
                           className={
                             boxState === 'ok'
-                              ? 'text-green-600 font-medium'
+                              ? 'text-green-700 dark:text-green-400 font-medium'
                               : boxState === 'disabled'
                                 ? 'text-muted-foreground font-medium'
-                                : 'text-red-500 font-medium'
+                                : 'text-destructive font-medium'
                           }
                         >
                           {boxState === 'ok'
@@ -259,7 +259,7 @@ export default function SystemStatusCard({
                         </p>
                       )}
                       {boxState === 'failed' && boxStatus?.connector_error && (
-                        <p className="text-red-400 text-xs break-all">
+                        <p className="text-destructive text-xs break-all">
                           {boxStatus.connector_error}
                         </p>
                       )}

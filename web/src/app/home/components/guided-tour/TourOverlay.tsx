@@ -178,7 +178,7 @@ export default function TourOverlay({
       style={position}
     >
       <div className="mb-3 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
+        <span className="text-xs font-medium text-primary">
           {t('guidedTour.label')}
         </span>
         <span className="ml-auto text-xs tabular-nums text-muted-foreground">
@@ -190,7 +190,7 @@ export default function TourOverlay({
           size="sm"
           data-guided-tour-action="skip"
           data-guided-tour-id={testId}
-          className="-my-2 -mr-2 h-7 gap-1 px-2 text-xs text-muted-foreground focus-visible:ring-blue-500/60"
+          className="-my-2 -mr-2 h-7 gap-1 px-2 text-xs text-muted-foreground focus-visible:ring-ring/60"
         >
           <X className="size-3.5" />
           {t('guidedTour.skip')}
@@ -223,7 +223,7 @@ export default function TourOverlay({
             href={action.href}
             target="_blank"
             rel="noreferrer"
-            className="mt-3 inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-blue-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 dark:text-blue-400"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
           >
             {action.label}
             <ExternalLink className="size-3.5 shrink-0" />
@@ -237,7 +237,7 @@ export default function TourOverlay({
             variant="outline"
             data-guided-tour-action="previous"
             data-guided-tour-id={testId}
-            className="h-auto min-h-9 min-w-0 flex-1 whitespace-normal focus-visible:ring-blue-500/60"
+            className="h-auto min-h-9 min-w-0 flex-1 whitespace-normal focus-visible:ring-ring/60"
           >
             <ChevronLeft className="size-4" />
             {t('guidedTour.previous')}
@@ -248,7 +248,7 @@ export default function TourOverlay({
           type="button"
           data-guided-tour-action="next"
           data-guided-tour-id={testId}
-          className="h-auto min-h-9 min-w-0 flex-1 whitespace-normal focus-visible:ring-blue-500/60"
+          className="h-auto min-h-9 min-w-0 flex-1 whitespace-normal focus-visible:ring-ring/60"
         >
           {current === total ? (
             <Check className="size-4" />
@@ -280,7 +280,7 @@ export default function TourOverlay({
         data-testid={`${testId}-highlight`}
         aria-hidden="true"
         className={cn(
-          'pointer-events-none fixed rounded-md ring-2 ring-blue-500 dark:ring-blue-400 ring-offset-2 ring-offset-background shadow-[0_0_0_9999px_rgb(15_23_42_/_0.4)] dark:shadow-[0_0_0_9999px_rgb(0_0_0_/_0.72)] transition-[top,left,width,height] duration-200 ease-out motion-reduce:transition-none',
+          'pointer-events-none fixed rounded-md ring-2 ring-ring ring-offset-2 ring-offset-background shadow-[0_0_0_9999px_rgb(15_23_42_/_0.4)] dark:shadow-[0_0_0_9999px_rgb(0_0_0_/_0.72)] transition-[top,left,width,height] duration-200 ease-out motion-reduce:transition-none',
           modal ? 'z-[91]' : 'z-[61]',
         )}
         style={{

@@ -209,16 +209,14 @@ export default function ActionFields({
               className={cn(
                 'flex items-start gap-3 rounded-lg border p-3 text-left transition-colors',
                 active
-                  ? 'border-blue-500 bg-blue-500/5 ring-1 ring-blue-500'
+                  ? 'border-primary bg-primary/5 ring-1 ring-primary'
                   : 'hover:bg-muted/50',
               )}
             >
               <Icon
                 className={cn(
                   'mt-0.5 size-4 shrink-0',
-                  active
-                    ? 'text-blue-600 dark:text-blue-400'
-                    : 'text-muted-foreground',
+                  active ? 'text-primary' : 'text-muted-foreground',
                 )}
               />
               <span>

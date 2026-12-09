@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { backendClient } from '@/app/infra/http';
@@ -166,7 +167,7 @@ export function useScheduleOperations({
           <AlertDialogAction
             className={cn(
               confirm?.kind === 'remove' &&
-                'bg-destructive text-white hover:bg-destructive/90',
+                buttonVariants({ variant: 'destructive' }),
             )}
             onClick={(event) => {
               event.preventDefault();

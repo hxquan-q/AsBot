@@ -137,8 +137,7 @@ function TaskQueueItem({
             'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400',
           isError &&
             'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400',
-          isRunning &&
-            'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400',
+          isRunning && 'bg-chart-2/10 text-info-foreground',
         )}
       >
         {isRunning ? (

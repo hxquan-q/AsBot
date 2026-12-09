@@ -1731,7 +1731,7 @@ function AddExtensionContent() {
                 )}
 
                 {githubInstallStatus === GithubInstallStatus.INSTALLING && (
-                  <div className="flex items-center gap-2 text-sm text-blue-600">
+                  <div className="flex items-center gap-2 text-sm text-info-foreground">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>{t('plugins.installing')}</span>
                   </div>
@@ -1739,7 +1739,7 @@ function AddExtensionContent() {
 
                 {githubInstallStatus ===
                   GithubInstallStatus.SKILL_INSTALLING && (
-                  <div className="flex items-center gap-2 text-sm text-blue-600">
+                  <div className="flex items-center gap-2 text-sm text-info-foreground">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>{t('skills.installing')}</span>
                   </div>
@@ -1863,7 +1863,7 @@ function AddExtensionContent() {
               )}
               {installVersionNotice && (
                 <p
-                  className="rounded-md border border-blue-500/25 bg-blue-500/10 px-3 py-2 text-xs text-blue-800 dark:text-blue-200"
+                  className="rounded-md border border-chart-2/25 bg-chart-2/10 px-3 py-2 text-xs text-info-foreground"
                   data-testid="install-version-switched"
                 >
                   {installVersionNotice}
@@ -1881,7 +1881,7 @@ function AddExtensionContent() {
           {pluginInstallStatus === PluginInstallStatus.ERROR && (
             <div className="mt-4">
               <p className="mb-2">{t('plugins.installFailed')}</p>
-              <p className="mb-2 text-red-500">{installError}</p>
+              <p className="mb-2 text-destructive">{installError}</p>
             </div>
           )}
 

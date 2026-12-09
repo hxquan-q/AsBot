@@ -20,9 +20,9 @@ function levelClassName(level: string): string {
   switch (level) {
     case 'ERROR':
     case 'CRITICAL':
-      return 'text-red-500';
+      return 'text-destructive';
     case 'WARNING':
-      return 'text-amber-500';
+      return 'text-warning-foreground';
     case 'DEBUG':
       return 'text-muted-foreground';
     default:

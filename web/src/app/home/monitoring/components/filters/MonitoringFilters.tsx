@@ -72,7 +72,7 @@ const STATUS_GROUP_OPTIONS = [
 const STATUS_COLORS: Record<string, string> = {
   completed: 'text-emerald-700 dark:text-emerald-400',
   failed: 'text-red-600 dark:text-red-400',
-  running: 'text-blue-600 dark:text-blue-400',
+  running: 'text-info-foreground',
   queued: 'text-amber-700 dark:text-amber-400',
   cancelled: 'text-slate-600 dark:text-slate-400',
   ignored: 'text-muted-foreground',

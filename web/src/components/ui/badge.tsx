@@ -64,7 +64,7 @@ function statusBadgeClass(status: string): string {
   if (['failed', 'error', 'timeout', 'disconnected'].includes(status))
     return 'border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300';
   if (['running', 'active', 'connecting'].includes(status))
-    return 'border-blue-500/25 bg-blue-500/10 text-blue-700 dark:text-blue-300';
+    return 'border-chart-2/25 bg-chart-2/10 text-info-foreground';
   if (
     ['queued', 'pending', 'created', 'claimed', 'waiting', 'warning'].includes(
       status,

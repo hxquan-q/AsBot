@@ -24,7 +24,7 @@ import EntityLoadState from '@/components/EntityLoadState';
 import { EmptyState } from '@/components/page/empty-state';
 import { PageSearch } from '@/components/page/page-controls';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -55,6 +55,13 @@ import {
   formatTime,
   roleError,
 } from './helpers';
+import { cn } from '@/lib/utils';
+
+// The actions column stays in view while the eight columns scroll sideways
+// (from a 640px window; on a phone the whole row scrolls). Opaque, so the
+// cells passing under it do not show through; a hovered row keeps its tint.
+const STICKY_ACTIONS =
+  'sm:sticky sm:right-0 sm:bg-background sm:shadow-[inset_1px_0_0_var(--border)] sm:[tr:hover>&]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))]';
 
 // Select values for "no department" and, in the filter, "every department";
 // department IDs are numbers, so neither collides with one.
@@ -340,7 +347,7 @@ export default function EmployeesTab({
               <TableHead>{t('employeesAdmin.account')}</TableHead>
               <TableHead>{t('employeesAdmin.bots')}</TableHead>
               <TableHead>{t('employeesAdmin.lastActive')}</TableHead>
-              <TableHead className="text-right">
+              <TableHead className={cn('text-right', STICKY_ACTIONS)}>
                 {t('employeesAdmin.actions')}
               </TableHead>
             </TableRow>
@@ -451,7 +458,7 @@ export default function EmployeesTab({
                 <TableCell className="text-muted-foreground">
                   {formatTime(employee.last_seen_at)}
                 </TableCell>
-                <TableCell>
+                <TableCell className={STICKY_ACTIONS}>
                   <div className="flex justify-end gap-1">
                     <Button
                       variant="ghost"
@@ -552,7 +559,7 @@ export default function EmployeesTab({
               disabled={busy}
               className={
                 disabling
-                  ? 'bg-destructive text-white hover:bg-destructive/90'
+                  ? buttonVariants({ variant: 'destructive' })
                   : undefined
               }
               onClick={(event) => {

@@ -78,7 +78,7 @@ function StatusDisplay({
 }) {
   if (testing) {
     return (
-      <div className="flex items-center gap-2 text-blue-600">
+      <div className="flex items-center gap-2 text-info-foreground">
         <Loader2 className="size-5 animate-spin" />
         <span className="font-medium">{t('mcp.testing')}</span>
       </div>
@@ -93,7 +93,7 @@ function StatusDisplay({
       runtimeInfo.error_phase !== 'box_unavailable')
   ) {
     return (
-      <div className="flex items-center gap-2 text-blue-600">
+      <div className="flex items-center gap-2 text-info-foreground">
         <Loader2 className="size-5 animate-spin" />
         <span className="font-medium">{t('mcp.connecting')}</span>
       </div>
@@ -108,11 +108,11 @@ function StatusDisplay({
       runtimeInfo.error_message === 'box_disabled_in_config';
     return (
       <div className="space-y-1">
-        <div className="flex items-center gap-2 text-red-600">
+        <div className="flex items-center gap-2 text-destructive">
           <XCircle className="size-5" />
           <span className="font-medium">{t('mcp.connectionFailedStatus')}</span>
         </div>
-        <div className="pl-7 text-sm text-red-500 space-y-0.5">
+        <div className="pl-7 text-sm text-destructive space-y-0.5">
           <div>
             {isDisabledByConfig
               ? t('mcp.boxDisabledStdioRefused')
@@ -154,7 +154,7 @@ function StatusDisplay({
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center gap-2 text-red-600">
+      <div className="flex items-center gap-2 text-destructive">
         <XCircle className="size-5" />
         <span className="font-medium">{t('mcp.connectionFailedStatus')}</span>
       </div>

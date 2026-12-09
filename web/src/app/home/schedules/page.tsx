@@ -204,10 +204,10 @@ export default function SchedulesPage() {
                 {counts[item] > 0 && (
                   <span
                     className={cn(
-                      'rounded-full px-1.5 text-[11px] tabular-nums',
+                      'rounded-full px-1.5 text-caption tabular-nums',
                       item === 'attention'
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        : 'bg-muted-foreground/10 text-muted-foreground',
+                        ? 'bg-chart-4/15 text-warning-foreground'
+                        : 'bg-muted-foreground/10 text-foreground',
                     )}
                   >
                     {counts[item]}

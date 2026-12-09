@@ -1122,7 +1122,7 @@ function DynamicFormFieldList({
                     <span className="min-w-0 break-words">
                       {extractI18nObject(config.label)}{' '}
                       {config.required && (
-                        <span className="text-red-500">*</span>
+                        <span className="text-destructive">*</span>
                       )}
                     </span>
                     {renderDisabledTooltipIcon()}

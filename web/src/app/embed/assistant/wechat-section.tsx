@@ -12,7 +12,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import type { Assistant, AssistantClient, WechatLogin } from './client';
 import { type Notice, NoticeLine, Section, errorNotice } from './section';
 
@@ -200,7 +200,7 @@ export default function WechatSection({
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className={buttonVariants({ variant: 'destructive' })}
               onClick={unbind}
             >
               {t('embedAssistant.wechat.unbind')}

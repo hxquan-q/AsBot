@@ -23,7 +23,7 @@ const FREQUENCIES: Frequency[] = [
   'cron',
 ];
 const ON =
-  'data-[state=on]:border-blue-500/50 data-[state=on]:bg-blue-500/10 data-[state=on]:text-blue-700 dark:data-[state=on]:text-blue-300';
+  'data-[state=on]:border-primary/50 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground';
 
 /**
  * "When" for a schedule, shared by the schedules page and the workflow

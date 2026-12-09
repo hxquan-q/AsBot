@@ -48,7 +48,7 @@ function CreateTile({
     >
       <span
         className={cn(
-          'flex items-center justify-center rounded-md bg-blue-500/10 text-blue-600 transition-colors group-hover/tile:bg-blue-500 group-hover/tile:text-white dark:text-blue-400',
+          'flex items-center justify-center rounded-md bg-primary/10 text-primary transition-colors group-hover/tile:bg-primary group-hover/tile:text-primary-foreground',
           primary ? 'size-8' : 'size-7',
         )}
       >

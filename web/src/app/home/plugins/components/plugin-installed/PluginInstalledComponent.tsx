@@ -495,7 +495,7 @@ const PluginInstalledComponent = forwardRef<
                 {operationType === ExtensionOperationType.DELETE
                   ? t('plugins.deleteError')
                   : t('plugins.updateError')}
-                <div className="text-red-500">{asyncTask.error}</div>
+                <div className="text-destructive">{asyncTask.error}</div>
               </div>
             )}
           </DialogDescription>

@@ -23,7 +23,7 @@ export const sidebarConfigList = [
   new SidebarChildVO({
     id: 'wizard',
     name: t('sidebar.quickStart'),
-    icon: <Zap className="text-blue-500" />,
+    icon: <Zap />,
     route: '/wizard',
     description: t('wizard.sidebarDescription'),
     helpLink: {
@@ -37,7 +37,7 @@ export const sidebarConfigList = [
   new SidebarChildVO({
     id: 'monitoring',
     name: t('monitoring.title'),
-    icon: <LayoutDashboard className="text-blue-500" />,
+    icon: <LayoutDashboard />,
     route: '/home/monitoring',
     description: t('monitoring.description'),
     helpLink: {
@@ -49,7 +49,7 @@ export const sidebarConfigList = [
   new SidebarChildVO({
     id: 'schedules',
     name: t('schedules.title'),
-    icon: <CalendarClock className="text-blue-500" />,
+    icon: <CalendarClock />,
     route: '/home/schedules',
     description: t('schedules.description'),
     helpLink: {
@@ -61,7 +61,7 @@ export const sidebarConfigList = [
   new SidebarChildVO({
     id: 'digital-employees',
     name: t('asbot.digitalEmployees.title'),
-    icon: <SquareUserRound className="text-blue-500" />,
+    icon: <SquareUserRound />,
     route: '/home/digital-employees',
     description: t('asbot.digitalEmployees.description'),
     helpLink: {
@@ -73,7 +73,7 @@ export const sidebarConfigList = [
   new SidebarChildVO({
     id: 'bots',
     name: t('bots.title'),
-    icon: <Bot className="text-blue-500" />,
+    icon: <Bot />,
     route: '/home/bots',
     description: t('bots.description'),
     helpLink: {
@@ -85,7 +85,7 @@ export const sidebarConfigList = [
   new SidebarChildVO({
     id: 'pipelines',
     name: t('agents.title'),
-    icon: <Workflow className="text-blue-500" />,
+    icon: <Workflow />,
     route: '/home/agents',
     description: t('agents.description'),
     helpLink: {
@@ -97,7 +97,7 @@ export const sidebarConfigList = [
   new SidebarChildVO({
     id: 'knowledge',
     name: t('knowledge.title'),
-    icon: <BookMarked className="text-blue-500" />,
+    icon: <BookMarked />,
     route: '/home/knowledge',
     description: t('knowledge.description'),
     helpLink: {
@@ -109,7 +109,7 @@ export const sidebarConfigList = [
   new SidebarChildVO({
     id: 'employees',
     name: t('employeesAdmin.title'),
-    icon: <Users className="text-blue-500" />,
+    icon: <Users />,
     route: '/home/employees',
     description: t('employeesAdmin.description'),
     helpLink: {
@@ -122,7 +122,7 @@ export const sidebarConfigList = [
   new SidebarChildVO({
     id: 'plugins',
     name: t('sidebar.installedPlugins'),
-    icon: <Puzzle className="text-blue-500" />,
+    icon: <Puzzle />,
     route: '/home/extensions',
     description: t('plugins.description'),
     helpLink: {
@@ -134,7 +134,7 @@ export const sidebarConfigList = [
   new SidebarChildVO({
     id: 'add-extension',
     name: t('sidebar.addExtension'),
-    icon: <PlusCircle className="text-blue-500" />,
+    icon: <PlusCircle />,
     route: '/home/add-extension',
     description: t('plugins.description'),
     helpLink: {
@@ -148,7 +148,7 @@ export const sidebarConfigList = [
   new SidebarChildVO({
     id: 'settings',
     name: t('settingsDialog.title'),
-    icon: <Settings className="text-blue-500" />,
+    icon: <Settings />,
     route: '/home/settings',
     description: '',
     helpLink: {

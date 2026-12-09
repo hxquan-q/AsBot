@@ -312,7 +312,7 @@ export default function ExtensionCardComponent({
                   <ArrowUp className="h-4 w-4" />
                   <span>{t('plugins.update')}</span>
                   {cardVO.hasUpdate && (
-                    <Badge className="ml-auto h-4 bg-red-500 px-1.5 py-0 text-[0.6rem] text-white hover:bg-red-500">
+                    <Badge className="ml-auto h-4 bg-red-600 px-1.5 py-0 text-[0.6rem] text-white hover:bg-red-600">
                       {t('plugins.new')}
                     </Badge>
                   )}

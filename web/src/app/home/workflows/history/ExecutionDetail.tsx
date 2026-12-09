@@ -28,8 +28,7 @@ const STATUS_STYLE: Record<string, string> = {
     'border-emerald-200/70 bg-emerald-50/70 text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-300',
   failed:
     'border-red-200/70 bg-red-50/70 text-red-700 dark:border-red-800/50 dark:bg-red-950/30 dark:text-red-300',
-  running:
-    'border-blue-200/70 bg-blue-50/70 text-blue-700 dark:border-blue-800/50 dark:bg-blue-950/30 dark:text-blue-300',
+  running: 'border-chart-2/25 bg-chart-2/10 text-info-foreground',
   waiting:
     'border-amber-200/70 bg-amber-50/70 text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-300',
 };
@@ -37,7 +36,7 @@ const STATUS_STYLE: Record<string, string> = {
 const DOT_STYLE: Record<string, string> = {
   completed: 'bg-emerald-500',
   failed: 'bg-red-500',
-  running: 'bg-blue-500',
+  running: 'bg-chart-2',
   waiting: 'bg-amber-500',
 };
 

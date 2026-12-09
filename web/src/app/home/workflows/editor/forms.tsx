@@ -1158,7 +1158,7 @@ export function OutputsPreview({ step }: { step: WorkflowStep }) {
         {outputs.map((key) => (
           <span
             key={key}
-            className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 text-xs leading-5 text-blue-700 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300"
+            className="inline-flex items-center rounded-md border border-primary/25 bg-accent px-1.5 text-xs leading-5 text-accent-foreground"
           >
             <TypeIcon
               type={outputInfo(graph, step, key).type}

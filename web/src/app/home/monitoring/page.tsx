@@ -315,11 +315,11 @@ function MonitoringPageContent() {
               </Select>
               {refreshInterval > 0 && (
                 <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-blue-500/10"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-primary/10"
                   aria-hidden="true"
                 >
                   <div
-                    className="h-full origin-left bg-blue-500/70 transition-transform duration-700 ease-linear motion-reduce:transition-none"
+                    className="h-full origin-left bg-primary/70 transition-transform duration-700 ease-linear motion-reduce:transition-none"
                     style={{
                       transform: `scaleX(${remainingSeconds / refreshInterval})`,
                     }}
@@ -584,7 +584,7 @@ function MonitoringPageContent() {
                                       variant="outline"
                                       className={
                                         call.modelType === 'llm'
-                                          ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
+                                          ? 'bg-accent text-accent-foreground'
                                           : 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200'
                                       }
                                     >

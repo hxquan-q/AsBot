@@ -38,7 +38,7 @@ export default function ConnectionModePicker({
         <ToggleGroupItem
           value="webhook"
           disabled={!supported.includes('webhook')}
-          className="h-auto min-h-20 justify-start gap-3 whitespace-normal px-4 py-3 text-left data-[state=on]:border-blue-500/50 data-[state=on]:bg-blue-50 dark:data-[state=on]:bg-blue-500/10"
+          className="h-auto min-h-20 justify-start gap-3 whitespace-normal px-4 py-3 text-left data-[state=on]:border-primary/50 data-[state=on]:bg-accent"
         >
           <Webhook className="size-5 shrink-0 text-primary" />
           <span>
@@ -53,7 +53,7 @@ export default function ConnectionModePicker({
         <ToggleGroupItem
           value="persistent"
           disabled={!supported.includes('persistent')}
-          className="h-auto min-h-20 justify-start gap-3 whitespace-normal px-4 py-3 text-left data-[state=on]:border-blue-500/50 data-[state=on]:bg-blue-50 dark:data-[state=on]:bg-blue-500/10"
+          className="h-auto min-h-20 justify-start gap-3 whitespace-normal px-4 py-3 text-left data-[state=on]:border-primary/50 data-[state=on]:bg-accent"
         >
           <Cable className="size-5 shrink-0 text-primary" />
           <span>

@@ -207,7 +207,7 @@ export default function WorkspaceOperationsPicker({
         return (
           <Badge
             variant="outline"
-            className="border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400 px-1.5 py-0 text-[10px] font-semibold"
+            className="border-chart-2/30 bg-chart-2/10 text-info-foreground px-1.5 py-0 text-[10px] font-semibold"
           >
             {t('workspaceOperations.riskRead')}
           </Badge>

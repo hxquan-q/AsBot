@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import EntityLoadState from '@/components/EntityLoadState';
 import { EmptyState } from '@/components/page/empty-state';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -416,7 +416,7 @@ export default function RolesTab() {
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={busy}
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className={buttonVariants({ variant: 'destructive' })}
               onClick={(event) => {
                 event.preventDefault();
                 void remove();

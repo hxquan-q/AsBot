@@ -41,13 +41,13 @@ export const columns = (
             );
           case 'completed':
             return (
-              <Badge variant="outline" className="bg-blue-500 text-white">
+              <Badge status="completed">
                 {t('knowledge.documentsTab.completed')}
               </Badge>
             );
           case 'failed':
             return (
-              <Badge variant="outline" className="bg-yellow-500 text-white">
+              <Badge status="failed">
                 {t('knowledge.documentsTab.failed')}
               </Badge>
             );

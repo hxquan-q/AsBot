@@ -1190,9 +1190,9 @@ export default function WizardPage() {
                   className={cn(
                     'w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-xs font-medium transition-colors',
                     idx < currentStep
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-primary text-primary-foreground'
                       : idx === currentStep
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-primary text-primary-foreground'
                         : 'bg-muted text-muted-foreground',
                   )}
                 >
@@ -1206,7 +1206,7 @@ export default function WizardPage() {
                   className={cn(
                     'text-sm hidden sm:inline',
                     idx === currentStep
-                      ? 'font-medium text-blue-600'
+                      ? 'font-medium text-primary'
                       : 'text-muted-foreground',
                   )}
                 >
@@ -1217,7 +1217,7 @@ export default function WizardPage() {
                 <div
                   className={cn(
                     'w-4 sm:w-8 h-px',
-                    idx < currentStep ? 'bg-blue-600' : 'bg-border',
+                    idx < currentStep ? 'bg-primary' : 'bg-border',
                   )}
                 />
               )}
@@ -1976,7 +1976,7 @@ function RunnerStatusBadge({ status }: { status?: RunnerPluginStatus }) {
   return (
     <Badge
       variant="outline"
-      className="w-fit shrink-0 border-orange-400 text-xs font-normal text-orange-400"
+      className="w-fit shrink-0 border-chart-4/60 text-xs font-normal text-warning-foreground"
     >
       <Bug className="size-3" />
       {t('plugins.debugging')}

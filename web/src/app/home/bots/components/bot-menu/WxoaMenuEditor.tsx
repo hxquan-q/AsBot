@@ -37,7 +37,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -817,7 +817,7 @@ export default function WxoaMenuEditor({
                 <AlertDialogAction
                   className={cn(
                     confirm === 'delete' &&
-                      'bg-destructive text-white hover:bg-destructive/90',
+                      buttonVariants({ variant: 'destructive' }),
                   )}
                   onClick={confirm === 'import' ? importConsole : deleteRemote}
                 >

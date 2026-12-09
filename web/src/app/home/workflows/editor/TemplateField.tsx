@@ -20,7 +20,7 @@ import { STEP_META } from '../lib/catalog';
 import { TypeIcon } from './values';
 
 const CHIP =
-  'mx-0.5 inline rounded-md border border-blue-200 bg-blue-50 box-decoration-clone px-1.5 py-0.5 text-xs leading-5 text-blue-700 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300';
+  'mx-0.5 inline rounded-md border border-primary/25 bg-accent box-decoration-clone px-1.5 py-0.5 text-xs leading-5 text-accent-foreground';
 const CHIP_UNKNOWN =
   'mx-0.5 inline rounded-md border border-red-200 bg-red-50 box-decoration-clone px-1.5 py-0.5 text-xs leading-5 text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300';
 

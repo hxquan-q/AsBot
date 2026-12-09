@@ -363,18 +363,15 @@ function TaskProgressContent({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2 text-sm">
-        <span className="flex items-center gap-2 min-w-0 text-blue-700 dark:text-blue-300 font-medium">
+        <span className="flex items-center gap-2 min-w-0 text-info-foreground font-medium">
           <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
           <span className="truncate">{statusLabel}</span>
         </span>
-        <span className="shrink-0 text-blue-600 dark:text-blue-400 font-medium">
+        <span className="shrink-0 text-info-foreground font-medium">
           {task.overallProgress}%
         </span>
       </div>
-      <Progress
-        value={task.overallProgress}
-        className="h-2 bg-blue-100 dark:bg-blue-900/30 [&>div]:bg-blue-500 dark:[&>div]:bg-blue-400"
-      />
+      <Progress value={task.overallProgress} className="h-2" />
       {detail && (
         <p className="text-xs text-muted-foreground break-words">{detail}</p>
       )}

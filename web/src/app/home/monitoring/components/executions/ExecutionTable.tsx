@@ -167,7 +167,7 @@ export function ExecutionKindBadge({ row }: { row: ExecutionRow }) {
     return (
       <Badge
         variant="outline"
-        className="gap-1 whitespace-nowrap border-indigo-200/70 bg-indigo-50/70 text-indigo-700 dark:border-indigo-800/50 dark:bg-indigo-950/30 dark:text-indigo-300"
+        className="gap-1 whitespace-nowrap border-chart-3/25 bg-chart-3/10 text-chart-3"
         data-testid="execution-kind-workflow"
       >
         <Network className="size-3 shrink-0" aria-hidden="true" />
@@ -205,7 +205,7 @@ export function ExecutionKindBadge({ row }: { row: ExecutionRow }) {
           : CircleDashed;
   const color =
     row.target_kind === 'pipeline'
-      ? 'border-blue-200/70 bg-blue-50/70 text-blue-700 dark:border-blue-800/50 dark:bg-blue-950/30 dark:text-blue-300'
+      ? 'border-primary/25 bg-accent text-accent-foreground'
       : row.target_kind === 'agent'
         ? 'border-emerald-200/70 bg-emerald-50/70 text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-300'
         : ['processor', 'event_processor'].includes(row.target_kind)
