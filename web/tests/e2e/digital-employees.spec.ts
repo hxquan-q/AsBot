@@ -414,6 +414,97 @@ test('the list shows the business system bots with their access, channels and tr
   await expect(repair).toBeVisible();
 });
 
+test('employee list opens while role names load and retries the roles without losing its search', async ({
+  page,
+}) => {
+  await open(page, '/home');
+  let fail = true,
+    release!: () => void;
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route('**/api/v1/workbench/admin/roles', async (r) => {
+    await held;
+    return fail
+      ? r.fulfill({ status: 503, json: { code: 503 } })
+      : r.fallback();
+  });
+  let bots = 0,
+    schedules = 0;
+  page.on('request', (r) => {
+    const path = new URL(r.url()).pathname;
+    if (path === '/api/v1/platform/bots') bots++;
+    if (path === '/api/v1/schedules') schedules++;
+  });
+  await page.goto('/home/digital-employees');
+  const repair = card(page, 'Equipment Repair'),
+    access = repair.getByTestId('digital-employee-access'),
+    search = page.getByRole('searchbox');
+  try {
+    await expect(repair).toBeVisible();
+    await search.fill('Repair');
+    await expect(access).toHaveText('By role');
+    await expect(repair.getByTestId('digital-employee-triggers')).toBeVisible();
+  } finally {
+    release();
+  }
+  const alert = page
+    .getByRole('alert')
+    .filter({ hasText: 'Could not load the roles.' });
+  await expect(alert).toBeVisible();
+  const before = [bots, schedules];
+  fail = false;
+  await alert.getByRole('button', { name: 'Retry' }).click();
+  await expect(access).toHaveText('Roles: Inspector');
+  await expect(search).toHaveValue('Repair');
+  await expect(alert).toHaveCount(0);
+  expect([bots, schedules]).toEqual(before);
+});
+
+test('employee cards stay reachable on a phone when both summary sources fail', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await open(page, '/home');
+  for (const path of ['workbench/admin/roles', 'schedules']) {
+    await page.route('**/api/v1/' + path, (r) =>
+      r.fulfill({ status: 503, json: { code: 503 } }),
+    );
+  }
+  await page.goto('/home/digital-employees');
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Could not load the roles.' }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'Could not count active triggers' }),
+  ).toBeVisible();
+  await expect(page.getByRole('searchbox')).toBeInViewport();
+  await expect(cards(page).first()).toBeInViewport();
+});
+test('a member without role access can browse employees without requesting role names', async ({
+  page,
+}) => {
+  let calls = 0;
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/api/v1/workbench/admin/roles') calls++;
+  });
+  await open(page, '/home/digital-employees', {
+    workspaces: [
+      {
+        ...makeWorkspaceEntry('employee-viewer', 'Viewer', 'local'),
+        permissions: ['resource.view', 'workspace.view'],
+      },
+    ],
+  });
+  await expect(card(page, 'Equipment Repair')).toBeVisible();
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Could not load the roles.' }),
+  ).toHaveCount(0);
+  expect(calls).toBe(0);
+});
+
 test('employee list stays searchable while trigger counts load and retries only schedules', async ({
   page,
 }) => {

@@ -55,6 +55,7 @@ export default function EntityListPage<T extends EntityListItem>({
   refresh,
   loadFailed = false,
   loadNotice,
+  listHeader,
   stackedBadges = false,
   itemRoute,
   itemIcon,
@@ -74,6 +75,8 @@ export default function EntityListPage<T extends EntityListItem>({
   refresh: () => Promise<void>;
   loadFailed?: boolean;
   loadNotice?: ReactNode;
+  /** Supplementary content that scrolls with the results. */
+  listHeader?: ReactNode;
   stackedBadges?: boolean;
   itemRoute: (item: T) => string;
   itemIcon?: (item: T) => ReactNode;
@@ -228,6 +231,7 @@ export default function EntityListPage<T extends EntityListItem>({
         ) : null}
       </div>
       <div className="-mx-2 flex min-h-0 flex-1 flex-col overflow-y-auto px-2">
+        {listHeader}
         {loadNotice}
         {loadFailed ? (
           <EntityLoadState error onRetry={refresh} />

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { SquareUserRound, Users, Zap } from 'lucide-react';
@@ -6,7 +6,7 @@ import { httpClient } from '@/app/infra/http/HttpClient';
 import { useCurrentWorkspace } from '@/app/infra/http';
 import type { WorkbenchRole } from '@/app/infra/http/BackendClient';
 import type { Bot } from '@/app/infra/entities/api';
-import LoadErrorState from '@/components/LoadErrorState';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import EntityListPage, {
   type EntityListFilter,
@@ -24,6 +24,7 @@ import {
   eventTriggers,
   isDigitalEmployee,
   isEmployeeSchedule,
+  isRestricted,
   linkedWorkflowIds,
   primaryProcessor,
   triggerBots,
@@ -46,6 +47,42 @@ interface EmployeeItem extends EntityListItem {
   triggers: number | null;
 }
 
+function SummaryError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div
+      role="alert"
+      aria-busy={busy}
+      className="mb-2 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
+    >
+      <span>{message}</span>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await onRetry();
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {t(busy ? 'common.loading' : 'common.retry')}
+      </Button>
+    </div>
+  );
+}
+
 /** Every digital employee of the workspace, on the shared list page. */
 export default function DigitalEmployeeList() {
   const { t } = useTranslation();
@@ -62,6 +99,37 @@ export default function DigitalEmployeeList() {
   const [bots, setBots] = useState<Bot[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [roles, setRoles] = useState<WorkbenchRole[] | null>(null);
+  const [rolesFailed, setRolesFailed] = useState(false);
+  const pendingRoles = useRef<AbortController | null>(null);
+  const reloadRoles = useCallback(async () => {
+    pendingRoles.current?.abort();
+    const controller = new AbortController();
+    pendingRoles.current = controller;
+    setRoles(null);
+    try {
+      const response = await httpClient.listWorkbenchRoles({
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      setRoles(response.roles);
+      setRolesFailed(false);
+    } catch {
+      if (!controller.signal.aborted) setRolesFailed(true);
+    }
+  }, []);
+  const needsRoles = Boolean(
+    canSeeRoles &&
+    bots?.some((bot) => isDigitalEmployee(bot) && isRestricted(bot)),
+  );
+  useEffect(() => {
+    if (!needsRoles) {
+      setRoles(null);
+      setRolesFailed(false);
+      return;
+    }
+    void reloadRoles();
+    return () => pendingRoles.current?.abort();
+  }, [bots, needsRoles, reloadRoles]);
   const {
     tasks: schedules,
     failed: schedulesFailed,
@@ -72,20 +140,13 @@ export default function DigitalEmployeeList() {
   const refresh = useCallback(async () => {
     void reloadSchedules();
     try {
-      const [botsResponse, rolesResponse] = await Promise.all([
-        httpClient.getBots(),
-        // Without the right to read roles, access shows as "by role".
-        canSeeRoles
-          ? httpClient.listWorkbenchRoles().catch(() => null)
-          : Promise.resolve(null),
-      ]);
+      const botsResponse = await httpClient.getBots();
       setLoadFailed(false);
       setBots(botsResponse.bots);
-      setRoles(rolesResponse?.roles ?? null);
     } catch {
       setLoadFailed(true);
     }
-  }, [canSeeRoles, reloadSchedules]);
+  }, [reloadSchedules]);
 
   const items = useMemo<EmployeeItem[]>(() => {
     const all = bots ?? [];
@@ -120,14 +181,14 @@ export default function DigitalEmployeeList() {
         updatedAt: bot.updated_at,
         bot,
         category: categoryOf(bot),
-        access: accessLabel(bot, roles),
+        access: accessLabel(bot, needsRoles ? roles : null),
         shared: sharedLabel(all, bot),
         channels,
         triggers:
           activeSchedules === undefined ? null : activeSchedules + activeEvents,
       };
     });
-  }, [bots, roles, schedules, accessLabel, sharedLabel]);
+  }, [bots, roles, needsRoles, schedules, accessLabel, sharedLabel]);
 
   const filters = useMemo<EntityListFilter<EmployeeItem>[]>(
     () =>
@@ -160,20 +221,27 @@ export default function DigitalEmployeeList() {
         icon={SquareUserRound}
         items={items}
         loadFailed={loadFailed}
-        banner={
-          !loadFailed && items.length > 0 && schedules === null ? (
-            schedulesFailed ? (
-              <LoadErrorState
-                compact
-                title={t('asbot.digitalEmployees.triggerCountsFailed')}
-                onRetry={reloadSchedules}
+        listHeader={
+          <>
+            {!loadFailed && needsRoles && rolesFailed && (
+              <SummaryError
+                message={t('asbot.digitalEmployees.rolesLoadFailed')}
+                onRetry={reloadRoles}
               />
-            ) : (
-              <p role="status" className="text-sm text-muted-foreground">
-                {t('asbot.digitalEmployees.triggerCountsLoading')}
-              </p>
-            )
-          ) : undefined
+            )}
+            {!loadFailed && items.length > 0 && schedules === null ? (
+              schedulesFailed ? (
+                <SummaryError
+                  message={t('asbot.digitalEmployees.triggerCountsFailed')}
+                  onRetry={reloadSchedules}
+                />
+              ) : (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {t('asbot.digitalEmployees.triggerCountsLoading')}
+                </p>
+              )
+            ) : undefined}
+          </>
         }
         stackedBadges
         refresh={refresh}
