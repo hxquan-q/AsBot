@@ -215,6 +215,23 @@ for (const width of [390, 1280]) {
     await expect(
       home.getByRole('link', { name: 'New schedule' }),
     ).toBeVisible();
+    for (const unavailable of [employee, knowledge]) {
+      const tileBox = (await unavailable.boundingBox())!;
+      for (const child of [
+        unavailable.getByRole('button', { disabled: true }),
+        unavailable.getByRole('status'),
+        unavailable.getByRole('button', { name: 'Retry' }),
+      ]) {
+        const box = (await child.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(tileBox.x - 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(
+          tileBox.x + tileBox.width + 1,
+        );
+        expect(
+          await child.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
     const before = knowledgeRequests;
     const extensions = extensionRequests;
     const retry = employee.getByRole('button', { name: 'Retry' });

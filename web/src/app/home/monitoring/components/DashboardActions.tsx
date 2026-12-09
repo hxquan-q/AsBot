@@ -31,7 +31,7 @@ export default function DashboardActions() {
       <h2 id="dashboard-actions-heading" className="mb-2 text-sm font-semibold">
         {t('adminNav.dashboard.actions')}
       </h2>
-      <ul className="grid grid-cols-2 gap-2 @2xl/monitoring:grid-cols-3 @5xl/monitoring:grid-cols-5">
+      <ul className="grid grid-cols-2 gap-2 @lg/monitoring:grid-cols-3 @4xl/monitoring:grid-cols-5">
         {canViewEmployees && (
           <li className="grid min-w-0 content-start">
             <Button asChild variant="outline" className={actionClass}>

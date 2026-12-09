@@ -2157,7 +2157,7 @@ test('returns from execution details to each originating monitoring tab', async 
   }
 });
 
-for (const width of [390, 900, 1440]) {
+for (const width of [320, 390, 900, 1280, 1440]) {
   test(`homepage attention cards follow common tasks at ${width}px`, async ({
     page,
   }) => {
@@ -2171,11 +2171,50 @@ for (const width of [390, 900, 1440]) {
     await expect(failures).toBeVisible();
     await expect(pending).toBeVisible();
 
+    const links = actions.getByRole('link');
+    await expect(links).toHaveCount(5);
+    const bounds = await links.evaluateAll((elements) =>
+      elements.map((element) => {
+        const box = element.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(element.querySelector('span')!);
+        const lines = Array.from(range.getClientRects());
+        return {
+          top: Math.round(box.top),
+          width: box.width,
+          height: box.height,
+          lines: lines.length,
+          fits: lines.every(
+            (line) =>
+              line.left >= box.left - 1 &&
+              line.right <= box.right + 1 &&
+              line.top >= box.top - 1 &&
+              line.bottom <= box.bottom + 1,
+          ),
+        };
+      }),
+    );
     const shortcuts = (await actions.boundingBox())!;
+    const expectedColumns =
+      shortcuts.width >= 896 ? 5 : shortcuts.width >= 512 ? 3 : 2;
+    const rowSizes = new Map<number, number>();
+    for (const button of bounds) {
+      rowSizes.set(button.top, (rowSizes.get(button.top) ?? 0) + 1);
+      expect(button.width).toBeLessThanOrEqual(
+        shortcuts.width / expectedColumns + 1,
+      );
+      expect(button.height).toBeGreaterThanOrEqual(44);
+      expect(button.fits).toBe(true);
+    }
+    expect([...rowSizes.values()]).toEqual(
+      expectedColumns === 5 ? [5] : expectedColumns === 3 ? [3, 2] : [2, 2, 1],
+    );
+    if (width === 320)
+      expect(bounds.some((button) => button.lines > 1)).toBe(true);
     const runs = (await failures.boundingBox())!;
     const checks = (await pending.boundingBox())!;
     expect(runs.y).toBeGreaterThanOrEqual(shortcuts.y + shortcuts.height);
-    if (width === 1440) {
+    if (width >= 1280) {
       expect(checks.y).toBe(runs.y);
       expect(checks.x).toBeGreaterThanOrEqual(runs.x + runs.width);
     } else {
