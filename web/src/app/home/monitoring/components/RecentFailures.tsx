@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -38,6 +39,16 @@ export default function RecentFailures({
     },
     timeWindow,
   );
+  const heading = useRef<HTMLHeadingElement>(null);
+  const destination = useRef<HTMLButtonElement | null>(null);
+  const empty = useRef<HTMLParagraphElement>(null);
+  const restoreAfterRetry = useRef(false);
+  useLayoutEffect(() => {
+    if (loading || !restoreAfterRetry.current) return;
+    restoreAfterRetry.current = false;
+    if (document.activeElement === heading.current)
+      (destination.current ?? empty.current)?.focus();
+  }, [loading, result, error]);
   const range = filters.timeRange;
   const rangeLabel =
     range === 'custom'
@@ -57,7 +68,12 @@ export default function RecentFailures({
       className="min-w-0 rounded-lg border p-3"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <h2 id="dashboard-failures" className="text-sm font-semibold">
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          id="dashboard-failures"
+          className="text-sm font-semibold"
+        >
           {t('adminNav.dashboard.failures')}
         </h2>
         <span className="text-xs text-muted-foreground">{rangeLabel}</span>
@@ -68,7 +84,18 @@ export default function RecentFailures({
           role="alert"
         >
           {t('monitoring.loadError')}
-          <Button size="sm" variant="ghost" onClick={refetch}>
+          <Button
+            ref={destination}
+            size="sm"
+            variant="ghost"
+            onClick={(event) => {
+              if (document.activeElement === event.currentTarget) {
+                restoreAfterRetry.current = true;
+                heading.current?.focus();
+              }
+              refetch();
+            }}
+          >
             {t('common.retry')}
           </Button>
         </div>
@@ -77,18 +104,23 @@ export default function RecentFailures({
           {t('common.loading')}
         </p>
       ) : result.items.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p
+          ref={empty}
+          tabIndex={-1}
+          className="mt-2 text-sm text-muted-foreground"
+        >
           {t('monitoring.errors.noErrors')}
         </p>
       ) : (
         <>
           <ul className="mt-1 divide-y">
-            {result.items.map((row) => {
+            {result.items.map((row, index) => {
               const label = row.target_name || row.title || row.id;
               const botName = row.bot_name === label ? null : row.bot_name;
               return (
                 <li key={row.source + ':' + row.id}>
                   <button
+                    ref={index === 0 ? destination : undefined}
                     type="button"
                     onClick={(event) => onSelect(row, event.currentTarget)}
                     className="flex w-full min-w-0 items-center gap-2 rounded py-2 text-start text-sm hover:bg-accent focus-visible:outline-ring"

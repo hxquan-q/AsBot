@@ -2785,6 +2785,52 @@ test('viewers can inspect acknowledged checks and return to the heading if the r
   expect(writes).toBe(0);
 });
 
+for (const outcome of ['failure', 'empty', 'moved'] as const) {
+  test(`failure card keyboard retry retains the right focus destination (${outcome})`, async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, { authenticated: true });
+    let retrying = false,
+      release!: () => void;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    await page.route('**/executions?*', async (route) => {
+      if (
+        new URL(route.request().url()).searchParams.get('summary') !== 'false'
+      )
+        return route.fallback();
+      if (retrying) await held;
+      if (!retrying || outcome === 'failure')
+        return route.fulfill({ status: 503, json: { code: 503 } });
+      return route.fulfill({
+        json: { code: 0, data: { items: [], total: 0, has_more: false } },
+      });
+    });
+    await page.goto('/home/monitoring');
+    const card = page.getByRole('region', { name: 'Run failures' }),
+      retry = card.getByRole('button', { name: 'Retry' });
+    const other = page.getByTestId('monitoring-filters');
+    await retry.focus();
+    retrying = true;
+    await retry.press('Enter');
+    try {
+      await expect(card.getByRole('heading')).toBeFocused();
+      if (outcome === 'moved') await other.focus();
+    } finally {
+      release();
+    }
+    await expect(card).toHaveAttribute('aria-busy', 'false');
+    await expect(
+      outcome === 'failure'
+        ? retry
+        : outcome === 'moved'
+          ? other
+          : card.locator('p'),
+    ).toBeFocused();
+  });
+}
+
 test('homepage loads failures and pending checks independently, retries and opens their records', async ({
   page,
 }) => {
@@ -2849,7 +2895,7 @@ test('homepage loads failures and pending checks independently, retries and open
   runsAvailable = true;
   await failures.getByRole('button', { name: 'Retry' }).click();
   const failedRun = failures.getByRole('button', { name: /Processor A/ });
-  await failedRun.focus();
+  await expect(failedRun).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
