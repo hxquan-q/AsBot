@@ -657,10 +657,14 @@ test('restores filter trigger focus when closing with Escape', async ({
     if (id === 'bot') await page.getByTestId('monitoring-filters').click();
     const trigger = page.locator(`#monitoring-filter-${id}`);
     await trigger.click();
-    await expect(page.getByRole('listbox')).toBeVisible();
+    const picker =
+      id === 'bot'
+        ? page.getByRole('dialog', { name: 'Bot', exact: true })
+        : page.getByRole('listbox');
+    await expect(picker).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
-    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await expect(picker).toHaveCount(0);
   }
 });
 
