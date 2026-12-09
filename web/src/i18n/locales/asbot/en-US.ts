@@ -10,6 +10,7 @@ export default {
     install: 'Install',
   },
   digitalEmployees: {
+    searchEmployees: 'Search by employee name, description or channel',
     title: 'Digital employees',
     description:
       'Each digital employee has its own identity, model, knowledge and tools. Your employees use it in the business system and on the workbench.',

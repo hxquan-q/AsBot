@@ -10,6 +10,7 @@ export default {
     install: 'インストール',
   },
   digitalEmployees: {
+    searchEmployees: '社員名、説明、チャネル名で検索',
     title: 'デジタル社員',
     description:
       'デジタル社員はそれぞれ独自の役割設定、モデル、ナレッジ、ツールを持ち、従業員が業務システムとワークベンチで利用します。',

@@ -414,6 +414,35 @@ test('the list shows the business system bots with their access, channels and tr
   await expect(repair).toBeVisible();
 });
 
+test('employee search finds linked channels beyond the card preview and keeps category scope', async ({
+  page,
+}) => {
+  const extra = Array.from({ length: 5 }, (_, i) =>
+    chatBot('desk-' + i, 'Receiving desk ' + i, routes('agent-own')),
+  );
+  await open(page, '/home/digital-employees', { bots: [...BOTS, ...extra] });
+  const search = page.getByRole('searchbox', {
+    name: 'Search by employee name, description or channel',
+  });
+  await expect(
+    card(page, 'Purchase Helper').getByTestId('digital-employee-channels'),
+  ).toContainText('+2');
+  await search.fill('  DESK 4 ');
+  await expect(cards(page)).toHaveCount(1);
+  await expect(
+    card(page, 'Purchase Helper').getByText('Receiving desk 4', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.getByRole('radio', { name: 'Maintenance' }).click();
+  await expect(cards(page)).toHaveCount(0);
+  await page.getByRole('radio', { name: 'All', exact: true }).click();
+  await card(page, 'Purchase Helper').click();
+  await page.goBack();
+  await expect(search).toHaveValue('  DESK 4 ');
+  await expect(cards(page)).toHaveCount(1);
+});
+
 test('another account in the same workspace opens the list without earlier search conditions', async ({
   page,
 }) => {

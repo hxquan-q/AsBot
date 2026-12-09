@@ -110,6 +110,7 @@ export default function DigitalEmployeeList() {
         id: bot.uuid!,
         name: bot.name,
         description: bot.description,
+        searchTerms: channels.map((channel) => channel.name),
         updatedAt: bot.updated_at,
         bot,
         category: categoryOf(bot),
@@ -163,7 +164,10 @@ export default function DigitalEmployeeList() {
           />
         )}
         itemMuted={(item) => !item.bot.enable}
-        itemBadges={(item) => <EmployeeBadges item={item} />}
+        searchLabel={t('asbot.digitalEmployees.searchEmployees')}
+        itemBadges={(item, query) => (
+          <EmployeeBadges item={item} query={query} />
+        )}
         create={options.find((option) => option.id === 'digital-employee')}
         filters={filters}
       />
@@ -184,8 +188,19 @@ export default function DigitalEmployeeList() {
   );
 }
 
-function EmployeeBadges({ item }: { item: EmployeeItem }) {
+function EmployeeBadges({
+  item,
+  query,
+}: {
+  item: EmployeeItem;
+  query: string;
+}) {
   const { t } = useTranslation();
+  const matchingChannels = query
+    ? item.channels.filter((channel) =>
+        channel.name.toLowerCase().includes(query),
+      )
+    : [];
   const hidden = item.channels.length - SHOWN_CHANNELS;
   return (
     <>
@@ -242,6 +257,13 @@ function EmployeeBadges({ item }: { item: EmployeeItem }) {
               +{hidden}
             </span>
           )}
+        </span>
+      )}
+      {matchingChannels.length > 0 && (
+        <span className="line-clamp-2 min-w-0 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          {matchingChannels
+            .map((channel) => channel.name)
+            .join(t('asbot.digitalEmployees.nameSeparator'))}
         </span>
       )}
       {item.triggers > 0 && (

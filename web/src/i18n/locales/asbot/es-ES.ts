@@ -10,6 +10,7 @@ export default {
     install: 'Instalar',
   },
   digitalEmployees: {
+    searchEmployees: 'Buscar por nombre, descripción o canal',
     title: 'Empleados digitales',
     description:
       'Cada empleado digital tiene su propia identidad, modelo, conocimiento y herramientas. Sus empleados lo usan en el sistema de negocio y en el espacio de trabajo.',

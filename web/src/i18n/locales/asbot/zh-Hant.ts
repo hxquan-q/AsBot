@@ -9,6 +9,7 @@ export default {
     install: '安裝',
   },
   digitalEmployees: {
+    searchEmployees: '依員工名稱、描述或渠道名稱搜尋',
     title: '數位員工',
     description:
       '每個數位員工有自己的身分、模型、知識和工具，員工在業務系統和工作台裡使用。',

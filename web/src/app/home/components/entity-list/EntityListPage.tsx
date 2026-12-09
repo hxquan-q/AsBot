@@ -21,6 +21,7 @@ export interface EntityListItem {
   id: string;
   name: string;
   description?: string;
+  searchTerms?: string[];
   /** ISO time of the last edit; the most recent come first. */
   updatedAt?: string;
 }
@@ -58,6 +59,7 @@ export default function EntityListPage<T extends EntityListItem>({
   itemRoute,
   itemIcon,
   itemBadges,
+  searchLabel,
   itemMuted,
   create,
   filters,
@@ -75,7 +77,8 @@ export default function EntityListPage<T extends EntityListItem>({
   stackedBadges?: boolean;
   itemRoute: (item: T) => string;
   itemIcon?: (item: T) => ReactNode;
-  itemBadges?: (item: T) => ReactNode;
+  itemBadges?: (item: T, normalizedQuery: string) => ReactNode;
+  searchLabel?: string;
   itemMuted?: (item: T) => boolean;
   /** How to make a new item; absent when the member may not. */
   create?: CreateOption;
@@ -152,18 +155,19 @@ export default function EntityListPage<T extends EntityListItem>({
     (usedFilters.length === 1 &&
       items.some((item) => !usedFilters[0].matches(item)));
 
+  const needle = query.trim().toLowerCase();
   const shown = useMemo(() => {
-    const needle = query.trim().toLowerCase();
     return items
       .filter((item) => !activeFilter || activeFilter.matches(item))
       .filter(
         (item) =>
           !needle ||
           item.name.toLowerCase().includes(needle) ||
-          (item.description ?? '').toLowerCase().includes(needle),
+          (item.description ?? '').toLowerCase().includes(needle) ||
+          item.searchTerms?.some((term) => term.toLowerCase().includes(needle)),
       )
       .sort(byRecent);
-  }, [items, activeFilter, query]);
+  }, [items, activeFilter, needle]);
 
   let createButton: ReactNode = null;
   if (create) {
@@ -204,7 +208,7 @@ export default function EntityListPage<T extends EntityListItem>({
           <PageSearch
             value={query}
             onChange={(next) => updateList(next, filter)}
-            label={t('sidebar.search')}
+            label={searchLabel ?? t('sidebar.search')}
           />
           {createButton}
         </div>
@@ -236,7 +240,7 @@ export default function EntityListPage<T extends EntityListItem>({
                 icon={itemIcon?.(item) ?? <Icon />}
                 name={item.name}
                 description={item.description}
-                badges={itemBadges?.(item)}
+                badges={itemBadges?.(item, needle)}
                 stackedBadges={stackedBadges}
                 muted={itemMuted?.(item)}
               />

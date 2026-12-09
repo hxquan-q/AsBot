@@ -10,6 +10,7 @@ export default {
     install: 'Cài đặt',
   },
   digitalEmployees: {
+    searchEmployees: 'Tìm theo tên nhân viên, mô tả hoặc tên kênh',
     title: 'Nhân viên số',
     description:
       'Mỗi nhân viên số có danh tính, mô hình, tri thức và công cụ riêng. Nhân viên của bạn dùng nó trong hệ thống nghiệp vụ và trên bàn làm việc.',
