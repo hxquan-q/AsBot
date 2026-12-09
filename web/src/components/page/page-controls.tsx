@@ -3,7 +3,7 @@
 // R2 and R5): a filled search row and filter pills. Built on the shadcn
 // `Input` (MIT); the pills' press feedback is the assistant-ui registry
 // `pressable` (MIT).
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { SearchIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -57,28 +57,26 @@ export function PageFilters<T extends string>({
   onChange: (value: T) => void;
   label: string;
 }) {
+  const groupName = useId();
   return (
     <div
-      role="tablist"
+      role="radiogroup"
       aria-label={label}
-      className="flex flex-wrap items-center gap-2"
+      className="flex min-w-0 flex-wrap items-center gap-2"
     >
       {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="tab"
-          aria-selected={option.value === value}
-          onClick={() => onChange(option.value)}
-          className={cn(
-            'focus-visible:ring-ring/50 h-8 rounded-full border px-4 text-sm transition-[background-color,border-color,color,scale] duration-150 outline-none focus-visible:ring-2 motion-safe:active:scale-[0.96] motion-reduce:transition-none',
-            option.value === value
-              ? 'bg-accent text-accent-foreground border-transparent font-medium'
-              : 'border-border bg-card text-foreground/75 hover:border-primary/40 hover:text-primary',
-          )}
-        >
-          {option.label}
-        </button>
+        <label key={option.value} className="relative min-w-0 max-w-full">
+          <input
+            type="radio"
+            name={groupName}
+            checked={option.value === value}
+            onChange={() => onChange(option.value)}
+            className="peer absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0"
+          />
+          <span className="block min-h-8 rounded-full border border-border bg-card px-4 py-1 text-sm text-foreground/75 [overflow-wrap:anywhere] transition-colors peer-hover:border-primary/40 peer-checked:border-transparent peer-checked:bg-accent peer-checked:font-medium peer-checked:text-accent-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring motion-reduce:transition-none">
+            {option.label}
+          </span>
+        </label>
       ))}
     </div>
   );

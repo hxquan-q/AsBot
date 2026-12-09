@@ -395,10 +395,22 @@ test('the list shows the business system bots with their access, channels and tr
   );
 
   await page
-    .getByRole('tablist', { name: 'Digital employees' })
-    .getByRole('tab', { name: 'Maintenance' })
+    .getByRole('radiogroup', { name: 'Digital employees' })
+    .getByRole('radio', { name: 'Maintenance' })
     .click();
   await expect(cards(page)).toHaveCount(1);
+  await expect(repair).toBeVisible();
+  const search = page.getByRole('searchbox');
+  await search.pressSequentially('Repair');
+  await expect(search).toHaveValue('Repair');
+  await repair.getByRole('link').click();
+  await expect(page.getByTestId('digital-employee-prompt')).toBeVisible();
+  await page.goBack();
+  await expect(search).toHaveValue('Repair');
+  await expect(page.getByRole('radio', { name: 'Maintenance' })).toBeChecked();
+  await expect(cards(page)).toHaveCount(1);
+  await page.reload();
+  await expect(search).toHaveValue('Repair');
   await expect(repair).toBeVisible();
 });
 

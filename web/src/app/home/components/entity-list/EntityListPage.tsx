@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useCurrentWorkspace } from '@/app/infra/http';
 import { useTranslation } from 'react-i18next';
 import { type LucideIcon, Plus } from 'lucide-react';
 import EntityLoadState from '@/components/EntityLoadState';
@@ -30,7 +31,7 @@ export interface EntityListFilter<T> {
   matches: (item: T) => boolean;
 }
 
-const ALL = 'all';
+const ALL = '';
 
 function byRecent(a: EntityListItem, b: EntityListItem) {
   if (!a.updatedAt && !b.updatedAt) return 0;
@@ -83,9 +84,35 @@ export default function EntityListPage<T extends EntityListItem>({
 }) {
   const { t } = useTranslation();
   const Icon = icon;
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState(ALL);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const workspaceId = useCurrentWorkspace()?.workspace.uuid;
+  const saved = location.state?.entityList;
+  const view = saved?.workspaceId === workspaceId ? saved : undefined;
+  const query: string = view?.query ?? '';
+  const filter: string = view?.filter ?? ALL;
   const [loaded, setLoaded] = useState(false);
+
+  function updateList(nextQuery: string, nextFilter: string) {
+    // Keep the current entry on Back/Reload without changing the URL or
+    // adding history entries as the user types.
+    navigate(
+      {
+        pathname: location.pathname,
+        search: location.search,
+        hash: location.hash,
+      },
+      {
+        replace: true,
+        state: {
+          ...location.state,
+          entityList: { workspaceId, query: nextQuery, filter: nextFilter },
+        },
+        preventScrollReset: true,
+        flushSync: true,
+      },
+    );
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -157,7 +184,7 @@ export default function EntityListPage<T extends EntityListItem>({
         <div className="flex min-w-0 items-center gap-2">
           <PageSearch
             value={query}
-            onChange={setQuery}
+            onChange={(next) => updateList(next, filter)}
             label={t('sidebar.search')}
           />
           {createButton}
@@ -166,7 +193,7 @@ export default function EntityListPage<T extends EntityListItem>({
           <PageFilters
             label={title}
             value={activeFilter ? filter : ALL}
-            onChange={setFilter}
+            onChange={(next) => updateList(query, next)}
             options={[
               { value: ALL, label: t('adminNav.list.all') },
               ...usedFilters.map((option) => ({
@@ -201,14 +228,7 @@ export default function EntityListPage<T extends EntityListItem>({
           <EmptyState
             icon={icon}
             description={t('sidebar.searchEmpty')}
-            action={
-              <ResetListFilters
-                onReset={() => {
-                  setQuery('');
-                  setFilter(ALL);
-                }}
-              />
-            }
+            action={<ResetListFilters onReset={() => updateList('', ALL)} />}
           />
         ) : (
           <EmptyState

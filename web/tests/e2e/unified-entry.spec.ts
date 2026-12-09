@@ -334,7 +334,13 @@ test('an employee can recover the entire gallery after a search within a categor
     }),
   );
   await page.goto('/workbench/bots');
-  await page.getByRole('tab', { name: 'Assembly' }).click();
+  const all = page.getByRole('radio', { name: /^All/ });
+  await all.focus();
+  await all.press('ArrowRight');
+  const assembly = page.getByRole('radio', { name: 'Assembly' });
+  await expect(assembly).toBeFocused();
+  await expect(assembly).toBeChecked();
+  await expect(page.getByTestId('workbench-employee-card')).toHaveCount(1);
   await page.getByRole('searchbox').fill('unmatched');
   await page.getByRole('button', { name: 'Clear search and filters' }).click();
   await expect(page.getByRole('searchbox')).toHaveValue('');
