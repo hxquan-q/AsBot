@@ -46,9 +46,13 @@ function restore(key: string): FilterState {
     if (!saved || typeof saved !== 'object') return state;
     for (const name of ['selectedBots', 'selectedPipelines'] as const) {
       if (Array.isArray(saved[name]))
-        state[name] = saved[name].filter(
-          (id: unknown) => typeof id === 'string' && id.length > 0,
-        );
+        state[name] = [
+          ...new Set<string>(
+            saved[name].filter(
+              (id: unknown) => typeof id === 'string' && id.length > 0,
+            ),
+          ),
+        ];
     }
     if (timeRanges.includes(saved.timeRange)) state.timeRange = saved.timeRange;
     if (['all', 'real', 'debug'].includes(saved.mode)) state.mode = saved.mode;
@@ -83,7 +87,9 @@ export function useMonitoringFilters() {
     const state = workspace ? restore(key) : defaults();
     // Explicit links take precedence over saved resource filters.
     if (searchParams.has('botId'))
-      state.selectedBots = searchParams.getAll('botId').filter(Boolean);
+      state.selectedBots = [
+        ...new Set(searchParams.getAll('botId').filter(Boolean)),
+      ];
     if (searchParams.has('pipelineId'))
       state.selectedPipelines = searchParams
         .getAll('pipelineId')

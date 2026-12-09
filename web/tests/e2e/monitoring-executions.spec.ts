@@ -816,8 +816,11 @@ test('remembers all filters on reload and persists resetting them', async ({
   await page.getByTestId('monitoring-filters').click();
   for (const [id, label] of selections.slice(0, -1)) {
     await page.locator(`#monitoring-filter-${id}`).click();
-    if (id === 'processor') {
-      const picker = page.getByRole('dialog', { name: 'Processor' });
+    if (id === 'processor' || id === 'bot') {
+      const picker = page.getByRole('dialog', {
+        name: id === 'bot' ? 'Bot' : 'Processor',
+        exact: true,
+      });
       const checkbox = picker.getByRole('checkbox', {
         name: label,
         exact: true,
@@ -865,6 +868,78 @@ test('remembers all filters on reload and persists resetting them', async ({
   ]) {
     await expect(page.locator(`#monitoring-filter-${id}`)).toContainText(label);
   }
+});
+
+test('linked bot filters show every selected bot and retain other filters when edited', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  await page.route('**/api/v1/platform/bots', (r) =>
+    r.fulfill({
+      json: {
+        code: 0,
+        data: {
+          bots: [
+            { uuid: 'receiving', name: 'Receiving', adapter: 'aiocqhttp' },
+            { uuid: 'packing', name: 'Packing', adapter: 'aiocqhttp' },
+          ],
+        },
+      },
+    }),
+  );
+  const preview = (ids: string[]) =>
+    page.waitForRequest((r) => {
+      const u = new URL(r.url());
+      return (
+        u.pathname.endsWith('/executions') &&
+        u.searchParams.get('summary') === 'false' &&
+        u.searchParams.getAll('botId').join(',') === ids.join(',') &&
+        u.searchParams.get('pipelineId') === 'line'
+      );
+    });
+  const linked = preview(['receiving', 'archived']);
+  await page.goto(
+    '/home/monitoring?botId=receiving&botId=archived&botId=receiving&pipelineId=line',
+  );
+  await linked;
+  await page.getByTestId('monitoring-filters').click();
+  const trigger = page.locator('#monitoring-filter-bot');
+  await expect(trigger).toContainText('2');
+  await trigger.click();
+  const picker = page.getByRole('dialog', { name: 'Bot', exact: true });
+  await expect(
+    picker.getByRole('checkbox', { name: 'Receiving' }),
+  ).toBeChecked();
+  const archived = picker.getByRole('checkbox', { name: 'archived' });
+  await expect(archived).toBeChecked();
+  const remaining = preview(['receiving']);
+  await archived.focus();
+  await archived.press('Space');
+  await remaining;
+  await expect(archived).toBeFocused();
+  await expect(archived).not.toBeChecked();
+  const search = picker.getByRole('textbox', { name: 'Search' });
+  await search.fill('unknown query');
+  await expect(picker.getByRole('status')).toHaveText('No matching results');
+  await search.fill('pack');
+  await expect(picker.getByRole('checkbox')).toHaveCount(1);
+  const added = preview(['receiving', 'packing']);
+  await picker.getByRole('checkbox', { name: 'Packing' }).check();
+  await added;
+  await expect(page).not.toHaveURL(/botId=/);
+  await page.reload();
+  await page.getByTestId('monitoring-filters').click();
+  await trigger.click();
+  await expect(picker.getByRole('checkbox', { name: 'Packing' })).toBeChecked();
+  await expect(
+    picker.getByRole('checkbox', { name: 'Receiving' }),
+  ).toBeChecked();
+  const all = preview([]);
+  await picker.getByRole('button', { name: 'All Bots' }).click();
+  await all;
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toContainText('All Bots');
 });
 
 test('reset removes linked resource filters from the URL', async ({ page }) => {

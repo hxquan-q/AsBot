@@ -21,6 +21,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { ClearableInput } from '@/components/ui/clearable-input';
 import { Input } from '@/components/ui/input';
 import { ChevronDown, ListFilter, RotateCcw, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -194,14 +195,6 @@ export default function MonitoringFilters({
     };
   }, [workspace]);
 
-  const handleBotChange = (value: string) => {
-    if (value === 'all') {
-      onBotsChange([]);
-    } else {
-      onBotsChange([value]);
-    }
-  };
-
   const customPending = useRef(false);
   const [dateOpen, setDateOpen] = useState(false);
   const [fromDate, setFromDate] = useState('');
@@ -242,13 +235,30 @@ export default function MonitoringFilters({
     ids.forEach((id) => (checked ? next.add(id) : next.delete(id)));
     onPipelinesChange([...next]);
   };
-  const bot = bots.find((item) => item.uuid === selectedBots[0]);
+  const [initialBotIds, setInitialBotIds] = useState<string[]>([]);
+  const [botSearch, setBotSearch] = useState('');
+  const botOptions = [
+    ...bots,
+    ...[...new Set([...initialBotIds, ...selectedBots])]
+      .filter((id) => !bots.some((bot) => bot.uuid === id))
+      .map((uuid) => ({ uuid, name: uuid, iconURL: '' })),
+  ];
+  const query = botSearch.trim().toLowerCase();
+  const shownBots = botOptions.filter(
+    (bot) =>
+      bot.name.toLowerCase().includes(query) ||
+      bot.uuid.toLowerCase().includes(query),
+  );
+  const botLabel =
+    selectedBots.length > 1
+      ? `${t('monitoring.filters.bot')} · ${selectedBots.length}`
+      : botOptions.find((bot) => bot.uuid === selectedBots[0])?.name;
   const active = [
     ...(selectedBots.length
       ? [
           {
             key: 'bot',
-            label: bot?.name ?? t('monitoring.filters.bot'),
+            label: botLabel,
             clear: () => onBotsChange([]),
           },
         ]
@@ -453,41 +463,79 @@ export default function MonitoringFilters({
             >
               {t('monitoring.filters.bot')}
             </Label>
-            <Select
-              value={selectedBots.length === 0 ? 'all' : selectedBots[0]}
-              onValueChange={handleBotChange}
-              disabled={loadingBots}
+            <Popover
+              onOpenChange={(open) => {
+                setInitialBotIds(open ? selectedBots : []);
+                setBotSearch('');
+              }}
             >
-              <SelectTrigger
-                id="monitoring-filter-bot"
-                className="h-9 w-full min-w-0"
+              <PopoverTrigger asChild>
+                <Button
+                  id="monitoring-filter-bot"
+                  variant="outline"
+                  className="h-9 w-full justify-between font-normal"
+                  disabled={loadingBots}
+                >
+                  <span className="truncate">
+                    {botLabel ?? t('monitoring.filters.allBots')}
+                  </span>
+                  <ChevronDown className="ml-2 size-4 shrink-0 text-muted-foreground" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                aria-label={t('monitoring.filters.bot')}
+                className="max-h-[min(24rem,var(--radix-popover-content-available-height))] w-[min(18rem,calc(100vw-1rem))] overflow-y-auto p-2"
               >
-                <SelectValue
-                  placeholder={
-                    loadingBots
-                      ? t('monitoring.filters.loading')
-                      : t('monitoring.filters.selectBot')
-                  }
+                <ClearableInput
+                  value={botSearch}
+                  aria-label={t('common.search')}
+                  placeholder={t('common.search')}
+                  onChange={(event) => setBotSearch(event.target.value)}
                 />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mb-1 w-full justify-start"
+                  onClick={() => onBotsChange([])}
+                >
                   {t('monitoring.filters.allBots')}
-                </SelectItem>
-                {bots.map((bot) => (
-                  <SelectItem key={bot.uuid} value={bot.uuid}>
-                    <span className="flex min-w-0 items-center gap-2">
+                </Button>
+                {shownBots.length === 0 && query && (
+                  <p
+                    role="status"
+                    className="px-2 py-2 text-sm text-muted-foreground"
+                  >
+                    {t('sidebar.searchEmpty')}
+                  </p>
+                )}
+                {shownBots.map((bot) => (
+                  <label
+                    key={bot.uuid}
+                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm hover:bg-muted"
+                  >
+                    <Checkbox
+                      checked={selectedBots.includes(bot.uuid)}
+                      onCheckedChange={(checked) =>
+                        onBotsChange(
+                          checked === true
+                            ? [...selectedBots, bot.uuid]
+                            : selectedBots.filter((id) => id !== bot.uuid),
+                        )
+                      }
+                    />
+                    {bot.iconURL && (
                       <img
                         src={bot.iconURL}
                         alt=""
                         className="size-4 shrink-0 rounded"
                       />
-                      <span className="truncate">{bot.name}</span>
-                    </span>
-                  </SelectItem>
+                    )}
+                    <span className="min-w-0 break-all">{bot.name}</span>
+                  </label>
                 ))}
-              </SelectContent>
-            </Select>
+              </PopoverContent>
+            </Popover>
           </div>
 
           {/* Processor Filter */}
