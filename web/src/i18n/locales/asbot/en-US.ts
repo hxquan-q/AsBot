@@ -222,6 +222,9 @@ export default {
       'Its messages will go to this digital employee. Its routes for other events stay as they are.',
     attachSelectionDescription:
       'Messages from {{channel}} will go to {{employee}}. Other event routes stay as they are.',
+    channelPreviewChanged:
+      'The channel changed. Review the updated destination before confirming.',
+    channelNoLongerAvailable: 'This channel is no longer available to connect.',
     searchExistingChannels: 'Search by channel name or platform',
     noBotsToAttach: 'There is no other bot to use. Add a channel instead.',
     attachSubmit: 'Use this bot',

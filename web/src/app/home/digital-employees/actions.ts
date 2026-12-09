@@ -262,10 +262,15 @@ export async function changeRoutes(
   change: (bindings: EventBinding[]) => EventBinding[],
 ): Promise<boolean> {
   const { bot } = await httpClient.getBot(botUuid);
+  return saveRoutes(botUuid, change(bot.event_bindings ?? []));
+}
+
+export async function saveRoutes(
+  botUuid: string,
+  bindings: EventBinding[],
+): Promise<boolean> {
   try {
-    await httpClient.updateBot(botUuid, {
-      event_bindings: change(bot.event_bindings ?? []),
-    });
+    await httpClient.updateBot(botUuid, { event_bindings: bindings });
     return true;
   } catch (error) {
     if (isApplyFailure(error)) return false;

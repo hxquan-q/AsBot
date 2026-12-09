@@ -138,12 +138,12 @@ export function routesTo(bot: Bot, processorUuid: string) {
 }
 
 /** Whether some of the bot's messages go to the processor. */
-export function sendsMessagesTo(bot: Bot, processorUuid: string) {
+export function sendsMessagesTo(bot: Bot, processor: ProcessorRef) {
   return (bot.event_bindings ?? []).some(
     (binding) =>
       binding.event_pattern === MESSAGE_EVENT &&
-      binding.target_type !== 'discard' &&
-      binding.target_uuid === processorUuid,
+      binding.target_type === processor.kind &&
+      binding.target_uuid === processor.uuid,
   );
 }
 
@@ -170,8 +170,7 @@ export function channelBots(bots: Bot[], bot: Bot): Bot[] {
   const processor = primaryProcessor(bot);
   if (!processor) return [];
   return bots.filter(
-    (other) =>
-      !isDigitalEmployee(other) && sendsMessagesTo(other, processor.uuid),
+    (other) => !isDigitalEmployee(other) && sendsMessagesTo(other, processor),
   );
 }
 

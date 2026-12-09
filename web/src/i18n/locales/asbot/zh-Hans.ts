@@ -206,6 +206,8 @@ export default {
       '它收到的消息改由这个数字员工处理，其他事件的路由保持不变。',
     attachSelectionDescription:
       '「{{channel}}」收到的消息将交由「{{employee}}」处理，其他事件路由保持不变。',
+    channelPreviewChanged: '渠道信息已变化，请查看最新消息去向后再确认。',
+    channelNoLongerAvailable: '该渠道已不在可接入列表中。',
     searchExistingChannels: '搜索渠道名称或平台',
     noBotsToAttach: '没有可绑定的机器人，请改用「添加渠道」。',
     attachSubmit: '绑定',

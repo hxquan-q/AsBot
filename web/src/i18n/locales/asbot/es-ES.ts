@@ -228,6 +228,9 @@ export default {
       'Sus mensajes irán a este empleado digital. Sus rutas de otros eventos no cambian.',
     attachSelectionDescription:
       'Los mensajes de {{channel}} se enviarán a {{employee}}. Las demás rutas de eventos se conservarán.',
+    channelPreviewChanged:
+      'El canal ha cambiado. Revisa el destino actualizado antes de confirmar.',
+    channelNoLongerAvailable: 'Este canal ya no está disponible para conectar.',
     searchExistingChannels: 'Buscar por nombre de canal o plataforma',
     noBotsToAttach: 'No hay otro bot disponible. Añade un canal en su lugar.',
     attachSubmit: 'Usar este bot',

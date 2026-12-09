@@ -223,6 +223,9 @@ export default {
       'メッセージはこのデジタル従業員に届くようになります。ほかのイベントのルートはそのままです。',
     attachSelectionDescription:
       '「{{channel}}」からのメッセージは「{{employee}}」が処理します。他のイベントのルートは維持されます。',
+    channelPreviewChanged:
+      'チャネル情報が変更されました。最新の転送先を確認してから確定してください。',
+    channelNoLongerAvailable: 'このチャネルは接続候補から外れました。',
     searchExistingChannels: 'チャネル名またはプラットフォームで検索',
     noBotsToAttach:
       '使えるボットがありません。「チャネルを追加」を使ってください。',

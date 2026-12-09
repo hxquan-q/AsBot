@@ -1979,6 +1979,119 @@ test.describe('channels', () => {
       ).toBeFocused();
     });
 
+  test('requires a fresh preview when another administrator reroutes a channel', async ({
+    page,
+  }) => {
+    const source = chatBot('bot-line', 'Line Bot', routes('agent-shared'));
+    const newRoute = {
+      ...routes('agent-shared')[0],
+      target_type: 'workflow',
+      target_uuid: 'agent-shared',
+    };
+    const unrelated = eventRoute(
+      'line-join',
+      'group.member_joined',
+      'agent-shared',
+    );
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=channels',
+      {
+        bots: [...BOTS, source],
+        workflows: [
+          { uuid: 'agent-shared', name: 'Order intake', emoji: '📥' },
+        ],
+      },
+    );
+    await page
+      .getByRole('button', { name: 'Connect an existing channel' })
+      .click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Connect an existing channel',
+    });
+    await dialog.getByRole('radio', { name: /Line Bot/ }).check();
+    const preview = dialog.getByTestId('attach-moves-from');
+    await expect(preview).toContainText('Equipment Repair');
+    let reads = 0;
+    await page.route('**/api/v1/platform/bots/bot-line', (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      reads++;
+      return route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            bot: {
+              ...source,
+              event_bindings: reads === 1 ? [newRoute] : [newRoute, unrelated],
+            },
+          },
+        },
+      });
+    });
+    const writes = recordRequests(page, 'PUT'),
+      submit = dialog.getByRole('button', { name: 'Use this bot' });
+    await submit.click();
+    await expect(preview).toContainText('Order intake');
+    await expect(dialog.getByRole('status')).toContainText(
+      'Review the updated destination',
+    );
+    expect(writes).toEqual([]);
+    const update = nextRequest(page, 'PUT', '/api/v1/platform/bots/bot-line');
+    await submit.click();
+    expect(body(await update).event_bindings).toEqual([
+      {
+        ...newRoute,
+        target_type: 'agent',
+        target_uuid: 'agent-own',
+        enabled: true,
+      },
+      unrelated,
+    ]);
+    await expect(dialog).toHaveCount(0);
+    expect(writes).toHaveLength(1);
+  });
+
+  for (const reason of ['already attached', 'removed'] as const) {
+    test(`closes the channel preview without writing when the channel is ${reason}`, async ({
+      page,
+    }) => {
+      const source = chatBot('bot-spare', 'Spare Bot', []);
+      await open(
+        page,
+        '/home/digital-employees?id=emp-purchase&section=channels',
+        { bots: [...BOTS, source] },
+      );
+      const opener = page.getByRole('button', {
+        name: 'Connect an existing channel',
+      });
+      await opener.click();
+      const dialog = page.getByRole('dialog', {
+        name: 'Connect an existing channel',
+      });
+      await dialog.getByRole('radio', { name: /Spare Bot/ }).check();
+      const writes = recordRequests(page, 'PUT');
+      await page.route('**/api/v1/platform/bots/bot-spare', (route) =>
+        reason === 'removed'
+          ? route.fulfill({ status: 404, json: { code: 404 } })
+          : route.fulfill({
+              json: {
+                code: 0,
+                data: {
+                  bot: { ...source, event_bindings: routes('agent-own') },
+                },
+              },
+            }),
+      );
+      await dialog.getByRole('button', { name: 'Use this bot' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(opener).toBeFocused();
+      await expect(
+        page.getByText('This channel is no longer available to connect.'),
+      ).toBeVisible();
+      expect(writes).toEqual([]);
+    });
+  }
+
   test('using a bot routed to a workflow names the workflow and switches its route on', async ({
     page,
   }) => {
@@ -1986,7 +2099,7 @@ test.describe('channels', () => {
       id: 'route-flow',
       event_pattern: 'message.received',
       target_type: 'workflow',
-      target_uuid: 'wf-intake',
+      target_uuid: 'agent-own',
       filters: [],
       priority: 0,
       enabled: false,
@@ -1996,7 +2109,7 @@ test.describe('channels', () => {
       '/home/digital-employees?id=emp-purchase&section=channels',
       {
         bots: [...BOTS, chatBot('bot-flow', 'Flow Bot', [flowRoute])],
-        workflows: [{ uuid: 'wf-intake', name: 'Order intake', emoji: '📥' }],
+        workflows: [{ uuid: 'agent-own', name: 'Order intake', emoji: '📥' }],
       },
     );
     await page

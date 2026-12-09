@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { changeRoutes } from './actions';
+import { saveRoutes } from './actions';
 import {
   type ProcessorRef,
   isDigitalEmployee,
@@ -40,6 +40,14 @@ import {
   routeMessagesTo,
   sendsMessagesTo,
 } from './model';
+
+function messageDestinations(bot: Bot | undefined) {
+  const destinations = new Map<string, EventBinding>();
+  for (const binding of movedMessageRoutes(bot?.event_bindings ?? [])) {
+    destinations.set(`${binding.target_type}:${binding.target_uuid}`, binding);
+  }
+  return destinations;
+}
 
 /**
  * Makes a bot the workspace already has a channel of the digital employee:
@@ -68,6 +76,8 @@ export default function AttachBotDialog({
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState('');
+  const [updatedBots, setUpdatedBots] = useState<Record<string, Bot>>({});
+  const [reviewId, setReviewId] = useState('');
   const [saving, setSaving] = useState(false);
   // Names of the processors and workflows its messages may go to now.
   const [processors, setProcessors] = useState<Agent[]>([]);
@@ -83,9 +93,11 @@ export default function AttachBotDialog({
       .catch(() => setWorkflows([]));
   }, []);
 
-  const candidates = bots.filter(
-    (bot) => !isDigitalEmployee(bot) && !sendsMessagesTo(bot, processor.uuid),
-  );
+  const candidates = bots
+    .map((bot) => updatedBots[bot.uuid!] ?? bot)
+    .filter(
+      (bot) => !isDigitalEmployee(bot) && !sendsMessagesTo(bot, processor),
+    );
   const platformNames = new Map(
     adapters?.map((adapter) => [
       adapter.name,
@@ -103,17 +115,16 @@ export default function AttachBotDialog({
   const visible = candidates.filter((bot) => matches(bot, query));
   const chosen = visible.find((bot) => bot.uuid === selected);
   // Where the message routes that move here lead now, one entry per target.
-  const current = new Map<string, EventBinding>();
-  for (const binding of movedMessageRoutes(chosen?.event_bindings ?? []))
-    if (binding.target_uuid !== processor.uuid)
-      current.set(binding.target_uuid, binding);
+  const current = messageDestinations(chosen);
   const targets = [...current.values()].map((binding) => {
-    const owners = bots.filter(
-      (bot) =>
-        bot.uuid !== employee.uuid &&
-        isDigitalEmployee(bot) &&
-        primaryProcessor(bot)?.uuid === binding.target_uuid,
-    );
+    const owners = bots.filter((bot) => {
+      if (bot.uuid === employee.uuid || !isDigitalEmployee(bot)) return false;
+      const owner = primaryProcessor(bot);
+      return (
+        owner?.kind === binding.target_type &&
+        owner.uuid === binding.target_uuid
+      );
+    });
     const named =
       binding.target_type === 'workflow'
         ? workflows.find((item) => item.uuid === binding.target_uuid)
@@ -125,8 +136,46 @@ export default function AttachBotDialog({
     if (!chosen) return;
     setSaving(true);
     try {
-      const applied = await changeRoutes(chosen.uuid!, (bindings) =>
-        routeMessagesTo(t, bindings, processor),
+      const latest = await httpClient.getBot(chosen.uuid!).then(
+        ({ bot }) => bot,
+        (error: unknown) => {
+          if (
+            error &&
+            typeof error === 'object' &&
+            'httpStatus' in error &&
+            error.httpStatus === 404
+          )
+            return null;
+          throw error;
+        },
+      );
+      if (
+        !latest ||
+        isDigitalEmployee(latest) ||
+        sendsMessagesTo(latest, processor)
+      ) {
+        toast.info(t('asbot.digitalEmployees.channelNoLongerAvailable'));
+        onChanged();
+        onOpenChange(false);
+        return;
+      }
+      const destinations = messageDestinations(latest);
+      if (
+        latest.name !== chosen.name ||
+        latest.adapter !== chosen.adapter ||
+        Boolean(latest.enable) !== Boolean(chosen.enable) ||
+        destinations.size !== current.size ||
+        [...destinations.keys()].some((key) => !current.has(key))
+      ) {
+        setUpdatedBots((previous) => ({ ...previous, [chosen.uuid!]: latest }));
+        setReviewId(chosen.uuid!);
+        // Keep a renamed channel visible while the administrator reviews it.
+        if (!matches(latest, query)) setQuery('');
+        return;
+      }
+      const applied = await saveRoutes(
+        chosen.uuid!,
+        routeMessagesTo(t, latest.event_bindings ?? [], processor),
       );
       if (applied) toast.success(t('asbot.digitalEmployees.channelAttached'));
       else toast.warning(t('asbot.digitalEmployees.savedNotApplied'));
@@ -190,7 +239,10 @@ export default function AttachBotDialog({
               <RadioGroup
                 disabled={saving}
                 value={selected}
-                onValueChange={setSelected}
+                onValueChange={(uuid) => {
+                  setSelected(uuid);
+                  setReviewId('');
+                }}
                 className="gap-2"
                 aria-label={t('asbot.digitalEmployees.attachBot')}
               >
@@ -220,6 +272,11 @@ export default function AttachBotDialog({
               </RadioGroup>
             )}
           </div>
+          {chosen && reviewId === chosen.uuid && (
+            <p role="status" className="text-sm font-medium text-foreground">
+              {t('asbot.digitalEmployees.channelPreviewChanged')}
+            </p>
+          )}
           {targets.length > 0 && (
             <Alert
               className="max-h-[24dvh] [@media(max-height:500px)]:max-h-none shrink-0 overflow-y-auto border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
@@ -230,7 +287,7 @@ export default function AttachBotDialog({
                 <p>{t('asbot.digitalEmployees.attachMovesFrom')}</p>
                 <ul className="mt-1 space-y-1">
                   {targets.map(({ binding, owners, named }) => (
-                    <li key={binding.target_uuid}>
+                    <li key={`${binding.target_type}:${binding.target_uuid}`}>
                       {owners.length > 0 ? (
                         t('asbot.digitalEmployees.attachTargetEmployee', {
                           names: quoteNames(

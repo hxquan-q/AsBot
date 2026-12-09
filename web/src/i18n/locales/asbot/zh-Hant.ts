@@ -206,6 +206,8 @@ export default {
       '它收到的訊息改由這個數位員工處理，其他事件的路由保持不變。',
     attachSelectionDescription:
       '「{{channel}}」收到的訊息將交由「{{employee}}」處理，其他事件路由保持不變。',
+    channelPreviewChanged: '渠道資訊已變更，請查看最新訊息去向後再確認。',
+    channelNoLongerAvailable: '此渠道已不在可接入清單中。',
     searchExistingChannels: '搜尋渠道名稱或平台',
     noBotsToAttach: '沒有可綁定的機器人，請改用「新增渠道」。',
     attachSubmit: '綁定',
