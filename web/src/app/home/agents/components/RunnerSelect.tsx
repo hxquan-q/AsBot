@@ -234,6 +234,7 @@ export default function RunnerSelect({
   installScope,
   onInstalled,
   onRegistrationAvailable,
+  onInstallObservationFailed,
   usage = 'agent',
   disabled = false,
   onEventProcessorInstalled,
@@ -246,6 +247,7 @@ export default function RunnerSelect({
   installScope: string;
   onInstalled?: (installed: InstalledRunner) => void;
   onRegistrationAvailable?: (installed: InstalledRunner) => void;
+  onInstallObservationFailed?: (message: string) => void;
   usage?: CatalogUsage;
   disabled?: boolean;
   onEventProcessorInstalled?: (component: RunnerDescriptor) => void;
@@ -508,7 +510,7 @@ export default function RunnerSelect({
           const result = await installMarketplaceRunner(plugin, installOptions);
           if (
             onRegistrationAvailable &&
-            selectionVersion.current !== initialSelection
+            (Boolean(value) || selectionVersion.current !== initialSelection)
           )
             onRegistrationAvailable(result);
           else onInstalled(result);
@@ -520,19 +522,24 @@ export default function RunnerSelect({
           }),
         );
       } catch (error) {
-        if (readPendingRunnerInstall(installScope)?.registrationDelayed) {
+        const pending = readPendingRunnerInstall(installScope);
+        if (pending?.registrationDelayed) {
           onOpenChange(false);
           void loadCatalog();
           return;
         }
         const message = runnerInstallErrorMessage(error, t, usage);
+        if (pending && onInstallObservationFailed) {
+          onOpenChange(false);
+          onInstallObservationFailed(message);
+          return;
+        }
         setInstallError(message);
         toast.error(message);
       } finally {
         const current = readPendingRunnerInstall(installScope);
         setPendingInstall(current);
-        if (!current || current.registrationDelayed)
-          setInstallingPluginId(null);
+        setInstallingPluginId(null);
       }
     },
     [
@@ -544,6 +551,8 @@ export default function RunnerSelect({
       loadCatalog,
       onInstalled,
       onRegistrationAvailable,
+      onInstallObservationFailed,
+      value,
       pendingInstall,
       t,
       usage,

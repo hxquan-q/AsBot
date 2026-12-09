@@ -614,6 +614,11 @@ export default function AgentCreateContent({
                                 ? 'processor-create-event'
                                 : CREATE_RUNNER_SCOPE
                             }
+                            onInstallObservationFailed={
+                              kind === 'agent' || kind === 'pipeline'
+                                ? setRecoveryError
+                                : undefined
+                            }
                             onRegistrationAvailable={(installed) =>
                               setMetadata(
                                 (previous) =>

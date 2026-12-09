@@ -1083,6 +1083,8 @@ test.describe('agent runner resource selectors', () => {
     'create',
     'create-delayed',
     'create-choice',
+    'create-existing',
+    'create-missing',
   ] as const) {
     test(`installs an Runner from the grouped empty selector and refreshes it in ${kind}`, async ({
       page,
@@ -1093,6 +1095,9 @@ test.describe('agent runner resource selectors', () => {
       });
 
       const creation = kind.startsWith('create');
+      const existingChoice =
+        kind === 'create-choice' || kind === 'create-existing';
+      let missingTask = kind === 'create-missing';
       let registered = true;
       const runnerId = 'plugin:qa/MarketplaceRunner/default';
       let installed = false;
@@ -1124,7 +1129,7 @@ test.describe('agent runner resource selectors', () => {
                 required: true,
                 default: '',
                 options:
-                  installed || kind === 'create-choice'
+                  installed || existingChoice
                     ? [
                         ...(creation
                           ? [
@@ -1196,11 +1201,16 @@ test.describe('agent runner resource selectors', () => {
         }),
       );
       await page.route('**/api/v1/pipelines/_/metadata', (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: apiResponse({ configs: [runnerConfig()] }),
-        }),
+        missingTask && installed
+          ? route.fulfill({
+              status: 503,
+              json: { code: 503, msg: 'Registry unavailable' },
+            })
+          : route.fulfill({
+              status: 200,
+              contentType: 'application/json',
+              body: apiResponse({ configs: [runnerConfig()] }),
+            }),
       );
       await page.route('**/api/v1/plugins', (route) =>
         route.fulfill({
@@ -1238,6 +1248,11 @@ test.describe('agent runner resource selectors', () => {
       });
       await page.route('**/api/v1/system/tasks/77', (route) => {
         taskPolls += 1;
+        if (missingTask)
+          return route.fulfill({
+            status: 404,
+            json: { code: 404, msg: 'Task not found' },
+          });
         if (failStatus)
           return route.fulfill({
             status: 503,
@@ -1349,10 +1364,19 @@ test.describe('agent runner resource selectors', () => {
         name: creation ? 'Select Agent runner' : 'Runner',
         includeHidden: true,
       });
+      if (kind === 'create-existing') {
+        await runnerSelect.click();
+        await page
+          .getByRole('option', { name: /Existing Runner/ })
+          .press('Enter');
+        await expect(runnerSelect).toHaveAttribute('aria-expanded', 'false');
+        await expect(runnerSelect).toBeFocused();
+      }
       const triggerBox = await runnerSelect.boundingBox();
-      await runnerSelect.click();
+      if (kind === 'create-existing') await runnerSelect.press('Enter');
+      else await runnerSelect.click();
       await expect(page.getByText('Installed Runners')).toBeVisible();
-      if (kind !== 'create-choice')
+      if (!existingChoice)
         await expect(
           page.getByText('No Runner extension is installed yet.'),
         ).toBeVisible();
@@ -1420,9 +1444,21 @@ test.describe('agent runner resource selectors', () => {
         await page.clock.install();
       }
       await install.click();
-      await expect(install).toContainText('%');
-      await expect(otherInstall).toBeDisabled();
-      await expect(runnerSelect).not.toContainText('Marketplace Runner');
+      if (kind === 'create-missing') {
+        const retry = page
+          .locator('#agent-create-form')
+          .getByRole('button', { name: 'Retry' });
+        await expect(retry).toBeVisible();
+        missingTask = false;
+        finished = true;
+        await retry.click();
+        await expect(retry).toHaveCount(0);
+        await runnerSelect.click();
+      } else {
+        await expect(install).toContainText('%');
+        await expect(otherInstall).toBeDisabled();
+        await expect(runnerSelect).not.toContainText('Marketplace Runner');
+      }
       if (kind === 'create') {
         await expect.poll(() => taskPolls).toBeGreaterThan(0);
         failStatus = true;
@@ -1464,6 +1500,16 @@ test.describe('agent runner resource selectors', () => {
         await expect(runnerSelect).not.toContainText('Marketplace Runner');
         await runnerSelect.click();
       }
+      if (kind === 'create-existing') {
+        finished = true;
+        await expect(
+          page.getByText(
+            'Marketplace Runner is installed and ready to select',
+            { exact: true },
+          ),
+        ).toBeVisible();
+        await expect(runnerSelect).toContainText('Existing Runner');
+      }
       if (kind === 'create-choice') {
         await page.getByRole('option', { name: /Existing Runner/ }).click();
         finished = true;
@@ -1482,7 +1528,10 @@ test.describe('agent runner resource selectors', () => {
       await expect.poll(() => taskPolls).toBeGreaterThan(0);
       await expect(
         page.getByRole('option', {
-          name: 'Marketplace Runner Installed plugin description',
+          name:
+            kind === 'create-missing'
+              ? /^Marketplace Runner /
+              : 'Marketplace Runner Installed plugin description',
           exact: true,
         }),
       ).toBeVisible();
@@ -1496,7 +1545,10 @@ test.describe('agent runner resource selectors', () => {
       await expect(otherInstall).toBeEnabled();
       await page
         .getByRole('option', {
-          name: 'Marketplace Runner Installed plugin description',
+          name:
+            kind === 'create-missing'
+              ? /^Marketplace Runner /
+              : 'Marketplace Runner Installed plugin description',
           exact: true,
         })
         .click();
