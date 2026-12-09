@@ -258,6 +258,8 @@ export default {
     triggerChannel: 'ช่องทาง',
     triggerEvent: 'เหตุการณ์',
     chooseEvent: 'เลือกเหตุการณ์',
+    triggerOptionsChanged:
+      'ช่องทางหรือเหตุการณ์มีการเปลี่ยนแปลง โปรดตรวจสอบรายการทริกเกอร์ล่าสุด',
     noEventsToAdd: 'ช่องทางนี้ไม่มีเหตุการณ์อื่นที่ส่งให้จัดการได้',
     eventsPersonaHint: 'เขียนวิธีจัดการเหตุการณ์นี้ไว้ในบุคลิกที่แท็บออกแบบ',
     addEventTriggerSubmit: 'เพิ่ม',

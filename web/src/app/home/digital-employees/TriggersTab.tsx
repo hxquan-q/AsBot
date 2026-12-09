@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Info, Loader2, Plus, Trash2 } from 'lucide-react';
@@ -43,12 +43,14 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { SectionHeader } from '@/app/home/components/setting-row/SettingRow';
-import { changeRoutes } from './actions';
+import { changeRoutes, saveRoutes } from './actions';
 import WorkflowListeners from '../bots/components/bot-form/WorkflowListeners';
 import {
   type LoadedProcessor,
   MESSAGE_EVENT,
   channelBots,
+  isDigitalEmployee,
+  sendsMessagesTo,
   eventTriggers,
   isEmployeeSchedule,
   linkedWorkflowIds,
@@ -393,6 +395,7 @@ function EventsSection({
   onOpenSettings: (uuid: string, bindingId?: string) => void;
 }) {
   const { t } = useTranslation();
+  const addTrigger = useRef<HTMLButtonElement>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   // Only an Agent takes events other than messages.
@@ -459,6 +462,7 @@ function EventsSection({
                 size="sm"
                 variant="outline"
                 disabled={channels.length === 0 || adapters === null}
+                ref={addTrigger}
                 onClick={() => setAddOpen(true)}
               >
                 <Plus />
@@ -562,6 +566,7 @@ function EventsSection({
         <AddEventTriggerDialog
           open
           onOpenChange={setAddOpen}
+          returnFocus={() => addTrigger.current?.focus()}
           agent={agent}
           channels={channels}
           adapters={adapters}
@@ -575,6 +580,7 @@ function EventsSection({
 function AddEventTriggerDialog({
   open,
   onOpenChange,
+  returnFocus,
   agent,
   channels,
   adapters,
@@ -582,46 +588,72 @@ function AddEventTriggerDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  returnFocus: () => void;
   agent: LoadedProcessor;
   channels: Bot[];
   adapters: Adapter[];
   onChanged: () => void;
 }) {
   const { t } = useTranslation();
-  const [channelUuid, setChannelUuid] = useState(channels[0]?.uuid ?? '');
-  const [event, setEvent] = useState('');
-  const [saving, setSaving] = useState(false);
-  const channel = channels.find((item) => item.uuid === channelUuid);
+  const channelId = useId(),
+    eventId = useId();
   const supported = agent.agent.supported_event_patterns ??
     agent.agent.capability?.supported_event_patterns ?? ['*'];
-  const bound = new Set(
-    channel
-      ? eventTriggers(channel, agent.ref.uuid).map(
-          (binding) => binding.event_pattern,
-        )
-      : [],
+  function availableEvents(channel: Bot) {
+    const bound = new Set(
+      eventTriggers(channel, agent.ref.uuid)
+        .filter((binding) => binding.target_type === agent.ref.kind)
+        .map((binding) => binding.event_pattern),
+    );
+    // Concrete events the platform sends besides messages, that the Agent
+    // takes and the channel does not hand to it yet.
+    return (
+      adapters.find((item) => item.name === channel.adapter)?.spec
+        .supported_events ?? []
+    ).filter(
+      (item) =>
+        item !== MESSAGE_EVENT &&
+        item !== '*' &&
+        !item.endsWith('.*') &&
+        !bound.has(item) &&
+        supported.some((pattern) => eventPatternCovers(pattern, item)),
+    );
+  }
+  const choices = channels.map((channel) => ({
+    channel,
+    events: availableEvents(channel),
+  }));
+  const [channelUuid, setChannelUuid] = useState(
+    () =>
+      (choices.find((choice) => choice.events.length) ?? choices[0])?.channel
+        .uuid ?? '',
   );
-  // Concrete events the platform sends besides messages, that the Agent
-  // takes and the channel does not hand to it yet.
-  const events = (
-    adapters.find((item) => item.name === channel?.adapter)?.spec
-      .supported_events ?? []
-  ).filter(
-    (item) =>
-      item !== MESSAGE_EVENT &&
-      item !== '*' &&
-      !item.endsWith('.*') &&
-      !bound.has(item) &&
-      supported.some((pattern) => eventPatternCovers(pattern, item)),
-  );
+  const [event, setEvent] = useState('');
+  const [saving, setSaving] = useState(false);
+  const choice = choices.find((item) => item.channel.uuid === channelUuid);
+  const channel = choice?.channel,
+    events = choice?.events ?? [];
+  const canAdd = !!channel && events.includes(event);
   const preset = BEHAVIOR_PRESETS.find((item) => item.eventType === event);
 
   async function add() {
-    if (!channel || !event) return;
+    if (!channel || !canAdd || saving) return;
     setSaving(true);
     try {
-      const applied = await changeRoutes(channel.uuid!, (bindings) => [
-        ...bindings,
+      const { bot: latest } = await httpClient.getBot(channel.uuid!);
+      if (
+        isDigitalEmployee(latest) ||
+        !sendsMessagesTo(latest, agent.ref) ||
+        latest.adapter !== channel.adapter ||
+        !availableEvents(latest).includes(event)
+      ) {
+        toast.info(t('asbot.digitalEmployees.triggerOptionsChanged'));
+        onChanged();
+        onOpenChange(false);
+        return;
+      }
+      const applied = await saveRoutes(channel.uuid!, [
+        ...(latest.event_bindings ?? []),
         {
           event_pattern: event,
           target_type: 'agent',
@@ -649,7 +681,13 @@ function AddEventTriggerDialog({
         if (!saving) onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          returnFocus();
+        }}
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
+      >
         <DialogHeader>
           <DialogTitle>
             {t('asbot.digitalEmployees.addEventTrigger')}
@@ -660,8 +698,11 @@ function AddEventTriggerDialog({
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label>{t('asbot.digitalEmployees.triggerChannel')}</Label>
+            <Label htmlFor={channelId}>
+              {t('asbot.digitalEmployees.triggerChannel')}
+            </Label>
             <Select
+              disabled={saving}
               value={channelUuid}
               onValueChange={(value) => {
                 setChannelUuid(value);
@@ -669,14 +710,23 @@ function AddEventTriggerDialog({
               }}
             >
               <SelectTrigger
+                id={channelId}
                 className="w-full"
                 aria-label={t('asbot.digitalEmployees.triggerChannel')}
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {channels.map((item) => (
-                  <SelectItem key={item.uuid} value={item.uuid!}>
+                {choices.map(({ channel: item, events: options }) => (
+                  <SelectItem
+                    key={item.uuid}
+                    value={item.uuid!}
+                    description={
+                      options.length
+                        ? undefined
+                        : t('asbot.digitalEmployees.noEventsToAdd')
+                    }
+                  >
                     <BotOption bot={item} />
                   </SelectItem>
                 ))}
@@ -684,14 +734,21 @@ function AddEventTriggerDialog({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label>{t('asbot.digitalEmployees.triggerEvent')}</Label>
+            <Label htmlFor={events.length ? eventId : undefined}>
+              {t('asbot.digitalEmployees.triggerEvent')}
+            </Label>
             {events.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t('asbot.digitalEmployees.noEventsToAdd')}
               </p>
             ) : (
-              <Select value={event} onValueChange={setEvent}>
+              <Select
+                disabled={saving}
+                value={canAdd ? event : ''}
+                onValueChange={setEvent}
+              >
                 <SelectTrigger
+                  id={eventId}
                   className="w-full"
                   aria-label={t('asbot.digitalEmployees.triggerEvent')}
                 >
@@ -711,7 +768,7 @@ function AddEventTriggerDialog({
                 </SelectContent>
               </Select>
             )}
-            {preset && (
+            {canAdd && preset && (
               <p className="text-xs text-muted-foreground">
                 {t(preset.descriptionKey)}
               </p>
@@ -735,7 +792,7 @@ function AddEventTriggerDialog({
           </Button>
           <Button
             type="button"
-            disabled={!event || saving}
+            disabled={!canAdd || saving}
             onClick={() => void add()}
           >
             {saving && <Loader2 className="animate-spin" />}

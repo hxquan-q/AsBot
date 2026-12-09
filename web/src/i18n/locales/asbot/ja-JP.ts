@@ -266,6 +266,8 @@ export default {
     triggerChannel: 'チャネル',
     triggerEvent: 'イベント',
     chooseEvent: 'イベントを選択',
+    triggerOptionsChanged:
+      'チャネルまたはイベントが変更されました。最新のトリガー一覧を確認してください。',
     noEventsToAdd: 'このチャネルには追加できるイベントがありません。',
     eventsPersonaHint:
       'このイベントの扱い方は「編成」タブのペルソナに書いてください。',

@@ -263,6 +263,8 @@ export default {
     triggerChannel: 'Kênh',
     triggerEvent: 'Sự kiện',
     chooseEvent: 'Chọn sự kiện',
+    triggerOptionsChanged:
+      'Kênh hoặc sự kiện đã thay đổi. Hãy kiểm tra danh sách điều kiện kích hoạt mới nhất.',
     noEventsToAdd: 'Kênh này không có sự kiện nào khác có thể giao cho nó.',
     eventsPersonaHint:
       'Mô tả cách xử lý sự kiện này trong tính cách ở thẻ Thiết kế.',

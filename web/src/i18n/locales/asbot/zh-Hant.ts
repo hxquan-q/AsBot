@@ -242,6 +242,7 @@ export default {
     triggerChannel: '渠道',
     triggerEvent: '事件',
     chooseEvent: '選擇事件',
+    triggerOptionsChanged: '渠道或可用事件已變更，請查看最新的觸發器清單。',
     noEventsToAdd: '這個渠道沒有可以交給它處理的其他事件。',
     eventsPersonaHint: '在「編排」的人設裡寫明它該如何處理這個事件。',
     addEventTriggerSubmit: '新增',

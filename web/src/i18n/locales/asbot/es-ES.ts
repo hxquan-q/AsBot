@@ -270,6 +270,8 @@ export default {
     triggerChannel: 'Canal',
     triggerEvent: 'Evento',
     chooseEvent: 'Elige un evento',
+    triggerOptionsChanged:
+      'El canal o sus eventos han cambiado. Revisa la lista actualizada de disparadores.',
     noEventsToAdd: 'Este canal no tiene otros eventos que pueda entregarle.',
     eventsPersonaHint:
       'Describe cómo debe atender este evento en su personalidad, en la pestaña Diseño.',

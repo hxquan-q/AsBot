@@ -264,6 +264,8 @@ export default {
     triggerChannel: 'Channel',
     triggerEvent: 'Event',
     chooseEvent: 'Choose an event',
+    triggerOptionsChanged:
+      'The channel or its events changed. Review the refreshed trigger list.',
     noEventsToAdd: 'This channel has no other events it can hand over.',
     eventsPersonaHint:
       'Describe how it should handle this event in its persona on the Design tab.',

@@ -2290,6 +2290,89 @@ test.describe('triggers', () => {
     await expect(rows).toHaveCount(2);
   });
 
+  test('offers an eligible channel first and clears the event when switching channels', async ({
+    page,
+  }) => {
+    const full = chatBot('bot-full', 'Full channel', [
+      ...routes('agent-own'),
+      CHAT_JOIN,
+      eventRoute('left', 'group.member_left', 'agent-own'),
+    ]);
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=triggers',
+      {
+        bots: [full, ...BOTS],
+        agents: [
+          AGENTS[0],
+          { ...AGENTS[1], supported_event_patterns: ['group.*'] },
+        ],
+      },
+    );
+    await page.getByRole('button', { name: 'Add event trigger' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add event trigger' });
+    const channel = dialog.getByRole('combobox', { name: 'Channel' }),
+      event = dialog.getByRole('combobox', { name: 'Event' }),
+      add = dialog.getByRole('button', { name: 'Add', exact: true });
+    await expect(channel).toContainText('Chat Bot');
+    await event.click();
+    await page.getByRole('option', { name: /group\.member_left/ }).click();
+    await expect(add).toBeEnabled();
+    await channel.click();
+    await page.getByRole('option', { name: /Full channel/ }).click();
+    await expect(add).toBeDisabled();
+    await expect(event).toHaveCount(0);
+    await channel.click();
+    await page.getByRole('option', { name: /Chat Bot/ }).click();
+    await expect(add).toBeDisabled();
+  });
+
+  test('skips the write when the selected event was bound before confirmation', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=triggers',
+    );
+    const opener = page.getByRole('button', { name: 'Add event trigger' });
+    await opener.click();
+    const dialog = page.getByRole('dialog', { name: 'Add event trigger' });
+    await dialog.getByRole('combobox', { name: 'Event' }).click();
+    await page.getByRole('option', { name: /group\.member_left/ }).click();
+    // Simulate another administrator committing the same trigger in the shared fixture.
+    const changed = await page.evaluate(
+      async (bindings) => {
+        const response = await fetch('/api/v1/platform/bots/bot-chat', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event_bindings: bindings }),
+        });
+        return response.ok;
+      },
+      [
+        ...routes('agent-own'),
+        CHAT_JOIN,
+        eventRoute('left', 'group.member_left', 'agent-own'),
+      ],
+    );
+    expect(changed).toBe(true);
+    const writes = recordRequests(page, 'PUT');
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await expect(
+      page.getByText(
+        'The channel or its events changed. Review the refreshed trigger list.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByTestId('event-trigger-row')
+        .filter({ hasText: 'group.member_left' }),
+    ).toHaveCount(1);
+    expect(writes).toEqual([]);
+  });
+
   test('event triggers are added, switched off and removed on its channels', async ({
     page,
   }) => {

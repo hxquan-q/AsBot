@@ -266,6 +266,8 @@ export default {
     triggerChannel: 'Канал',
     triggerEvent: 'Событие',
     chooseEvent: 'Выберите событие',
+    triggerOptionsChanged:
+      'Канал или его события изменились. Проверьте обновлённый список триггеров.',
     noEventsToAdd:
       'У этого канала нет других событий, которые можно ему передать.',
     eventsPersonaHint:
