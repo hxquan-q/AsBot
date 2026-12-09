@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   ChevronRight,
@@ -129,7 +130,7 @@ export default function PipelineMonitoringTab({
             <div className="text-sm text-muted-foreground">
               {t('monitoring.tabs.errors')}
             </div>
-            <div className="text-2xl font-bold text-red-600 dark:text-red-400 mt-1">
+            <div className="text-2xl font-bold text-destructive mt-1">
               {data.errors.length}
             </div>
           </div>
@@ -185,19 +186,19 @@ export default function PipelineMonitoringTab({
                 {data.errors.map((error) => (
                   <div
                     key={error.id}
-                    className="border border-red-200 dark:border-red-900 rounded-lg overflow-hidden hover:shadow-md transition-all duration-200"
+                    className="border border-destructive/30 rounded-lg overflow-hidden hover:shadow-md transition-all duration-200"
                   >
                     <div
-                      className="p-4 cursor-pointer hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors bg-red-50/50 dark:bg-red-950/30"
+                      className="p-4 cursor-pointer"
                       onClick={() => toggleErrorExpand(error.id)}
                     >
                       <div className="flex items-start justify-between">
                         <div className="flex items-start flex-1">
                           <div className="mr-2 mt-0.5">
                             {expandedErrorId === error.id ? (
-                              <ChevronDown className="w-4 h-4 text-red-500" />
+                              <ChevronDown className="w-4 h-4 text-destructive" />
                             ) : (
-                              <ChevronRight className="w-4 h-4 text-red-500" />
+                              <ChevronRight className="w-4 h-4 text-destructive" />
                             )}
                           </div>
                           <div className="flex-1">
@@ -217,10 +218,10 @@ export default function PipelineMonitoringTab({
                                 </Button>
                               )}
                             </div>
-                            <div className="font-medium text-sm text-red-700 dark:text-red-300 mb-1">
+                            <div className="font-medium text-sm text-destructive mb-1">
                               {error.errorType}
                             </div>
-                            <p className="text-sm text-red-600 dark:text-red-400 line-clamp-2">
+                            <p className="text-sm text-destructive line-clamp-2">
                               {error.errorMessage}
                             </p>
                           </div>
@@ -232,13 +233,13 @@ export default function PipelineMonitoringTab({
                     </div>
 
                     {expandedErrorId === error.id && (
-                      <div className="border-t border-red-200 dark:border-red-900 p-4 bg-card">
+                      <div className="border-t border-destructive/30 p-4 bg-card">
                         <div className="space-y-3">
-                          <div className="bg-red-50 dark:bg-red-900/20 rounded-lg p-3">
-                            <h4 className="text-sm font-semibold text-red-700 dark:text-red-400 mb-2">
+                          <div className="bg-muted rounded-lg p-3">
+                            <h4 className="text-sm font-semibold text-foreground mb-2">
                               {t('monitoring.errors.errorMessage')}
                             </h4>
-                            <div className="text-sm text-red-600 dark:text-red-400 whitespace-pre-wrap break-words">
+                            <div className="text-sm text-foreground whitespace-pre-wrap break-words">
                               {error.errorMessage}
                             </div>
                           </div>
@@ -285,15 +286,7 @@ export default function PipelineMonitoringTab({
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
-                          <span
-                            className={`text-xs px-2 py-0.5 rounded ${
-                              call.status === 'success'
-                                ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-                                : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
-                            }`}
-                          >
-                            {call.status}
-                          </span>
+                          <Badge status={call.status}>{call.status}</Badge>
                         </div>
                         <div className="font-medium text-sm text-foreground mb-2">
                           {call.modelName}
@@ -325,7 +318,7 @@ export default function PipelineMonitoringTab({
                           </div>
                         </div>
                         {call.errorMessage && (
-                          <div className="mt-2 text-xs text-red-600 dark:text-red-400">
+                          <div className="mt-2 text-xs text-destructive">
                             Error: {call.errorMessage}
                           </div>
                         )}
