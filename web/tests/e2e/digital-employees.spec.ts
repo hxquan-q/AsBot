@@ -1430,6 +1430,7 @@ test.describe('channels', () => {
     const row = channelRow(page, 'Chat Bot');
     await expect(row).toContainText('Required fields: App ID');
     await expect(row).not.toContainText('Callback URL');
+    await expect(row).not.toContainText('Use webhook');
   });
 
   test('the business system comes first, then the bots of other platforms', async ({

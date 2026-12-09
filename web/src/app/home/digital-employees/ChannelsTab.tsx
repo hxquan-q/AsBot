@@ -74,7 +74,7 @@ function missingSettings(bot: Bot, adapter: Adapter | undefined) {
     if (!item.required || DISPLAY_TYPES.has(item.type)) return false;
     if (item.name.startsWith(SYSTEM_FIELD_PREFIX)) return false;
     if (!fieldShown(adapter.spec.config, values, item)) return false;
-    const value = values[item.name];
+    const value = values[item.name] ?? item.default;
     return (
       value === undefined ||
       value === null ||

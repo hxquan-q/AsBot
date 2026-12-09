@@ -782,7 +782,7 @@ function demoChatAdapter() {
           name: 'enable-webhook',
           label: { en_US: 'Use webhook', zh_Hans: '使用 Webhook' },
           type: 'boolean',
-          required: false,
+          required: true,
           default: false,
         },
         {
