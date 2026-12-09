@@ -2715,6 +2715,31 @@ test.describe('channels', () => {
     await expect(row).toContainText('Webhook');
   });
 
+  test('closing the add-channel wizard returns to its launch button', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=channels',
+    );
+    const launch = page.getByRole('button', {
+      name: 'Add channel',
+      exact: true,
+    });
+    const dialog = page.getByRole('dialog', { name: 'Add channel' });
+    await launch.focus();
+    await page.keyboard.press('Enter');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(launch).toBeFocused();
+    await page.keyboard.press('Enter');
+    await dialog.getByRole('button', { name: /^Demo Chat/ }).click();
+    await expect(dialog.getByLabel('Channel name')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(launch).toBeFocused();
+  });
+
   test('changing platform starts a separate channel configuration', async ({
     page,
   }) => {

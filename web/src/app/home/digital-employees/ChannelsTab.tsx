@@ -113,6 +113,7 @@ export default function ChannelsTab({
 }) {
   const { t } = useTranslation();
   const channels = channelBots(bots, bot);
+  const addTrigger = useRef<HTMLButtonElement>(null);
   const [addOpen, setAddOpen] = useState(false);
   const attachTrigger = useRef<HTMLButtonElement>(null);
   const [attachOpen, setAttachOpen] = useState(false);
@@ -196,6 +197,7 @@ export default function ChannelsTab({
                   type="button"
                   size="sm"
                   disabled={!processor || adapters === null}
+                  ref={addTrigger}
                   onClick={() => setAddOpen(true)}
                 >
                   <Plus />
@@ -349,6 +351,7 @@ export default function ChannelsTab({
         <AddChannelDialog
           open
           onOpenChange={setAddOpen}
+          returnFocus={() => addTrigger.current?.focus()}
           employee={bot}
           processor={processor}
           adapters={adapters}

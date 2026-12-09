@@ -71,12 +71,14 @@ interface Created {
 export default function AddChannelDialog({
   open,
   onOpenChange,
+  returnFocus,
   employee,
   processor,
   adapters,
   onChanged,
 }: {
   open: boolean;
+  returnFocus: () => void;
   onOpenChange: (open: boolean) => void;
   employee: Bot;
   processor: ProcessorRef;
@@ -316,7 +318,13 @@ export default function AddChannelDialog({
         if (!busy) onOpenChange(next);
       }}
     >
-      <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-3xl">
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocus();
+        }}
+        className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-3xl"
+      >
         <DialogHeader className="shrink-0 pr-5">
           <DialogTitle>{t('asbot.digitalEmployees.addChannel')}</DialogTitle>
           <DialogDescription ref={progress} tabIndex={-1}>
