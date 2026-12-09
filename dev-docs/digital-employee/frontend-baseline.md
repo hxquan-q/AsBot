@@ -7,7 +7,7 @@
 - 员工端按 LinkSense 首页和 WorkBuddy 任务页的布局、间距和信息层级复现；管理端沿用现有功能，用同一套外壳和 LinkSense 管理区的版式重新组织。
 - 一套外壳：shadcn `Sidebar`（MIT，sidebar-07 结构，仓库已有）承载员工端和管理端；工作台原来的 paperclip 侧栏和管理端的外层"浮起表面 + 底栏"都并入它。
 - 一套导航：同一个导航配置按身份给出条目。员工看到"新建任务 / 数字员工 / 定时任务 / 文件 + 最近任务"，管理员看到管理分组；两者的品牌行、条目样式、账号区是同一组组件。
-- 源码只从 assistant-ui（MIT）、paperclip（MIT）、StaffDeck（Apache-2.0）、shadcn（MIT）迁移，文件头写来源仓库、路径、commit、许可证和修改说明。LinkSense、WorkBuddy 只作截图参照，不进源码、插画、logo、图标和成段文案。
+- 源码只从 assistant-ui（MIT）、paperclip（MIT）、StaffDeck（Apache-2.0）、shadcn（MIT）、shadcn-admin（MIT）迁移，文件头写来源仓库、路径、commit、许可证和修改说明。LinkSense、WorkBuddy 只作截图参照，不进源码、插画、logo、图标和成段文案。
 - 成熟项目已有的界面元素直接复制其实现（标记、类名、过渡、交互），不另写近似版本：任务页对话区、输入卡、操作栏、步骤折叠取 assistant-ui registry 的线程组件原样；参照截图只决定主题变量（底色、边框、阴影、圆角、间距）。
 
 ## 参照与来源
@@ -23,6 +23,7 @@
 | S2 | paperclip | https://github.com/paperclipai/paperclip @ `8275923605ff9d9d33930a08eb1f2b96dde46027`，MIT | 现有任务列表、命令面板等零件（已在仓库） |
 | S3 | assistant-ui | npm `@assistant-ui/react` 0.15.38 的 shadcn registry 组件，MIT；registry 文件在 `b2f0fafd6^` 的 `web/src/components/assistant-ui/elements/` 可取回 | 任务页线程、输入卡、操作栏、步骤折叠的标记和类名 |
 | S4 | shadcn/ui | `web/src/components/ui/*`，MIT | Sidebar、Card、Form 等原件 |
+| S5 | shadcn-admin（satnaing） | MIT，提交和路径见 `web/src/components/third_party/README.md` | 导航分组、页头、卡片网格（nav-group、page-header、entity-card） |
 
 参照截图里的对方品牌、插画、图标和文案只用于测量位置和尺寸。截图本身不进仓库。
 
@@ -471,7 +472,7 @@ WorkBuddy 截图带系统缩放，只取比例和顺序：任务页消息列约�
 - 对话框基础样式可滚动后，内容超长的对话框右上角关闭按钮会随内容滚走；大多数长对话框自带内部滚动，不受影响。
 - 插件市场主体（`PluginMarketComponent.tsx`）仍有 `container mx-auto px-3` 和写死的"加载中..."，市场默认关闭，本批未改。
 
-待确认：`components/third_party/README.md` 记录的 nav-group、page-header、entity-card 来自 shadcn-admin（satnaing，MIT），自第 1 批起使用。任务单列出的源码来源是 assistant-ui、paperclip、StaffDeck、shadcn 四个，shadcn-admin 许可明确但不在其中；保留还是换成四个来源内的实现，需要确认。
+已确认（2026-12-09）：`components/third_party/README.md` 记录的 nav-group、page-header、entity-card 来自 shadcn-admin（satnaing，MIT），自第 1 批起使用，保留。来源表 S5 已补上。
 
 ### 第 6 批：暗色主题和对比度（2026-12-09）
 
