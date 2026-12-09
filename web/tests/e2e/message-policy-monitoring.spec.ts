@@ -347,3 +347,26 @@ test('upgrade check banner opens the assistant, runs actions and disappears afte
   await expect(sheet).toBeHidden();
   await expect(banner).toBeHidden();
 });
+
+test('an empty check retry on the bot list announces its result to the keyboard user', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let available = false;
+  await page.route('**/api/v1/platform/bots/_/upgrade-checks', (route) =>
+    route.fulfill(
+      available
+        ? { json: { code: 0, data: { items: [], reports: [] } } }
+        : { status: 503, json: { code: 503 } },
+    ),
+  );
+  await page.goto('/home/bots');
+  const retry = page.getByRole('alert').getByRole('button', { name: 'Retry' });
+  await retry.focus();
+  available = true;
+  await page.keyboard.press('Enter');
+  const result = page.getByText('Nothing left to review.', { exact: true });
+  await expect(result).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(result).toHaveCount(0);
+});

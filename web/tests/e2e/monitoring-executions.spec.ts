@@ -3025,17 +3025,83 @@ test('keeps a readable upgrade check list during a temporary refresh failure', a
   await region.getByRole('button', { name: 'Review' }).click();
   await expect(row).toBeVisible();
   status = 200;
+  await sheet.getByRole('button', { name: 'Retry' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(row).toBeFocused();
   updated = true;
-  await sheet.getByRole('button', { name: 'Retry' }).click();
   await expect(sheet.getByRole('alert')).toHaveCount(0);
-  await expect(sheet.getByText('Nothing left to review.')).toBeVisible();
+  await expect(sheet.getByText('Nothing left to review.')).toBeVisible({
+    timeout: 15000,
+  });
   status = 403;
   await expect(sheet.getByRole('alert')).toContainText(
     'Could not load upgrade checks',
     { timeout: 15000 },
   );
   await expect(row).toHaveCount(0);
+  let finishRetry!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    finishRetry = resolve;
+  });
+  await page.route(
+    '**/api/v1/platform/bots/_/upgrade-checks',
+    async (route) => {
+      await waiting;
+      await route.fallback();
+    },
+  );
+  status = 200;
+  const retry = sheet.getByRole('button', { name: 'Retry' });
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  await expect(retry).toHaveAttribute('aria-disabled', 'true');
+  const close = sheet.getByRole('button', { name: 'Close' });
+  await close.focus();
+  finishRetry();
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  await expect(close).toBeFocused();
 });
+
+for (const destination of ['retry', 'other', 'body']) {
+  test(`retrying empty homepage checks respects keyboard focus (${destination})`, async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, { authenticated: true });
+    let available = false;
+    let finish!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const endpoint = '**/api/v1/platform/bots/_/upgrade-checks';
+    await page.route(endpoint, async (route) => {
+      if (!available)
+        return route.fulfill({ status: 503, json: { code: 503 } });
+      await waiting;
+      return route.fulfill({
+        json: { code: 0, data: { items: [], reports: [] } },
+      });
+    });
+    await page.goto('/home/monitoring');
+    const region = page.getByRole('region', { name: 'Pending items' });
+    const retry = region.getByRole('button', { name: 'Retry' });
+    await retry.focus();
+    available = true;
+    await page.keyboard.press('Enter');
+    await expect(retry).toHaveAttribute('aria-disabled', 'true');
+    const other = page.getByRole('button', { name: 'Refresh Data' });
+    if (destination === 'other') await other.focus();
+    if (destination === 'body') await retry.blur();
+    finish();
+    await expect(region.getByText('Nothing left to review.')).toBeVisible();
+    await expect(
+      destination === 'body'
+        ? page.locator('body')
+        : destination === 'other'
+          ? other
+          : region.getByRole('heading', { name: 'Pending items' }),
+    ).toBeFocused();
+  });
+}
 
 test('homepage loads failures and pending checks independently, retries and opens their records', async ({
   page,
@@ -3107,8 +3173,10 @@ test('homepage loads failures and pending checks independently, retries and open
   await page.keyboard.press('Escape');
   await expect(failedRun).toBeFocused();
   checksAvailable = true;
-  await pending.getByRole('button', { name: 'Retry' }).click();
-  await pending.getByRole('button', { name: 'Review' }).click();
+  await pending.getByRole('button', { name: 'Retry' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(pending.getByRole('button', { name: 'Review' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await page
     .getByTestId('upgrade-check-command_admin_missing')
     .getByRole('button')
@@ -3126,6 +3194,9 @@ test('homepage loads failures and pending checks independently, retries and open
   await expect(page.getByRole('dialog')).toContainText(
     'Nothing left to review.',
   );
+  await expect(
+    page.getByRole('dialog').getByRole('heading', { name: 'Upgrade check' }),
+  ).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(pending).toContainText('Nothing left to review.');
 });

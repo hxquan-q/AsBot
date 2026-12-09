@@ -60,6 +60,10 @@ const CONFIRMED_ACTIONS = new Set([
   'promote_route_policy',
 ]);
 
+function focusInlineResult(node: HTMLParagraphElement | null) {
+  if (node && document.activeElement === document.body) node.focus();
+}
+
 /** Notify every mounted banner that the check list changed. */
 const CHANGED_EVENT = 'langbot:upgrade-checks-changed';
 
@@ -215,6 +219,22 @@ export default function UpgradeChecksBanner({
   const openList = useRef<HTMLUListElement>(null);
   const sheetTitle = useRef<HTMLHeadingElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
+  const [inlineEmptyFocused, setInlineEmptyFocused] = useState(false);
+  const focusedRetry = useRef<'card' | 'sheet' | null>(null);
+  useLayoutEffect(() => {
+    if (failed) return;
+    const origin = focusedRetry.current;
+    focusedRetry.current = null;
+    if (!origin || document.activeElement !== document.body) return;
+    if (origin === 'sheet' && open) {
+      const row = openList.current?.querySelector<HTMLElement>(':scope > li');
+      (row ?? sheetTitle.current)?.focus();
+    } else if (origin === 'card' && !open) {
+      const target = trigger.current ?? dashboardHeading?.current;
+      if (target) target.focus();
+      else setInlineEmptyFocused(true);
+    }
+  }, [failed, open, dashboardHeading]);
   const focusAfterConfirm = useRef<{
     button: HTMLButtonElement;
     neighbors: string[];
@@ -307,6 +327,12 @@ export default function UpgradeChecksBanner({
         )}
         <Button
           ref={inSheet ? retryButton : undefined}
+          onFocus={() => {
+            focusedRetry.current = inSheet ? 'sheet' : 'card';
+          }}
+          onBlur={() => {
+            focusedRetry.current = null;
+          }}
           size="sm"
           variant="ghost"
           aria-disabled={loading}
@@ -325,7 +351,16 @@ export default function UpgradeChecksBanner({
     !openItems.length &&
     !(failed && currentWorkspace?.permissions.includes('resource.view'))
   )
-    return null;
+    return inlineEmptyFocused ? (
+      <p
+        tabIndex={-1}
+        ref={focusInlineResult}
+        onBlur={() => setInlineEmptyFocused(false)}
+        className="w-fit rounded text-sm text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {t(k('empty'))}
+      </p>
+    ) : null;
 
   const botName = (uuid?: string) => (uuid && bots[uuid]) || t(k('unknownBot'));
 
