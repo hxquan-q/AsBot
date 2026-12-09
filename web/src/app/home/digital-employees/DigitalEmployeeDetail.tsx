@@ -34,6 +34,15 @@ import EntityLoadState from '@/components/EntityLoadState';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -101,6 +110,12 @@ import {
   withMessageRoutes,
   withRunnerConfig,
 } from './model';
+
+type EmployeeEditor = {
+  kind: 'bot' | 'processor' | 'workflow';
+  id: string;
+  startId?: string;
+};
 
 const FORM_ID = 'digital-employee-form';
 const SECTIONS = [
@@ -170,11 +185,13 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   const [basicInfoOpen, setBasicInfoOpen] = useState(false);
   const [dedicatedOpen, setDedicatedOpen] = useState(false);
 
-  const [editor, setEditor] = useState<{
-    kind: 'bot' | 'processor' | 'workflow';
-    startId?: string;
-    id: string;
-  } | null>(null);
+  const [editor, setEditor] = useState<EmployeeEditor | null>(null);
+  const [transition, setTransition] = useState<
+    EmployeeEditor | 'return' | null
+  >(null);
+  const transitionOrigin = useRef<HTMLElement | null>(null);
+  const returnButton = useRef<HTMLButtonElement>(null);
+  const [transitionFailed, setTransitionFailed] = useState(false);
   const requested = searchParams.get('section') as Section | null;
   const sections = SECTIONS.filter((item) => canView || item !== 'access');
   const section: Section =
@@ -330,6 +347,28 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     void refreshBots();
   }, [refreshBots, t]);
 
+  const persistAdapter = useCallback(
+    async (config: Values) => {
+      let applied = true;
+      try {
+        await httpClient.updateBot(id, { adapter_config: config });
+      } catch (error) {
+        if (!isApplyFailure(error)) throw error;
+        applied = false;
+        toast.warning(t('bots.applyFailed'), {
+          description: errorMessage(error),
+        });
+      }
+      // The API commits configuration before asking the running adapter to reload.
+      setAdapterSaved(stableStringify(config));
+      setBot((current) =>
+        current ? { ...current, adapter_config: config } : current,
+      );
+      return applied;
+    },
+    [id, t],
+  );
+
   const save = useCallback(async (): Promise<boolean> => {
     if (saving) return false;
     if (!adapterDirty && !processorDirty) return true;
@@ -338,6 +377,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       !String(adapterRef.current.jwt_public_key ?? '').trim()
     ) {
       toast.error(t('asbot.digitalEmployees.keyRequired'));
+      setTransition(null);
       setSection('connection');
       return false;
     }
@@ -353,11 +393,10 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       }
       if (adapterDirty) {
         const config = adapterRef.current;
-        await httpClient.updateBot(id, { adapter_config: config });
-        setAdapterSaved(stableStringify(config));
-        setBot((current) =>
-          current ? { ...current, adapter_config: config } : current,
-        );
+        if (!(await persistAdapter(config))) {
+          setTransition(null);
+          return false;
+        }
       }
       toast.success(t('asbot.digitalEmployees.saved'));
       return true;
@@ -367,7 +406,15 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     } finally {
       setSaving(false);
     }
-  }, [saving, adapterDirty, processorDirty, processor, id, t, setSection]);
+  }, [
+    saving,
+    adapterDirty,
+    processorDirty,
+    processor,
+    persistAdapter,
+    t,
+    setSection,
+  ]);
 
   async function toggleEnable(checked: boolean) {
     if (!bot) return;
@@ -409,13 +456,9 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   async function changeAccess(access: 'all' | 'assigned') {
     const committed = { ...JSON.parse(adapterSaved), employee_access: access };
     try {
-      await httpClient.updateBot(id, { adapter_config: committed });
-      setAdapterSaved(stableStringify(committed));
+      const applied = await persistAdapter(committed);
       applyAdapterDraft({ ...adapterRef.current, employee_access: access });
-      setBot((current) =>
-        current ? { ...current, adapter_config: committed } : current,
-      );
-      toast.success(t('asbot.digitalEmployees.saved'));
+      if (applied) toast.success(t('asbot.digitalEmployees.saved'));
     } catch (error) {
       showBotError(error, t('asbot.digitalEmployees.saveFailed'), t);
     }
@@ -524,11 +567,18 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     uuid: string,
     startId?: string,
   ) {
-    if (dirty || saving || busy) {
-      toast.info(t('asbot.digitalEmployees.saveFirst'));
-      return;
+    if (saving || busy) return;
+    const next = { kind, id: uuid, startId };
+    if (dirty) {
+      transitionOrigin.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setTransitionFailed(false);
+      setTransition(next);
+    } else {
+      setEditor(next);
     }
-    setEditor({ kind, id: uuid, startId });
   }
   const openSettings = (uuid: string) => openEditor('bot', uuid);
   const openProcessorSettings = () => {
@@ -539,20 +589,106 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     reload();
   }
 
+  const confirmTransition = transition && (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !saving) setTransition(null);
+      }}
+    >
+      <AlertDialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const origin = transitionOrigin.current;
+          const tab = document.querySelector<HTMLElement>(
+            `[data-guide="${FORM_ID}-tab-${section}"]`,
+          );
+          const target =
+            returnButton.current ??
+            (origin?.isConnected &&
+            origin !== document.body &&
+            origin.getClientRects().length
+              ? origin
+              : tab);
+          target?.focus();
+        }}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('asbot.digitalEmployees.unsaved')}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {transition === 'return'
+              ? t('asbot.digitalEmployees.discardBotEdits')
+              : t('asbot.digitalEmployees.saveToOpen', {
+                  name: t(
+                    transition.kind === 'bot'
+                      ? 'asbot.digitalEmployees.openBot'
+                      : transition.kind === 'processor'
+                        ? 'asbot.digitalEmployees.openProcessor'
+                        : 'workflows.starts.current',
+                  ),
+                })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {transition !== 'return' && transitionFailed && (
+          <p role="alert" className="text-sm text-destructive">
+            {t('asbot.digitalEmployees.saveFailed')}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={saving}>
+            {t('asbot.digitalEmployees.keepEditing')}
+          </AlertDialogCancel>
+          {transition === 'return' ? (
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setTransition(null);
+                closeEditor();
+              }}
+            >
+              {t('asbot.digitalEmployees.discardAndReturn')}
+            </Button>
+          ) : (
+            <Button
+              disabled={saving}
+              aria-busy={saving}
+              onClick={async () => {
+                setTransitionFailed(false);
+                if (await save()) {
+                  setEditor(transition);
+                  setTransition(null);
+                } else {
+                  setTransitionFailed(true);
+                }
+              }}
+            >
+              {saving && <Loader2 className="animate-spin" />}
+              {t('asbot.digitalEmployees.saveAndContinue')}
+            </Button>
+          )}
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+
   if (editor) {
     return (
       <div className="flex h-full min-h-0 flex-col gap-3">
+        {confirmTransition}
         <Button
           type="button"
           variant="ghost"
           size="sm"
+          ref={returnButton}
           className="max-w-full self-start"
           onClick={() => {
-            if (
-              hasUnsavedForms() &&
-              !window.confirm(t('asbot.digitalEmployees.discardBotEdits'))
-            )
+            if (hasUnsavedForms()) {
+              transitionOrigin.current = returnButton.current;
+              setTransition('return');
               return;
+            }
             closeEditor();
           }}
         >
@@ -826,99 +962,107 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
 
   return (
     <>
-      <ProcessorDetailWorkbench
-        configFirst
-        hideDebug={section !== 'orchestration'}
-        title={bot.name}
-        titleIcon={
-          <EmployeeAvatar
-            botUuid={id}
-            value={adapterDraft.workbench_avatar}
-            size="sm"
-          />
-        }
-        titleAction={
-          canManage ? (
-            <EntityTitleEditButton onClick={() => setBasicInfoOpen(true)} />
-          ) : undefined
-        }
-        titleControls={
-          <span className="flex items-center gap-2 pl-1 text-sm text-muted-foreground">
-            <Switch
-              checked={bot.enable ?? false}
-              onCheckedChange={(checked) => void toggleEnable(checked)}
-              disabled={!canManage || togglingEnable}
-              aria-label={t('common.enable')}
+      <div
+        inert={saving || busy}
+        aria-busy={saving || busy}
+        className="h-full min-h-0 min-w-0 aria-busy:opacity-75"
+      >
+        <ProcessorDetailWorkbench
+          configFirst
+          hideDebug={section !== 'orchestration'}
+          title={bot.name}
+          titleIcon={
+            <EmployeeAvatar
+              botUuid={id}
+              value={adapterDraft.workbench_avatar}
+              size="sm"
             />
-            <span role="status">
-              {t(
-                bot.enable
-                  ? 'asbot.digitalEmployees.enabled'
-                  : 'asbot.digitalEmployees.disabled',
-              )}
+          }
+          titleAction={
+            canManage ? (
+              <EntityTitleEditButton onClick={() => setBasicInfoOpen(true)} />
+            ) : undefined
+          }
+          titleControls={
+            <span className="flex items-center gap-2 pl-1 text-sm text-muted-foreground">
+              <Switch
+                checked={bot.enable ?? false}
+                onCheckedChange={(checked) => void toggleEnable(checked)}
+                disabled={!canManage || togglingEnable}
+                aria-label={t('common.enable')}
+              />
+              <span role="status">
+                {t(
+                  bot.enable
+                    ? 'asbot.digitalEmployees.enabled'
+                    : 'asbot.digitalEmployees.disabled',
+                )}
+              </span>
             </span>
-          </span>
-        }
-        headerActions={
-          canManage ? (
-            <DigitalEmployeeMenu
-              onOpenProcessor={openProcessorSettings}
-              onOpenSettings={() => openSettings(id)}
-              bot={bot}
-              bots={bots}
-              onChanged={reload}
-              onDeleted={() => {
-                void refreshBots();
-                navigate('/home/digital-employees');
-              }}
+          }
+          headerActions={
+            canManage ? (
+              <DigitalEmployeeMenu
+                onOpenProcessor={openProcessorSettings}
+                onOpenSettings={() => openSettings(id)}
+                bot={bot}
+                bots={bots}
+                onChanged={reload}
+                onDeleted={() => {
+                  void refreshBots();
+                  navigate('/home/digital-employees');
+                }}
+              />
+            ) : undefined
+          }
+          banner={
+            notices.length > 0 ? (
+              <div className="space-y-2">{notices}</div>
+            ) : undefined
+          }
+          saveLabel={t('common.save')}
+          saveFormId={FORM_ID}
+          canSave={
+            canManage &&
+            (dirty || section === 'orchestration' || section === 'connection')
+          }
+          isDirty={dirty}
+          isSaving={saving || busy}
+          configTitle={t('pipelines.configuration')}
+          configTabs={{ value: section, onValueChange: setSection, items }}
+          debugTitle={t('asbot.digitalEmployees.preview')}
+          debugDescription={t('asbot.digitalEmployees.previewHint')}
+          debugContent={
+            <Preview
+              processor={processor}
+              canOperate={canOperate}
+              starters={starterPromptsOf(adapterDraft)}
+              processorDirty={processorDirty}
+              save={save}
             />
-          ) : undefined
-        }
-        banner={
-          notices.length > 0 ? (
-            <div className="space-y-2">{notices}</div>
-          ) : undefined
-        }
-        saveLabel={t('common.save')}
-        saveFormId={FORM_ID}
-        canSave={
-          canManage &&
-          (dirty || section === 'orchestration' || section === 'connection')
-        }
-        isDirty={dirty}
-        isSaving={saving || busy}
-        configTitle={t('pipelines.configuration')}
-        configTabs={{ value: section, onValueChange: setSection, items }}
-        debugTitle={t('asbot.digitalEmployees.preview')}
-        debugDescription={t('asbot.digitalEmployees.previewHint')}
-        debugContent={
-          <Preview
-            processor={processor}
-            canOperate={canOperate}
-            starters={starterPromptsOf(adapterDraft)}
-            processorDirty={processorDirty}
-            save={save}
-          />
-        }
-        unsavedLabel={t('asbot.digitalEmployees.unsaved')}
-        monitoring={
-          canView
-            ? {
-                label: t('pipelines.monitoring.title'),
-                workbenchLabel: t('pipelines.monitoring.workbench'),
-                content: (
-                  <Monitoring
-                    bot={bot}
-                    channels={channels}
-                    processor={processor}
-                    onNavigateToMonitoring={() => navigate('/home/monitoring')}
-                  />
-                ),
-              }
-            : undefined
-        }
-      />
-
+          }
+          unsavedLabel={t('asbot.digitalEmployees.unsaved')}
+          monitoring={
+            canView
+              ? {
+                  label: t('pipelines.monitoring.title'),
+                  workbenchLabel: t('pipelines.monitoring.workbench'),
+                  content: (
+                    <Monitoring
+                      bot={bot}
+                      channels={channels}
+                      processor={processor}
+                      onNavigateToMonitoring={() =>
+                        navigate('/home/monitoring')
+                      }
+                    />
+                  ),
+                }
+              : undefined
+          }
+        />
+      </div>
+      {confirmTransition}
       <EntityBasicInfoDialog
         open={basicInfoOpen}
         onOpenChange={setBasicInfoOpen}

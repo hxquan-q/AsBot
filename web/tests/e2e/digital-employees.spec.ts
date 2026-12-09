@@ -1956,12 +1956,21 @@ test('returns from the full Chat and bot editors to the same employee configurat
   await page
     .locator('#bot-form input[value="shift-mes"]')
     .fill('unsaved-example');
-  page.once('dialog', (dialog) => dialog.accept());
 
   await page
     .getByRole('button', { name: employee, exact: true })
     .first()
     .click();
+  const discard = page.getByRole('alertdialog');
+  await discard.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(
+    page.locator('#bot-form input[value="unsaved-example"]'),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: employee, exact: true })
+    .first()
+    .click();
+  await discard.getByRole('button', { name: 'Discard and return' }).click();
   await expect(
     page.getByRole('tab', { name: 'Triggers', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
@@ -2133,4 +2142,81 @@ test('retrying connection settings retains the draft employee', async ({
     dialog.getByRole('button', { name: 'Create', exact: true }),
   ).toBeEnabled();
   await expect(dialog.getByLabel('Name')).toHaveValue('Draft identity');
+});
+
+test('saved changes open the requested editor, failed saves retain the draft', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?id=emp-purchase');
+  const prompt = page.getByTestId('digital-employee-prompt');
+  await prompt.fill('Keep these changes');
+  const openProcessor = page
+    .getByRole('button', { name: 'Processor settings', exact: true })
+    .last();
+  await openProcessor.click();
+  const confirm = page.getByRole('alertdialog');
+  await confirm.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(openProcessor).toBeFocused();
+  await expect(prompt).toHaveValue('Keep these changes');
+  await openProcessor.click();
+  const endpoint = '**/api/v1/agents/agent-own';
+  await page.route(endpoint, (r) =>
+    r.request().method() === 'PUT'
+      ? r.fulfill({
+          status: 503,
+          json: { code: 'unavailable', msg: 'Try again' },
+        })
+      : r.fallback(),
+  );
+  await confirm.getByRole('button', { name: 'Save and continue' }).click();
+  await expect(confirm.getByRole('alert')).toBeVisible();
+  await page.unroute(endpoint);
+  const update = nextRequest(page, 'PUT', '/api/v1/agents/agent-own');
+  await confirm.getByRole('button', { name: 'Save and continue' }).click();
+  expect(
+    body(await update).config.runner_config[RUNNER].prompt[0].content,
+  ).toBe('Keep these changes');
+  await expect(page.locator('#agent-form')).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+});
+
+test('changing access retains connection values already persisted on apply failure', async ({
+  page,
+}) => {
+  await open(
+    page,
+    '/home/digital-employees?id=emp-purchase&section=connection',
+  );
+  const issuer = page
+    .getByText('jwt_issuer', { exact: true })
+    .locator('xpath=following::input[1]');
+  await issuer.fill('updated-issuer');
+  const endpoint = '**/api/v1/platform/bots/emp-purchase';
+  await page.route(endpoint, (r) =>
+    r.request().method() === 'PUT'
+      ? r.fulfill({
+          status: 400,
+          json: {
+            code: 'bot_apply_failed',
+            msg: 'Adapter unavailable',
+            data: { uuid: 'emp-purchase' },
+          },
+        })
+      : r.fallback(),
+  );
+  await page.getByRole('button', { name: 'Edit routes', exact: true }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Save and continue' })
+    .click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(saveButton(page)).toBeDisabled();
+  await page.unroute(endpoint);
+  await page.getByRole('tab', { name: 'Access', exact: true }).click();
+  const req = nextRequest(page, 'PUT', '/api/v1/platform/bots/emp-purchase');
+  await page.getByRole('radio', { name: /All employees/i }).click();
+  expect(body(await req).adapter_config).toMatchObject({
+    jwt_issuer: 'updated-issuer',
+    employee_access: 'all',
+  });
 });
