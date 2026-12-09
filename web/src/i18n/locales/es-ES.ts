@@ -4625,6 +4625,8 @@ const esES = {
     customRange: 'Periodo personalizado',
     rangeStart: 'Inicio',
     rangeEnd: 'Fin',
+    skippedLocalTime:
+      'El cambio de hora omite esta hora local. Selecciona otra hora.',
     rangeHint: 'El inicio debe preceder al fin. Máximo: 365 días.',
     autoRefreshLabel: 'Actualización automática',
     autoRefreshOff: 'Actualización: desactivada',

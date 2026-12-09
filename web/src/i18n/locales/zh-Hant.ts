@@ -4272,6 +4272,7 @@ const zhHant = {
     customRange: '自訂時間範圍',
     rangeStart: '開始時間',
     rangeEnd: '結束時間',
+    skippedLocalTime: '當地時鐘調整會跳過這個時刻，請選擇其他時間。',
     rangeHint: '開始時間須早於結束時間，最多 365 天。',
     autoRefreshLabel: '定時重新整理',
     autoRefreshOff: '定時重新整理：關閉',

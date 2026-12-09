@@ -37,6 +37,13 @@ export function getPresetDateRange(option: TimeRangeOption): DateRange | null {
   return { from, to: now };
 }
 
+export function formatMonitoringDateRange(range: DateRange, locale?: string) {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).formatRange(range.from, range.to);
+}
+
 /**
  * Format timestamp to readable string
  */

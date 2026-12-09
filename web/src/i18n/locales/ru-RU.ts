@@ -4582,6 +4582,8 @@ const ruRU = {
     customRange: 'Свой период',
     rangeStart: 'Начало',
     rangeEnd: 'Конец',
+    skippedLocalTime:
+      'При переводе часов это местное время пропускается. Выберите другое время.',
     rangeHint: 'Начало должно быть раньше конца. Максимум 365 дней.',
     autoRefreshLabel: 'Автообновление',
     autoRefreshOff: 'Автообновление: выкл.',

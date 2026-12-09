@@ -3,7 +3,10 @@ import { ChevronRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useExecutions } from '../hooks/useExecutions';
-import type { resolveMonitoringWindow } from '../utils/dateUtils';
+import {
+  formatMonitoringDateRange,
+  type resolveMonitoringWindow,
+} from '../utils/dateUtils';
 import type { FilterState } from '../types/monitoring';
 import type { ExecutionSelection } from './executions/ExecutionDetailSheet';
 
@@ -20,7 +23,7 @@ export default function RecentFailures({
   onShowMore: () => void;
   onSelect: (selection: ExecutionSelection, trigger: HTMLElement) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { result, error, refetch, matchesWindow, loading } = useExecutions(
     {
       ...filters,
@@ -38,7 +41,12 @@ export default function RecentFailures({
   const range = filters.timeRange;
   const rangeLabel =
     range === 'custom'
-      ? t('monitoring.customRange')
+      ? filters.customDateRange
+        ? formatMonitoringDateRange(
+            filters.customDateRange,
+            i18n.resolvedLanguage,
+          )
+        : t('monitoring.customRange')
       : range.endsWith('Days')
         ? t('monitoring.rangeDays', { days: Number(range.slice(4, -4)) })
         : t('monitoring.filters.' + range);

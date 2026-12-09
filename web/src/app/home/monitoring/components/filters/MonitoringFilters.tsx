@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { ChevronDown, ListFilter, RotateCcw, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { DateRange } from '../../types/monitoring';
+import { formatMonitoringDateRange } from '../../utils/dateUtils';
 import { Label } from '@/components/ui/label';
 import { backendClient, useCurrentWorkspace } from '@/app/infra/http';
 import { TimeRangeOption } from '../../types/monitoring';
@@ -108,7 +109,12 @@ export default function MonitoringFilters({
   onHandlingChange,
   onReset,
 }: MonitoringFiltersProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const timeTrigger = useRef<HTMLButtonElement>(null);
+  const customLabel =
+    timeRange === 'custom' && customDateRange
+      ? formatMonitoringDateRange(customDateRange, i18n.resolvedLanguage)
+      : undefined;
   const workspace = useCurrentWorkspace()?.workspace.uuid;
   const [bots, setBots] = useState<Bot[]>([]);
   const [processors, setProcessors] = useState<Processor[]>([]);
@@ -213,7 +219,15 @@ export default function MonitoringFilters({
   };
   const from = new Date(fromDate);
   const to = new Date(toDate);
+  // Date normalizes a skipped local hour forward during a clock change.
+  const skippedFrom =
+    Number.isFinite(from.getTime()) &&
+    localDate(from) !== fromDate.slice(0, 16);
+  const skippedTo =
+    Number.isFinite(to.getTime()) && localDate(to) !== toDate.slice(0, 16);
   const validDates =
+    !skippedFrom &&
+    !skippedTo &&
     Number.isFinite(from.getTime()) &&
     Number.isFinite(to.getTime()) &&
     from < to &&
@@ -291,25 +305,15 @@ export default function MonitoringFilters({
       >
         <SelectTrigger
           id="monitoring-filter-time"
+          ref={timeTrigger}
           aria-label={t('monitoring.filters.timeRange')}
+          aria-description={customLabel}
           className="h-9 w-auto max-w-48 min-w-0 gap-2 @max-md/monitoring:max-w-28 @max-md/monitoring:px-2.5 [&>svg]:shrink-0"
-          title={
-            timeRange === 'custom' && customDateRange
-              ? `${customDateRange.from.toLocaleString()} – ${customDateRange.to.toLocaleString()}`
-              : undefined
-          }
+          title={customLabel}
         >
-          {timeRange === 'custom' && customDateRange ? (
+          {customLabel ? (
             <span className="min-w-0 truncate text-xs tabular-nums">
-              {customDateRange.from.toLocaleDateString(undefined, {
-                month: '2-digit',
-                day: '2-digit',
-              })}
-              {' – '}
-              {customDateRange.to.toLocaleDateString(undefined, {
-                month: '2-digit',
-                day: '2-digit',
-              })}
+              {customLabel}
             </span>
           ) : (
             <SelectValue />
@@ -351,7 +355,13 @@ export default function MonitoringFilters({
       {onCustomDateRangeChange && (
         <>
           <Dialog open={dateOpen} onOpenChange={setDateOpen}>
-            <DialogContent className="sm:max-w-md space-y-3">
+            <DialogContent
+              className="sm:max-w-md space-y-3"
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                timeTrigger.current?.focus();
+              }}
+            >
               <DialogHeader>
                 <DialogTitle>{t('monitoring.customRange')}</DialogTitle>
                 <DialogDescription>
@@ -363,6 +373,10 @@ export default function MonitoringFilters({
                 <Input
                   type="datetime-local"
                   value={fromDate}
+                  aria-invalid={skippedFrom || undefined}
+                  aria-describedby={
+                    skippedFrom ? 'monitoring-skipped-time' : undefined
+                  }
                   max={toDate}
                   onChange={(event) => setFromDate(event.target.value)}
                 />
@@ -372,12 +386,25 @@ export default function MonitoringFilters({
                 <Input
                   type="datetime-local"
                   value={toDate}
+                  aria-invalid={skippedTo || undefined}
+                  aria-describedby={
+                    skippedTo ? 'monitoring-skipped-time' : undefined
+                  }
                   min={fromDate}
                   max={localDate(new Date())}
                   onChange={(event) => setToDate(event.target.value)}
                 />
               </label>
 
+              {(skippedFrom || skippedTo) && (
+                <p
+                  id="monitoring-skipped-time"
+                  role="alert"
+                  className="text-sm text-destructive"
+                >
+                  {t('monitoring.skippedLocalTime')}
+                </p>
+              )}
               <Button
                 size="sm"
                 className="w-full"

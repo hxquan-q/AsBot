@@ -678,6 +678,100 @@ test('keeps the custom range dialog focused when its select closes', async ({
   await expect(dialog.locator('input').first()).toBeFocused();
 });
 
+test.describe('custom ranges across a clock change', () => {
+  test.use({ timezoneId: 'America/New_York' });
+
+  test('identifies a skipped local hour before applying the range', async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, { authenticated: true });
+    await page.goto('/home/monitoring');
+    const time = page.locator('#monitoring-filter-time');
+    await time.click();
+    await page.getByRole('option', { name: 'Custom time range' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Custom time range' });
+    const start = dialog.getByLabel('Start time'),
+      end = dialog.getByLabel('End time');
+    const confirm = dialog.getByRole('button', {
+      name: 'Confirm',
+      exact: true,
+    });
+    await end.fill('2025-03-09T03:45');
+    await start.fill('2025-03-09T02:15');
+    await expect(start).toHaveAccessibleDescription(
+      /clock skips this local time/,
+    );
+    await expect(confirm).toBeDisabled();
+    await start.fill('2025-03-09T01:45');
+    await expect(confirm).toBeEnabled();
+    await end.fill('2025-03-09T02:30');
+    await expect(end).toHaveAttribute('aria-invalid', 'true');
+    await expect(confirm).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(time).toBeFocused();
+  });
+});
+
+test('custom hours stay visible on the failure card and match its full list', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await installLangBotApiMocks(page, { authenticated: true });
+  await page.route('**/executions?*', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('summary') !== 'false') return route.fallback();
+    return route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          items: [
+            {
+              ...row,
+              status: 'error',
+              status_group: 'failed',
+              has_error: true,
+            },
+          ],
+          total: 4,
+          has_more: true,
+        },
+      },
+    });
+  });
+  await page.goto('/home/monitoring');
+  const time = page.locator('#monitoring-filter-time');
+  await time.click();
+  await page.getByRole('option', { name: 'Custom time range' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Custom time range' });
+  const start = '2025-10-16T08:15',
+    end = '2025-10-16T11:45';
+  await dialog.getByLabel('Start time').fill(start);
+  await dialog.getByLabel('End time').fill(end);
+  const [from, to] = await page.evaluate(
+    ([a, b]) => [new Date(a).toISOString(), new Date(b).toISOString()],
+    [start, end],
+  );
+  const matches = (url: string, limit: string) => {
+    const u = new URL(url);
+    return (
+      u.pathname.endsWith('/executions') &&
+      u.searchParams.get('limit') === limit &&
+      u.searchParams.get('startTime') === from &&
+      u.searchParams.get('endTime') === to &&
+      u.searchParams.get('status') === 'failed'
+    );
+  };
+  const preview = page.waitForRequest((r) => matches(r.url(), '3'));
+  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await preview;
+  await expect(time).toBeFocused();
+  const card = page.getByRole('region', { name: 'Run failures' });
+  await expect(card).toContainText(/8:15.*11:45/);
+  await expect(time).toHaveAccessibleDescription(/8:15.*11:45/);
+  const full = page.waitForRequest((r) => matches(r.url(), '50'));
+  await card.getByRole('button', { name: 'View failed runs (4)' }).click();
+  await full;
+});
 test('remembers all filters on reload and persists resetting them', async ({
   page,
 }) => {

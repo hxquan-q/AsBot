@@ -4522,6 +4522,8 @@ const viVN = {
     customRange: 'Khoảng thời gian tùy chỉnh',
     rangeStart: 'Bắt đầu',
     rangeEnd: 'Kết thúc',
+    skippedLocalTime:
+      'Giờ địa phương này không tồn tại do đồng hồ được chỉnh tiến. Hãy chọn giờ khác.',
     rangeHint: 'Bắt đầu phải trước kết thúc. Tối đa 365 ngày.',
     autoRefreshLabel: 'Tự động làm mới',
     autoRefreshOff: 'Tự động làm mới: tắt',

@@ -4566,6 +4566,8 @@ const jaJP = {
     customRange: '期間を指定',
     rangeStart: '開始日時',
     rangeEnd: '終了日時',
+    skippedLocalTime:
+      '現地の時計が進むため、この時刻は存在しません。別の時刻を選んでください。',
     rangeHint: '開始は終了より前、期間は最大365日です。',
     autoRefreshLabel: '自動更新',
     autoRefreshOff: '自動更新：オフ',

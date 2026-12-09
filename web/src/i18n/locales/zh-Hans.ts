@@ -4277,6 +4277,7 @@ const zhHans = {
     customRange: '自定义时间范围',
     rangeStart: '开始时间',
     rangeEnd: '结束时间',
+    skippedLocalTime: '当地时钟调整会跳过这个时刻，请选择其他时间。',
     rangeHint: '开始时间需早于结束时间，最多 365 天。',
     autoRefreshLabel: '定时刷新',
     autoRefreshOff: '定时刷新：关闭',

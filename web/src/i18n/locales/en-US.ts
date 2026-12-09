@@ -4547,6 +4547,8 @@ const enUS = {
     customRange: 'Custom time range',
     rangeStart: 'Start time',
     rangeEnd: 'End time',
+    skippedLocalTime:
+      'The clock skips this local time. Choose a different time.',
     rangeHint: 'Start must precede end. Maximum range: 365 days.',
     autoRefreshLabel: 'Auto refresh',
     autoRefreshOff: 'Auto refresh: off',
