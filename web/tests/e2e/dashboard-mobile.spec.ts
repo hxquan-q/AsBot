@@ -19,7 +19,7 @@ for (const width of [375, 430]) {
     }
     await filters.click();
     const panel = page.getByRole('dialog', { name: 'Filters' });
-    const bot = panel.getByRole('combobox', { name: 'Bot', exact: true });
+    const bot = panel.getByRole('button', { name: 'Bot', exact: true });
     await expect(bot).toBeVisible();
     const box = (await panel.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -40,6 +40,62 @@ for (const width of [375, 430]) {
   });
 }
 
+test('a phone user can remove individual filters and continue from the remaining control', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await installLangBotApiMocks(page, { authenticated: true });
+  await page.goto(
+    '/home/monitoring?botId=old-bot&botId=keep-bot&pipelineId=old-processor&pipelineId=keep-processor',
+  );
+  const trigger = page.getByTestId('monitoring-filters');
+  await trigger.click();
+  const panel = page.getByRole('dialog', { name: 'Filters', exact: true });
+  const bot = panel.getByRole('button', {
+    name: 'Remove filter: old-bot',
+    exact: true,
+  });
+  const processor = panel.getByRole('button', {
+    name: 'Remove filter: old-processor',
+    exact: true,
+  });
+  const keepBot = panel.getByRole('button', {
+    name: 'Remove filter: keep-bot',
+    exact: true,
+  });
+  const keepProcessor = panel.getByRole('button', {
+    name: 'Remove filter: keep-processor',
+    exact: true,
+  });
+  await expect(trigger).toContainText('4');
+  const query = page.waitForRequest((r) => {
+    const u = new URL(r.url());
+    return (
+      u.pathname.endsWith('/executions') &&
+      u.searchParams.get('summary') === 'false' &&
+      u.searchParams.getAll('botId').join(',') === 'keep-bot' &&
+      u.searchParams.getAll('pipelineId').join(',') ===
+        'old-processor,keep-processor'
+    );
+  });
+  await bot.focus();
+  await bot.press('Enter');
+  await query;
+  await expect(keepBot).toBeFocused();
+  await expect(trigger).toContainText('3');
+  await processor.press('Enter');
+  await expect(keepProcessor).toBeFocused();
+  await expect(keepBot).toBeVisible();
+  await expect(trigger).toContainText('2');
+  await keepProcessor.press('Enter');
+  await expect(keepBot).toBeFocused();
+  await keepBot.press('Enter');
+  await expect(panel.locator('#monitoring-filter-bot')).toBeFocused();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+});
+
 test('active filters can be removed one by one', async ({ page }) => {
   await installLangBotApiMocks(page, { authenticated: true });
   await page.goto('/home/monitoring');
@@ -48,10 +104,16 @@ test('active filters can be removed one by one', async ({ page }) => {
   await page.getByRole('option', { name: 'Failed', exact: true }).click();
   await page.locator('#monitoring-filter-mode').click();
   await page.getByRole('option', { name: 'Debug only', exact: true }).click();
+  await expect(page.locator('#monitoring-filter-mode')).toBeFocused();
   await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('dialog', { name: 'Filters', exact: true }),
+  ).toHaveCount(0);
   await page.getByRole('button', { name: 'Remove filter: Failed' }).click();
   await expect(
     page.getByRole('button', { name: 'Remove filter: Debug only' }),
-  ).toBeVisible();
+  ).toBeFocused();
   await expect(page.getByTestId('monitoring-filters')).toContainText('1');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('monitoring-filters')).toBeFocused();
 });

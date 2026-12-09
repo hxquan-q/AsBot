@@ -98,6 +98,47 @@ const PROCESSOR_GROUPS = [
   ['command_processor', 'agents.commandProcessor.type'],
 ] as const;
 
+function ActiveFilters({
+  items,
+  className,
+  fallback,
+}: {
+  items: { key: string; label: string | undefined; clear: () => void }[];
+  className: string;
+  fallback: React.RefObject<HTMLButtonElement | null>;
+}) {
+  const { t } = useTranslation();
+  const group = useRef<HTMLDivElement>(null);
+  if (!items.length) return null;
+  return (
+    <div ref={group} className={className}>
+      {items.map((item, index) => (
+        <Button
+          key={item.key}
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="h-7 max-w-40 gap-1 px-2 font-normal pointer-coarse:min-h-9"
+          title={item.label}
+          aria-label={t('monitoring.filters.remove', { name: item.label })}
+          onClick={() => {
+            const buttons = group.current?.querySelectorAll('button');
+            (
+              buttons?.[index + 1] ??
+              buttons?.[index - 1] ??
+              fallback.current
+            )?.focus();
+            item.clear();
+          }}
+        >
+          <span className="truncate">{item.label}</span>
+          <X className="size-3 shrink-0" aria-hidden="true" />
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 export default function MonitoringFilters({
   selectedBots,
   selectedPipelines,
@@ -116,6 +157,8 @@ export default function MonitoringFilters({
   onReset,
 }: MonitoringFiltersProps) {
   const { t, i18n } = useTranslation();
+  const filtersTrigger = useRef<HTMLButtonElement>(null);
+  const botTrigger = useRef<HTMLButtonElement>(null);
   const timeTrigger = useRef<HTMLButtonElement>(null);
   const customLabel =
     timeRange === 'custom' && customDateRange
@@ -255,29 +298,7 @@ export default function MonitoringFilters({
     selectedBots.length > 1
       ? `${t('monitoring.filters.bot')} · ${selectedBots.length}`
       : botOptions.find((bot) => bot.uuid === selectedBots[0])?.name;
-  const active = [
-    ...(selectedBots.length
-      ? [
-          {
-            key: 'bot',
-            label: botLabel,
-            clear: () => onBotsChange([]),
-          },
-        ]
-      : []),
-    ...(selectedPipelines.length
-      ? [
-          {
-            key: 'processor',
-            label:
-              selectedPipelines.length === 1
-                ? (processors.find((item) => item.id === selectedPipelines[0])
-                    ?.name ?? selectedPipelines[0])
-                : `${t('monitoring.filters.processor')} · ${selectedPipelines.length}`,
-            clear: () => onPipelinesChange([]),
-          },
-        ]
-      : []),
+  const executionFilters = [
     ...(onModeChange && mode && mode !== 'all'
       ? [
           {
@@ -307,6 +328,45 @@ export default function MonitoringFilters({
           },
         ]
       : []),
+  ];
+  const active = [
+    ...(selectedBots.length
+      ? [
+          {
+            key: 'bot',
+            label: botLabel,
+            clear: () => onBotsChange([]),
+          },
+        ]
+      : []),
+    ...(selectedPipelines.length
+      ? [
+          {
+            key: 'processor',
+            label:
+              selectedPipelines.length === 1
+                ? (processors.find((item) => item.id === selectedPipelines[0])
+                    ?.name ?? selectedPipelines[0])
+                : `${t('monitoring.filters.processor')} · ${selectedPipelines.length}`,
+            clear: () => onPipelinesChange([]),
+          },
+        ]
+      : []),
+    ...executionFilters,
+  ];
+  const individualFilters = [
+    ...selectedBots.map((id) => ({
+      key: 'bot:' + id,
+      label: bots.find((bot) => bot.uuid === id)?.name ?? id,
+      clear: () => onBotsChange(selectedBots.filter((other) => other !== id)),
+    })),
+    ...selectedPipelines.map((id) => ({
+      key: 'processor:' + id,
+      label: processors.find((processor) => processor.id === id)?.name ?? id,
+      clear: () =>
+        onPipelinesChange(selectedPipelines.filter((other) => other !== id)),
+    })),
+    ...executionFilters,
   ];
   const changed = active.length > 0 || timeRange !== 'last24Hours';
   return (
@@ -438,15 +498,16 @@ export default function MonitoringFilters({
           <Button
             variant="outline"
             className="h-9 gap-2 px-3 font-normal @max-md/monitoring:gap-1 @max-md/monitoring:px-2.5"
+            ref={filtersTrigger}
             data-testid="monitoring-filters"
           >
             <ListFilter className="size-4" />
             <span className="@max-md/monitoring:sr-only">
               {t('monitoring.filters.title')}
             </span>
-            {active.length > 0 && (
+            {individualFilters.length > 0 && (
               <Badge className="h-5 min-w-5 px-1.5 tabular-nums">
-                {active.length}
+                {individualFilters.length}
               </Badge>
             )}
           </Button>
@@ -457,6 +518,11 @@ export default function MonitoringFilters({
           aria-label={t('monitoring.filters.title')}
           className="grid max-h-(--radix-popover-content-available-height) w-[min(20rem,calc(100vw-1rem))] gap-3 overflow-y-auto [scrollbar-gutter:auto]"
         >
+          <ActiveFilters
+            items={individualFilters}
+            className="flex max-h-32 min-w-0 flex-wrap gap-1.5 overflow-y-auto p-1"
+            fallback={botTrigger}
+          />
           {/* Bot Filter */}
           <div className="min-w-0 space-y-1.5">
             <Label
@@ -473,6 +539,7 @@ export default function MonitoringFilters({
             >
               <PopoverTrigger asChild>
                 <Button
+                  ref={botTrigger}
                   id="monitoring-filter-bot"
                   variant="outline"
                   className="h-9 w-full justify-between font-normal"
@@ -863,7 +930,10 @@ export default function MonitoringFilters({
               variant="outline"
               size="sm"
               className="sm:hidden"
-              onClick={onReset}
+              onClick={() => {
+                botTrigger.current?.focus();
+                onReset();
+              }}
             >
               <RotateCcw className="size-4" />
               {t('monitoring.filters.reset')}
@@ -871,24 +941,11 @@ export default function MonitoringFilters({
           )}
         </PopoverContent>
       </Popover>
-      {active.map((item) => (
-        <Badge
-          key={item.key}
-          variant="secondary"
-          className="h-7 max-w-40 gap-1 pr-1 font-normal @max-md/monitoring:hidden"
-        >
-          <span className="truncate">{item.label}</span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-5 rounded-full"
-            aria-label={t('monitoring.filters.remove', { name: item.label })}
-            onClick={item.clear}
-          >
-            <X className="size-3" />
-          </Button>
-        </Badge>
-      ))}
+      <ActiveFilters
+        items={active}
+        className="contents @max-md/monitoring:hidden"
+        fallback={filtersTrigger}
+      />
       {changed && (
         <Button
           variant="ghost"
@@ -896,7 +953,10 @@ export default function MonitoringFilters({
           className="h-9 px-2 text-muted-foreground max-sm:hidden"
           aria-label={t('monitoring.filters.reset')}
           title={t('monitoring.filters.reset')}
-          onClick={onReset}
+          onClick={() => {
+            filtersTrigger.current?.focus();
+            onReset();
+          }}
         >
           <RotateCcw className="size-4" />
           <span className="@max-3xl/monitoring:hidden">
