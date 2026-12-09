@@ -4747,6 +4747,7 @@ const zhHans = {
     refreshData: '刷新数据',
     exportData: '导出数据',
     export: {
+      failed: 'CSV 下载失败，请重试。',
       title: '导出数据',
       exporting: '导出中...',
       messages: '消息记录',

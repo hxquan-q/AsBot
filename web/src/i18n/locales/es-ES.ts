@@ -5106,6 +5106,7 @@ const esES = {
     refreshData: 'Actualizar datos',
     exportData: 'Exportar datos',
     export: {
+      failed: 'No se pudo descargar el CSV. Vuelve a intentarlo.',
       title: 'Exportar datos',
       exporting: 'Exportando...',
       messages: 'Mensajes',

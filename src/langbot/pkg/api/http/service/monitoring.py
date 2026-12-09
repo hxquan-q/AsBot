@@ -3672,21 +3672,9 @@ class MonitoringService(ExecutionDetailsMixin):
         result = await self.ap.persistence_mgr.execute_async(statement)
         return str(result.scalar_one())
 
-    async def get_feedback_stats(
-        self,
-        context: TenantContext,
-        bot_ids: list[str] | None = None,
-        pipeline_ids: list[str] | None = None,
-        start_time: datetime.datetime | None = None,
-        end_time: datetime.datetime | None = None,
-        execution_statuses: list[str] | None = None,
-        mode: str = 'all',
-    ) -> dict:
-        """Get feedback statistics.
-
-        Returns:
-            Dictionary with total likes, dislikes, and breakdown by bot/pipeline
-        """
+    def _feedback_conditions(
+        self, context, bot_ids, pipeline_ids, start_time, end_time, execution_statuses, mode, feedback_type=None
+    ):
         workspace_uuid = require_workspace_uuid(context)
         conditions = [persistence_monitoring.MonitoringFeedback.workspace_uuid == workspace_uuid]
 
@@ -3703,10 +3691,32 @@ class MonitoringService(ExecutionDetailsMixin):
                     persistence_monitoring.MonitoringFeedback, workspace_uuid, pipeline_ids
                 )
             )
+        if feedback_type is not None:
+            conditions.append(persistence_monitoring.MonitoringFeedback.feedback_type == feedback_type)
         if start_time:
             conditions.append(persistence_monitoring.MonitoringFeedback.timestamp >= start_time)
         if end_time:
             conditions.append(persistence_monitoring.MonitoringFeedback.timestamp <= end_time)
+        return conditions
+
+    async def get_feedback_stats(
+        self,
+        context: TenantContext,
+        bot_ids: list[str] | None = None,
+        pipeline_ids: list[str] | None = None,
+        start_time: datetime.datetime | None = None,
+        end_time: datetime.datetime | None = None,
+        execution_statuses: list[str] | None = None,
+        mode: str = 'all',
+    ) -> dict:
+        """Get feedback statistics.
+
+        Returns:
+            Dictionary with total likes, dislikes, and breakdown by bot/pipeline
+        """
+        conditions = self._feedback_conditions(
+            context, bot_ids, pipeline_ids, start_time, end_time, execution_statuses, mode
+        )
 
         # Get total likes (feedback_type = 1)
         likes_query = sqlalchemy.select(sqlalchemy.func.count(persistence_monitoring.MonitoringFeedback.id)).where(
@@ -3788,28 +3798,9 @@ class MonitoringService(ExecutionDetailsMixin):
     ) -> tuple[list[dict], int]:
         """Get feedback list with filters."""
         limit, offset = self.normalize_page_window(limit, offset)
-        workspace_uuid = require_workspace_uuid(context)
-        conditions = [persistence_monitoring.MonitoringFeedback.workspace_uuid == workspace_uuid]
-
-        conditions.append(
-            self._monitoring_execution_condition(
-                persistence_monitoring.MonitoringFeedback, workspace_uuid, execution_statuses, mode
-            )
+        conditions = self._feedback_conditions(
+            context, bot_ids, pipeline_ids, start_time, end_time, execution_statuses, mode, feedback_type
         )
-        if bot_ids:
-            conditions.append(persistence_monitoring.MonitoringFeedback.bot_id.in_(bot_ids))
-        if pipeline_ids:
-            conditions.append(
-                self._monitoring_processor_condition(
-                    persistence_monitoring.MonitoringFeedback, workspace_uuid, pipeline_ids
-                )
-            )
-        if feedback_type is not None:
-            conditions.append(persistence_monitoring.MonitoringFeedback.feedback_type == feedback_type)
-        if start_time:
-            conditions.append(persistence_monitoring.MonitoringFeedback.timestamp >= start_time)
-        if end_time:
-            conditions.append(persistence_monitoring.MonitoringFeedback.timestamp <= end_time)
 
         # Get total count
         count_query = sqlalchemy.select(sqlalchemy.func.count(persistence_monitoring.MonitoringFeedback.id))
@@ -3848,27 +3839,19 @@ class MonitoringService(ExecutionDetailsMixin):
         start_time: datetime.datetime | None = None,
         end_time: datetime.datetime | None = None,
         limit: int = 100000,
+        feedback_type: int | None = None,
+        execution_statuses: list[str] | None = None,
+        mode: str = 'all',
     ) -> list[dict]:
         """Export feedback as list of dictionaries for CSV conversion."""
         limit = self.normalize_export_limit(limit)
-        workspace_uuid = require_workspace_uuid(context)
-        conditions = [persistence_monitoring.MonitoringFeedback.workspace_uuid == workspace_uuid]
-
-        if bot_ids:
-            conditions.append(persistence_monitoring.MonitoringFeedback.bot_id.in_(bot_ids))
-        if pipeline_ids:
-            conditions.append(
-                self._monitoring_processor_condition(
-                    persistence_monitoring.MonitoringFeedback, workspace_uuid, pipeline_ids
-                )
-            )
-        if start_time:
-            conditions.append(persistence_monitoring.MonitoringFeedback.timestamp >= start_time)
-        if end_time:
-            conditions.append(persistence_monitoring.MonitoringFeedback.timestamp <= end_time)
+        conditions = self._feedback_conditions(
+            context, bot_ids, pipeline_ids, start_time, end_time, execution_statuses, mode, feedback_type
+        )
 
         query = sqlalchemy.select(persistence_monitoring.MonitoringFeedback).order_by(
-            persistence_monitoring.MonitoringFeedback.timestamp.desc()
+            persistence_monitoring.MonitoringFeedback.timestamp.desc(),
+            persistence_monitoring.MonitoringFeedback.id.desc(),
         )
         if conditions:
             query = query.where(sqlalchemy.and_(*conditions))

@@ -4920,6 +4920,7 @@ const thTH = {
     refreshData: 'รีเฟรชข้อมูล',
     exportData: 'ส่งออกข้อมูล',
     export: {
+      failed: 'ดาวน์โหลดไฟล์ CSV ไม่สำเร็จ โปรดลองอีกครั้ง',
       title: 'ส่งออกข้อมูล',
       exporting: 'กำลังส่งออก...',
       messages: 'ข้อความ',

@@ -4742,6 +4742,7 @@ const zhHant = {
     refreshData: '重新整理資料',
     exportData: '匯出資料',
     export: {
+      failed: 'CSV 下載失敗，請重試。',
       title: '匯出資料',
       exporting: '匯出中...',
       messages: '訊息記錄',

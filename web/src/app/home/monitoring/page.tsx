@@ -148,6 +148,7 @@ function MonitoringPageContent() {
   const {
     stats: feedbackStats,
     list: feedbackList,
+    exportQuery: feedbackQuery,
     offset: feedbackOffset,
     pageSize: feedbackPageSize,
     goTo: goToFeedbackPage,
@@ -287,7 +288,12 @@ function MonitoringPageContent() {
           onReset={resetFilters}
         />
         <div className="ml-auto flex shrink-0 items-center gap-2 [&_button]:h-9">
-          {canExport && <ExportDropdown filterState={filterState} />}
+          {canExport && (
+            <ExportDropdown
+              filterState={filterState}
+              feedbackQuery={feedbackQuery}
+            />
+          )}
           <div className="relative flex items-center overflow-hidden rounded-lg border bg-background shadow-xs">
             <Button
               variant="ghost"

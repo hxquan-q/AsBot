@@ -177,6 +177,7 @@ export function useFeedbackData(
   const offset = page.scope === listScope ? page.offset : 0;
   if (page.scope !== listScope)
     setPage({ scope: listScope, offset: 0, size: PAGE_SIZE });
+  const exportQuery = query.toString();
   query.set('limit', String(PAGE_SIZE));
   if (offset) query.set('offset', String(offset));
   const list = useFeedbackRequest(
@@ -197,6 +198,7 @@ export function useFeedbackData(
     stats,
     list,
     offset,
+    exportQuery,
     pageSize: size,
     goTo,
   };

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import {
   Download,
@@ -33,41 +34,48 @@ export type ExportType =
 
 interface ExportDropdownProps {
   filterState: FilterState;
+  feedbackQuery: string;
 }
 
-export function ExportDropdown({ filterState }: ExportDropdownProps) {
+export function ExportDropdown({
+  filterState,
+  feedbackQuery,
+}: ExportDropdownProps) {
   const { t } = useTranslation();
   const [exporting, setExporting] = useState<ExportType | null>(null);
 
-  const getDateRangeParams = () =>
-    resolveMonitoringWindow(filterState.timeRange, filterState.customDateRange);
+  const feedbackParams = new URLSearchParams(feedbackQuery);
+  const rating = feedbackParams.get('feedbackType');
 
   const handleExport = async (type: ExportType) => {
     setExporting(type);
     try {
-      const { startTime, endTime } = getDateRangeParams();
-      const params = new URLSearchParams({
-        type,
-        startTime,
-        endTime,
-      });
-
-      if (filterState.selectedBots.length > 0) {
-        filterState.selectedBots.forEach((botId) => {
-          params.append('botId', botId);
-        });
+      const params =
+        type === 'feedback'
+          ? new URLSearchParams(feedbackQuery)
+          : new URLSearchParams(
+              resolveMonitoringWindow(
+                filterState.timeRange,
+                filterState.customDateRange,
+              ),
+            );
+      if (type !== 'feedback') {
+        filterState.selectedBots.forEach((id) => params.append('botId', id));
+        filterState.selectedPipelines.forEach((id) =>
+          params.append('pipelineId', id),
+        );
       }
-
-      if (filterState.selectedPipelines.length > 0) {
-        filterState.selectedPipelines.forEach((pipelineId) => {
-          params.append('pipelineId', pipelineId);
-        });
-      }
+      params.set('type', type);
 
       // Use backendClient's downloadFile method for blob response
       const response = await backendClient.downloadFile(
         `/api/v1/monitoring/export?${params.toString()}`,
       );
+
+      if (response.data.type.split(';')[0] !== 'text/csv') {
+        toast.error(t('monitoring.export.failed'));
+        return;
+      }
 
       // Get filename from content-disposition header
       const contentDisposition = response.headers['content-disposition'];
@@ -82,10 +90,7 @@ export function ExportDropdown({ filterState }: ExportDropdownProps) {
       }
 
       // Create download link
-      const blob = new Blob([response.data], {
-        type: 'text/csv;charset=utf-8;',
-      });
-      const url = window.URL.createObjectURL(blob);
+      const url = window.URL.createObjectURL(response.data);
       const link = document.createElement('a');
       link.href = url;
       link.setAttribute('download', filename);
@@ -93,8 +98,8 @@ export function ExportDropdown({ filterState }: ExportDropdownProps) {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error('Failed to export data:', error);
+    } catch {
+      toast.error(t('monitoring.export.failed'));
     } finally {
       setExporting(null);
     }
@@ -132,7 +137,9 @@ export function ExportDropdown({ filterState }: ExportDropdownProps) {
     },
     {
       type: 'feedback',
-      label: t('monitoring.export.feedback'),
+      label: rating
+        ? `${t('monitoring.export.feedback')} · ${t(rating === '1' ? 'monitoring.feedback.like' : 'monitoring.feedback.dislike')}`
+        : t('monitoring.export.feedback'),
       icon: <ThumbsUp className="w-4 h-4 mr-2" />,
     },
   ];

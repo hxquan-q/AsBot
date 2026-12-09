@@ -4998,6 +4998,7 @@ const viVN = {
     refreshData: 'Làm mới dữ liệu',
     exportData: 'Xuất dữ liệu',
     export: {
+      failed: 'Không thể tải tệp CSV. Vui lòng thử lại.',
       title: 'Xuất dữ liệu',
       exporting: 'Đang xuất...',
       messages: 'Tin nhắn',

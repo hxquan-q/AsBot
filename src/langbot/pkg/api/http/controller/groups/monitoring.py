@@ -767,8 +767,14 @@ class MonitoringRouterGroup(group.RouterGroup):
                     'user_name',
                 ]
             elif export_type == 'feedback':
+                rating = quart.request.args.get('feedbackType')
+                if rating is not None and rating not in ('1', '2'):
+                    quart.abort(400, description='feedbackType must be 1 or 2')
                 data = await self.ap.monitoring_service.export_feedback(
                     request_context,
+                    feedback_type=int(rating) if rating is not None else None,
+                    execution_statuses=quart.request.args.getlist('status') or None,
+                    mode=quart.request.args.get('mode', 'all'),
                     bot_ids=bot_ids if bot_ids else None,
                     pipeline_ids=pipeline_ids if pipeline_ids else None,
                     start_time=start_time,

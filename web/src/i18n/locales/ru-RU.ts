@@ -5055,6 +5055,7 @@ const ruRU = {
     refreshData: 'Обновить данные',
     exportData: 'Экспорт данных',
     export: {
+      failed: 'Не удалось скачать CSV. Попробуйте ещё раз.',
       title: 'Экспорт данных',
       exporting: 'Экспорт...',
       messages: 'Сообщения',

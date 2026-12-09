@@ -5019,6 +5019,7 @@ const enUS = {
     refreshData: 'Refresh Data',
     exportData: 'Export Data',
     export: {
+      failed: 'Could not download the CSV. Please try again.',
       title: 'Export Data',
       exporting: 'Exporting...',
       messages: 'Messages',

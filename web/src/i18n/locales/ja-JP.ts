@@ -5042,6 +5042,7 @@ const jaJP = {
     refreshData: 'データを更新',
     exportData: 'データをエクスポート',
     export: {
+      failed: 'CSV をダウンロードできませんでした。もう一度お試しください。',
       title: 'データをエクスポート',
       exporting: 'エクスポート中...',
       messages: 'メッセージ',

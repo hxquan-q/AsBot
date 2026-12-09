@@ -660,7 +660,8 @@ class TestMonitoringExportEndpoint:
     async def test_export_feedback(self, quart_test_client, fake_monitoring_app):
         """GET export?type=feedback returns CSV."""
         response = await quart_test_client.get(
-            '/api/v1/monitoring/export?type=feedback', headers={'Authorization': 'Bearer test_token'}
+            '/api/v1/monitoring/export?type=feedback&feedbackType=2&mode=debug&status=failed&botId=b1&botId=b2&pipelineId=p1',
+            headers={'Authorization': 'Bearer test_token'},
         )
 
         assert response.status_code == 200
@@ -675,3 +676,16 @@ class TestMonitoringExportEndpoint:
         assert called.await_count == 1
         assert called.await_args.args[0].workspace_uuid == '00000000-0000-0000-0000-00000000000a'
         assert called.await_args.kwargs['limit'] == 100000
+        assert called.await_args.kwargs['bot_ids'] == ['b1', 'b2']
+        assert called.await_args.kwargs['pipeline_ids'] == ['p1']
+        assert called.await_args.kwargs['feedback_type'] == 2
+        assert called.await_args.kwargs['execution_statuses'] == ['failed']
+        assert called.await_args.kwargs['mode'] == 'debug'
+
+    @pytest.mark.asyncio
+    async def test_invalid_feedback_rating_does_not_start_export(self, quart_test_client, fake_monitoring_app):
+        response = await quart_test_client.get(
+            '/api/v1/monitoring/export?type=feedback&feedbackType=typo', headers={'Authorization': 'Bearer test_token'}
+        )
+        assert response.status_code == 400
+        fake_monitoring_app.monitoring_service.export_feedback.assert_not_awaited()

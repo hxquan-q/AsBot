@@ -261,6 +261,65 @@ async def test_equal_timestamp_pages_use_stable_ids(database, method, model, ext
     assert [row['id'] for row in second] == ['a']
 
 
+async def test_feedback_export_matches_filtered_pages_and_respects_its_own_limit(database):
+    app, db = database
+    service = monitoring.MonitoringService(app)
+    debug_bot = monitoring.constants.WEBSOCKET_PROXY_BOT_UUID
+    for rid, workspace, rating, root_bot, status, feedback_bot, stamp in [
+        ('a', 'ws', 2, debug_bot, 'error', 'bot', STAMP),
+        ('z', 'ws', 2, debug_bot, 'error', 'bot', STAMP),
+        ('liked', 'ws', 1, debug_bot, 'error', 'bot', STAMP),
+        ('live', 'ws', 2, 'live', 'error', 'bot', STAMP),
+        ('ok', 'ws', 2, debug_bot, 'success', 'bot', STAMP),
+        ('other-bot', 'ws', 2, debug_bot, 'error', 'other', STAMP),
+        ('outside', 'ws', 2, debug_bot, 'error', 'bot', STAMP - datetime.timedelta(days=2)),
+        ('other-tenant', 'other', 2, debug_bot, 'error', 'bot', STAMP),
+    ]:
+        db.execute(
+            sa.insert(MonitoringMessage).values(
+                id=rid,
+                workspace_uuid=workspace,
+                bot_id=root_bot,
+                bot_name='Bot',
+                pipeline_id='processor',
+                pipeline_name='Processor',
+                timestamp=stamp,
+                message_content='Query',
+                session_id='s',
+                status=status,
+                level='info',
+                role='user',
+            )
+        )
+        db.execute(
+            sa.insert(MonitoringFeedback).values(
+                id=rid,
+                workspace_uuid=workspace,
+                feedback_id=rid,
+                feedback_type=rating,
+                timestamp=stamp,
+                bot_id=feedback_bot,
+                message_id=rid,
+            )
+        )
+    filters = dict(
+        bot_ids=['bot'],
+        pipeline_ids=['processor'],
+        start_time=STAMP - datetime.timedelta(days=1),
+        end_time=STAMP,
+        feedback_type=2,
+        mode='debug',
+        execution_statuses=['failed'],
+    )
+    page, count = await service.get_feedback_list('ws', **filters, limit=1)
+    second, _ = await service.get_feedback_list('ws', **filters, limit=1, offset=1)
+    exported = await service.export_feedback('ws', **filters)
+    assert count == 2
+    assert [row['id'] for row in exported] == [row['id'] for row in page + second] == ['z', 'a']
+    assert all(row['feedback_type'] == 'dislike' for row in exported)
+    assert [row['id'] for row in await service.export_feedback('ws', **filters, limit=1)] == ['z']
+
+
 def test_page_limits_follow_configuration_and_hard_caps():
     app = SimpleNamespace(instance_config=SimpleNamespace(data={'monitoring': {'query_limits': {'page_rows': 2}}}))
     service = monitoring.MonitoringService(app)

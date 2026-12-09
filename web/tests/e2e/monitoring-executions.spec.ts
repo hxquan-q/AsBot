@@ -791,6 +791,102 @@ test('reset removes linked resource filters from the URL', async ({ page }) => {
   );
 });
 
+test('downloads feedback across pages with the list filters and retries a failed export', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let list: URLSearchParams | undefined;
+  const downloads: URLSearchParams[] = [];
+  let failure: 'http' | 'json' | null = 'http';
+  await page.route('**/feedback?*', (route) => {
+    list = new URL(route.request().url()).searchParams;
+    const offset = Number(list.get('offset'));
+    const feedback = Array.from({ length: offset ? 1 : 50 }, (_, i) => ({
+      id: String(i + offset),
+      feedback_type: 2,
+      timestamp: monitoring.messages[0].timestamp,
+      feedback_content: `Feedback ${i + offset + 1}`,
+    }));
+    return route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          feedback,
+          total: 51,
+          limit: 50,
+          offset,
+          next_offset: offset ? null : 50,
+        },
+      },
+    });
+  });
+  await page.route('**/export?*', (route) => {
+    downloads.push(new URL(route.request().url()).searchParams);
+    if (failure === 'json')
+      return route.fulfill({ json: { code: 500, msg: 'Export failed' } });
+    return failure === 'http'
+      ? route.fulfill({ status: 503, body: 'Unavailable' })
+      : route.fulfill({
+          contentType: 'text/csv',
+          headers: {
+            'content-disposition': 'attachment; filename="feedback.csv"',
+          },
+          body: 'id,rating\n1,dislike',
+        });
+  });
+  await page.goto('/home/monitoring');
+  await page.getByRole('tab', { name: 'User Feedback' }).click();
+  await page.getByTestId('monitoring-filters').click();
+  for (const [id, option] of [
+    ['mode', 'Debug only'],
+    ['status', 'Failed'],
+  ]) {
+    await page.locator('#monitoring-filter-' + id).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  }
+  await page.keyboard.press('Escape');
+  await page.getByRole('radio', { name: 'Dislike', exact: true }).check();
+  await page
+    .getByRole('navigation', { name: 'Feedback List' })
+    .getByRole('button', { name: 'Next page' })
+    .click();
+  await expect(page.getByText('Feedback 51', { exact: true })).toBeVisible();
+  const expected = new URLSearchParams(list!);
+  expect(expected.get('offset')).toBe('50');
+  expected.delete('offset');
+  expected.delete('limit');
+  expected.set('type', 'feedback');
+  const openExport = page.getByRole('button', { name: 'Export Data' });
+  const item = page.getByRole('menuitem', { name: 'User Feedback · Dislike' });
+  await openExport.click();
+  await item.click();
+  await expect(
+    page.getByText('Could not download the CSV. Please try again.'),
+  ).toBeVisible();
+  failure = 'json';
+  await openExport.click();
+  const unexpected: string[] = [];
+  page.on('download', (download) =>
+    unexpected.push(download.suggestedFilename()),
+  );
+  await item.click();
+  await expect.poll(() => downloads.length).toBe(2);
+  await expect(openExport).toBeEnabled();
+  failure = null;
+  await openExport.click();
+  const file = page.waitForEvent('download');
+  await item.click();
+  expect((await file).suggestedFilename()).toBe('feedback.csv');
+  expect(downloads).toHaveLength(3);
+  expect(unexpected).toEqual(['feedback.csv']);
+  for (const query of downloads) {
+    expect([...query.entries()].sort()).toEqual([...expected.entries()].sort());
+    expect(query.get('feedbackType')).toBe('2');
+    expect(query.get('mode')).toBe('debug');
+    expect(query.get('status')).toBe('failed');
+  }
+});
+
 for (const width of [390, 1280]) {
   test(`browses older feedback and filters ratings at ${width}px`, async ({
     page,
