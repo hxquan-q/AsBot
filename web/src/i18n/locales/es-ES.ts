@@ -2943,6 +2943,10 @@ const esES = {
       'Sigue un flujo fijo: recibir un mensaje, consultar a la IA y responder al usuario, con bases de conocimiento y plugins configurables. Solo procesa eventos de mensaje, para tareas con pasos claros y control del proceso.',
     allEvents: 'Compatible con todos los eventos',
     messageEventsOnly: 'Solo eventos de mensaje',
+    runnerRegistrationDelayed:
+      '{{runner}} está instalado. Vuelve a comprobar si el Runner está disponible.',
+    runnerStillUnavailable: 'El Runner aún no está disponible.',
+    stopCheckingRunner: 'Dejar de comprobar',
     runnerSetupLoadFailed:
       'No se pudieron cargar las opciones de configuración del procesador',
     selectAgentRunner: 'Seleccionar ejecutor de Agent',

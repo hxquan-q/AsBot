@@ -1,5 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { installLangBotApiMocks } from './fixtures/langbot-api';
+import {
+  installLangBotApiMocks,
+  pipelineMetadata,
+} from './fixtures/langbot-api';
 
 test('workflow quota does not consume pipeline quota or block unrelated resources', async ({
   page,
@@ -303,6 +306,106 @@ async function dragTo(page: Page, from: Locator, to: Locator) {
   await page.mouse.move(a.x + 20, a.y + 20, { steps: 4 });
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 10 });
   await page.mouse.up();
+}
+
+for (const action of ['retry', 'dismiss'] as const) {
+  test(`recovers late Runner registration with ${action} without reinstalling`, async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, { authenticated: true });
+    const scope = 'processor-create-agent',
+      key = 'langbot-runner-install:workspace-playwright:' + scope;
+    await page.goto('/home');
+    await page.evaluate(
+      ({ scope, key }) =>
+        sessionStorage.setItem(
+          key,
+          JSON.stringify({
+            taskId: 79,
+            scope,
+            pluginId: 'qa/late',
+            pluginAuthor: 'qa',
+            pluginName: 'late',
+            pluginLabel: 'Late plugin',
+            startedAt: Date.now(),
+          }),
+        ),
+      { scope, key },
+    );
+    let reads = 0,
+      registrations = 0,
+      posts = 0,
+      available = false;
+    await page.route('**/api/v1/system/tasks/79', (route) => {
+      reads++;
+      return route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            id: 79,
+            runtime: { done: true, exception: null },
+            task_context: {},
+          },
+        },
+      });
+    });
+    await page.route('**/api/v1/pipelines/_/metadata', (route) => {
+      registrations++;
+      const meta = pipelineMetadata();
+      const id = meta.configs[0].stages[0].config[0];
+      if (available && 'options' in id)
+        id.options.push({
+          name: 'plugin:qa/late/default',
+          label: { en_US: 'Late Runner', zh_Hans: 'Late Runner' },
+        });
+      return route.fulfill({ json: { code: 0, data: meta } });
+    });
+    await page.route('**/api/v1/plugins/install/**', (route) => {
+      posts++;
+      return route.abort();
+    });
+    await page.clock.install();
+    await page.goto('/home/agents?id=new');
+    await expect.poll(() => registrations).toBeGreaterThan(0);
+    await page.clock.fastForward(62000);
+    const form = page.locator('#agent-create-form'),
+      stop = form.getByRole('button', { name: 'Stop checking' }),
+      retry = form.getByRole('button', { name: 'Retry' });
+    await expect(stop).toBeVisible();
+    await page.reload();
+    await expect(stop).toBeVisible();
+    const name = form.locator('input[name="name"]'),
+      selector = form.getByRole('combobox');
+    await name.fill('Keep my draft');
+    await selector.click();
+    await page.getByRole('option', { name: /Local Agent/ }).click();
+    const taskReads = reads;
+    await retry.click();
+    await expect(form.getByRole('status')).toContainText('still unavailable');
+    if (action === 'retry') {
+      available = true;
+      await retry.click();
+      await expect(stop).toHaveCount(0);
+      await expect(selector).toBeFocused();
+      await expect(selector).toContainText('Local Agent');
+      await selector.click();
+      await page.getByRole('option', { name: /Late Runner/ }).click();
+      await expect(selector).toContainText('Late Runner');
+    } else {
+      const before = registrations;
+      await stop.click();
+      await expect(stop).toHaveCount(0);
+      await expect(selector).toBeFocused();
+      expect(registrations).toBe(before);
+      await expect(selector).toContainText('Local Agent');
+    }
+    await expect(name).toHaveValue('Keep my draft');
+    expect(
+      await page.evaluate((k) => sessionStorage.getItem(k), key),
+    ).toBeNull();
+    expect(reads).toBe(taskReads);
+    expect(posts).toBe(0);
+  });
 }
 
 test('retries processor options without losing the draft or blocking workflow creation', async ({

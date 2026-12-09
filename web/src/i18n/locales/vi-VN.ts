@@ -2883,6 +2883,10 @@ const viVN = {
       'Chạy theo quy trình cố định: nhận tin nhắn, gọi AI và trả lời người dùng, với cơ sở tri thức và plugin có thể cấu hình. Chỉ xử lý sự kiện tin nhắn, phù hợp với tác vụ có các bước rõ ràng và cần kiểm soát quá trình xử lý.',
     allEvents: 'Hỗ trợ tất cả sự kiện',
     messageEventsOnly: 'Chỉ sự kiện tin nhắn',
+    runnerRegistrationDelayed:
+      'Đã cài đặt {{runner}}. Hãy kiểm tra lại xem Runner đã sẵn sàng chưa.',
+    runnerStillUnavailable: 'Runner vẫn chưa sẵn sàng.',
+    stopCheckingRunner: 'Dừng kiểm tra',
     runnerSetupLoadFailed: 'Không thể tải các tùy chọn cấu hình bộ xử lý',
     selectAgentRunner: 'Chọn trình chạy Agent',
     selectProcessorPlugin: 'Chọn plugin xử lý',

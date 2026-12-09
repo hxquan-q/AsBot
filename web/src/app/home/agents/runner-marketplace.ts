@@ -18,6 +18,7 @@ import type {
 } from '@/app/infra/entities/api';
 import type { I18nObject } from '@/app/infra/entities/common';
 
+export const CREATE_RUNNER_SCOPE = 'processor-create-agent';
 export const RUNNER_COMPONENT_FILTER = 'Runner';
 export const COMMAND_COMPONENT_FILTER = 'Command';
 
@@ -60,6 +61,7 @@ export interface PendingRunnerInstall {
   pluginLabel: string;
   scope: string;
   startedAt: number;
+  registrationDelayed?: boolean;
   autoConfirmPermissions?: boolean;
 }
 
@@ -373,7 +375,26 @@ async function finishRunnerInstall(
     if (registered) return registered;
     throw error;
   }
-  return waitForRunnerRegistration(pending, signal);
+  try {
+    return await waitForRunnerRegistration(pending, signal);
+  } catch (error) {
+    signal?.throwIfAborted();
+    const current = readPendingRunnerInstall(pending.scope);
+    if (
+      pending.scope === CREATE_RUNNER_SCOPE &&
+      current?.taskId === pending.taskId &&
+      current.startedAt === pending.startedAt
+    ) {
+      // The install task succeeded; subsequent retries only need the registry.
+      writePendingRunnerInstall({ ...pending, registrationDelayed: true });
+    } else if (
+      error instanceof RunnerMarketplaceError &&
+      error.code === 'registration-timeout'
+    ) {
+      clearPendingRunnerInstall(pending.scope, pending.taskId);
+    }
+    throw error;
+  }
 }
 
 async function waitForRunnerInstall(
@@ -410,7 +431,7 @@ async function waitForRunnerInstall(
   }
 }
 
-async function lookupRegisteredRunner(
+export async function lookupRegisteredRunner(
   pending: PendingRunnerInstall,
   signal?: AbortSignal,
 ): Promise<InstalledRunner | null> {
@@ -454,7 +475,6 @@ async function waitForRunnerRegistration(
   }
 
   signal?.throwIfAborted();
-  clearPendingRunnerInstall(pending.scope, pending.taskId);
   throw new RunnerMarketplaceError('registration-timeout');
 }
 

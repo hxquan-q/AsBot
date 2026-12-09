@@ -1077,7 +1077,13 @@ test.describe('pipeline advanced flows', () => {
 });
 
 test.describe('agent runner resource selectors', () => {
-  for (const kind of ['agent', 'pipeline', 'create'] as const) {
+  for (const kind of [
+    'agent',
+    'pipeline',
+    'create',
+    'create-delayed',
+    'create-choice',
+  ] as const) {
     test(`installs an Runner from the grouped empty selector and refreshes it in ${kind}`, async ({
       page,
     }) => {
@@ -1086,6 +1092,8 @@ test.describe('agent runner resource selectors', () => {
         maxExtensions: 1,
       });
 
+      const creation = kind.startsWith('create');
+      let registered = true;
       const runnerId = 'plugin:qa/MarketplaceRunner/default';
       let installed = false;
       let finished = false;
@@ -1115,29 +1123,30 @@ test.describe('agent runner resource selectors', () => {
                 type: 'select',
                 required: true,
                 default: '',
-                options: installed
-                  ? [
-                      ...(kind === 'create'
-                        ? [
-                            {
-                              name: 'plugin:qa/Existing/default',
-                              label: { en_US: 'Existing Runner' },
-                            },
-                          ]
-                        : []),
-                      ...(kind !== 'create' || finished
-                        ? [
-                            {
-                              name: runnerId,
-                              label: {
-                                en_US: 'Marketplace Runner',
-                                zh_Hans: '市场运行器',
+                options:
+                  installed || kind === 'create-choice'
+                    ? [
+                        ...(creation
+                          ? [
+                              {
+                                name: 'plugin:qa/Existing/default',
+                                label: { en_US: 'Existing Runner' },
                               },
-                            },
-                          ]
-                        : []),
-                    ]
-                  : [],
+                            ]
+                          : []),
+                        ...(!creation || (finished && registered)
+                          ? [
+                              {
+                                name: runnerId,
+                                label: {
+                                  en_US: 'Marketplace Runner',
+                                  zh_Hans: '市场运行器',
+                                },
+                              },
+                            ]
+                          : []),
+                      ]
+                    : [],
               },
             ],
           },
@@ -1329,7 +1338,7 @@ test.describe('agent runner resource selectors', () => {
         }),
       );
       await page.goto(
-        kind === 'create'
+        creation
           ? '/home/agents?id=new'
           : kind === 'agent'
             ? '/home/agents?id=agent-empty'
@@ -1337,15 +1346,16 @@ test.describe('agent runner resource selectors', () => {
       );
 
       const runnerSelect = page.getByRole('combobox', {
-        name: kind === 'create' ? 'Select Agent runner' : 'Runner',
+        name: creation ? 'Select Agent runner' : 'Runner',
         includeHidden: true,
       });
       const triggerBox = await runnerSelect.boundingBox();
       await runnerSelect.click();
       await expect(page.getByText('Installed Runners')).toBeVisible();
-      await expect(
-        page.getByText('No Runner extension is installed yet.'),
-      ).toBeVisible();
+      if (kind !== 'create-choice')
+        await expect(
+          page.getByText('No Runner extension is installed yet.'),
+        ).toBeVisible();
       await expect(
         page.getByText('Runner plugins in Marketplace'),
       ).toBeVisible();
@@ -1405,6 +1415,10 @@ test.describe('agent runner resource selectors', () => {
       await expect(install).toBeEnabled();
       expect(installRequests).toBe(0);
       occupied = false;
+      if (kind === 'create-delayed') {
+        registered = false;
+        await page.clock.install();
+      }
       await install.click();
       await expect(install).toContainText('%');
       await expect(otherInstall).toBeDisabled();
@@ -1431,6 +1445,36 @@ test.describe('agent runner resource selectors', () => {
         await expect(draft).toHaveValue('Recovered draft');
         await expect(runnerSelect).toContainText('Existing Runner');
         expect(installRequests).toBe(1);
+      }
+      if (kind === 'create-delayed') {
+        const registrationRead = page.waitForResponse(
+          '**/api/v1/pipelines/_/metadata',
+        );
+        finished = true;
+        await registrationRead;
+        await page.clock.fastForward(62000);
+        const form = page.locator('#agent-create-form');
+        await expect(
+          form.getByRole('button', { name: 'Stop checking' }),
+        ).toBeVisible();
+        await expect(runnerSelect).toHaveAttribute('aria-expanded', 'false');
+        registered = true;
+        await form.getByRole('button', { name: 'Retry' }).click();
+        await expect(runnerSelect).toBeFocused();
+        await expect(runnerSelect).not.toContainText('Marketplace Runner');
+        await runnerSelect.click();
+      }
+      if (kind === 'create-choice') {
+        await page.getByRole('option', { name: /Existing Runner/ }).click();
+        finished = true;
+        await expect(
+          page.getByText(
+            'Marketplace Runner is installed and ready to select',
+            { exact: true },
+          ),
+        ).toBeVisible();
+        await expect(runnerSelect).toContainText('Existing Runner');
+        await runnerSelect.click();
       }
       finished = true;
 

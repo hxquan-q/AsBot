@@ -2902,6 +2902,10 @@ const enUS = {
       'Handle message events only, with AI generating replies directly and practical features such as knowledge bases and plugins.',
     allEvents: 'Supports all events',
     messageEventsOnly: 'Message events only',
+    runnerRegistrationDelayed:
+      '{{runner}} is installed. Check again to see when its Runner is available.',
+    runnerStillUnavailable: 'The Runner is still unavailable.',
+    stopCheckingRunner: 'Stop checking',
     runnerSetupLoadFailed: 'Could not load processor configuration options',
     selectAgentRunner: 'Select Agent runner',
     selectProcessorPlugin: 'Select processor plugin',

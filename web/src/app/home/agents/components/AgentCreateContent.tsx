@@ -47,12 +47,11 @@ import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataCo
 import BetaBadge from '@/app/home/components/beta/BetaBadge';
 
 import {
+  CREATE_RUNNER_SCOPE,
   runnerInstallErrorMessage,
   readPendingRunnerInstall,
   resumePendingRunnerInstall,
 } from '../runner-marketplace';
-
-const CREATE_RUNNER_SCOPE = 'processor-create-agent';
 
 export default function AgentCreateContent({
   onCreated,
@@ -96,8 +95,8 @@ export default function AgentCreateContent({
   const [recoveryAttempt, setRecoveryAttempt] = useState(0);
   const [recoveryError, setRecoveryError] = useState('');
   useEffect(() => {
-    if (!metadataReady || !readPendingRunnerInstall(CREATE_RUNNER_SCOPE))
-      return;
+    const pending = readPendingRunnerInstall(CREATE_RUNNER_SCOPE);
+    if (!metadataReady || !pending || pending.registrationDelayed) return;
     const controller = new AbortController();
     void resumePendingRunnerInstall(
       CREATE_RUNNER_SCOPE,
@@ -120,8 +119,9 @@ export default function AgentCreateContent({
       .catch((error) => {
         if (controller.signal.aborted) return;
         const message = runnerInstallErrorMessage(error, t);
-        if (readPendingRunnerInstall(CREATE_RUNNER_SCOPE))
-          setRecoveryError(message);
+        const pending = readPendingRunnerInstall(CREATE_RUNNER_SCOPE);
+        if (pending?.registrationDelayed) return;
+        if (pending) setRecoveryError(message);
         else toast.error(message);
       });
     return () => controller.abort();
@@ -600,7 +600,7 @@ export default function AgentCreateContent({
                           />
                         ) : (
                           <RunnerSelect
-                            key={kind === 'event_processor' ? 'event' : 'agent'}
+                            key={kind}
                             usage={
                               kind === 'event_processor' ? 'event' : 'agent'
                             }
@@ -613,6 +613,15 @@ export default function AgentCreateContent({
                               kind === 'event_processor'
                                 ? 'processor-create-event'
                                 : CREATE_RUNNER_SCOPE
+                            }
+                            onRegistrationAvailable={(installed) =>
+                              setMetadata(
+                                (previous) =>
+                                  previous && {
+                                    ...previous,
+                                    runner_config: installed.configTab,
+                                  },
+                              )
                             }
                             onInstalled={(installed) => {
                               setMetadata((previous) =>

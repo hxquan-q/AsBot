@@ -1,5 +1,12 @@
 import { usePickerInstallCapacity } from '@/app/home/components/workspace-quota/usePickerInstallCapacity';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Bot,
   Puzzle,
@@ -43,6 +50,7 @@ import {
   InstallStage,
   usePluginInstallTasks,
 } from '@/app/home/plugins/components/plugin-install-task';
+import DelayedRunnerRegistration from './DelayedRunnerRegistration';
 import MarketplaceInstallButton from '@/app/home/components/MarketplaceInstallButton';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import {
@@ -225,6 +233,7 @@ export default function RunnerSelect({
   onValueChange,
   installScope,
   onInstalled,
+  onRegistrationAvailable,
   usage = 'agent',
   disabled = false,
   onEventProcessorInstalled,
@@ -236,12 +245,21 @@ export default function RunnerSelect({
   onValueChange: (value: string) => void;
   installScope: string;
   onInstalled?: (installed: InstalledRunner) => void;
+  onRegistrationAvailable?: (installed: InstalledRunner) => void;
   usage?: CatalogUsage;
   disabled?: boolean;
   onEventProcessorInstalled?: (component: RunnerDescriptor) => void;
   onCommandProcessorInstalled?: (component: CommandProcessorDescriptor) => void;
 }) {
   const { t } = useTranslation();
+  const selectionVersion = useRef(0);
+  useLayoutEffect(
+    () => () => {
+      selectionVersion.current++;
+    },
+    [value, usage, installScope],
+  );
+  const trigger = useRef<HTMLButtonElement>(null);
   const { open, onOpenChange, checkingPluginId, canInstall } =
     usePickerInstallCapacity(`${installScope}:${usage}`, disabled);
   const { addTask, tasks } = usePluginInstallTasks();
@@ -433,7 +451,9 @@ export default function RunnerSelect({
           catalogUnavailable: 'wizard.aiEngine.catalogUnavailable',
           diagnosis: 'agents.runnerDiagnosis',
         };
-  const activePluginId = pendingInstall?.pluginId ?? installingPluginId;
+  const activePluginId = pendingInstall?.registrationDelayed
+    ? null
+    : (pendingInstall?.pluginId ?? installingPluginId);
   const activeTask = pendingInstall
     ? tasks.find((task) => task.taskId === pendingInstall.taskId)
     : undefined;
@@ -457,6 +477,7 @@ export default function RunnerSelect({
     async (plugin: PluginV4) => {
       const pluginId = marketplacePluginId(plugin);
       if (disabled || pendingInstall || installingPluginId) return;
+      const initialSelection = selectionVersion.current;
       if (!(await canInstall(pluginId))) return;
 
       setInstallingPluginId(pluginId);
@@ -483,8 +504,14 @@ export default function RunnerSelect({
           onEventProcessorInstalled?.(
             await installMarketplaceEventProcessor(plugin, installOptions),
           );
-        } else {
-          onInstalled?.(await installMarketplaceRunner(plugin, installOptions));
+        } else if (onInstalled) {
+          const result = await installMarketplaceRunner(plugin, installOptions);
+          if (
+            onRegistrationAvailable &&
+            selectionVersion.current !== initialSelection
+          )
+            onRegistrationAvailable(result);
+          else onInstalled(result);
         }
         await loadCatalog();
         toast.success(
@@ -493,22 +520,30 @@ export default function RunnerSelect({
           }),
         );
       } catch (error) {
+        if (readPendingRunnerInstall(installScope)?.registrationDelayed) {
+          onOpenChange(false);
+          void loadCatalog();
+          return;
+        }
         const message = runnerInstallErrorMessage(error, t, usage);
         setInstallError(message);
         toast.error(message);
       } finally {
         const current = readPendingRunnerInstall(installScope);
         setPendingInstall(current);
-        if (!current) setInstallingPluginId(null);
+        if (!current || current.registrationDelayed)
+          setInstallingPluginId(null);
       }
     },
     [
       addTask,
       canInstall,
+      onOpenChange,
       installScope,
       installingPluginId,
       loadCatalog,
       onInstalled,
+      onRegistrationAvailable,
       pendingInstall,
       t,
       usage,
@@ -530,7 +565,7 @@ export default function RunnerSelect({
           if (nextOpen && catalogError && !catalogLoading) void loadCatalog();
         }}
       >
-        <SelectTrigger aria-label={label} className="w-full">
+        <SelectTrigger ref={trigger} aria-label={label} className="w-full">
           {selectedOption ? (
             <InstalledRunnerContent option={selectedOption} usage={usage} />
           ) : value ? (
@@ -627,6 +662,7 @@ export default function RunnerSelect({
                         installing={activePluginId === pluginId}
                         progress={installProgress}
                         installDisabled={
+                          Boolean(pendingInstall?.registrationDelayed) ||
                           checkingPluginId !== null ||
                           (activePluginId !== null &&
                             activePluginId !== pluginId)
@@ -646,6 +682,16 @@ export default function RunnerSelect({
           )}
         </SelectContent>
       </Select>
+      {!disabled &&
+        pendingInstall?.registrationDelayed &&
+        onRegistrationAvailable && (
+          <DelayedRunnerRegistration
+            key={pendingInstall.taskId}
+            pending={pendingInstall}
+            focusSelector={() => trigger.current?.focus()}
+            onAvailable={onRegistrationAvailable}
+          />
+        )}
       {!diagnosing && runnerProblem && (
         <div
           role="alert"
