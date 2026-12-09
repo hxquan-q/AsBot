@@ -12,7 +12,18 @@ import { cn } from '@/lib/utils';
  * The two columns. It takes the height of its parent whether that is a flex
  * column or a box of a set height, so a host needs no layout of its own.
  */
-export function ListDetail({ className, ...props }: ComponentProps<'div'>) {
+export function ListDetail({
+  empty,
+  className,
+  ...props
+}: ComponentProps<'div'> & {
+  /**
+   * Takes the place of both columns while there is no record to list, such as
+   * a loading or an empty state. Leave it undefined to show the columns.
+   */
+  empty?: ReactNode;
+}) {
+  if (empty !== undefined) return empty;
   return (
     <div
       data-slot="list-detail"

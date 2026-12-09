@@ -14,7 +14,8 @@ import {
 import { useMonitoringData } from '@/app/home/monitoring/hooks/useMonitoringData';
 import { ConversationTurnList } from '@/app/home/monitoring/components/ConversationTurnList';
 import { buildConversationTurns } from '@/app/home/monitoring/utils/conversationTurns';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import EntityLoadState from '@/components/EntityLoadState';
+import { EmptyState } from '@/components/page/empty-state';
 
 interface PipelineMonitoringTabProps {
   pipelineId: string;
@@ -156,11 +157,7 @@ export default function PipelineMonitoringTab({
         <div className="flex-1 overflow-y-auto min-h-0">
           {/* Messages Tab */}
           <TabsContent value="messages" className="m-0 h-full">
-            {loading && (
-              <div className="py-12 flex justify-center">
-                <LoadingSpinner text={t('monitoring.messageList.loading')} />
-              </div>
-            )}
+            {loading && <EntityLoadState />}
 
             {!loading && data && conversationTurns.length > 0 && (
               <ConversationTurnList
@@ -171,22 +168,17 @@ export default function PipelineMonitoringTab({
             )}
 
             {!loading && (!data || conversationTurns.length === 0) && (
-              <div className="text-center text-muted-foreground py-16">
-                <MessageCircle className="w-16 h-16 mx-auto mb-4 text-muted-foreground/50" />
-                <p className="text-base font-medium">
-                  {t('monitoring.messageList.noMessages')}
-                </p>
-              </div>
+              <EmptyState
+                compact
+                icon={MessageCircle}
+                description={t('monitoring.messageList.noMessages')}
+              />
             )}
           </TabsContent>
 
           {/* Errors Tab */}
           <TabsContent value="errors" className="m-0 h-full">
-            {loading && (
-              <div className="py-12 flex justify-center">
-                <LoadingSpinner text={t('common.loading')} />
-              </div>
-            )}
+            {loading && <EntityLoadState />}
 
             {!loading && data && data.errors && data.errors.length > 0 && (
               <div className="space-y-3">
@@ -271,22 +263,17 @@ export default function PipelineMonitoringTab({
 
             {!loading &&
               (!data || !data.errors || data.errors.length === 0) && (
-                <div className="text-center text-muted-foreground py-16">
-                  <CheckCircle2 className="w-16 h-16 mx-auto mb-4 text-green-300 dark:text-green-600" />
-                  <p className="text-base font-medium text-green-600 dark:text-green-400">
-                    {t('monitoring.errors.noErrors')}
-                  </p>
-                </div>
+                <EmptyState
+                  compact
+                  icon={CheckCircle2}
+                  description={t('monitoring.errors.noErrors')}
+                />
               )}
           </TabsContent>
 
           {/* LLM Calls Tab */}
           <TabsContent value="llmCalls" className="m-0 h-full">
-            {loading && (
-              <div className="py-12 flex justify-center">
-                <LoadingSpinner text={t('common.loading')} />
-              </div>
-            )}
+            {loading && <EntityLoadState />}
 
             {!loading && data && data.llmCalls && data.llmCalls.length > 0 && (
               <div className="space-y-3">
@@ -354,12 +341,11 @@ export default function PipelineMonitoringTab({
 
             {!loading &&
               (!data || !data.llmCalls || data.llmCalls.length === 0) && (
-                <div className="text-center text-muted-foreground py-16">
-                  <Monitor className="w-16 h-16 mx-auto mb-4 text-muted-foreground/50" />
-                  <p className="text-base font-medium">
-                    {t('monitoring.llmCalls.noData')}
-                  </p>
-                </div>
+                <EmptyState
+                  compact
+                  icon={Monitor}
+                  description={t('monitoring.llmCalls.noData')}
+                />
               )}
           </TabsContent>
         </div>

@@ -31,6 +31,7 @@ import type {
   EventBinding,
 } from '@/app/infra/entities/api';
 import EntityLoadState from '@/components/EntityLoadState';
+import { EmptyState } from '@/components/page/empty-state';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -1160,9 +1161,10 @@ function Monitoring({
       {/* A flex column: the run log sizes itself with `flex-1`. */}
       <TabsContent value="runs" className="mt-0 flex min-h-0 flex-1 flex-col">
         {!processor ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
-            {t('asbot.digitalEmployees.noProcessorRuns')}
-          </p>
+          <EmptyState
+            compact
+            description={t('asbot.digitalEmployees.noProcessorRuns')}
+          />
         ) : processor.ref.kind === 'agent' ? (
           <AgentMonitoringTab
             key={processor.ref.uuid}

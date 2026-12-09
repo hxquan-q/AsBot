@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, Cpu, MessageCircle, Send, Wrench } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { EmptyState } from '@/components/page/empty-state';
 import {
   ListDetail,
   ListDetailItem,
@@ -138,9 +139,10 @@ export function ConversationTurnList({
             </span>
           </h4>
           {steps.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t('monitoring.pipelineTrace.noSteps')}
-            </p>
+            <EmptyState
+              compact
+              description={t('monitoring.pipelineTrace.noSteps')}
+            />
           ) : (
             <ol className="space-y-3">
               {steps.map((step, index) => {

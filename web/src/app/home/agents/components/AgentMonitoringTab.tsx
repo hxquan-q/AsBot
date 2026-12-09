@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, RefreshCw } from 'lucide-react';
+import { BarChart3, ChevronRight, RefreshCw } from 'lucide-react';
 import AgentRunTimeline, { isReplyStep, isMockStep } from './AgentRunTimeline';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import type {
@@ -14,7 +14,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import EntityLoadState from '@/components/EntityLoadState';
 import LoadErrorState from '@/components/LoadErrorState';
+import { EmptyState } from '@/components/page/empty-state';
 import {
   ListDetail,
   ListDetailItem,
@@ -281,7 +283,22 @@ export default function AgentMonitoringTab({
           onRetry={refresh}
         />
       )}
-      <ListDetail>
+      <ListDetail
+        empty={
+          runs.length > 0 ? undefined : loading ? (
+            <EntityLoadState />
+          ) : (
+            // A failed load already shows its own notice above.
+            !listError && (
+              <EmptyState
+                compact
+                icon={BarChart3}
+                description={t('agents.monitoring.empty')}
+              />
+            )
+          )
+        }
+      >
         <ListDetailList
           title={t('agents.eventProcessor.runs')}
           count={total}
@@ -322,11 +339,6 @@ export default function AgentMonitoringTab({
               </span>
             </ListDetailItem>
           ))}
-          {!runs.length && (
-            <p className="p-4 text-sm text-muted-foreground">
-              {loading ? t('common.loading') : t('agents.monitoring.empty')}
-            </p>
-          )}
           {cursor !== null && (
             <Button
               variant="ghost"
@@ -340,7 +352,7 @@ export default function AgentMonitoringTab({
         </ListDetailList>
         <ListDetailPane aria-label={t('agents.monitoring.execution')}>
           {loadingTrace ? (
-            <p role="status">{t('common.loading')}</p>
+            <EntityLoadState />
           ) : (
             selected && (
               <>
@@ -459,9 +471,10 @@ export default function AgentMonitoringTab({
                   </span>
                 </h3>
                 {!steps.length && (
-                  <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-                    {t('agents.monitoring.noSteps')}
-                  </p>
+                  <EmptyState
+                    compact
+                    description={t('agents.monitoring.noSteps')}
+                  />
                 )}
                 <AgentRunTimeline
                   steps={steps}
