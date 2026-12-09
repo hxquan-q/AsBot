@@ -68,9 +68,10 @@ In the administration list, Back or Reload restores your search and category. To
 
 Click **New Digital employees** above the list and fill in:
 
-- **Avatar**, **Name** and **One-line description**.
+- **Name** and **One-line description**.
 - **Identity**: prefilled with a template that uses the name and tells the model to introduce itself only by that name, without mentioning the underlying model or its provider. Edit it as needed; it becomes the processor's system prompt.
 - **Business system connection**: by default the token public key, issuer, audience and user claims of the most recently created digital employee; click **Edit** to change them. With no digital employee yet, fill them in; the token public key is required. Once the employee has a name, submitting without a public key opens the connection fields and focuses the public key input.
+- **Avatar** is optional. Choose or upload an image at the bottom of the form.
 
 Creating it first makes a dedicated Agent (the workspace's first runner, the default model and the identity above), then the bot, routing private messages and group messages that mention it to that Agent. A new digital employee is open only to employees whose role grants it, and its page opens next.
 

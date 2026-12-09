@@ -2047,6 +2047,45 @@ test('a rejected employee creation keeps the form open without a client-side rol
   await expect(page).toHaveURL(/action=create/);
 });
 
+for (const viewport of [
+  { width: 320, height: 320 },
+  { width: 667, height: 375 },
+]) {
+  test(`starts employee creation at the name on a ${viewport.width}x${viewport.height} screen`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await open(page, '/home/digital-employees?action=create');
+    const dialog = page.getByRole('dialog', { name: 'New digital employee' });
+    const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
+    await expect(name).toBeFocused();
+    await expect(name).toBeInViewport({ ratio: 1 });
+    const form = dialog.locator('form');
+    const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+    const create = dialog.getByRole('button', { name: 'Create', exact: true });
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await expect(create).toBeInViewport({ ratio: 1 });
+    expect(await cancel.evaluate((button) => button.offsetTop)).toBe(
+      await create.evaluate((button) => button.offsetTop),
+    );
+    const avatar = form.getByRole('button', {
+      name: 'Upload image',
+      exact: true,
+    });
+    await avatar.scrollIntoViewIfNeeded();
+    await expect(avatar).toBeInViewport({ ratio: 1 });
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    const preset = form.locator('button[aria-pressed="false"]').last();
+    const label = await preset.getAttribute('aria-label');
+    await preset.click();
+    await expect(
+      form.getByRole('button', { name: label!, exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await cancel.click();
+    await expect(dialog).toHaveCount(0);
+  });
+}
+
 test('submitting a cleared inherited public key reopens and focuses the connection field', async ({
   page,
 }) => {

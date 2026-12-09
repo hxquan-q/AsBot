@@ -200,8 +200,6 @@ export default function CreateDigitalEmployeeDialog({
           onSubmit={(event) => void submit(event)}
           noValidate
         >
-          <EmployeeAvatarPicker value={avatar} onChange={setAvatar} />
-
           <div className="space-y-2">
             <Label htmlFor="digital-employee-name">
               {t('asbot.digitalEmployees.name')}
@@ -366,8 +364,9 @@ export default function CreateDigitalEmployeeDialog({
               </CollapsibleContent>
             </div>
           </Collapsible>
+          <EmployeeAvatarPicker value={avatar} onChange={setAvatar} />
         </form>
-        <DialogFooter className="shrink-0">
+        <DialogFooter className="shrink-0 [@media(max-height:30rem)]:flex-row [@media(max-height:30rem)]:flex-wrap [@media(max-height:30rem)]:justify-end">
           <Button
             type="button"
             variant="outline"
