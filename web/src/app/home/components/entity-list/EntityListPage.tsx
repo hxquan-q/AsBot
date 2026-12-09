@@ -78,7 +78,7 @@ export default function EntityListPage<T extends EntityListItem>({
   /** Supplementary content that scrolls with the results. */
   listHeader?: ReactNode;
   stackedBadges?: boolean;
-  itemRoute: (item: T) => string;
+  itemRoute: (item: T, query: string) => string;
   itemIcon?: (item: T) => ReactNode;
   itemBadges?: (item: T, normalizedQuery: string) => ReactNode;
   searchLabel?: string;
@@ -240,7 +240,7 @@ export default function EntityListPage<T extends EntityListItem>({
             {shown.map((item) => (
               <EntityCard
                 key={item.id}
-                to={itemRoute(item)}
+                to={itemRoute(item, query.trim())}
                 icon={itemIcon?.(item) ?? <Icon />}
                 name={item.name}
                 description={item.description}

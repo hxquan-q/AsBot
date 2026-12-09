@@ -1,4 +1,6 @@
 import { type ReactNode, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ClearableInput } from '@/components/ui/clearable-input';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
@@ -121,6 +123,23 @@ export default function ChannelsTab({
   const adapterOf = (name: string) =>
     adapters?.find((adapter) => adapter.name === name);
 
+  const [params, setParams] = useSearchParams();
+  const query = params.get('channelSearch') ?? '';
+  const needle = query.trim().toLowerCase();
+  const matches = (name: string, channel: Bot) => {
+    if (!needle) return true;
+    const adapter = adapterOf(channel.adapter);
+    return [
+      name,
+      channel.adapter,
+      adapter && extractI18nObject(adapter.label),
+    ].some((value) => value?.toLowerCase().includes(needle));
+  };
+  const workbenchName = t('asbot.digitalEmployees.workbenchChannel');
+  const showWorkbench = matches(workbenchName, bot);
+  const shownChannels = channels.filter((channel) =>
+    matches(channel.name, channel),
+  );
   async function run(channel: Bot, action: () => Promise<boolean>) {
     setPending(channel.uuid!);
     try {
@@ -186,104 +205,138 @@ export default function ChannelsTab({
             ) : undefined
           }
         />
-        <ul
-          className="divide-y overflow-hidden rounded-lg border bg-card"
-          aria-label={t('asbot.digitalEmployees.channelsTitle')}
-        >
-          <ChannelRow
-            bot={bot}
-            adapter={adapterOf(bot.adapter)}
-            name={t('asbot.digitalEmployees.workbenchChannel')}
-            anchor
-            actions={
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={onOpenConnection}
-              >
-                <Settings />
-                {t('asbot.digitalEmployees.channelSettings')}
-              </Button>
-            }
+        {(channels.length > 0 || query) && (
+          <ClearableInput
+            type="search"
+            value={query}
+            placeholder={t('asbot.digitalEmployees.searchExistingChannels')}
+            aria-label={t('asbot.digitalEmployees.searchExistingChannels')}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              setParams(
+                (previous) => {
+                  const next = new URLSearchParams(previous);
+                  if (value) next.set('channelSearch', value);
+                  else next.delete('channelSearch');
+                  return next;
+                },
+                { replace: true, preventScrollReset: true, flushSync: true },
+              );
+            }}
           />
-          {channels.map((channel) => (
-            <ChannelRow
-              key={channel.uuid}
-              bot={channel}
-              adapter={adapterOf(channel.adapter)}
-              unverified={adapters === null && Boolean(channel.adapter_config)}
-              name={channel.name}
-              actions={
-                <>
-                  <Switch
-                    checked={channel.enable ?? false}
-                    disabled={!canManage || pending !== null}
-                    aria-label={t('asbot.digitalEmployees.enableChannel', {
-                      name: channel.name,
-                    })}
-                    onCheckedChange={(checked) =>
-                      void run(channel, () =>
-                        setBotEnabled(channel.uuid!, checked),
-                      )
-                    }
-                  />
+        )}
+        {showWorkbench || shownChannels.length > 0 ? (
+          <ul
+            className="divide-y overflow-hidden rounded-lg border bg-card"
+            aria-label={t('asbot.digitalEmployees.channelsTitle')}
+          >
+            {showWorkbench && (
+              <ChannelRow
+                bot={bot}
+                adapter={adapterOf(bot.adapter)}
+                name={workbenchName}
+                anchor
+                actions={
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => onOpenSettings(channel.uuid!)}
+                    onClick={onOpenConnection}
                   >
                     <Settings />
                     {t('asbot.digitalEmployees.channelSettings')}
                   </Button>
-                  {canManage && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-8"
-                          disabled={pending !== null}
-                          aria-label={t('asbot.digitalEmployees.channelMore', {
-                            name: channel.name,
-                          })}
-                        >
-                          {pending === channel.uuid ? (
-                            <Loader2 className="animate-spin" />
-                          ) : (
-                            <MoreHorizontal />
-                          )}
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          onSelect={() => setDetaching(channel)}
-                        >
-                          <Unlink />
-                          {t('asbot.digitalEmployees.detachChannel')}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onSelect={() => setDeleting(channel)}
-                        >
-                          <Trash2 />
-                          {t('asbot.digitalEmployees.deleteChannel')}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                </>
-              }
-            />
-          ))}
-        </ul>
+                }
+              />
+            )}
+            {shownChannels.map((channel) => (
+              <ChannelRow
+                key={channel.uuid}
+                bot={channel}
+                adapter={adapterOf(channel.adapter)}
+                unverified={
+                  adapters === null && Boolean(channel.adapter_config)
+                }
+                name={channel.name}
+                actions={
+                  <>
+                    <Switch
+                      checked={channel.enable ?? false}
+                      disabled={!canManage || pending !== null}
+                      aria-label={t('asbot.digitalEmployees.enableChannel', {
+                        name: channel.name,
+                      })}
+                      onCheckedChange={(checked) =>
+                        void run(channel, () =>
+                          setBotEnabled(channel.uuid!, checked),
+                        )
+                      }
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onOpenSettings(channel.uuid!)}
+                    >
+                      <Settings />
+                      {t('asbot.digitalEmployees.channelSettings')}
+                    </Button>
+                    {canManage && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            disabled={pending !== null}
+                            aria-label={t(
+                              'asbot.digitalEmployees.channelMore',
+                              {
+                                name: channel.name,
+                              },
+                            )}
+                          >
+                            {pending === channel.uuid ? (
+                              <Loader2 className="animate-spin" />
+                            ) : (
+                              <MoreHorizontal />
+                            )}
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onSelect={() => setDetaching(channel)}
+                          >
+                            <Unlink />
+                            {t('asbot.digitalEmployees.detachChannel')}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onSelect={() => setDeleting(channel)}
+                          >
+                            <Trash2 />
+                            {t('asbot.digitalEmployees.deleteChannel')}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </>
+                }
+              />
+            ))}
+          </ul>
+        ) : (
+          <p role="status" className="py-3 text-sm text-muted-foreground">
+            {t('sidebar.searchEmpty')}
+          </p>
+        )}
         {!processor ? (
           <p className="text-sm text-muted-foreground">
             {t('asbot.digitalEmployees.channelsNeedProcessor')}
           </p>
         ) : (
+          !needle &&
           channels.length === 0 && (
             <p className="text-sm text-muted-foreground">
               {t('asbot.digitalEmployees.noChannels')}

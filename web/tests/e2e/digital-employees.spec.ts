@@ -616,11 +616,65 @@ test('employee search finds linked channels beyond the card preview and keeps ca
   await expect(cards(page)).toHaveCount(0);
   await page.getByRole('radio', { name: 'All', exact: true }).click();
   await card(page, 'Purchase Helper').click();
+  const channelSearch = page.getByRole('searchbox', {
+    name: 'Search by channel name or platform',
+  });
+  await expect(channelSearch).toHaveValue('DESK 4');
+  await expect(page.getByTestId('channel-row')).toHaveCount(1);
+  const hit = page
+    .getByTestId('channel-row')
+    .filter({ hasText: 'Receiving desk 4' });
+  await hit.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(
+    page
+      .locator('#bot-form')
+      .getByRole('textbox', { name: 'App ID', exact: true }),
+  ).toHaveValue('demo-app-desk-4');
+  await page
+    .locator('#bot-form')
+    .getByRole('textbox', { name: 'App ID', exact: true })
+    .fill('qa-unsaved');
+  await page
+    .getByRole('button', { name: 'Purchase Helper', exact: true })
+    .first()
+    .click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Discard and return' })
+    .click();
+  await expect(hit).toBeVisible();
+  await expect(channelSearch).toHaveValue('DESK 4');
   await page.goBack();
   await expect(search).toHaveValue('  DESK 4 ');
   await expect(cards(page)).toHaveCount(1);
 });
 
+test('channel search can be cleared while employee name matches keep their normal destination', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees');
+  const listSearch = page.getByRole('searchbox');
+  await listSearch.fill('Purchase');
+  await card(page, 'Purchase Helper').click();
+  await expect(
+    page.getByRole('tab', { name: 'Channels', exact: true }),
+  ).toHaveAttribute('aria-selected', 'false');
+  await page.getByRole('tab', { name: 'Channels', exact: true }).click();
+  const search = page.getByRole('searchbox', {
+    name: 'Search by channel name or platform',
+  });
+  await search.fill('not found');
+  await expect(
+    page.getByText('No matching results', { exact: true }),
+  ).toBeVisible();
+  await search.fill('');
+  await search.pressSequentially('demo-chat');
+  await expect(search).toHaveValue('demo-chat');
+  await expect(page.getByTestId('channel-row')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(search).toHaveValue('');
+  await expect(page.getByTestId('channel-row')).toHaveCount(2);
+});
 test('another account in the same workspace opens the list without earlier search conditions', async ({
   page,
 }) => {

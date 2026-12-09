@@ -245,7 +245,24 @@ export default function DigitalEmployeeList() {
         }
         stackedBadges
         refresh={refresh}
-        itemRoute={(item) => detailRoute(item.id)}
+        itemRoute={(item, query) => {
+          const detail = detailRoute(item.id);
+          const needle = query.toLowerCase();
+          if (
+            !needle ||
+            item.name.toLowerCase().includes(needle) ||
+            item.description?.toLowerCase().includes(needle)
+          )
+            return detail;
+          return (
+            detail +
+            '&' +
+            new URLSearchParams({
+              section: 'channels',
+              channelSearch: query,
+            }).toString()
+          );
+        }}
         itemIcon={(item) => (
           <EmployeeAvatar
             botUuid={item.id}
