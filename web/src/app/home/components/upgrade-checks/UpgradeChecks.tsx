@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -138,7 +145,18 @@ export default function UpgradeChecksBanner({
   const [view, setView] = useState<'pending' | 'confirmed' | null>(null);
   const open = view !== null;
   const historyOnly = view === 'confirmed';
-  const [busy, setBusy] = useState<string | null>(null);
+  const openList = useRef<HTMLUListElement>(null);
+  const sheetTitle = useRef<HTMLHeadingElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const focusAfterConfirm = useRef<{
+    button: HTMLButtonElement;
+    neighbors: string[];
+  } | null>(null);
+  useEffect(() => {
+    if (!open) focusAfterConfirm.current = null;
+  }, [open]);
+  const [submitted, setSubmitted] = useState<string | null>(null);
+  const [running, setBusy] = useState<string | null>(null);
   const [pending, setPending] = useState<{
     item: UpgradeCheckItem;
     action: string;
@@ -148,6 +166,31 @@ export default function UpgradeChecksBanner({
   const items = useMemo(() => data?.items ?? [], [data]);
   const openItems = items.filter((item) => !item.confirmed);
   const confirmedItems = items.filter((item) => item.confirmed);
+
+  const waitingForList =
+    submitted !== null && openItems.some((item) => item.id === submitted);
+  const busy = running ?? (waitingForList ? `${submitted}:confirm` : null);
+
+  useLayoutEffect(() => {
+    if (submitted === null || waitingForList) return;
+    const origin = focusAfterConfirm.current;
+    focusAfterConfirm.current = null;
+    setSubmitted(null);
+    if (
+      !open ||
+      !origin ||
+      (document.activeElement !== document.body &&
+        document.activeElement !== origin.button)
+    )
+      return;
+    const rows = Array.from(
+      openList.current?.querySelectorAll<HTMLLIElement>(':scope > li') ?? [],
+    );
+    const byId = new Map(rows.map((row) => [row.dataset.checkId, row]));
+    const nextId = origin.neighbors.find((id) => byId.has(id));
+    const next = nextId ? byId.get(nextId) : rows[0];
+    (next ?? retryButton.current ?? sheetTitle.current)?.focus();
+  }, [open, submitted, waitingForList]);
 
   useEffect(() => {
     if (!open) return;
@@ -170,17 +213,23 @@ export default function UpgradeChecksBanner({
     };
   }, [open]);
 
-  const loadError = failed && (
-    <div
-      role="alert"
-      className="flex items-center justify-between gap-2 text-sm"
-    >
-      {t('adminNav.dashboard.pendingFailed')}
-      <Button size="sm" variant="ghost" onClick={reload}>
-        {t('common.retry')}
-      </Button>
-    </div>
-  );
+  const loadError = (inSheet: boolean) =>
+    failed && (
+      <div
+        role="alert"
+        className="flex items-center justify-between gap-2 text-sm"
+      >
+        {t('adminNav.dashboard.pendingFailed')}
+        <Button
+          ref={inSheet ? retryButton : undefined}
+          size="sm"
+          variant="ghost"
+          onClick={reload}
+        >
+          {t('common.retry')}
+        </Button>
+      </div>
+    );
 
   if (!dashboardHeading && !open && openItems.length === 0) return null;
 
@@ -214,8 +263,32 @@ export default function UpgradeChecksBanner({
       );
   };
 
-  const confirmOne = (item: UpgradeCheckItem) =>
-    run(`${item.id}:confirm`, () => backendClient.confirmUpgradeCheck(item.id));
+  const confirmOne = async (
+    item: UpgradeCheckItem,
+    button: HTMLButtonElement,
+  ) => {
+    if (busy !== null) return;
+    const ids = openItems.map((candidate) => candidate.id);
+    const index = ids.indexOf(item.id);
+    focusAfterConfirm.current =
+      document.activeElement === button
+        ? {
+            button,
+            neighbors: [
+              ...ids.slice(index + 1),
+              ...ids.slice(0, index).reverse(),
+            ],
+          }
+        : null;
+    setSubmitted(item.id);
+    const ok = await run(`${item.id}:confirm`, () =>
+      backendClient.confirmUpgradeCheck(item.id),
+    );
+    if (!ok) {
+      focusAfterConfirm.current = null;
+      setSubmitted(null);
+    }
+  };
 
   const confirmAll = async () => {
     if (await run('all', () => backendClient.confirmAllUpgradeChecks())) {
@@ -294,7 +367,9 @@ export default function UpgradeChecksBanner({
   const renderItem = (item: UpgradeCheckItem) => (
     <li
       key={item.id}
-      className="space-y-2 rounded-lg border bg-card p-3"
+      data-check-id={item.id}
+      tabIndex={item.confirmed ? undefined : -1}
+      className="space-y-2 rounded-lg border bg-card p-3 focus-visible:ring-2 focus-visible:ring-ring"
       data-testid={`upgrade-check-${item.code}`}
     >
       <div className="flex items-start gap-2">
@@ -347,8 +422,16 @@ export default function UpgradeChecksBanner({
             size="sm"
             variant="ghost"
             className="ml-auto h-7"
-            disabled={busy !== null}
-            onClick={() => void confirmOne(item)}
+            disabled={busy !== null && busy !== `${item.id}:confirm`}
+            aria-disabled={busy !== null}
+            onBlur={(event) => {
+              if (
+                event.relatedTarget &&
+                focusAfterConfirm.current?.button === event.currentTarget
+              )
+                focusAfterConfirm.current = null;
+            }}
+            onClick={(event) => void confirmOne(item, event.currentTarget)}
           >
             {busy === `${item.id}:confirm` ? (
               <Loader2 className="size-3.5 animate-spin" />
@@ -405,7 +488,7 @@ export default function UpgradeChecksBanner({
             </SheetTrigger>
           </div>
         ) : dashboardHeading ? (
-          loadError || (
+          loadError(false) || (
             <p role="status" className="text-sm text-muted-foreground">
               {t(loading ? 'common.loading' : k('empty'))}
             </p>
@@ -422,7 +505,13 @@ export default function UpgradeChecksBanner({
           }}
         >
           <SheetHeader className="border-b p-5">
-            <SheetTitle>{t(k('title'))}</SheetTitle>
+            <SheetTitle
+              ref={sheetTitle}
+              tabIndex={-1}
+              className="w-fit rounded focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t(k('title'))}
+            </SheetTitle>
             <SheetDescription>
               {historyOnly
                 ? t(k('confirmedSection'), { count: confirmedItems.length })
@@ -431,7 +520,7 @@ export default function UpgradeChecksBanner({
           </SheetHeader>
           <ScrollArea className="min-h-0 flex-1">
             <div className="space-y-4 p-5">
-              {loadError}
+              {loadError(true)}
               {loading && !data && <Skeleton className="h-24 w-full" />}
               {historyOnly ? (
                 <ul className="space-y-2">{confirmedItems.map(renderItem)}</ul>
@@ -442,7 +531,9 @@ export default function UpgradeChecksBanner({
                       {t(k('empty'))}
                     </p>
                   )}
-                  <ul className="space-y-2">{openItems.map(renderItem)}</ul>
+                  <ul ref={openList} className="space-y-2">
+                    {openItems.map(renderItem)}
+                  </ul>
                   {confirmedItems.length > 0 && (
                     <Collapsible
                       key={openItems.length === 0 ? 'confirmed' : 'pending'}

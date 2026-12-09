@@ -1782,6 +1782,212 @@ for (const moveFocus of [false, true]) {
   });
 }
 
+test('acknowledges adjacent checks with the keyboard without resubmitting during refresh', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  const codes = [
+    'command_admin_missing',
+    'chat_settings_moved',
+    'command_prefix_changed',
+  ];
+  const acknowledged = new Set<string>();
+  const posted: string[] = [];
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    '**/api/v1/platform/bots/_/upgrade-checks**',
+    async (route) => {
+      if (route.request().method() === 'POST') {
+        const id = route.request().postDataJSON().id;
+        posted.push(id);
+        acknowledged.add(id);
+        return route.fulfill({ json: { code: 0, data: { confirmed: [id] } } });
+      }
+      if (acknowledged.size === 1) await pending;
+      return route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            items: codes.map((code) => ({
+              id: code,
+              code,
+              params: {},
+              actions: [],
+              confirmed: acknowledged.has(code),
+            })),
+          },
+        },
+      });
+    },
+  );
+  await page.goto('/home/monitoring');
+  const section = page.getByRole('region', { name: 'Pending items' });
+  await section.getByRole('button', { name: 'Review' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Upgrade check' });
+  const middle = sheet
+    .getByTestId('upgrade-check-chat_settings_moved')
+    .getByRole('button');
+  await middle.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => posted.length).toBe(1);
+  await expect(middle).toBeFocused();
+  await expect(middle).toBeDisabled();
+  await page.keyboard.press('Enter');
+  release();
+  const last = sheet.getByTestId('upgrade-check-command_prefix_changed');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(last.getByRole('button')).toBeFocused();
+  await page.keyboard.press('Enter');
+  const first = sheet.getByTestId('upgrade-check-command_admin_missing');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(sheet.getByText('Nothing left to review.')).toBeVisible();
+  await expect(
+    sheet.getByRole('heading', { name: 'Upgrade check' }),
+  ).toBeFocused();
+  expect(posted).toEqual([codes[1], codes[2], codes[0]]);
+  await page.keyboard.press('Escape');
+  await expect(
+    section.getByRole('button', { name: 'View acknowledged (3)' }),
+  ).toBeFocused();
+});
+
+test('keeps the next surviving check focused when a refresh precedes the confirmation response', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  const codes = [
+    'command_admin_missing',
+    'chat_settings_moved',
+    'command_prefix_changed',
+    'command_plugin_enabled',
+  ];
+  let accepted = false;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    '**/api/v1/platform/bots/_/upgrade-checks**',
+    async (route) => {
+      if (route.request().method() === 'POST') {
+        expect(route.request().postDataJSON().id).toBe(codes[1]);
+        accepted = true;
+        await pending;
+        return route.fulfill({
+          json: { code: 0, data: { confirmed: [codes[1]] } },
+        });
+      }
+      return route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            items: codes.map((code, i) => ({
+              code,
+              id: code,
+              confirmed: accepted && i < 2,
+              actions: [],
+              params: {},
+            })),
+          },
+        },
+      });
+    },
+  );
+  await page.goto('/home/monitoring');
+  await page
+    .getByRole('region', { name: 'Pending items' })
+    .getByRole('button', { name: 'Review' })
+    .click();
+  const sheet = page.getByRole('dialog');
+  const middle = sheet
+    .getByTestId('upgrade-check-chat_settings_moved')
+    .getByRole('button');
+  await middle.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => accepted).toBe(true);
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('langbot:upgrade-checks-changed')),
+  );
+  const next = sheet.getByTestId('upgrade-check-command_prefix_changed');
+  await expect(next).toBeFocused();
+  release();
+  await expect(next.getByRole('button')).toBeEnabled();
+  await expect(next).toBeFocused();
+});
+
+test('keeps a failed acknowledgement retryable and respects a later focus move', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let fail = true,
+    confirmed = false,
+    posts = 0;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    '**/api/v1/platform/bots/_/upgrade-checks**',
+    async (route) => {
+      if (route.request().method() === 'POST') {
+        posts++;
+        if (fail)
+          return route.fulfill({
+            status: 503,
+            json: { code: 503, msg: 'Unavailable' },
+          });
+        await pending;
+        confirmed = true;
+        return route.fulfill({
+          json: { code: 0, data: { confirmed: ['one'] } },
+        });
+      }
+      return route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            items: [
+              {
+                id: 'one',
+                code: 'command_admin_missing',
+                params: {},
+                actions: [],
+                confirmed,
+              },
+            ],
+          },
+        },
+      });
+    },
+  );
+  await page.goto('/home/monitoring');
+  await page
+    .getByRole('region', { name: 'Pending items' })
+    .getByRole('button', { name: 'Review' })
+    .click();
+  const sheet = page.getByRole('dialog');
+  const acknowledge = sheet.getByRole('button', { name: 'Got it' });
+  await acknowledge.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/Unavailable/).first()).toBeVisible();
+  await expect(acknowledge).toBeFocused();
+  await expect(acknowledge).toBeEnabled();
+  fail = false;
+  await page.keyboard.press('Enter');
+  await expect.poll(() => posts).toBe(2);
+  const close = sheet.getByRole('button', { name: 'Close', exact: true });
+  await close.focus();
+  release();
+  await expect(sheet.getByText('Nothing left to review.')).toBeVisible();
+  await expect(close).toBeFocused();
+});
+
 test('viewers can inspect acknowledged checks and return to the heading if the record disappears', async ({
   page,
 }) => {
@@ -1920,6 +2126,9 @@ test('homepage loads failures and pending checks independently, retries and open
     .last()
     .click();
   await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: 'Retry' }),
+  ).toBeFocused();
   checksAvailable = true;
   await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
   await expect(page.getByRole('dialog')).toContainText(
