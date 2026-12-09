@@ -73,7 +73,7 @@ export default function TriggersTab({
   bot: Bot;
   bots: Bot[];
   processor: LoadedProcessor | null;
-  adapters: Adapter[];
+  adapters: Adapter[] | null;
   onOpenWorkflow: (uuid: string, startId?: string) => void;
   canManage: boolean;
   /** Reloads the bots after an event trigger changed. */
@@ -387,7 +387,7 @@ function EventsSection({
   processor: LoadedProcessor | null;
   bots: Bot[];
   channels: Bot[];
-  adapters: Adapter[];
+  adapters: Adapter[] | null;
   canManage: boolean;
   onChanged: () => void;
   onOpenSettings: (uuid: string, bindingId?: string) => void;
@@ -458,7 +458,7 @@ function EventsSection({
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={channels.length === 0}
+                disabled={channels.length === 0 || adapters === null}
                 onClick={() => setAddOpen(true)}
               >
                 <Plus />
@@ -558,7 +558,7 @@ function EventsSection({
           })}
         </ul>
       )}
-      {agent && addOpen && (
+      {agent && adapters && addOpen && (
         <AddEventTriggerDialog
           open
           onOpenChange={setAddOpen}

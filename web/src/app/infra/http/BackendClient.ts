@@ -1009,8 +1009,8 @@ export class BackendClient extends BaseHttpClient {
   }
 
   // ============ Platform API ============
-  public getAdapters(): Promise<ApiRespPlatformAdapters> {
-    return this.get('/api/v1/platform/adapters');
+  public getAdapters(config?: RequestConfig): Promise<ApiRespPlatformAdapters> {
+    return this.get('/api/v1/platform/adapters', undefined, config);
   }
 
   public getAdapter(name: string): Promise<ApiRespPlatformAdapter> {

@@ -101,7 +101,7 @@ export default function ChannelsTab({
   bot: Bot;
   bots: Bot[];
   processor: ProcessorRef | null;
-  adapters: Adapter[];
+  adapters: Adapter[] | null;
   canManage: boolean;
   onOpenSettings: (uuid: string) => void;
   /** Reloads the bots after a channel changed. */
@@ -118,7 +118,7 @@ export default function ChannelsTab({
   const [deleting, setDeleting] = useState<Bot | null>(null);
 
   const adapterOf = (name: string) =>
-    adapters.find((adapter) => adapter.name === name);
+    adapters?.find((adapter) => adapter.name === name);
 
   async function run(channel: Bot, action: () => Promise<boolean>) {
     setPending(channel.uuid!);
@@ -174,7 +174,7 @@ export default function ChannelsTab({
                 <Button
                   type="button"
                   size="sm"
-                  disabled={!processor}
+                  disabled={!processor || adapters === null}
                   onClick={() => setAddOpen(true)}
                 >
                   <Plus />
@@ -210,6 +210,7 @@ export default function ChannelsTab({
               key={channel.uuid}
               bot={channel}
               adapter={adapterOf(channel.adapter)}
+              unverified={adapters === null && Boolean(channel.adapter_config)}
               name={channel.name}
               actions={
                 <>
@@ -289,7 +290,7 @@ export default function ChannelsTab({
         )}
       </section>
 
-      {processor && addOpen && (
+      {processor && adapters && addOpen && (
         <AddChannelDialog
           open
           onOpenChange={setAddOpen}
@@ -484,6 +485,7 @@ function ChannelRow({
   adapter,
   name,
   anchor = false,
+  unverified = false,
   actions,
 }: {
   bot: Bot;
@@ -491,6 +493,7 @@ function ChannelRow({
   name: string;
   /** The business system, which every digital employee has. */
   anchor?: boolean;
+  unverified?: boolean;
   actions: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -536,6 +539,11 @@ function ChannelRow({
         <p className="truncate text-xs text-muted-foreground">
           {details.join(' · ')}
         </p>
+        {unverified && (
+          <p className="text-xs text-muted-foreground">
+            {t('asbot.digitalEmployees.channelFieldsUnchecked')}
+          </p>
+        )}
         {unfinished && (
           <p className="mt-1 break-words text-xs text-muted-foreground">
             {t('asbot.digitalEmployees.channelMissingFields', {

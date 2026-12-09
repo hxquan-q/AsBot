@@ -30,6 +30,7 @@ import type {
   Bot,
   EventBinding,
 } from '@/app/infra/entities/api';
+import LoadErrorState from '@/components/LoadErrorState';
 import EntityLoadState from '@/components/EntityLoadState';
 import { EmptyState } from '@/components/page/empty-state';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -165,7 +166,22 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   const [bot, setBot] = useState<Bot | null>(null);
   const [bots, setBots] = useState<Bot[]>([]);
   const [processors, setProcessors] = useState<Agent[]>([]);
-  const [adapters, setAdapters] = useState<Adapter[]>([]);
+  const [adapters, setAdapters] = useState<Adapter[] | null>(null);
+  const [adapterAttempt, setAdapterAttempt] = useState(0);
+  const [adapterFailed, setAdapterFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    httpClient.getAdapters({ signal: controller.signal }).then(
+      ({ adapters }) => {
+        if (!controller.signal.aborted) setAdapters(adapters);
+      },
+      () => {
+        if (!controller.signal.aborted) setAdapterFailed(true);
+      },
+    );
+    return () => controller.abort();
+  }, [adapterAttempt]);
+
   const [processor, setProcessor] = useState<LoadedProcessor | null>(null);
   const [missingProcessor, setMissingProcessor] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -223,14 +239,11 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     let cancelled = false;
     setLoadFailed(false);
     (async () => {
-      const [botResponse, botsResponse, adaptersResponse, agentsResponse] =
-        await Promise.all([
-          httpClient.getBot(id),
-          httpClient.getBots(),
-          // Without adapters the settings forms and channel details are left out.
-          httpClient.getAdapters().catch(() => ({ adapters: [] })),
-          httpClient.getAgents(),
-        ]);
+      const [botResponse, botsResponse, agentsResponse] = await Promise.all([
+        httpClient.getBot(id),
+        httpClient.getBots(),
+        httpClient.getAgents(),
+      ]);
       const loadedBot = botResponse.bot;
       const ref = primaryProcessor(loadedBot);
       let loaded: LoadedProcessor | null = null;
@@ -268,7 +281,6 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       setBot(loadedBot);
       setBots(botsResponse.bots);
       setProcessors(agentsResponse.agents);
-      setAdapters(adaptersResponse.adapters);
       setProcessor(loaded);
       setMissingProcessor(Boolean(ref && !listed));
       const adapterConfig = adapterConfigOf(loadedBot);
@@ -292,7 +304,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
 
   const adapterSchema = useMemo(
     () =>
-      adapters.find((adapter) => adapter.name === BIZSYSTEM_ADAPTER)?.spec
+      adapters?.find((adapter) => adapter.name === BIZSYSTEM_ADAPTER)?.spec
         .config ?? [],
     [adapters],
   );
@@ -849,6 +861,27 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     ),
   ].filter(Boolean);
 
+  const adapterNotice =
+    adapters === null &&
+    (adapterFailed || adapterAttempt > 0 ? (
+      <LoadErrorState
+        compact
+        title={t('asbot.digitalEmployees.channelOptionsFailed')}
+        busy={!adapterFailed}
+        onRetry={() => {
+          setAdapterFailed(false);
+          setAdapterAttempt((attempt) => attempt + 1);
+        }}
+      />
+    ) : (
+      <p
+        role="status"
+        aria-busy="true"
+        className="text-sm text-muted-foreground"
+      >
+        {t('asbot.digitalEmployees.loadingChannelOptions')}
+      </p>
+    ));
   const items = [
     {
       value: 'orchestration',
@@ -864,6 +897,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
               void save();
             }}
           />
+          {canManage && adapterNotice}
           <OrchestrationTab
             onOpenProcessor={openProcessorSettings}
             bot={bot}
@@ -886,6 +920,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       icon: <Cable />,
       content: (
         <Pane>
+          {adapterNotice}
           <ChannelsTab
             bot={bot}
             bots={bots}
@@ -905,6 +940,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       icon: <Zap />,
       content: (
         <Pane>
+          {canManage && processor?.ref.kind === 'agent' && adapterNotice}
           <TriggersTab
             onOpenWorkflow={(uuid, startId) =>
               openEditor('workflow', uuid, startId)
@@ -953,6 +989,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       icon: <KeyRound />,
       content: (
         <Pane>
+          {canManage && adapterNotice}
           <ConnectionTab
             onOpenSettings={() => openSettings(id)}
             bot={bot}

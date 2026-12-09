@@ -1475,6 +1475,98 @@ test.describe('channels', () => {
     return page.getByTestId('channel-row').filter({ hasText: name });
   }
 
+  test('retries channel options without losing employee edits', async ({
+    page,
+  }) => {
+    await open(page, '/home');
+    let failed = true;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/platform/adapters', async (route) => {
+      await held;
+      return failed
+        ? route.fulfill({ status: 503, json: { code: 503 } })
+        : route.fallback();
+    });
+    await page.goto('/home/digital-employees?id=emp-purchase');
+    const failure = page
+      .getByRole('alert')
+      .filter({ hasText: 'Could not load channel configuration options' });
+    await expect(
+      page
+        .getByRole('status')
+        .filter({ hasText: 'Loading channel configuration options…' }),
+    ).toBeVisible();
+    const prompt = page.getByTestId('digital-employee-prompt');
+    await prompt.fill('Retain after channel retry');
+    await page.getByRole('tab', { name: 'Channels', exact: true }).click();
+    await expect(page.getByTestId('channel-row')).toHaveCount(2);
+    await expect(channelRow(page, 'Chat Bot')).toContainText(
+      'Required settings have not been checked.',
+    );
+    release();
+    await expect(failure).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Connect an existing channel' }),
+    ).toBeEnabled();
+    await expect(
+      page.getByRole('button', { name: 'Add channel', exact: true }),
+    ).toBeDisabled();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+    const addEvent = page.getByRole('button', {
+      name: 'Add event trigger',
+      exact: true,
+    });
+    await expect(addEvent).toBeDisabled();
+    const gets = recordRequests(page, 'GET');
+    await failure.getByRole('button', { name: 'Retry' }).click();
+    await expect(failure.getByRole('button', { name: 'Retry' })).toBeEnabled();
+    failed = false;
+    await failure.getByRole('button', { name: 'Retry' }).click();
+    await expect(failure).toHaveCount(0);
+    await expect(addEvent).toBeEnabled();
+    expect(
+      gets.filter((path) => path === '/api/v1/platform/adapters'),
+    ).toHaveLength(2);
+    expect(gets).not.toContain('/api/v1/platform/bots/emp-purchase');
+    await page.getByRole('tab', { name: 'Design', exact: true }).click();
+    await expect(prompt).toHaveValue('Retain after channel retry');
+  });
+
+  test('edits an existing channel while the adapter list is unavailable', async ({
+    page,
+  }) => {
+    await open(page, '/home');
+    const endpoint = '**/api/v1/platform/adapters';
+    await page.route(endpoint, (route) =>
+      route.fulfill({ status: 503, json: { code: 503 } }),
+    );
+    await page.goto('/home/digital-employees?id=emp-purchase&section=channels');
+    await channelRow(page, 'Chat Bot')
+      .getByRole('button', { name: 'Settings', exact: true })
+      .click();
+    const form = page.locator('#bot-form'),
+      alert = form
+        .getByRole('alert')
+        .filter({ hasText: 'Could not load channel configuration options' });
+    await expect(alert).toBeVisible();
+    const picker = form
+      .locator('[data-guide="bot-adapter"]')
+      .getByRole('combobox')
+      .first();
+    await expect(picker).toBeDisabled();
+    const appId = form
+      .getByText(/^App ID/)
+      .locator('xpath=following::input[1]');
+    await appId.fill('channel-draft');
+    await page.unroute(endpoint);
+    await alert.getByRole('button', { name: 'Retry' }).click();
+    await expect(picker).toBeEnabled();
+    await expect(appId).toHaveValue('channel-draft');
+  });
+
   test('an incomplete channel names the missing platform fields', async ({
     page,
   }) => {

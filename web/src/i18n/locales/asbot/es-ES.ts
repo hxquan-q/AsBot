@@ -162,6 +162,11 @@ export default {
     routeDiscard: 'Descartado',
     routeOff: 'Desactivada',
     loadFailed: 'No se pudieron cargar los empleados digitales.',
+    loadingChannelOptions:
+      'Cargando las opciones de configuración de los canales…',
+    channelOptionsFailed:
+      'No se pudieron cargar las opciones de configuración de los canales',
+    channelFieldsUnchecked: 'Aún no se han comprobado los campos obligatorios.',
     tabChannels: 'Canales',
     tabTriggers: 'Disparadores',
     tabConnection: 'Conexión del espacio de trabajo',

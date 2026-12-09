@@ -1,4 +1,5 @@
 import ProactiveNotice from '@/app/home/components/proactive/ProactiveNotice';
+import LoadErrorState from '@/components/LoadErrorState';
 import EntityLoadState from '@/components/EntityLoadState';
 import { showBotError } from '../../bot-error';
 import React, {
@@ -224,6 +225,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
 
   // Track whether initial data loading is complete.
   // setValue calls during init should NOT mark the form as dirty.
+  const [partialAdapters, setPartialAdapters] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [initialDataLoaded, setInitialDataLoaded] = useState(false);
@@ -383,63 +385,61 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
     setBotFormValues();
   }, [initBotId, loadAttempt]);
 
-  function setBotFormValues() {
+  async function setBotFormValues() {
     setInitialDataLoaded(false);
     setLoadFailed(false);
     isInitializing.current = true;
-    initBotFormComponent()
-      .then(() => {
-        if (initBotId) {
-          return getBotConfig(initBotId)
-            .then((val) => {
-              savedSubscriptions.current = val.plugin_processors ?? [];
-              // Use form.reset() to set values AND update the dirty baseline,
-              // so isDirty stays false after initial load.
-              form.reset({
-                name: val.name,
-                description: val.description,
-                adapter: val.adapter,
-                adapter_config: val.adapter_config,
-                enable: val.enable,
-                event_bindings: val.event_bindings || [],
-                message_policy: val.message_policy,
-                plugin_processors: val.plugin_processors || [],
-                command_settings: val.command_settings || {
-                  enabled: true,
-                  prefixes: ['/'],
-                  processors: [],
-                },
-              });
-              handleAdapterSelect(val.adapter, true);
+    try {
+      const val = initBotId
+        ? await getBotConfig(initBotId).catch((err) => {
+            toast.error(
+              t('bots.getBotConfigError') + (err as CustomApiError).msg,
+            );
+            throw err;
+          })
+        : null;
+      await initBotFormComponent(val?.adapter);
+      if (val) {
+        savedSubscriptions.current = val.plugin_processors ?? [];
+        // Use form.reset() to set values AND update the dirty baseline,
+        // so isDirty stays false after initial load.
+        form.reset({
+          name: val.name,
+          description: val.description,
+          adapter: val.adapter,
+          adapter_config: val.adapter_config,
+          enable: val.enable,
+          event_bindings: val.event_bindings || [],
+          message_policy: val.message_policy,
+          plugin_processors: val.plugin_processors || [],
+          command_settings: val.command_settings || {
+            enabled: true,
+            prefixes: ['/'],
+            processors: [],
+          },
+        });
+        handleAdapterSelect(val.adapter, true);
 
-              if (val.webhook_full_url) {
-                setWebhookUrl(val.webhook_full_url);
-              } else {
-                setWebhookUrl('');
-              }
-              setExtraWebhookUrl(val.extra_webhook_full_url || '');
-            })
-            .catch((err) => {
-              setLoadFailed(true);
-              toast.error(
-                t('bots.getBotConfigError') + (err as CustomApiError).msg,
-              );
-            })
-            .finally(() => {
-              isInitializing.current = false;
-            });
+        if (val.webhook_full_url) {
+          setWebhookUrl(val.webhook_full_url);
         } else {
-          form.reset();
           setWebhookUrl('');
-          setExtraWebhookUrl('');
-          isInitializing.current = false;
         }
-      })
-      .catch(() => setLoadFailed(true))
-      .finally(() => setInitialDataLoaded(true));
+        setExtraWebhookUrl(val.extra_webhook_full_url || '');
+      } else {
+        form.reset();
+        setWebhookUrl('');
+        setExtraWebhookUrl('');
+      }
+    } catch {
+      setLoadFailed(true);
+    } finally {
+      isInitializing.current = false;
+      setInitialDataLoaded(true);
+    }
   }
 
-  async function initBotFormComponent() {
+  async function initBotFormComponent(existingAdapter?: string) {
     const [agentsRes, workflowsRes] = await Promise.all([
       httpClient.getAgents(),
       httpClient.getWorkflows().catch(() => ({ workflows: [] })),
@@ -456,7 +456,16 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
       })),
     ]);
 
-    const adaptersRes = await httpClient.getAdapters();
+    await loadAdapters(existingAdapter);
+  }
+
+  async function loadAdapters(existingAdapter?: string) {
+    const adaptersRes = await httpClient.getAdapters().catch(async (error) => {
+      if (!existingAdapter) throw error;
+      const { adapter } = await httpClient.getAdapter(existingAdapter);
+      return { adapters: [adapter], partial: true };
+    });
+    setPartialAdapters('partial' in adaptersRes);
     setCommandCapabilities(
       Object.fromEntries(
         adaptersRes.adapters.map((item) => [
@@ -906,6 +915,13 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
                 )}
               >
                 <div data-guide="bot-adapter">
+                  {partialAdapters && (
+                    <LoadErrorState
+                      compact
+                      title={t('asbot.digitalEmployees.channelOptionsFailed')}
+                      onRetry={() => loadAdapters()}
+                    />
+                  )}
                   <FormField
                     control={form.control}
                     name="adapter"
@@ -918,6 +934,7 @@ const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
                         <FormControl>
                           <div className="flex flex-wrap items-center gap-2">
                             <Select
+                              disabled={partialAdapters}
                               onValueChange={(value) => {
                                 selectAdapter(value);
                               }}
