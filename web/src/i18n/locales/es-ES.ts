@@ -2943,6 +2943,8 @@ const esES = {
       'Sigue un flujo fijo: recibir un mensaje, consultar a la IA y responder al usuario, con bases de conocimiento y plugins configurables. Solo procesa eventos de mensaje, para tareas con pasos claros y control del proceso.',
     allEvents: 'Compatible con todos los eventos',
     messageEventsOnly: 'Solo eventos de mensaje',
+    runnerSetupLoadFailed:
+      'No se pudieron cargar las opciones de configuración del procesador',
     selectAgentRunner: 'Seleccionar ejecutor de Agent',
     selectProcessorPlugin: 'Seleccionar plugin de procesamiento',
     createBasicInfoDescription: 'Configura el nombre, icono y plugin',

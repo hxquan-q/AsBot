@@ -2725,6 +2725,7 @@ const zhHant = {
       '依「接收訊息、呼叫 AI、回覆使用者」的固定流程執行，可設定知識庫與外掛擴充。僅處理訊息事件，適合步驟明確、需要控制處理過程的場景。',
     allEvents: '支援全部事件',
     messageEventsOnly: '僅支援訊息事件',
+    runnerSetupLoadFailed: '無法載入處理器設定選項',
     selectAgentRunner: '選擇 Agent 運行器',
     selectProcessorPlugin: '選擇處理器插件',
     createBasicInfoDescription: '設定名稱、圖示並選擇插件',

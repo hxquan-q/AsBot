@@ -2730,6 +2730,7 @@ const zhHans = {
       '只处理消息事件，由 AI 直接生成回复，并提供知识库、插件等实用功能。',
     allEvents: '支持全部事件',
     messageEventsOnly: '仅支持消息事件',
+    runnerSetupLoadFailed: '未能加载处理器配置选项',
     selectAgentRunner: '选择 Agent 运行器',
     selectProcessorPlugin: '选择处理器插件',
     createBasicInfoDescription: '设置名称、图标并选择插件',

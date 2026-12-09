@@ -487,6 +487,52 @@ test.describe('frontend CRUD smoke flows', () => {
 });
 
 test.describe('bot advanced flows', () => {
+  test('recovers processor options inside the event routing dialog', async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, {
+      authenticated: true,
+      withAdapterEvents: true,
+    });
+    await page.goto('/home/bots?id=new');
+    await createPlaywrightBot(page, 'Inline creation');
+    const card = page
+      .locator('[data-slot="card"]')
+      .filter({ has: page.getByText('Event Routing', { exact: true }) });
+    await card.getByRole('button', { name: 'Add behavior' }).click();
+    await page.getByRole('menuitem', { name: /Reply to messages/ }).click();
+    await card
+      .getByRole('combobox')
+      .filter({ hasNotText: 'message.received' })
+      .last()
+      .click();
+    let failed = true;
+    await page.route('**/api/v1/agents/_/metadata', (route) =>
+      failed
+        ? route.fulfill({ status: 503, json: { code: 503 } })
+        : route.fallback(),
+    );
+    await page
+      .getByRole('button', { name: 'Create new processor', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Create new processor' });
+    const name = dialog.locator('input[name="name"]');
+    await name.fill('Inline draft');
+    failed = false;
+    await dialog.getByRole('button', { name: 'Retry' }).click();
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option', { name: /Local Agent/ }).click();
+    await expect(name).toHaveValue('Inline draft');
+    await expect(
+      dialog.getByRole('button', { name: 'Submit', exact: true }),
+    ).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(card.getByRole('combobox').first()).toContainText(
+      'message.received',
+    );
+  });
+
   test('keeps event routing compact and hides raw status errors', async ({
     page,
   }) => {

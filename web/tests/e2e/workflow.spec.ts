@@ -305,6 +305,49 @@ async function dragTo(page: Page, from: Locator, to: Locator) {
   await page.mouse.up();
 }
 
+test('retries processor options without losing the draft or blocking workflow creation', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let retrying = false;
+  let retryRequests = 0;
+  await page.route('**/api/v1/agents/_/metadata', async (route) => {
+    if (!retrying) return route.fulfill({ status: 503, json: { code: 503 } });
+    retryRequests++;
+    await waiting;
+    return route.fallback();
+  });
+  await page.goto('/home/agents?id=new');
+  const form = page.locator('#agent-create-form');
+  const name = form.locator('input[name="name"]');
+  await name.fill('Keep this draft');
+  const alert = form.getByRole('alert');
+  await expect(alert).toContainText(
+    'Could not load processor configuration options',
+  );
+  const submit = page.getByRole('button', { name: 'Submit', exact: true });
+  await expect(submit).toBeDisabled();
+  retrying = true;
+  await alert.getByRole('button', { name: 'Retry' }).click();
+  await expect(alert).toHaveAttribute('aria-busy', 'true');
+  await page.locator('[data-processor-kind="workflow"]').click();
+  await expect(alert).toBeHidden();
+  await expect(submit).toBeEnabled();
+  await page.locator('[data-processor-kind="pipeline"]').click();
+  await expect(submit).toBeDisabled();
+  release();
+  await expect(alert).toHaveCount(0);
+  await form.getByRole('combobox').click();
+  await page.getByRole('option', { name: /Local Agent/ }).click();
+  await expect(name).toHaveValue('Keep this draft');
+  await expect(submit).toBeEnabled();
+  expect(retryRequests).toBe(1);
+});
+
 test('creating a workflow only asks for its name and opens the canvas', async ({
   page,
 }) => {
@@ -313,11 +356,20 @@ test('creating a workflow only asks for its name and opens the canvas', async ({
     nodes: [step('start', 'start', { type: 'message' })],
     edges: [],
   });
+  let release!: () => void;
+  const pendingMetadata = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/v1/agents/_/metadata', async (route) => {
+    await pendingMetadata;
+    await route.fallback();
+  });
   await page.goto('/home/agents?id=new');
   await page.locator('[data-processor-kind="workflow"]').click();
   await page.locator('input[name="name"]').fill('Created workflow');
   await page.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/workflows\?id=workflow-1/);
+  release();
   await expect(page.getByTestId('workflow-template-chooser')).toBeVisible();
   await page.getByTestId('workflow-preset-intent').click();
   await expect(page.getByTestId('step-classify_1')).toBeVisible();

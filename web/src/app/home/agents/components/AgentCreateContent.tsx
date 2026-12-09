@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { presetGraph } from '@/app/home/workflows/lib/presets';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -68,20 +68,23 @@ export default function AgentCreateContent({
   const selectedQuota = quotas[quotaSource];
   const [metadata, setMetadata] = useState<GetAgentMetadataResponseData>();
   const [runner, setRunner] = useState('');
-  const [loading, setLoading] = useState(true);
-  const loadMetadata = useCallback(async () => {
-    setLoading(true);
-    try {
-      setMetadata(await httpClient.getAgentMetadata());
-    } catch {
-      toast.error(t('agents.createError'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
+  const [metadataAttempt, setMetadataAttempt] = useState(0);
+  const [metadataFailed, setMetadataFailed] = useState(false);
   useEffect(() => {
-    void loadMetadata();
-  }, [loadMetadata]);
+    let current = true;
+    httpClient.getAgentMetadata().then(
+      (result) => {
+        if (current) setMetadata(result);
+      },
+      () => {
+        if (current) setMetadataFailed(true);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [metadataAttempt]);
+  const requiresRunner = kind !== 'workflow';
   const runnerOptions =
     kind === 'command_processor'
       ? (metadata?.command_processors ?? []).map((item) => ({
@@ -166,7 +169,7 @@ export default function AgentCreateContent({
   }
 
   async function handleSubmit(values: FormValues) {
-    if (selectedQuota.disabled) return;
+    if (selectedQuota.disabled || (requiresRunner && !metadata)) return;
     if (kind === 'workflow') {
       try {
         const result = await httpClient.createWorkflow({
@@ -413,9 +416,8 @@ export default function AgentCreateContent({
           form="agent-create-form"
           disabled={
             form.formState.isSubmitting ||
-            loading ||
             selectedQuota.disabled ||
-            (kind !== 'workflow' && !runner)
+            (requiresRunner && (!metadata || !runner))
           }
         >
           {form.formState.isSubmitting && (
@@ -501,6 +503,18 @@ export default function AgentCreateContent({
                         className={kind === 'workflow' ? 'hidden' : 'space-y-2'}
                       >
                         <p className="text-sm font-medium">{selectorLabel}</p>
+                        {!metadata &&
+                          (metadataFailed || metadataAttempt > 0) && (
+                            <LoadErrorState
+                              compact
+                              title={t('agents.runnerSetupLoadFailed')}
+                              busy={!metadataFailed}
+                              onRetry={() => {
+                                setMetadataFailed(false);
+                                setMetadataAttempt((previous) => previous + 1);
+                              }}
+                            />
+                          )}
                         {kind === 'command_processor' ? (
                           <RunnerSelect
                             key="command"
@@ -509,7 +523,7 @@ export default function AgentCreateContent({
                             label={selectorLabel}
                             value={runner}
                             onValueChange={selectRunner}
-                            disabled={loading || form.formState.isSubmitting}
+                            disabled={!metadata || form.formState.isSubmitting}
                             installScope="processor-create-command"
                             onCommandProcessorInstalled={(component) => {
                               setMetadata((previous) =>
@@ -540,7 +554,7 @@ export default function AgentCreateContent({
                             label={selectorLabel}
                             value={runner}
                             onValueChange={selectRunner}
-                            disabled={loading || form.formState.isSubmitting}
+                            disabled={!metadata || form.formState.isSubmitting}
                             installScope={`processor-create-${kind === 'event_processor' ? 'event' : 'agent'}`}
                             onInstalled={(installed) => {
                               setMetadata((previous) =>

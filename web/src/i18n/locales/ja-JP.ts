@@ -2910,6 +2910,7 @@ const jaJP = {
       'メッセージイベントのみを処理し、AI が直接返信を生成します。ナレッジベースやプラグインなどの便利な機能も利用できます。',
     allEvents: 'すべてのイベントに対応',
     messageEventsOnly: 'メッセージイベントのみ',
+    runnerSetupLoadFailed: 'プロセッサーの設定項目を読み込めませんでした',
     selectAgentRunner: 'Agent ランナーを選択',
     selectProcessorPlugin: '処理プラグインを選択',
     createBasicInfoDescription: '名前・アイコン・プラグインを設定',
