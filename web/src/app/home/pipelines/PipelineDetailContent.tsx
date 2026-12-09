@@ -27,10 +27,12 @@ import { Pipeline } from '@/app/infra/entities/api';
 
 export default function PipelineDetailContent({
   id,
+  onReturnToEmployee,
   routeBase = '/home/pipelines',
 }: {
   id: string;
   routeBase?: string;
+  onReturnToEmployee?: () => void;
 }) {
   const isCreateMode = id === 'new';
   const navigate = useNavigate();
@@ -44,8 +46,10 @@ export default function PipelineDetailContent({
     currentWorkspace?.permissions.includes('resource.view') ?? false;
   const { refreshPipelines, pipelines, setDetailEntityName } = useSidebarData();
 
+  const inEmployee = Boolean(onReturnToEmployee);
   // Set breadcrumb entity name
   useEffect(() => {
+    if (inEmployee) return;
     if (isCreateMode) {
       setDetailEntityName(t('pipelines.createPipeline'));
     } else {
@@ -53,7 +57,7 @@ export default function PipelineDetailContent({
       setDetailEntityName(pipeline?.name ?? id);
     }
     return () => setDetailEntityName(null);
-  }, [id, isCreateMode, pipelines, setDetailEntityName, t]);
+  }, [id, isCreateMode, pipelines, setDetailEntityName, t, inEmployee]);
 
   const [searchParams] = useSearchParams();
   const activeView =
@@ -175,7 +179,8 @@ export default function PipelineDetailContent({
 
   function handleDeletePipeline() {
     refreshPipelines();
-    navigate(routeBase);
+    if (onReturnToEmployee) onReturnToEmployee();
+    else navigate(routeBase);
   }
 
   if (loadFailed)
@@ -214,6 +219,7 @@ export default function PipelineDetailContent({
   return (
     <>
       <ProcessorDetailWorkbench
+        localView={inEmployee}
         key={id}
         title={`${pipelineEmoji} ${pipelineName}`}
         hints={
@@ -249,7 +255,7 @@ export default function PipelineDetailContent({
               onFinish={handleFinish}
               onNewPipelineCreated={handleNewPipelineCreated}
               onDeletePipeline={handleDeletePipeline}
-              onCancel={() => navigate(routeBase)}
+              onCancel={onReturnToEmployee ?? (() => navigate(routeBase))}
               onDirtyChange={setFormDirty}
               onSavingChange={setFormSaving}
               onSensitiveToolsChange={setSensitiveTools}

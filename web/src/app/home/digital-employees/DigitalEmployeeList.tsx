@@ -25,6 +25,7 @@ import {
   eventTriggers,
   isDigitalEmployee,
   isEmployeeSchedule,
+  linkedWorkflowIds,
   primaryProcessor,
   triggerBots,
 } from './model';
@@ -84,11 +85,13 @@ export default function DigitalEmployeeList() {
     return all.filter(isDigitalEmployee).map((bot) => {
       const processor = primaryProcessor(bot)?.uuid ?? null;
       const channels = channelBots(all, bot);
-      const channelUuids = channels.map((channel) => channel.uuid!);
+      const sources = [bot, ...channels];
+      const channelUuids = sources.map((channel) => channel.uuid!);
+      const workflowIds = linkedWorkflowIds(sources);
       const activeSchedules = schedules.filter(
         (task) =>
           task.status === 'active' &&
-          isEmployeeSchedule(task, processor, channelUuids),
+          isEmployeeSchedule(task, processor, channelUuids, workflowIds),
       ).length;
       const activeEvents = processor
         ? triggerBots(all, processor).flatMap((channel) =>

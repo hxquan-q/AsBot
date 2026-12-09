@@ -55,6 +55,8 @@ response formats, SSE handling and capability negotiation.
 
 ## Workspace operations
 
+The employee trigger editor sends `expected_version` inside `workflow.update`'s `workflow_data`. Use the latest version from `workflow.version.list` (zero if there is no history). The service compares it while holding the workflow write lock. A stale save returns HTTP 409 with `workflow_version_conflict` and leaves the graph intact.
+
 Workspace sandbox reset is `workspace.sandbox.reset`, available to members, API keys and support administrators with `workspace.update` through `DELETE /api/v1/workspaces/current/sandbox`. It atomically removes this Workspace's backend, private E2B configuration and limit overrides. Repeated reset is supported. In-flight tasks retain their snapshots. The operation has `exposure='none'`, so MCP, Workspace assistant and plugin tools do not acquire it. The SDK proxy catalog is unchanged. `lbctl` requires `workspace.view` for its independent readback.
 
 The CLI capability response also advertises the existing `plugin.permissions.get` operation. Permission approval continues to use the existing account-only confirmation path. `lbctl` reads requested/effective permissions and directs the user to the WebUI extensions page in the selected Workspace.

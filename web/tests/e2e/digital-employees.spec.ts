@@ -1197,7 +1197,9 @@ test('a member without manage rights reads the page and can still preview', asyn
   const tools = page.locator('[data-policy-setting="tools"] > button');
   await tools.click();
   await expect(tools).toHaveAttribute('data-state', 'open');
-  await expect(page.getByRole('link', { name: 'Manage tools' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Manage tools' }),
+  ).toBeVisible();
 
   const preview = page.getByRole('region', { name: 'Preview and debug' });
   const composer = preview.getByRole('textbox', { name: 'Message' });
@@ -1870,4 +1872,137 @@ test.describe('triggers', () => {
     await expect(page.getByRole('option')).toHaveCount(1);
     await expect(page.getByRole('option')).toContainText('group.member_left');
   });
+});
+
+test('returns from the full Chat and bot editors to the same employee configuration', async ({
+  page,
+}) => {
+  const employee = 'Shift Chat A';
+  await open(page, '/home/digital-employees?id=emp-chat-a', {
+    bots: [bizBot('emp-chat-a', employee, routes('chat-own', 'pipeline'))],
+    agents: [chat('chat-own', 'Shift Chat', 'Answer shift questions.')],
+  });
+
+  await page
+    .getByRole('button', { name: 'Processor settings', exact: true })
+    .last()
+    .click();
+  await expect(page.locator('#pipeline-form')).toBeVisible();
+  await page.getByRole('tab', { name: 'Run Logs' }).click();
+  await page
+    .getByRole('button', { name: employee, exact: true })
+    .first()
+    .click();
+  await expect(page.getByTestId('digital-employee-prompt')).toBeVisible();
+  await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Edit routes', exact: true })
+    .first()
+    .click();
+  await expect(page.locator('#bot-form')).toBeVisible();
+  await expect(page).toHaveURL(/id=emp-chat-a/);
+  const issuer = page.locator('#bot-form input').filter({ visible: true });
+  const issuerField = issuer.and(page.locator('[value="demo-mes"]'));
+  await issuerField.fill('shift-mes');
+  const update = nextRequest(page, 'PUT', '/api/v1/platform/bots/emp-chat-a');
+  await page.locator('[data-guide="bot-config-save"]').click();
+  expect(body(await update).adapter_config.jwt_issuer).toBe('shift-mes');
+  await page
+    .locator('#bot-form input[value="shift-mes"]')
+    .fill('unsaved-example');
+  page.once('dialog', (dialog) => dialog.accept());
+
+  await page
+    .getByRole('button', { name: employee, exact: true })
+    .first()
+    .click();
+  await expect(
+    page.getByRole('tab', { name: 'Triggers', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+});
+
+test('edits the workflow start that owns an employee schedule in place', async ({
+  page,
+}) => {
+  const graph = {
+    nodes: [
+      {
+        id: 'manual',
+        type: 'start',
+        name: 'Manual start',
+        config: { type: 'message' },
+      },
+      {
+        id: 'timer',
+        type: 'start',
+        name: 'Repair timer',
+        config: { type: 'schedule', every: 3600, bot_uuid: 'emp-repair' },
+      },
+    ],
+    edges: [],
+  };
+  const wf = {
+    uuid: 'wf-repair',
+    name: 'Repair workflow',
+    graph,
+    timezone: 'UTC',
+    is_enabled: true,
+  };
+  await open(page, '/home/digital-employees?id=emp-repair&section=triggers', {
+    workflows: [wf],
+    schedules: [
+      {
+        ...CHANNEL_SCHEDULE,
+        name: 'Repair workflow timer',
+        owner_type: 'workflow',
+        owner_ref: wf.uuid,
+        action_type: 'workflow',
+        action_spec: {
+          type: 'workflow',
+          workflow_uuid: wf.uuid,
+          start_step_id: 'timer',
+          bot_uuid: 'emp-repair',
+        },
+      },
+    ],
+  });
+  await page.route('**/wf-repair/versions', (route) =>
+    route.fulfill({ json: { code: 0, data: { versions: [{ version: 7 }] } } }),
+  );
+  await page.route('**/api/v1/workflows/wf-repair', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          workflow:
+            route.request().method() === 'PUT'
+              ? { ...wf, ...route.request().postDataJSON() }
+              : wf,
+          issues: [],
+        },
+      },
+    }),
+  );
+  const row = page
+    .getByRole('listitem')
+    .filter({ hasText: 'Repair workflow timer' })
+    .last();
+  await row.getByRole('button').last().click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await expect(page.getByTestId('trigger-schedule')).toBeVisible();
+  await expect(page).toHaveURL(/id=emp-repair/);
+  const stepName = page.getByRole('textbox', { name: 'Step name' });
+  await expect(stepName).toHaveValue('Repair timer');
+  await stepName.fill('Updated repair timer');
+  const saved = page.waitForRequest(
+    (req) =>
+      req.method() === 'PUT' &&
+      new URL(req.url()).pathname.endsWith('/wf-repair'),
+  );
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const payload = body(await saved);
+  expect(payload.expected_version).toBe(7);
+  const updated = payload.graph;
+  expect(updated.nodes[0]).toEqual(graph.nodes[0]);
+  expect(updated.nodes[1].name).toBe('Updated repair timer');
 });

@@ -1297,7 +1297,9 @@ class WorkflowCreateInput(Input):
 
 
 class WorkflowUpdateInput(WorkflowGetInput):
-    workflow_data: dict = Field(description='Fields to change; a supplied graph replaces the whole graph')
+    workflow_data: dict = Field(
+        description='Fields to change; graph replaces the whole graph. Optional expected_version rejects stale saves.'
+    )
 
 
 class WorkflowRunsInput(WorkflowInput):

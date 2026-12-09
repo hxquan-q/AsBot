@@ -34,6 +34,7 @@ from ....workflow.triggers import (
 )
 from ....workflow import access
 from ....workflow.memory import RunMemory
+from ...application.contracts import ApplicationAPIError, ApplicationAPIException
 from ...application.workflow_catalog import step_operations
 from ...application.workflow_operations import bind
 from ....workflow.runtime import WorkflowRuntime
@@ -42,6 +43,7 @@ from ....telemetry.execution import describe_exception, is_cancellation
 from ....telemetry.execution import ingress as execution_ingress
 from ....telemetry.execution import record as record_execution
 from ....telemetry.trace import stage_scope
+from ....i18n import t
 from ....i18n.workspace import get_workspace_language
 from ....entity.persistence.model import ASRModel, LLMModel, TTSModel
 from ....storage.media import MediaCache
@@ -325,6 +327,26 @@ class WorkflowService:
         stored = await self.get_workflow(context, workflow_uuid)
         if stored is None:
             raise ValueError('Workflow not found')
+        if 'expected_version' in workflow_data:
+            # update_workflow holds the workflow row lock throughout this comparison and write.
+            version = persistence_workflow.WorkflowVersion
+            row = (
+                await self.ap.persistence_mgr.execute_async(
+                    scope_statement(
+                        sqlalchemy.select(sqlalchemy.func.max(version.version)).where(
+                            version.workflow_uuid == workflow_uuid
+                        ),
+                        version,
+                        context,
+                    )
+                )
+            ).first()
+            if workflow_data['expected_version'] != (row[0] or 0):
+                raise ApplicationAPIException(
+                    ApplicationAPIError(
+                        'workflow_version_conflict', t('The workflow changed. Reload it before saving.'), 409
+                    )
+                )
         if isinstance(workflow_data.get('graph'), dict):
             # A graph read with masked secrets keeps its webhook address when sent back.
             workflow_data = {**workflow_data, 'graph': keep_secrets(workflow_data['graph'], stored['graph'])}

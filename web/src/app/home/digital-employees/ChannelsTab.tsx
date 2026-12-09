@@ -1,5 +1,4 @@
 import { type ReactNode, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
@@ -95,6 +94,7 @@ export default function ChannelsTab({
   processor,
   adapters,
   canManage,
+  onOpenSettings,
   onChanged,
   onOpenConnection,
 }: {
@@ -103,6 +103,7 @@ export default function ChannelsTab({
   processor: ProcessorRef | null;
   adapters: Adapter[];
   canManage: boolean;
+  onOpenSettings: (uuid: string) => void;
   /** Reloads the bots after a channel changed. */
   onChanged: () => void;
   /** Opens the business system settings of the digital employee. */
@@ -224,13 +225,14 @@ export default function ChannelsTab({
                       )
                     }
                   />
-                  <Button type="button" variant="ghost" size="sm" asChild>
-                    <Link
-                      to={`/home/bots?id=${encodeURIComponent(channel.uuid!)}`}
-                    >
-                      <Settings />
-                      {t('asbot.digitalEmployees.channelSettings')}
-                    </Link>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onOpenSettings(channel.uuid!)}
+                  >
+                    <Settings />
+                    {t('asbot.digitalEmployees.channelSettings')}
                   </Button>
                   {canManage && (
                     <DropdownMenu>

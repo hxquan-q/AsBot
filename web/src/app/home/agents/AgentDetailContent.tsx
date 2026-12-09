@@ -41,9 +41,11 @@ const runnerStatusCache = new Map<string, RunnerStatus>();
 export default function AgentDetailContent({
   id,
   pipelineRevision,
+  onReturnToEmployee,
 }: {
   id: string;
   pipelineRevision?: string;
+  onReturnToEmployee?: () => void;
 }) {
   const isCreateMode = id === 'new';
   const navigate = useNavigate();
@@ -113,7 +115,9 @@ export default function AgentDetailContent({
     supportedEventPatterns.length === 0 || sensitiveTools.length > 0;
   const agentFormRef = useRef<AgentFormHandle>(null);
 
+  const inEmployee = Boolean(onReturnToEmployee);
   useEffect(() => {
+    if (inEmployee) return;
     if (isCreateMode) {
       setDetailEntityName(t('agents.create'));
       return () => setDetailEntityName(null);
@@ -122,7 +126,7 @@ export default function AgentDetailContent({
     const sidebarItem = pipelines.find((p) => p.id === id);
     setDetailEntityName(sidebarItem?.name ?? id);
     return () => setDetailEntityName(null);
-  }, [id, isCreateMode, pipelines, setDetailEntityName, t]);
+  }, [id, isCreateMode, pipelines, setDetailEntityName, t, inEmployee]);
 
   useEffect(() => {
     if (isCreateMode) return;
@@ -181,6 +185,7 @@ export default function AgentDetailContent({
     return (
       <PipelineDetailContent
         key={pipelineRevision}
+        onReturnToEmployee={onReturnToEmployee}
         id={id}
         routeBase="/home/agents"
       />
@@ -211,7 +216,8 @@ export default function AgentDetailContent({
       toast.success(t('agents.deleteSuccess'));
       setDeleteConfirmOpen(false);
       await refreshPipelines();
-      navigate('/home/agents');
+      if (onReturnToEmployee) onReturnToEmployee();
+      else navigate('/home/agents');
     } catch (error) {
       const message =
         typeof error === 'object' && error && 'msg' in error
@@ -260,6 +266,7 @@ export default function AgentDetailContent({
         />
       ) : (
         <ProcessorDetailWorkbench
+          localView={inEmployee}
           key={id}
           title={`${agent.emoji || '🤖'} ${agent.name}`}
           hints={

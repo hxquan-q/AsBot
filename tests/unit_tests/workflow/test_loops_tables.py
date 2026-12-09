@@ -304,6 +304,7 @@ async def test_table_step_actions_and_simulation(tables):
 
 @pytest.mark.asyncio
 async def test_workflow_versions(tmp_path):
+    from langbot.pkg.api.application.contracts import ApplicationAPIException
     from langbot.pkg.api.http.service.workflow import WorkflowService
     from langbot.pkg.entity.persistence.workflow import Workflow, WorkflowVersion
 
@@ -324,7 +325,7 @@ async def test_workflow_versions(tmp_path):
         await conn.execute(sa.insert(Workflow).values(uuid='wf', workspace_uuid='ws', name='Old', graph=graph))
 
     # A workflow saved before version history keeps its state as version 1.
-    await service.update_workflow('ws', 'wf', {'name': 'New'})
+    await service.update_workflow('ws', 'wf', {'name': 'New', 'expected_version': 0})
     await service.update_workflow('ws', 'wf', {'name': 'New'})
     versions = await service.list_versions('ws', 'wf')
     assert [(item['version'], item['name']) for item in versions] == [(2, 'New'), (1, 'Old')]
@@ -336,6 +337,14 @@ async def test_workflow_versions(tmp_path):
     concurrent = (await service.list_versions('ws', 'wf'))[:2]
     assert {item['name'] for item in concurrent} == {'first', 'second'}
     assert [item['version'] for item in concurrent] == [5, 4]
+    competing = await asyncio.gather(
+        *(service.update_workflow('ws', 'wf', {'name': name, 'expected_version': 5}) for name in ('left', 'right')),
+        return_exceptions=True,
+    )
+    assert competing.count(None) == 1
+    conflict = next(result for result in competing if isinstance(result, ApplicationAPIException))
+    assert conflict.error.code == 'workflow_version_conflict' and conflict.error.status_code == 409
+    assert (await service.list_versions('ws', 'wf'))[0]['version'] == 6
     assert await service.list_versions('other', 'wf') == []
     with pytest.raises(ValueError):
         await service.restore_version('ws', 'wf', 99)

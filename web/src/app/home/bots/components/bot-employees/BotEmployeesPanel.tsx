@@ -174,7 +174,13 @@ export default function BotEmployeesPanel({
               <TableHead>{t('bots.employees.department')}</TableHead>
               <TableHead>{t('bots.employees.lastSeen')}</TableHead>
               <TableHead>{t('bots.employees.assistant')}</TableHead>
-              <TableHead>{t('bots.employees.viaRoles')}</TableHead>
+              <TableHead>
+                {t(
+                  employeeAccess
+                    ? 'asbot.digitalEmployees.eligibility'
+                    : 'bots.employees.viaRoles',
+                )}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -227,9 +233,17 @@ export default function BotEmployeesPanel({
                   )}
                 </TableCell>
                 <TableCell className="whitespace-normal">
-                  {employee.roles.length === 0 ? (
+                  {employeeAccess === 'all' ? (
+                    <Badge variant="secondary">
+                      {t('asbot.digitalEmployees.accessAll')}
+                    </Badge>
+                  ) : employee.roles.length === 0 ? (
                     <span className="text-muted-foreground">
-                      {t('bots.employees.notGranted')}
+                      {t(
+                        employeeAccess === 'assigned'
+                          ? 'asbot.digitalEmployees.noAccess'
+                          : 'bots.employees.notGranted',
+                      )}
                     </span>
                   ) : (
                     <div className="flex flex-wrap gap-1">

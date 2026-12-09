@@ -315,6 +315,7 @@ function RunItem({
 }
 
 export default function ScheduleSheet({
+  onOpenWorkflow,
   task,
   open,
   onOpenChange,
@@ -325,6 +326,7 @@ export default function ScheduleSheet({
   version,
 }: {
   task: ScheduledTask | null;
+  onOpenWorkflow?: (task: ScheduledTask) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tab: 'overview' | 'runs';
@@ -522,7 +524,15 @@ export default function ScheduleSheet({
                       : t('schedules.catchUpOff')}
                   </Detail>
                   <Detail label={t('schedules.owner')}>
-                    {task.owner_type === 'workflow' ? (
+                    {task.owner_type === 'workflow' && onOpenWorkflow ? (
+                      <button
+                        type="button"
+                        className="text-primary hover:underline"
+                        onClick={() => onOpenWorkflow(task)}
+                      >
+                        {t('schedules.owners.workflow')}
+                      </button>
+                    ) : task.owner_type === 'workflow' ? (
                       <Link
                         className="text-primary hover:underline"
                         to={`/home/workflows?id=${task.owner_ref}`}

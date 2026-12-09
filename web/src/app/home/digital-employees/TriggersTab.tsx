@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Info, Loader2, Plus, Trash2 } from 'lucide-react';
 import { httpClient } from '@/app/infra/http/HttpClient';
-import type { Adapter, Bot, EventBinding } from '@/app/infra/entities/api';
+import type {
+  Adapter,
+  Agent,
+  Bot,
+  EventBinding,
+} from '@/app/infra/entities/api';
 import type { ScheduledTask } from '@/app/infra/entities/schedule';
 import { showBotError } from '@/app/home/bots/bot-error';
 import { BEHAVIOR_PRESETS } from '@/app/home/components/event-patterns/behavior-presets';
@@ -46,6 +50,7 @@ import {
   channelBots,
   eventTriggers,
   isEmployeeSchedule,
+  linkedWorkflowIds,
   triggerBots,
 } from './model';
 
@@ -59,18 +64,30 @@ export default function TriggersTab({
   bots,
   processor,
   adapters,
+  workflows,
+  onOpenWorkflow,
   canManage,
   onChanged,
+  onOpenSettings,
 }: {
   bot: Bot;
   bots: Bot[];
   processor: LoadedProcessor | null;
   adapters: Adapter[];
+  workflows: Agent[];
+  onOpenWorkflow: (uuid: string, startId?: string) => void;
   canManage: boolean;
   /** Reloads the bots after an event trigger changed. */
   onChanged: () => void;
+  onOpenSettings: (uuid: string) => void;
 }) {
   const channels = channelBots(bots, bot);
+  const ids = linkedWorkflowIds([bot, ...channels]);
+  const linked = Array.from(ids, (uuid) => ({
+    uuid,
+    name: workflows.find((item) => item.uuid === uuid)?.name ?? uuid,
+  }));
+  const { t } = useTranslation();
   return (
     <>
       <SchedulesSection
@@ -78,13 +95,35 @@ export default function TriggersTab({
         processor={processor}
         channels={channels}
         canManage={canManage}
+        workflowIds={ids}
+        onOpenWorkflow={onOpenWorkflow}
       />
+      {linked.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="text-sm font-medium">
+            {t('schedules.owners.workflow')}
+          </h3>
+          {linked.map((workflow) => (
+            <Button
+              key={workflow.uuid}
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => onOpenWorkflow(workflow.uuid)}
+            >
+              {workflow.name}
+            </Button>
+          ))}
+        </section>
+      )}
       <EventsSection
+        botId={bot.uuid!}
         processor={processor}
         bots={bots}
         channels={channels}
         adapters={adapters}
         canManage={canManage}
+        onOpenSettings={onOpenSettings}
         onChanged={onChanged}
       />
     </>
@@ -92,6 +131,8 @@ export default function TriggersTab({
 }
 
 function SchedulesSection({
+  workflowIds,
+  onOpenWorkflow,
   bot,
   processor,
   channels,
@@ -100,10 +141,12 @@ function SchedulesSection({
   bot: Bot;
   processor: LoadedProcessor | null;
   channels: Bot[];
+  workflowIds: Set<string>;
+  onOpenWorkflow: (uuid: string, startId?: string) => void;
   canManage: boolean;
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+
   const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -128,13 +171,18 @@ function SchedulesSection({
     (task: ScheduledTask) => {
       // A workflow's start step owns its schedule and action.
       if (task.owner_type === 'workflow' && task.owner_ref) {
-        navigate(`/home/workflows?id=${task.owner_ref}`);
+        const start =
+          (task.action_spec as { start_step_id?: string }).start_step_id ??
+          task.owner_key;
+        if (start) onOpenWorkflow(task.owner_ref, start);
+        else toast.error(t('workflows.loadError'));
+
         return;
       }
       setEditing(task);
       setEditorOpen(true);
     },
-    [navigate],
+    [onOpenWorkflow, t],
   );
   const showRuns = useCallback((task: ScheduledTask) => {
     setSheetTab('runs');
@@ -157,7 +205,12 @@ function SchedulesSection({
   const related = (tasks ?? []).filter(
     (task) =>
       task.status !== 'archived' &&
-      isEmployeeSchedule(task, processor?.ref.uuid ?? null, channelUuids),
+      isEmployeeSchedule(
+        task,
+        processor?.ref.uuid ?? null,
+        [bot.uuid!, ...channelUuids],
+        workflowIds,
+      ),
   );
   const openTask = related.find((task) => task.uuid === openId) ?? null;
 
@@ -246,6 +299,7 @@ function SchedulesSection({
 
       <ScheduleSheet
         task={openTask}
+        onOpenWorkflow={edit}
         open={!!openTask}
         onOpenChange={(open) => !open && setOpenId(null)}
         tab={sheetTab}
@@ -276,18 +330,22 @@ function SchedulesSection({
 
 function EventsSection({
   processor,
+  botId,
   bots,
   channels,
   adapters,
   canManage,
   onChanged,
+  onOpenSettings,
 }: {
+  botId: string;
   processor: LoadedProcessor | null;
   bots: Bot[];
   channels: Bot[];
   adapters: Adapter[];
   canManage: boolean;
   onChanged: () => void;
+  onOpenSettings: (uuid: string) => void;
 }) {
   const { t } = useTranslation();
   const [addOpen, setAddOpen] = useState(false);
@@ -339,18 +397,28 @@ function EventsSection({
         title={t('asbot.digitalEmployees.eventsTitle')}
         hint={t('asbot.digitalEmployees.eventsHint')}
         action={
-          canManage && agent ? (
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               size="sm"
               variant="outline"
-              disabled={channels.length === 0}
-              onClick={() => setAddOpen(true)}
+              onClick={() => onOpenSettings(botId)}
             >
-              <Plus />
-              {t('asbot.digitalEmployees.addEventTrigger')}
+              {t('asbot.digitalEmployees.editRoutes')}
             </Button>
-          ) : undefined
+            {canManage && agent && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={channels.length === 0}
+                onClick={() => setAddOpen(true)}
+              >
+                <Plus />
+                {t('asbot.digitalEmployees.addEventTrigger')}
+              </Button>
+            )}
+          </div>
         }
       />
       {!agent ? (
@@ -397,6 +465,14 @@ function EventsSection({
                   </div>
                 </div>
                 <div className="ml-auto flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => onOpenSettings(channel.uuid!)}
+                  >
+                    {t('asbot.digitalEmployees.editRoutes')}
+                  </Button>
                   <Switch
                     checked={binding.enabled !== false}
                     disabled={!canManage || pending !== null}

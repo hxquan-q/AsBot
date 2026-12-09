@@ -1,10 +1,9 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   BookOpen,
   Cpu,
-  ExternalLink,
+  Settings,
   Gauge,
   LayoutGrid,
   ScrollText,
@@ -71,6 +70,7 @@ export interface OrchestrationProps {
   readRunner: () => Values;
   writeRunner: (next: Values) => void;
   canManage: boolean;
+  onOpenProcessor: () => void;
 }
 
 /**
@@ -89,6 +89,7 @@ export default function OrchestrationTab({
   readRunner,
   writeRunner,
   canManage,
+  onOpenProcessor,
 }: OrchestrationProps) {
   const { t } = useTranslation();
   const ck = (key: string) => `pipelines.chatConfig.${key}`;
@@ -106,9 +107,6 @@ export default function OrchestrationTab({
     [kind, processor?.ref.uuid],
   );
   const editable = Boolean(processor && stage && !processor.legacy);
-  const processorLink = processor
-    ? `/home/agents?id=${encodeURIComponent(processor.ref.uuid)}`
-    : '';
   // Only the fields are read-only without manage rights: rows still expand.
   const runnerForm = (items: IDynamicFormItemSchema[], render?: RenderItem) => (
     <fieldset className="contents" disabled={!canManage}>
@@ -238,11 +236,14 @@ export default function OrchestrationTab({
                 ))}
               </dl>
             )}
-            <Button variant="outline" size="sm" asChild>
-              <Link to={`${processorLink}&tab=config`}>
-                <ExternalLink />
-                {t('asbot.digitalEmployees.manageTools')}
-              </Link>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onOpenProcessor}
+            >
+              <Settings />
+              {t('asbot.digitalEmployees.manageTools')}
             </Button>
           </SettingRow>
         )}
@@ -302,9 +303,13 @@ export default function OrchestrationTab({
       {processor && (
         <p className="text-xs text-muted-foreground">
           {t('asbot.digitalEmployees.moreSettings')}{' '}
-          <Link to={processorLink} className="text-primary hover:underline">
+          <button
+            type="button"
+            onClick={onOpenProcessor}
+            className="text-primary hover:underline"
+          >
             {t('asbot.digitalEmployees.openProcessor')}
-          </Link>
+          </button>
         </p>
       )}
     </>

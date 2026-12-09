@@ -237,6 +237,22 @@ export function withoutRoutesTo(
   return bindings.filter((binding) => binding.target_uuid !== processorUuid);
 }
 
+/** Workflows explicitly routed to, or listening on, one of these bots. */
+export function linkedWorkflowIds(bots: Bot[]) {
+  return new Set(
+    bots.flatMap((bot) => [
+      ...(bot.event_bindings ?? []).flatMap((binding) =>
+        binding.target_type === 'workflow' && binding.target_uuid
+          ? [binding.target_uuid]
+          : [],
+      ),
+      ...(bot.plugin_processors ?? []).flatMap((binding) =>
+        binding.kind === 'workflow' ? [binding.processor_uuid] : [],
+      ),
+    ]),
+  );
+}
+
 /**
  * Whether a schedule works for the digital employee: it runs its Agent, has
  * one of its channels act, or delivers through one of them.
@@ -245,7 +261,14 @@ export function isEmployeeSchedule(
   task: ScheduledTask,
   processorUuid: string | null,
   channelUuids: string[],
+  workflows: Set<string>,
 ) {
+  if (
+    task.owner_type === 'workflow' &&
+    task.owner_ref &&
+    workflows.has(task.owner_ref)
+  )
+    return true;
   const uses = scheduleUses(task);
   return (
     (processorUuid !== null && uses.processors.includes(processorUuid)) ||

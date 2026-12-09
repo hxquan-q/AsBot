@@ -177,8 +177,8 @@ export function PrimaryBlock({
       </span>
       <div className="min-w-0 flex-1 space-y-3">
         {(title || action) && (
-          <div className="flex items-start justify-between gap-3">
-            <div>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-[1_1_14rem]">
               {title && <h3 className="text-sm font-semibold">{title}</h3>}
               {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
             </div>

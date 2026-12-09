@@ -1,5 +1,5 @@
 import { useUnsavedChanges } from '@/app/home/components/assistant/unsaved-changes';
-import { ReactNode, useContext } from 'react';
+import { ReactNode, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PageHeaderContext } from '@/components/shell/shell-bar';
 import { useSearchParams } from 'react-router-dom';
@@ -54,6 +54,8 @@ interface ProcessorDetailWorkbenchProps {
   locked?: boolean;
   /** Controls shown at the right end of the config card header. */
   configActions?: ReactNode;
+  configFirst?: boolean;
+  localView?: boolean;
   configTabs?: {
     value: string;
     onValueChange: (value: string) => void;
@@ -97,6 +99,8 @@ export default function ProcessorDetailWorkbench({
   canvas = false,
   locked = false,
   configActions,
+  configFirst = false,
+  localView = false,
   configTabs,
   debugTitle,
   debugDescription,
@@ -110,6 +114,9 @@ export default function ProcessorDetailWorkbench({
   onViewChange,
 }: ProcessorDetailWorkbenchProps) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [nestedView, setNestedView] = useState<'workbench' | 'monitoring'>(
+    'workbench',
+  );
   const activeView =
     searchParams.get('tab') === 'logs' ? 'monitoring' : 'workbench';
   useUnsavedChanges(isDirty);
@@ -286,19 +293,71 @@ export default function ProcessorDetailWorkbench({
     </Card>
   );
 
+  const debugPanel = hasDebug && (
+    <Card
+      role="region"
+      aria-label={debugTitle}
+      data-guide={`${saveFormId}-debug`}
+      className="min-h-[32rem] min-w-0 gap-0 overflow-hidden py-0 lg:min-h-0"
+    >
+      <CardHeader className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4 [.border-b]:pb-0">
+        <div className="flex min-w-0 items-center gap-2 font-medium">
+          <Bug className="size-4 shrink-0" />
+          <span className="truncate">{debugTitle}</span>
+          {debugDescription && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={debugDescription}
+                  className="size-6 shrink-0 text-muted-foreground"
+                >
+                  <Info className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs whitespace-normal leading-relaxed">
+                {debugDescription}
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </div>
+        {debugConnected !== undefined && (
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span
+              className={cn(
+                'size-2 rounded-full',
+                debugConnected ? 'bg-emerald-500' : 'bg-destructive',
+              )}
+            />
+            {debugConnected ? debugConnectedLabel : debugDisconnectedLabel}
+          </span>
+        )}
+      </CardHeader>
+      <CardContent className="min-h-0 min-w-0 flex-1 overflow-hidden px-0">
+        {debugContent}
+      </CardContent>
+    </Card>
+  );
+
   return (
     <Tabs
-      value={view ?? activeView}
+      value={view ?? (localView ? nestedView : activeView)}
       onValueChange={(value) => {
         const view = value as 'workbench' | 'monitoring';
-        setSearchParams(
-          (current) => {
-            const next = new URLSearchParams(current);
-            next.set('tab', view === 'monitoring' ? 'logs' : 'config');
-            return next;
-          },
-          { preventScrollReset: true },
-        );
+        if (localView) {
+          setNestedView(view);
+        } else {
+          setSearchParams(
+            (current) => {
+              const next = new URLSearchParams(current);
+              next.set('tab', view === 'monitoring' ? 'logs' : 'config');
+              return next;
+            },
+            { preventScrollReset: true },
+          );
+        }
         onViewChange?.(view);
       }}
       className="flex h-full min-h-0 min-w-0 flex-col gap-0"
@@ -384,60 +443,13 @@ export default function ProcessorDetailWorkbench({
             'grid min-h-0 lg:h-full',
             canvas ? 'h-full' : 'gap-3',
             hasDebug
-              ? 'lg:grid-cols-[minmax(20rem,0.72fr)_minmax(0,1.28fr)]'
+              ? configFirst
+                ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]'
+                : 'lg:grid-cols-[minmax(20rem,0.72fr)_minmax(0,1.28fr)]'
               : 'grid-cols-1',
           )}
         >
-          {hasDebug && (
-            <Card
-              role="region"
-              aria-label={debugTitle}
-              data-guide={`${saveFormId}-debug`}
-              className="min-h-[32rem] min-w-0 gap-0 overflow-hidden py-0 lg:min-h-0"
-            >
-              <CardHeader className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4 [.border-b]:pb-0">
-                <div className="flex min-w-0 items-center gap-2 font-medium">
-                  <Bug className="size-4 shrink-0" />
-                  <span className="truncate">{debugTitle}</span>
-                  {debugDescription && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={debugDescription}
-                          className="size-6 shrink-0 text-muted-foreground"
-                        >
-                          <Info className="size-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-xs whitespace-normal leading-relaxed">
-                        {debugDescription}
-                      </TooltipContent>
-                    </Tooltip>
-                  )}
-                </div>
-                {debugConnected !== undefined && (
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span
-                      className={cn(
-                        'size-2 rounded-full',
-                        debugConnected ? 'bg-emerald-500' : 'bg-destructive',
-                      )}
-                    />
-                    {debugConnected
-                      ? debugConnectedLabel
-                      : debugDisconnectedLabel}
-                  </span>
-                )}
-              </CardHeader>
-              <CardContent className="min-h-0 min-w-0 flex-1 overflow-hidden px-0">
-                {debugContent}
-              </CardContent>
-            </Card>
-          )}
-
+          {!configFirst && debugPanel}
           {configTabs ? (
             <Tabs
               value={configTabs.value}
@@ -449,6 +461,7 @@ export default function ProcessorDetailWorkbench({
           ) : (
             configPanel
           )}
+          {configFirst && debugPanel}
         </div>
       </TabsContent>
     </Tabs>

@@ -1555,6 +1555,7 @@ export interface CreateWorkflowRequest {
 }
 
 export interface UpdateWorkflowRequest {
+  expected_version?: number;
   name?: string;
   description?: string;
   emoji?: string;

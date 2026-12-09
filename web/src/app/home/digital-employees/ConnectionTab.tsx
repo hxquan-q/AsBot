@@ -1,6 +1,5 @@
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, ExternalLink } from 'lucide-react';
+import { ArrowRight, Settings } from 'lucide-react';
 import type { Agent, Bot, EventBinding } from '@/app/infra/entities/api';
 import type { IDynamicFormItemSchema } from '@/app/infra/entities/form/dynamic';
 import { SubsetForm } from '@/app/home/components/runner-layout/RunnerConfigLayout';
@@ -23,6 +22,7 @@ export default function ConnectionTab({
   write,
   processors,
   canManage,
+  onOpenSettings,
 }: {
   bot: Bot;
   fields: IDynamicFormItemSchema[];
@@ -31,6 +31,7 @@ export default function ConnectionTab({
   /** Processor names for the route summary. */
   processors: Agent[];
   canManage: boolean;
+  onOpenSettings: () => void;
 }) {
   const { t } = useTranslation();
   const runtime = (bot.adapter_runtime_values ?? {}) as Values;
@@ -72,13 +73,9 @@ export default function ConnectionTab({
           title={t('asbot.digitalEmployees.routesTitle')}
           hint={t('asbot.digitalEmployees.routesHint')}
           action={
-            <Button variant="outline" size="sm" asChild>
-              <Link
-                to={`/home/bots?id=${encodeURIComponent(bot.uuid!)}&tab=config`}
-              >
-                <ExternalLink />
-                {t('asbot.digitalEmployees.editRoutes')}
-              </Link>
+            <Button variant="outline" size="sm" onClick={onOpenSettings}>
+              <Settings />
+              {t('asbot.digitalEmployees.editRoutes')}
             </Button>
           }
         />

@@ -6,14 +6,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
+  ArrowLeft,
   AlertTriangle,
   Cable,
   Copy,
-  ExternalLink,
   Info,
   KeyRound,
   Loader2,
@@ -56,6 +56,13 @@ import AgentMonitoringTab from '@/app/home/agents/components/AgentMonitoringTab'
 import DebugDialog from '@/app/home/pipelines/components/debug-dialog/DebugDialog';
 import PipelineMonitoringTab from '@/app/home/pipelines/components/monitoring-tab/PipelineMonitoringTab';
 import { isCurrentPipelineConfig } from '@/app/home/pipelines/pipeline-config-safety';
+import PipelineMigration, {
+  migrationWorkspaceKey,
+} from '../pipelines/PipelineMigration';
+import WorkflowDetailContent from '../workflows/WorkflowDetailContent';
+import AgentDetailContent from '../agents/AgentDetailContent';
+import BotDetailContent from '../bots/BotDetailContent';
+import { hasUnsavedForms } from '../components/assistant/unsaved-changes';
 import AccessTab from './AccessTab';
 import ChannelsTab from './ChannelsTab';
 import ConnectionTab from './ConnectionTab';
@@ -163,6 +170,11 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   const [basicInfoOpen, setBasicInfoOpen] = useState(false);
   const [dedicatedOpen, setDedicatedOpen] = useState(false);
 
+  const [editor, setEditor] = useState<{
+    kind: 'bot' | 'processor' | 'workflow';
+    startId?: string;
+    id: string;
+  } | null>(null);
   const requested = searchParams.get('section') as Section | null;
   const sections = SECTIONS.filter((item) => canView || item !== 'access');
   const section: Section =
@@ -507,9 +519,78 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   if (bot.adapter !== BIZSYSTEM_ADAPTER)
     return <Navigate to={`/home/bots?id=${encodeURIComponent(id)}`} replace />;
 
-  const processorLink = processor
-    ? `/home/agents?id=${encodeURIComponent(processor.ref.uuid)}`
-    : '';
+  function openEditor(
+    kind: 'bot' | 'processor' | 'workflow',
+    uuid: string,
+    startId?: string,
+  ) {
+    if (dirty || saving || busy) {
+      toast.info(t('asbot.digitalEmployees.saveFirst'));
+      return;
+    }
+    setEditor({ kind, id: uuid, startId });
+  }
+  const openSettings = (uuid: string) => openEditor('bot', uuid);
+  const openProcessorSettings = () => {
+    if (processor) openEditor('processor', processor.ref.uuid);
+  };
+  function closeEditor() {
+    setEditor(null);
+    reload();
+  }
+
+  if (editor) {
+    return (
+      <div className="flex h-full min-h-0 flex-col gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          onClick={() => {
+            if (
+              hasUnsavedForms() &&
+              !window.confirm(t('asbot.digitalEmployees.discardBotEdits'))
+            )
+              return;
+            closeEditor();
+          }}
+        >
+          <ArrowLeft />
+          {bot.name}
+        </Button>
+        {editor.kind === 'processor' &&
+          processor?.legacy &&
+          workspace &&
+          canView && (
+            <PipelineMigration
+              key={migrationWorkspaceKey(workspace)}
+              workspace={workspace}
+              onComplete={reload}
+            />
+          )}
+        <div className="min-h-0 min-w-0 flex-1">
+          {editor.kind === 'bot' ? (
+            <BotDetailContent key={editor.id} id={editor.id} inEmployee />
+          ) : editor.kind === 'workflow' ? (
+            <WorkflowDetailContent
+              key={editor.id}
+              id={editor.id}
+              employeeStart={editor.startId ?? null}
+            />
+          ) : (
+            <AgentDetailContent
+              key={editor.id}
+              pipelineRevision={String(processor?.legacy)}
+              id={editor.id}
+              onReturnToEmployee={closeEditor}
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   const runnerId = runnerIdOf(kind, processorDraft ?? {});
   const stage = processor?.schema?.stages.find(
     (item) => item.name === runnerId,
@@ -520,11 +601,8 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     <span className="text-xs">{t('asbot.digitalEmployees.saveFirst')}</span>
   ) : null;
   const openProcessor = (
-    <Button size="sm" variant="outline" asChild>
-      <Link to={processorLink}>
-        <ExternalLink />
-        {t('asbot.digitalEmployees.openProcessor')}
-      </Link>
+    <Button size="sm" variant="outline" onClick={openProcessorSettings}>
+      {t('asbot.digitalEmployees.openProcessor')}
     </Button>
   );
 
@@ -567,17 +645,11 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
         </AlertDescription>
       </Alert>
     ),
-    processor?.ref.kind === 'pipeline' && (
+    processor?.legacy && (
       <Alert key="chat">
         <Info />
         <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-          <span>
-            {t(
-              processor.legacy
-                ? 'asbot.digitalEmployees.legacyChatBanner'
-                : 'asbot.digitalEmployees.chatBanner',
-            )}
-          </span>
+          <span>{t('asbot.digitalEmployees.legacyChatBanner')}</span>
           {openProcessor}
         </AlertDescription>
       </Alert>
@@ -587,11 +659,8 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
         <Info />
         <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
           <span>{t('asbot.digitalEmployees.otherTargetBanner')}</span>
-          <Button size="sm" variant="outline" asChild>
-            <Link to={`/home/bots?id=${encodeURIComponent(id)}`}>
-              <ExternalLink />
-              {t('asbot.digitalEmployees.openBot')}
-            </Link>
+          <Button size="sm" variant="outline" onClick={() => openSettings(id)}>
+            {t('asbot.digitalEmployees.openBot')}
           </Button>
         </AlertDescription>
       </Alert>
@@ -651,6 +720,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
             }}
           />
           <OrchestrationTab
+            onOpenProcessor={openProcessorSettings}
             bot={bot}
             adapterSchema={adapterSchema}
             adapterDraft={adapterDraft}
@@ -678,6 +748,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
             adapters={adapters}
             canManage={canManage}
             onChanged={() => void reloadBots()}
+            onOpenSettings={openSettings}
             onOpenConnection={() => setSection('connection')}
           />
         </Pane>
@@ -690,6 +761,11 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       content: (
         <Pane>
           <TriggersTab
+            workflows={processors}
+            onOpenWorkflow={(uuid, startId) =>
+              openEditor('workflow', uuid, startId)
+            }
+            onOpenSettings={openSettings}
             bot={bot}
             bots={bots}
             processor={processor}
@@ -734,6 +810,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
       content: (
         <Pane>
           <ConnectionTab
+            onOpenSettings={() => openSettings(id)}
             bot={bot}
             fields={pickFields(adapterSchema, ACCESS_SETTINGS_FIELDS)}
             read={readAdapter}
@@ -749,6 +826,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   return (
     <>
       <ProcessorDetailWorkbench
+        configFirst
         title={bot.name}
         titleIcon={
           <EmployeeAvatar
@@ -782,6 +860,8 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
         headerActions={
           canManage ? (
             <DigitalEmployeeMenu
+              onOpenProcessor={openProcessorSettings}
+              onOpenSettings={() => openSettings(id)}
               bot={bot}
               bots={bots}
               onChanged={reload}

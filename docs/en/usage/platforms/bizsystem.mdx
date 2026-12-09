@@ -38,19 +38,21 @@ Creating it first makes a dedicated Agent (the workspace's first runner, the def
 
 ### Its page
 
-The page is laid out like a processor's page. The header shows the avatar, the name (the pencil edits the name and description), the enable switch, **Save** and the more menu. **Preview and debug** on the left lets you chat with it as an employee would: type a message, or click a starter prompt to send it; unsaved changes are saved first. A digital employee that uses a Chat gets the Chat debugger instead. The configuration on the right has five tabs, chosen with `section` in the address. Changes on **Design** and **Workbench connection** are written to the processor and the bot together with **Save**; changes on the other tabs apply immediately.
+Configuration is on the left and the debugger on the right on wide screens. On narrow screens configuration comes first. The header shows the avatar, the name (the pencil edits the name and description), the enable switch, **Save** and the more menu. **Preview and debug** lets you chat with it as an employee would: type a message, or click a starter prompt to send it; unsaved changes are saved first. A digital employee that uses a Chat gets the Chat debugger instead. The configuration pane has five tabs, chosen with `section` in the address. Changes on **Design** and **Workbench connection** are written to the processor and the bot together with **Save**; changes on the other tabs apply immediately.
 
 | Tab | Contents |
 |-----|----------|
-| Design | **Model**; **Persona and reply logic**, the system prompt, where **Insert identity template** puts the template at its start; **Knowledge** with its retrieval settings; and under **Tools and workbench**, **Tools** (counts only; manage them on the processor page), **Display** (category, starter prompts, avatar) and **Usage limits** (monthly tokens per employee, personal assistants). |
+| Design | **Model**; **Persona and reply logic**, the system prompt, where **Insert identity template** puts the template at its start; **Knowledge** with its retrieval settings; and under **Tools and workbench**, **Tools** (expand and select **Manage tools** to edit the processor here), **Display** (category, starter prompts, avatar) and **Usage limits** (monthly tokens per employee, personal assistants). |
 | Channels | Where employees reach it. See [Channels](#channels). |
 | Triggers | Scheduled tasks and event triggers. See [Triggers](#triggers). |
 | Access | `All employees` or `By role`; with roles, check the granting roles directly. The employees below show through which roles they may use it. See [Employees and roles](#employees-and-roles). Applies to the business system and the employee workbench only. |
-| Workbench connection | The chat API address and token settings, and a read-only summary of the event routes; **Edit routes** opens the bot in Advanced. |
+| Workbench connection | The chat API address and token settings, and a read-only summary of the event routes; **Edit routes** opens the full bot settings within this digital employee. |
+
+In **Triggers**, select a linked workflow to edit its starts. On a workflow-owned schedule, **Edit** opens the exact start that created the task. Save and return to the employee to see the updated schedule.
 
 **Run logs** in the header switches to the runs of its processor (status, duration and tokens of each run) and the sessions of each channel; choose the channel above the sessions.
 
-The more menu duplicates or deletes it, and opens its bot or processor in Advanced. Duplicating copies the processor and the bot; its channels, triggers and role grants are not copied. When it is deleted:
+The more menu duplicates or deletes it, and opens its bot or processor settings within the digital employee. Duplicating copies the processor and the bot; its channels, triggers and role grants are not copied. When it is deleted:
 
 - Its channels are deleted with it by default (**Also delete its channels (N)**). Unchecked, they stay and keep answering with its settings. When another digital employee shares its settings, its channels are always kept, since they may answer for that one too. Channels that also work for something else (a route or plugin to another processor or workflow, or a scheduled task running another processor through them) are kept as well and listed in the dialog.
 - **Also delete its own settings** deletes its Agent too. It is offered only when no other bot sends anything to the Agent, which requires deleting its channels as well. A Chat is always kept.
@@ -70,7 +72,7 @@ The **Channels** tab lists the business system workbench first, which every digi
 
 **Use an existing bot** routes the messages of a bot the workspace already has to this digital employee; its routes for other events stay. When its messages go somewhere else now, the dialog lists where: another digital employee, a processor or a workflow. The moved message routes are switched on.
 
-Each channel can be switched on or off, and **Settings** opens its bot page. In its more menu, **Remove** deletes only its routes to this digital employee, event triggers included, and keeps the bot; **Delete channel** deletes the bot after first deleting the scheduled tasks that speak through it, listed in the dialog; if one of those cannot be deleted, the bot is kept. A channel that also works for something else cannot be deleted here, only removed.
+Each channel can be switched on or off, and **Settings** opens that channel’s bot settings here. In its more menu, **Remove** deletes only its routes to this digital employee, event triggers included, and keeps the bot; **Delete channel** deletes the bot after first deleting the scheduled tasks that speak through it, listed in the dialog; if one of those cannot be deleted, the bot is kept. A channel that also works for something else cannot be deleted here, only removed.
 
 ### Triggers
 

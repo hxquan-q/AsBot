@@ -61,12 +61,16 @@ export default function DigitalEmployeeMenu({
   bots,
   onChanged,
   onDeleted,
+  onOpenSettings,
+  onOpenProcessor,
 }: {
   bot: Bot;
   /** Every bot of the workspace, for its channels and shared settings. */
   bots: Bot[];
   onChanged: () => void;
   onDeleted: () => void;
+  onOpenSettings: () => void;
+  onOpenProcessor: () => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -117,22 +121,12 @@ export default function DigitalEmployeeMenu({
             {t('asbot.digitalEmployees.copy')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={() =>
-              navigate(`/home/bots?id=${encodeURIComponent(uuid)}`)
-            }
-          >
+          <DropdownMenuItem onSelect={onOpenSettings}>
             <BotIcon />
             {t('asbot.digitalEmployees.openBot')}
           </DropdownMenuItem>
           {processor && (
-            <DropdownMenuItem
-              onSelect={() =>
-                navigate(
-                  `/home/agents?id=${encodeURIComponent(processor.uuid)}`,
-                )
-              }
-            >
+            <DropdownMenuItem onSelect={onOpenProcessor}>
               <Workflow />
               {t('asbot.digitalEmployees.openProcessor')}
             </DropdownMenuItem>

@@ -79,7 +79,13 @@ const FORMS: Partial<Record<string, (props: FormProps) => React.ReactNode>> = {
   table: TableForm,
 };
 
-export default function StepPanel({ id }: { id: string }) {
+export default function StepPanel({
+  id,
+  triggerOnly = false,
+}: {
+  id: string;
+  triggerOnly?: boolean;
+}) {
   const { t } = useTranslation();
   const { graph, setGraph, select, lastRun, readOnly } = useEditor();
   const title = useStepTitle();
@@ -168,18 +174,20 @@ export default function StepPanel({ id }: { id: string }) {
             {t(`workflows.stepDesc.${step.type}`)}
           </p>
         </div>
-        {!readOnly && !(isStart && startsOf(graph).length === 1) && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-8 text-muted-foreground hover:text-destructive"
-            aria-label={t('workflows.form.deleteStep')}
-            onClick={remove}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        )}
+        {!triggerOnly &&
+          !readOnly &&
+          !(isStart && startsOf(graph).length === 1) && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 text-muted-foreground hover:text-destructive"
+              aria-label={t('workflows.form.deleteStep')}
+              onClick={remove}
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          )}
       </div>
       <fieldset
         disabled={readOnly}
@@ -188,7 +196,7 @@ export default function StepPanel({ id }: { id: string }) {
         {isStart ? (
           <>
             <TriggerForm step={step} config={step.config} set={set} />
-            {!readOnly && <EventActions step={step} />}
+            {!triggerOnly && !readOnly && <EventActions step={step} />}
           </>
         ) : Form ? (
           <>

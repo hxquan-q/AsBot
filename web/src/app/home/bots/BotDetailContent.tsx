@@ -48,7 +48,13 @@ import AdapterEventDebugDialog from './components/bot-form/AdapterEventDebugDial
 import EntityTitleEditButton from '@/app/home/components/entity-basic-info/EntityTitleEditButton';
 import UpgradeChecksBanner from '@/app/home/components/upgrade-checks/UpgradeChecks';
 
-export default function BotDetailContent({ id }: { id: string }) {
+export default function BotDetailContent({
+  id,
+  inEmployee = false,
+}: {
+  id: string;
+  inEmployee?: boolean;
+}) {
   const isCreateMode = id === 'new';
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -61,6 +67,7 @@ export default function BotDetailContent({ id }: { id: string }) {
 
   // Set breadcrumb entity name
   useEffect(() => {
+    if (inEmployee) return;
     if (isCreateMode) {
       setDetailEntityName(t('bots.createBot'));
     } else {
@@ -68,10 +75,11 @@ export default function BotDetailContent({ id }: { id: string }) {
       setDetailEntityName(bot?.name ?? id);
     }
     return () => setDetailEntityName(null);
-  }, [id, isCreateMode, bots, setDetailEntityName, t]);
+  }, [id, isCreateMode, bots, setDetailEntityName, t, inEmployee]);
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const requestedTab = searchParams.get('tab');
+  const [employeeTab, setEmployeeTab] = useState('config');
+  const requestedTab = inEmployee ? employeeTab : searchParams.get('tab');
   // Adapters that can publish a custom menu (WeChat Official Account) get a menu tab.
   const [supportsMenu, setSupportsMenu] = useState(false);
   const [bot, setBot] = useState<Bot | null>(null);
@@ -85,14 +93,16 @@ export default function BotDetailContent({ id }: { id: string }) {
       ? requestedTab!
       : 'config';
   const setActiveTab = (tab: string) =>
-    setSearchParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        next.set('tab', tab);
-        return next;
-      },
-      { replace: true },
-    );
+    inEmployee
+      ? setEmployeeTab(tab)
+      : setSearchParams(
+          (previous) => {
+            const next = new URLSearchParams(previous);
+            next.set('tab', tab);
+            return next;
+          },
+          { replace: true },
+        );
   const [adapterLabel, setAdapterLabel] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [basicInfoOpen, setBasicInfoOpen] = useState(false);
@@ -337,20 +347,22 @@ export default function BotDetailContent({ id }: { id: string }) {
                     : 'common.save',
                 )}
               </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => setShowDeleteConfirm(true)}
-              >
-                <Trash2 className="size-4" />
-                {t('common.delete')}
-              </Button>
+              {!inEmployee && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => setShowDeleteConfirm(true)}
+                >
+                  <Trash2 className="size-4" />
+                  {t('common.delete')}
+                </Button>
+              )}
             </div>
           )}
         </div>
 
         <div className="shrink-0 empty:hidden [&:has(>*)]:pb-3">
-          <UpgradeChecksBanner />
+          {!inEmployee && <UpgradeChecksBanner />}
         </div>
 
         {/* Horizontal Tabs */}
@@ -360,7 +372,7 @@ export default function BotDetailContent({ id }: { id: string }) {
           onValueChange={setActiveTab}
           className="flex min-h-0 min-w-0 flex-1 flex-col"
         >
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto">
             <TabsList>
               <TabsTrigger value="config" className="gap-1.5">
                 <Settings className="size-3.5" />

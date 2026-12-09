@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useUnsavedChanges } from '@/app/home/components/assistant/unsaved-changes';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -194,7 +195,13 @@ function PaneButton({
   );
 }
 
-export default function WorkflowDetailContent({ id }: { id: string }) {
+export default function WorkflowDetailContent({
+  id,
+  employeeStart,
+}: {
+  id: string;
+  employeeStart?: string | null;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const workspace = useCurrentWorkspace();
@@ -204,6 +211,7 @@ export default function WorkflowDetailContent({ id }: { id: string }) {
 
   const [workflow, setWorkflow] = useState<Workflow | null>(null);
   const [graph, setGraphState] = useState<WorkflowGraph | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saved, setSaved] = useState('');
   const graphRef = useRef<WorkflowGraph | null>(null);
   const history = useRef<{
@@ -306,6 +314,7 @@ export default function WorkflowDetailContent({ id }: { id: string }) {
   }, []);
 
   const load = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const response = await backendClient.getWorkflow(id);
       setWorkflow(response.workflow);
@@ -317,6 +326,7 @@ export default function WorkflowDetailContent({ id }: { id: string }) {
       );
       setIssues(response.issues ?? []);
     } catch (error) {
+      setLoadFailed(true);
       toast.error(`${t('workflows.loadError')} ${errorText(error)}`);
     }
   }, [id, t, replaceGraph]);
@@ -427,11 +437,13 @@ export default function WorkflowDetailContent({ id }: { id: string }) {
   }, [id]);
 
   useEffect(() => {
+    if (employeeStart !== undefined) return;
     if (workflow) setDetailEntityName(workflow.name);
     return () => setDetailEntityName(null);
-  }, [workflow, setDetailEntityName]);
+  }, [workflow, setDetailEntityName, employeeStart]);
 
   const dirty = graph !== null && snapshot({ graph, timezone }) !== saved;
+  useUnsavedChanges(employeeStart !== undefined && dirty);
 
   const showGraph = useCallback((next: WorkflowGraph) => {
     graphRef.current = next;
@@ -484,10 +496,55 @@ export default function WorkflowDetailContent({ id }: { id: string }) {
     if (!graph || saving) return;
     setSaving(true);
     try {
+      let expectedVersion: number | undefined;
+      let graphToSave = graph;
+      let timezoneToSave = timezone;
+      if (employeeStart !== undefined && workflow) {
+        // Only the selected starts belong to this form. Keep unrelated graph edits.
+        const before = normalize(workflow.graph);
+        const changed = graph.nodes.filter(
+          (node) =>
+            node.type === 'start' &&
+            JSON.stringify(node) !==
+              JSON.stringify(before.nodes.find((old) => old.id === node.id)),
+        );
+        // Read the revision first. A concurrent graph update must invalidate the write.
+        const { versions } = await backendClient.getWorkflowVersions(id);
+        expectedVersion = versions[0]?.version ?? 0;
+        const latest = (await backendClient.getWorkflow(id)).workflow;
+        const latestNodes = normalize(latest.graph).nodes;
+        if (
+          changed.some((node) => {
+            const previous = before.nodes.find((old) => old.id === node.id);
+            const current = latestNodes.find((other) => other.id === node.id);
+            return (
+              !previous ||
+              !current ||
+              previous.name !== current.name ||
+              JSON.stringify(previous.config) !== JSON.stringify(current.config)
+            );
+          })
+        ) {
+          toast.warning(t('workflows.ai.changedElsewhere'));
+          return;
+        }
+        graphToSave = {
+          ...latest.graph,
+          nodes: latest.graph.nodes.map((node) => {
+            const patch = changed.find((item) => item.id === node.id);
+            return patch
+              ? { ...node, name: patch.name, config: patch.config }
+              : node;
+          }),
+        };
+        timezoneToSave = latest.timezone || 'UTC';
+      }
       const response = await backendClient.updateWorkflow(id, {
-        graph,
-        timezone,
+        expected_version: expectedVersion,
+        graph: graphToSave,
+        timezone: timezoneToSave,
       });
+      setTimezone(response.workflow.timezone || 'UTC');
       setWorkflow(response.workflow);
       const stored = normalize(response.workflow.graph);
       setSaved(
@@ -682,7 +739,7 @@ export default function WorkflowDetailContent({ id }: { id: string }) {
         issues,
         lastRun,
         resources,
-        readOnly: !canManage,
+        readOnly: !canManage || (employeeStart !== undefined && saving),
         compact: box.compact,
         short: box.short,
         undo,
@@ -707,6 +764,8 @@ export default function WorkflowDetailContent({ id }: { id: string }) {
       lastRun,
       resources,
       canManage,
+      employeeStart,
+      saving,
       box,
       undo,
       redo,
@@ -737,11 +796,63 @@ export default function WorkflowDetailContent({ id }: { id: string }) {
     [editor, preview, locked],
   );
 
+  if (loadFailed && !workflow) {
+    return (
+      <Button variant="outline" onClick={() => void load()}>
+        {t('common.retry')}
+      </Button>
+    );
+  }
   if (!workflow || !editor || !shown) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
         {t('common.loading')}
       </div>
+    );
+  }
+
+  if (employeeStart !== undefined) {
+    const starts = editor.graph.nodes.filter(
+      (node) =>
+        node.type === 'start' &&
+        (employeeStart === null || node.id === employeeStart),
+    );
+    const current = starts.find((node) => node.id === selected) ?? starts[0];
+    return (
+      <EditorContext.Provider value={editor}>
+        <section className="mx-auto flex h-full w-full max-w-4xl flex-col gap-3">
+          <header className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">{workflow.name}</h2>
+            {canManage && (
+              <Button disabled={!dirty || saving} onClick={() => void save()}>
+                {t('common.save')}
+              </Button>
+            )}
+          </header>
+          {starts.length > 1 && (
+            <select
+              aria-label={t('workflows.starts.current')}
+              value={current.id}
+              className="w-full rounded-md border bg-background p-2"
+              onChange={(event) => select(event.target.value)}
+            >
+              {starts.map((node) => (
+                <option key={node.id} value={node.id}>
+                  {node.name ||
+                    t(`workflows.triggers.kinds.${node.config.type}`)}
+                </option>
+              ))}
+            </select>
+          )}
+          {current ? (
+            <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
+              <StepPanel key={current.id} id={current.id} triggerOnly />
+            </div>
+          ) : (
+            <p role="status">{t('workflows.issues.start_missing')}</p>
+          )}
+        </section>
+      </EditorContext.Provider>
     );
   }
 
