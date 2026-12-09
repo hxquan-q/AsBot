@@ -141,6 +141,7 @@ export default {
     routesTitle: '事件路由',
     routesHint: '設定此管道收到事件後交給誰處理。',
     editRoutes: '修改路由',
+    viewRoutes: '檢視路由',
     noRoutes: '沒有路由。',
     routePrivate: '私聊',
     routeGroup: '群聊',

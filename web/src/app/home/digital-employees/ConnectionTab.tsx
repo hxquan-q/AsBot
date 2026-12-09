@@ -75,7 +75,11 @@ export default function ConnectionTab({
           action={
             <Button variant="outline" size="sm" onClick={onOpenSettings}>
               <Settings />
-              {t('asbot.digitalEmployees.editRoutes')}
+              {t(
+                canManage
+                  ? 'asbot.digitalEmployees.editRoutes'
+                  : 'asbot.digitalEmployees.viewRoutes',
+              )}
             </Button>
           }
         />

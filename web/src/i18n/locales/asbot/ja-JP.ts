@@ -156,6 +156,7 @@ export default {
     routesTitle: 'イベントルート',
     routesHint: 'このチャネルが受信したイベントの転送先を設定します。',
     editRoutes: 'ルートを編集',
+    viewRoutes: 'ルートを表示',
     noRoutes: 'ルートはありません。',
     routePrivate: '個別チャット',
     routeGroup: 'グループチャット',

@@ -155,6 +155,7 @@ export default {
     routesTitle: 'Định tuyến sự kiện',
     routesHint: 'Đặt đích xử lý sự kiện của kênh này.',
     editRoutes: 'Sửa định tuyến',
+    viewRoutes: 'Xem định tuyến',
     noRoutes: 'Không có định tuyến.',
     routePrivate: 'Trò chuyện riêng',
     routeGroup: 'Trò chuyện nhóm',

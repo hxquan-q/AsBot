@@ -157,6 +157,7 @@ export default {
     routesTitle: 'Маршруты событий',
     routesHint: 'Настройте обработку событий этого канала.',
     editRoutes: 'Изменить маршруты',
+    viewRoutes: 'Посмотреть маршруты',
     noRoutes: 'Маршрутов нет.',
     routePrivate: 'Личный чат',
     routeGroup: 'Групповой чат',

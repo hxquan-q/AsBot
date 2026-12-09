@@ -136,7 +136,7 @@ export default function BotDetailContent({
 
   // Track whether the form has unsaved changes
   const [formDirty, setFormDirty] = useState(false);
-  useUnsavedChanges(formDirty);
+  useUnsavedChanges(canManage && formDirty);
 
   // Enable state managed here so the header switch works
   const [botEnabled, setBotEnabled] = useState(true);

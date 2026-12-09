@@ -3231,14 +3231,34 @@ test.describe('triggers', () => {
         ],
       },
     );
-    await page
+    await expect(
+      page.getByRole('button', { name: 'View routes', exact: true }),
+    ).toBeVisible();
+    const rule = page
       .getByTestId('event-trigger-row')
-      .getByRole('button', { name: /Edit trigger/ })
-      .first()
-      .click();
+      .filter({ hasText: 'Chat Bot' });
+    await expect(rule.getByRole('switch')).toBeDisabled();
+    await expect(rule.getByRole('button', { name: /Edit|Remove/ })).toHaveCount(
+      0,
+    );
+    await rule.getByRole('button', { name: /Details.*Chat Bot/ }).click();
     const card = page.locator('[data-binding-id="route-chat-join"]');
     await expect(card).toBeFocused();
     await expect(card.getByTestId('route-note-input')).toBeDisabled();
+    await page
+      .getByRole('button', { name: 'Purchase Helper', exact: true })
+      .first()
+      .click();
+    await expect(
+      rule.getByRole('button', { name: /Details.*Chat Bot/ }),
+    ).toBeFocused();
+    await page.getByRole('tab', { name: 'Workbench connection' }).click();
+    await page
+      .getByRole('tabpanel', { name: 'Workbench connection' })
+      .getByRole('button', { name: 'View routes', exact: true })
+      .click();
+    await expect(page.locator('#bot-form')).toBeVisible();
+    await expect(page.locator('[data-guide="bot-config-save"]')).toHaveCount(0);
   });
 
   test('a trigger on a bot whose messages went to another employee still shows', async ({

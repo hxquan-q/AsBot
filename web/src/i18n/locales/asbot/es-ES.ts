@@ -159,6 +159,7 @@ export default {
     routesTitle: 'Rutas de eventos',
     routesHint: 'Configura el destino de los eventos del canal.',
     editRoutes: 'Editar rutas',
+    viewRoutes: 'Ver rutas',
     noRoutes: 'No hay rutas.',
     routePrivate: 'Chat privado',
     routeGroup: 'Chat de grupo',

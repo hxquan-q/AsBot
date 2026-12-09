@@ -150,6 +150,7 @@ export default {
     routesTitle: 'เส้นทางเหตุการณ์',
     routesHint: 'กำหนดปลายทางของเหตุการณ์จากช่องทางนี้',
     editRoutes: 'แก้ไขเส้นทาง',
+    viewRoutes: 'ดูเส้นทาง',
     noRoutes: 'ไม่มีเส้นทาง',
     routePrivate: 'แชตส่วนตัว',
     routeGroup: 'แชตกลุ่ม',

@@ -483,7 +483,11 @@ function EventsSection({
               variant="outline"
               onClick={() => onOpenSettings(botId)}
             >
-              {t('asbot.digitalEmployees.editRoutes')}
+              {t(
+                canManage
+                  ? 'asbot.digitalEmployees.editRoutes'
+                  : 'asbot.digitalEmployees.viewRoutes',
+              )}
             </Button>
             {canManage && agent && (
               <Button
@@ -559,12 +563,16 @@ function EventsSection({
                     id={
                       binding.id && eventRuleButtonId(channel.uuid!, binding.id)
                     }
-                    aria-label={t('asbot.digitalEmployees.editEventTrigger', {
-                      name: actionName,
-                    })}
+                    aria-label={
+                      canManage
+                        ? t('asbot.digitalEmployees.editEventTrigger', {
+                            name: actionName,
+                          })
+                        : [t('bots.viewDetails'), actionName].join(' · ')
+                    }
                     onClick={() => onOpenSettings(channel.uuid!, binding.id)}
                   >
-                    {t('common.edit')}
+                    {t(canManage ? 'common.edit' : 'bots.viewDetails')}
                   </Button>
                   <Switch
                     checked={binding.enabled !== false}

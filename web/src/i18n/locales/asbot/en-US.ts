@@ -155,6 +155,7 @@ export default {
     routesTitle: 'Event routes',
     routesHint: 'Manage where this channel sends its events.',
     editRoutes: 'Edit routes',
+    viewRoutes: 'View routes',
     noRoutes: 'No routes.',
     routePrivate: 'Private chat',
     routeGroup: 'Group chat',
