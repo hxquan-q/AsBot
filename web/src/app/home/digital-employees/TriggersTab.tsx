@@ -168,7 +168,7 @@ export default function TriggersTab({
             disabled={saving}
           >
             <SelectTrigger
-              className="w-full sm:max-w-sm"
+              className="w-full whitespace-normal text-start data-[size=default]:h-auto min-h-9 sm:max-w-sm [&_[data-slot=select-value]]:min-w-0"
               aria-label={t('asbot.digitalEmployees.triggerChannel')}
             >
               <SelectValue
@@ -178,8 +178,8 @@ export default function TriggersTab({
             <SelectContent>
               {sources.map((item) => (
                 <SelectItem key={item.uuid} value={item.uuid!}>
-                  <span className="flex min-w-0 items-center gap-2">
-                    <BotOption bot={item} />
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+                    <TriggerChannel channel={item} />
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {t('asbot.digitalEmployees.workflowSubscriptionsCount', {
                         count: (item.plugin_processors ?? []).filter(isListener)
@@ -191,6 +191,11 @@ export default function TriggersTab({
               ))}
             </SelectContent>
           </Select>
+        )}
+        {sources.length === 1 && source?.enable === false && (
+          <div className="text-sm">
+            <TriggerChannel channel={source} />
+          </div>
         )}
         {source && (
           <fieldset className="min-w-0" disabled={saving} aria-busy={saving}>

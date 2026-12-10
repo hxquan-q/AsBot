@@ -1437,9 +1437,11 @@ test('a read-only employee viewer sees subscribed workflow IDs during a catalog 
     enabled: false,
   };
   await open(page, '/home', {
-    bots: BOTS.map((b) =>
-      b.uuid === 'emp-purchase' ? { ...b, plugin_processors: [binding] } : b,
-    ),
+    bots: BOTS.filter((b) => b.uuid === 'emp-purchase').map((b) => ({
+      ...b,
+      enable: false,
+      plugin_processors: [binding],
+    })),
     workspaces: [
       {
         ...makeWorkspaceEntry('workflow-viewer', 'Read only', 'local'),
@@ -1454,6 +1456,8 @@ test('a read-only employee viewer sees subscribed workflow IDs during a catalog 
   const section = page.getByTestId('employee-workflow-listeners');
   await expect(section.getByRole('alert')).toBeVisible();
   const toggle = section.getByRole('switch', { name: /wf-retained/ });
+  await expect(section.getByText('Channel disabled')).toBeVisible();
+  await expect(section.getByRole('combobox')).toHaveCount(0);
   await expect(toggle).toBeDisabled();
   await expect(toggle).not.toBeChecked();
   await expect(
@@ -1467,11 +1471,13 @@ test('switching listener channels keeps the catalog and refreshes names on deman
   page,
 }) => {
   const sub = { kind: 'workflow', processor_uuid: 'wf-a', enabled: true };
+  await page.setViewportSize({ width: 320, height: 740 });
   await open(page, '/home', {
     bots: BOTS.map((b) =>
       b.uuid === 'bot-chat'
         ? {
             ...b,
+            enable: false,
             plugin_processors: [
               { ...sub, enabled: false },
               { ...sub, processor_uuid: 'old-id' },
@@ -1506,8 +1512,12 @@ test('switching listener channels keeps the catalog and refreshes names on deman
   const source = section.getByRole('combobox');
   await source.click();
   await page
-    .getByRole('option', { name: /Chat Bot.*Subscriptions: 2/ })
+    .getByRole('option', {
+      name: /Chat Bot.*Channel disabled.*Subscriptions: 2/,
+    })
     .click();
+  await expect(source.getByText('Channel disabled')).toBeVisible();
+  await expect(source.getByText('Subscriptions: 2')).toBeInViewport();
   await expect(workflow).not.toBeChecked();
   expect(calls).toBe(before);
   name = 'Renamed workflow';
