@@ -255,11 +255,14 @@ export default function UpgradeChecksBanner({
   const openItems = items.filter((item) => !item.confirmed);
   const confirmedItems = items.filter((item) => item.confirmed);
 
+  const allowsItemActions = (item: UpgradeCheckItem) =>
+    canManage && !(dashboardHeading && item.confirmed);
   const pendingItem =
-    pending && currentList && canManage
+    pending && currentList
       ? items.find(
           (item) =>
             item.id === pending.item.id &&
+            allowsItemActions(item) &&
             item.actions.includes(pending.action),
         )
       : null;
@@ -528,8 +531,7 @@ export default function UpgradeChecksBanner({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 pl-6">
-        {canManage &&
-          !historyOnly &&
+        {allowsItemActions(item) &&
           item.actions.map((action) => (
             <Button
               key={action}

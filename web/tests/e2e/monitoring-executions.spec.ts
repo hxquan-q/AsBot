@@ -2598,6 +2598,17 @@ for (const list of ['pending', 'confirmed', 'mixed']) {
                 params: { bot_uuid: 'bot-1' },
                 actions: [],
               },
+              ...(list === 'mixed'
+                ? [
+                    {
+                      id: 'plugin',
+                      code: 'command_plugin_enabled',
+                      confirmed: true,
+                      params: { bot_uuid: 'bot-1', plugin: 'Inventory' },
+                      actions: ['remove_plugin'],
+                    },
+                  ]
+                : []),
             ],
             reports: [],
           },
@@ -2611,8 +2622,12 @@ for (const list of ['pending', 'confirmed', 'mixed']) {
     });
     await trigger.click();
     const sheet = page.getByRole('dialog', { name: 'Upgrade check' });
-    if (list === 'mixed')
-      await sheet.getByRole('button', { name: '1 acknowledged' }).click();
+    if (list === 'mixed') {
+      await sheet.getByRole('button', { name: '2 acknowledged' }).click();
+      const record = sheet.getByTestId('upgrade-check-command_plugin_enabled');
+      await expect(record.getByRole('link')).toBeVisible();
+      await expect(record.getByRole('button')).toHaveCount(0);
+    }
     await sheet.getByRole('link', { name: 'Set admins in Sessions' }).click();
     await expect(page).toHaveURL(/id=bot-1&tab=sessions/);
     await expect(page.getByRole('tab', { name: /Sessions/i })).toHaveAttribute(
@@ -2629,7 +2644,7 @@ for (const list of ['pending', 'confirmed', 'mixed']) {
       sheet.getByRole('button', { name: 'Acknowledge all' }),
     ).toHaveCount(list === 'confirmed' ? 0 : 1);
     await expect(
-      sheet.getByRole('button', { name: '1 acknowledged' }),
+      sheet.getByRole('button', { name: /\d+ acknowledged/ }),
     ).toHaveCount(list === 'mixed' ? 1 : 0);
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
