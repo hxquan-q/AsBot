@@ -29,7 +29,6 @@ export const PRODUCT_KEYS = [
   'monitoring.execution.webhook.redactionHint',
   'pluginPermissions.capability.langbot_info.description',
   'pluginPermissions.capability.langbot_info.label',
-  'plugins.description',
   'register.description',
   'register.title',
   'schedules.catchUpHint',
