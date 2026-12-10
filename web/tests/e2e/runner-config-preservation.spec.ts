@@ -15,11 +15,7 @@ const openRow = (page: Page, id: string) =>
     .first()
     .click();
 const switchField = (page: Page, label: string) =>
-  page
-    .locator('label')
-    .filter({ hasText: label })
-    .locator('../..')
-    .getByRole('switch');
+  page.getByRole('switch', { name: label, exact: true });
 async function setup(
   page: Page,
   plugin = 'weknora-agent',

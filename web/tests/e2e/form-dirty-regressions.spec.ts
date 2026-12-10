@@ -119,20 +119,10 @@ for (const kind of ['agent', 'pipeline'] as const) {
     await expect(save).toBeEnabled();
     await input.fill('Original instruction');
     await expect(save).toBeDisabled();
-    await page
-      .locator('label')
-      .filter({ hasText: /^Advanced$/ })
-      .locator('../..')
-      .getByRole('switch')
-      .click();
+    await page.getByRole('switch', { name: 'Advanced', exact: true }).click();
     const detail = page.locator('textarea[name="detail"]');
     await detail.fill('Retained while hidden');
-    await page
-      .locator('label')
-      .filter({ hasText: /^Advanced$/ })
-      .locator('../..')
-      .getByRole('switch')
-      .click();
+    await page.getByRole('switch', { name: 'Advanced', exact: true }).click();
     await expect(detail).toHaveCount(0);
     await input.pressSequentially(' final characters');
     const request = page.waitForRequest(
@@ -150,12 +140,7 @@ for (const kind of ['agent', 'pipeline'] as const) {
     await page.reload();
     await expect(input).toHaveValue('Original instruction final characters');
     await expect(save).toBeDisabled();
-    await page
-      .locator('label')
-      .filter({ hasText: /^Advanced$/ })
-      .locator('../..')
-      .getByRole('switch')
-      .click();
+    await page.getByRole('switch', { name: 'Advanced', exact: true }).click();
     await expect(detail).toHaveValue('Retained while hidden');
   });
 }

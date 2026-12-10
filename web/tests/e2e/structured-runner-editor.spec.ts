@@ -7,11 +7,7 @@ import { installLangBotApiMocks } from './fixtures/langbot-api';
 const canonical = contract.cases[0].plan.config;
 const outputSchema = contract.output_schema;
 const switchField = (page: Page, label: string) =>
-  page
-    .locator('label')
-    .filter({ hasText: label })
-    .locator('../..')
-    .getByRole('switch');
+  page.getByRole('switch', { name: label, exact: true });
 async function setup(
   page: Page,
   plugin = 'weknora-agent',
