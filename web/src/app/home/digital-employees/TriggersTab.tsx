@@ -263,6 +263,7 @@ function SchedulesSection({
   const latestLoad = useRef(0);
   const section = useRef<HTMLElement>(null);
   const sheetOpener = useRef<HTMLButtonElement>(null);
+  const createTrigger = useRef<HTMLButtonElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheetTab, setSheetTab] = useState<'overview' | 'runs'>('overview');
   const [editorOpen, setEditorOpen] = useState(false);
@@ -371,6 +372,7 @@ function SchedulesSection({
               type="button"
               size="sm"
               disabled={!canCreate}
+              ref={createTrigger}
               onClick={() => {
                 setEditing(null);
                 setEditorOpen(true);
@@ -477,6 +479,7 @@ function SchedulesSection({
         version={version}
       />
       <ScheduleEditor
+        returnFocusRef={editing ? undefined : createTrigger}
         open={editorOpen}
         onOpenChange={setEditorOpen}
         task={editing}

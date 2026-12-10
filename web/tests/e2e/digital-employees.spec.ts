@@ -3627,8 +3627,14 @@ test.describe('triggers', () => {
     await expect(rows).toHaveCount(1, { timeout: 15_000 });
     await expect(rows).toContainText('Weekly purchase report');
 
-    await page.getByRole('button', { name: 'New scheduled task' }).click();
+    const createTask = page.getByRole('button', { name: 'New scheduled task' });
+    await createTask.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'New schedule' });
+    const writes = recordRequests(page, 'POST');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(createTask).toBeFocused();
+    expect(writes).not.toContain('/api/v1/schedules');
+    await page.keyboard.press('Enter');
     await expect(dialog.getByLabel('Name')).toHaveValue(
       'Purchase Helper · scheduled task',
     );

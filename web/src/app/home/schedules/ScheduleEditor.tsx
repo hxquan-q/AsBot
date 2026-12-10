@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { preserveMovedFocus } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
@@ -68,6 +69,7 @@ export default function ScheduleEditor({
   onSaved,
   initialDraft,
   limits,
+  returnFocusRef,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -77,6 +79,7 @@ export default function ScheduleEditor({
   /** Values a new task starts with. */
   initialDraft?: Partial<ScheduleDraft>;
   limits?: ScheduleEditorLimits;
+  returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<ScheduleDraft>(() =>
@@ -153,6 +156,17 @@ export default function ScheduleEditor({
     >
       <DialogContent
         hideCloseButton={saving}
+        onCloseAutoFocus={(event) => {
+          const opener = returnFocusRef?.current;
+          if (
+            !opener?.isConnected ||
+            opener.disabled ||
+            preserveMovedFocus(event)
+          )
+            return;
+          event.preventDefault();
+          opener.focus({ preventScroll: true });
+        }}
         aria-busy={saving}
         onEscapeKeyDown={saving ? (event) => event.preventDefault() : undefined}
         onPointerDownOutside={
