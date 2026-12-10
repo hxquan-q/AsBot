@@ -383,7 +383,7 @@ function EmployeeActions({
     channelParams.set('channelSearch', query);
   const hidden = item.channels.length - SHOWN_CHANNELS;
   const linkClass =
-    'inline-flex min-h-9 items-center gap-1.5 rounded px-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
+    'inline-flex min-h-9 items-center gap-1.5 rounded px-1 text-xs pointer-coarse:min-h-11 pointer-coarse:min-w-11 font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
   return (
     <>
       <Link

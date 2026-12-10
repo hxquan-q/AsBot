@@ -605,71 +605,81 @@ test('retrying a failed employee list discards a stale schedule count', async ({
   }
 });
 
-for (const width of [390, 1280]) {
-  test(`employee card shortcuts open channels and triggers directly from common tasks at ${width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await open(page, '/home/monitoring');
-    await page
-      .getByRole('region', { name: 'Common tasks' })
-      .getByRole('link', { name: 'Digital employees' })
-      .click();
-    const purchase = card(page, 'Purchase Helper');
-    await expect(purchase.locator('a a')).toHaveCount(0);
-    for (const label of [
-      /Channels.*Purchase Helper/,
-      /Triggers.*Purchase Helper/,
-    ]) {
-      const shortcut = purchase.getByRole('link', { name: label });
-      await expect(shortcut).toBeVisible();
-      const bounds = (await shortcut.boundingBox())!;
-      expect(bounds.x).toBeGreaterThanOrEqual(0);
-      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-      expect(bounds.height).toBeGreaterThanOrEqual(36);
-    }
-    await purchase
-      .getByRole('link', { name: /Channels.*Purchase Helper/ })
-      .click();
-    await expect(
-      page.getByRole('tab', { name: 'Channels', exact: true }),
-    ).toHaveAttribute('aria-selected', 'true');
-    await expect(
-      page.getByTestId('channel-row').filter({ hasText: 'Chat Bot' }),
-    ).toBeVisible();
-    await page.goBack();
-    await expect(
-      purchase.getByRole('link', { name: /Channels.*Purchase Helper/ }),
-    ).toBeFocused();
-    const search = page.getByRole('searchbox');
-    await search.fill('Chat Bot');
-    await purchase
-      .getByRole('link', { name: /Channels.*Purchase Helper/ })
-      .click();
-    await expect(
-      page.getByRole('searchbox', {
-        name: 'Search by channel name or platform',
-      }),
-    ).toHaveValue('Chat Bot');
-    await page.goBack();
-    await expect(search).toHaveValue('Chat Bot');
-    await expect(
-      purchase.getByRole('link', { name: /Channels.*Purchase Helper/ }),
-    ).toBeFocused();
-    const triggers = purchase.getByRole('link', {
-      name: /Triggers.*Purchase Helper/,
-    });
-    await triggers.focus();
-    await page.keyboard.press('Enter');
-    await expect(
-      page.getByRole('tab', { name: 'Triggers', exact: true }),
-    ).toHaveAttribute('aria-selected', 'true');
-    await expect(
-      page.getByTestId('event-trigger-row').filter({ hasText: 'Chat Bot' }),
-    ).toBeVisible();
-    await page.goBack();
-    await expect(triggers).toBeFocused();
-  });
+for (const width of [320, 390, 1280]) {
+  const shortcutTest = test.extend({ hasTouch: width < 500 });
+  shortcutTest(
+    `employee card shortcuts open channels and triggers at ${width}px`,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await open(page, '/home/monitoring');
+      await page
+        .getByRole('region', { name: 'Common tasks' })
+        .getByRole('link', { name: 'Digital employees' })
+        .click();
+      const purchase = card(page, 'Purchase Helper');
+      await expect(purchase.locator('a a')).toHaveCount(0);
+      for (const label of [
+        /Channels.*Purchase Helper/,
+        /Triggers.*Purchase Helper/,
+      ]) {
+        const shortcut = purchase.getByRole('link', { name: label });
+        await expect(shortcut).toBeVisible();
+        const bounds = (await shortcut.boundingBox())!;
+        expect(bounds.x).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+        if (width < 500) {
+          expect(Math.min(bounds.width, bounds.height)).toBeGreaterThanOrEqual(
+            44,
+          );
+        } else {
+          expect(bounds.height).toBe(36);
+        }
+      }
+      const channels = purchase.getByRole('link', {
+        name: /Channels.*Purchase Helper/,
+      });
+      if (width < 500) await channels.tap();
+      else await channels.click();
+      await expect(
+        page.getByRole('tab', { name: 'Channels', exact: true }),
+      ).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        page.getByTestId('channel-row').filter({ hasText: 'Chat Bot' }),
+      ).toBeVisible();
+      await page.goBack();
+      await expect(
+        purchase.getByRole('link', { name: /Channels.*Purchase Helper/ }),
+      ).toBeFocused();
+      const search = page.getByRole('searchbox');
+      await search.fill('Chat Bot');
+      await purchase
+        .getByRole('link', { name: /Channels.*Purchase Helper/ })
+        .click();
+      await expect(
+        page.getByRole('searchbox', {
+          name: 'Search by channel name or platform',
+        }),
+      ).toHaveValue('Chat Bot');
+      await page.goBack();
+      await expect(search).toHaveValue('Chat Bot');
+      await expect(
+        purchase.getByRole('link', { name: /Channels.*Purchase Helper/ }),
+      ).toBeFocused();
+      const triggers = purchase.getByRole('link', {
+        name: /Triggers.*Purchase Helper/,
+      });
+      await triggers.focus();
+      await page.keyboard.press('Enter');
+      await expect(
+        page.getByRole('tab', { name: 'Triggers', exact: true }),
+      ).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        page.getByTestId('event-trigger-row').filter({ hasText: 'Chat Bot' }),
+      ).toBeVisible();
+      await page.goBack();
+      await expect(triggers).toBeFocused();
+    },
+  );
 }
 
 for (const destination of ['untouched', 'other', 'released']) {
