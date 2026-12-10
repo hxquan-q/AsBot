@@ -252,6 +252,19 @@ test('dashboard shortcuts open existing creation and employee access flows', asy
     page.getByRole('toolbar', { name: 'Digital employees' }),
   ).toBeVisible();
   await page.goBack();
+  await expect(
+    actions.getByRole('link', { name: 'Digital employees', exact: true }),
+  ).toBeFocused();
+  const sidebar = page.locator('[data-slot="sidebar"]');
+  await sidebar.getByRole('link', { name: 'Digital employees' }).click();
+  await expect(
+    page.getByRole('toolbar', { name: 'Digital employees' }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(actions).toBeVisible();
+  await expect(
+    actions.getByRole('link', { name: 'Digital employees', exact: true }),
+  ).not.toBeFocused();
   await actions.getByRole('link', { name: 'Manage employee access' }).click();
   await expect(
     page.getByRole('tab', { name: 'Employee roles', exact: true }),
@@ -285,8 +298,23 @@ test('dashboard shortcuts open existing creation and employee access flows', asy
   await page.keyboard.press('ArrowLeft');
   await expect(roles).toBeVisible();
   await page.goBack();
+  await expect(
+    actions.getByRole('link', { name: 'Manage employee access' }),
+  ).toBeFocused();
   await actions.getByRole('link', { name: 'New digital employee' }).click();
   await expect(page.locator('#digital-employee-name')).toBeVisible();
+  await page.goBack();
+  await expect(
+    actions.getByRole('link', { name: 'New digital employee' }),
+  ).toBeFocused();
+  for (const name of ['New schedule', 'Create Knowledge Base']) {
+    const shortcut = actions.getByRole('link', { name });
+    await shortcut.focus();
+    await page.keyboard.press('Enter');
+    await expect(actions).toBeHidden();
+    await page.goBack();
+    await expect(shortcut).toBeFocused();
+  }
 });
 
 test('dashboard omits shortcuts that a read-only workspace member cannot use', async ({
