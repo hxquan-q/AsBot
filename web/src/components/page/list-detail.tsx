@@ -60,10 +60,21 @@ export function ListDetailList({
           <span className="ml-2 text-muted-foreground">{count}</span>
         )}
       </p>
-      <div className="max-h-72 min-h-0 overflow-y-auto rounded-xl border lg:max-h-none lg:flex-1">
-        {children}
-      </div>
+      <ListDetailRows>{children}</ListDetailRows>
     </section>
+  );
+}
+
+/** The scrolling list, also used below a toolbar shared by both columns. */
+export function ListDetailRows({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      className={cn(
+        'max-h-72 min-h-0 min-w-0 overflow-y-auto rounded-xl border lg:max-h-none lg:flex-1',
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
