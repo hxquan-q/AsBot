@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
 import type { ProcessorRun } from '@/app/infra/entities/api';
 import { eventPatternLabel } from '@/app/home/components/event-patterns/event-pattern-groups';
-import { Button } from '@/components/ui/button';
+import { ListDetailItem, ListDetailRows } from '@/components/page/list-detail';
 import { Badge } from '@/components/ui/badge';
 import {
   processorRunDuration,
@@ -15,42 +15,35 @@ export default function ProcessorRunList({
   selectedId,
   onSelect,
   footer,
-  className,
   runLabel,
 }: {
   runs: ProcessorRun[];
   selectedId?: string;
   onSelect: (run: ProcessorRun) => void;
   footer?: ReactNode;
-  className?: string;
   runLabel?: (run: ProcessorRun) => string;
 }) {
   const { t } = useTranslation();
   return (
-    <div
-      role="group"
-      aria-label={t('agents.eventProcessor.runs')}
-      className={
-        className ?? 'max-h-56 shrink-0 overflow-y-auto rounded-md border'
-      }
-    >
+    <ListDetailRows role="group" aria-label={t('agents.eventProcessor.runs')}>
       {runs.map((run) => {
         const duration = processorRunDuration(run);
         const selected = selectedId === run.run_id;
         const event = run.metadata.event_type ?? '';
         const label = runLabel?.(run) ?? eventPatternLabel(event, t);
         return (
-          <Button
+          <ListDetailItem
             key={run.run_id}
-            variant="ghost"
-            aria-pressed={selected}
+            selected={selected}
             onClick={() => onSelect(run)}
-            aria-label={`${label} ${event} ${new Date(run.created_at * 1000).toLocaleString()}`}
             title={event}
-            className="flex h-auto min-h-12 w-full justify-start gap-3 rounded-none border-b border-l-2 border-l-transparent p-4 text-left text-sm font-normal last:border-b-0 aria-pressed:border-l-primary aria-pressed:bg-primary/5"
+            className="min-h-12 flex-row items-center justify-start gap-3"
           >
             <span className="min-w-0 flex-1 space-y-1">
               <span className="block truncate font-medium">{label}</span>
+              {event && event !== label && (
+                <span className="sr-only">{event}</span>
+              )}
               <time
                 className="block text-xs text-muted-foreground"
                 dateTime={new Date(run.created_at * 1000).toISOString()}
@@ -81,10 +74,10 @@ export default function ProcessorRunList({
             <ChevronRight
               className={`size-4 shrink-0 ${selected ? 'text-foreground' : 'text-muted-foreground'}`}
             />
-          </Button>
+          </ListDetailItem>
         );
       })}
       {footer}
-    </div>
+    </ListDetailRows>
   );
 }

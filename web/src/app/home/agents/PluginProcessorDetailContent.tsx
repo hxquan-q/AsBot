@@ -29,6 +29,7 @@ import AgentDebugPanel from './components/AgentDebugPanel';
 import PluginProcessorTrace, {
   ProcessorPayload,
 } from './components/PluginProcessorTrace';
+import { ListDetail, ListDetailPane } from '@/components/page/list-detail';
 import ProcessorRunList from './components/ProcessorRunList';
 import {
   processorRunDuration,
@@ -225,11 +226,12 @@ export default function PluginProcessorDetailContent({
   );
 
   const openRun = useCallback(
-    async (run: ProcessorRun) => {
+    async (run: ProcessorRun | null) => {
       const version = ++requestVersion.current;
       setSelected(run);
       setEvents([]);
       setEventCursor(null);
+      if (!run) return;
       try {
         const page = await httpClient.getProcessorRunEvents(id, run.run_id);
         if (version !== requestVersion.current) return;
@@ -253,7 +255,7 @@ export default function PluginProcessorDetailContent({
       const page = await httpClient.getProcessorRuns(id);
       setRuns(page.items);
       setCursor(page.has_more ? page.next_cursor : null);
-      if (page.items[0]) await openRun(page.items[0]);
+      await openRun(page.items[0] ?? null);
     } catch {
       toast.error(t('agents.eventProcessor.loadError'));
     }
@@ -402,10 +404,9 @@ export default function PluginProcessorDetailContent({
           {t('agents.eventProcessor.refresh')}
         </Button>
       </div>
-      <div className="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <ListDetail>
         {runs.length > 0 && (
           <ProcessorRunList
-            className="max-h-64 overflow-y-auto rounded-lg border lg:max-h-none lg:h-full"
             runs={runs}
             selectedId={selected?.run_id}
             onSelect={(run) => void openRun(run)}
@@ -423,94 +424,90 @@ export default function PluginProcessorDetailContent({
             }
           />
         )}
-        {/* Phones scroll the page, not a box inside it (LANG-894). */}
-        <div className="min-w-0 lg:min-h-0 lg:overflow-y-auto">
-          <div className="space-y-4 pr-2">
-            {!selected ? (
-              <Alert>
-                <AlertDescription>
-                  {loading
-                    ? t('common.loading')
-                    : t('agents.eventProcessor.noRuns')}
-                  <Button asChild variant="link" className="h-auto px-0">
-                    <Link to="/home/bots">
-                      {t('agents.eventProcessor.bindBot')}
-                    </Link>
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-                  <div className="space-y-1.5">
-                    <p className="font-medium">
-                      {eventPatternLabel(selected.metadata.event_type ?? '', t)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(selected.created_at * 1000).toLocaleString()}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {processorRunDuration(selected) !== null && (
-                      <span className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
-                        <Clock3 className="size-3.5" />
-                        {formatRunDuration(processorRunDuration(selected)!)}
-                      </span>
-                    )}
-                    <Badge status={selected.status}>
-                      {t(`agents.eventProcessor.status_${selected.status}`, {
-                        defaultValue: selected.status,
-                      })}
-                    </Badge>
-                  </div>
+        <ListDetailPane
+          className={runs.length === 0 ? 'lg:col-span-2' : undefined}
+        >
+          {!selected ? (
+            <Alert>
+              <AlertDescription>
+                {loading
+                  ? t('common.loading')
+                  : t('agents.eventProcessor.noRuns')}
+                <Button asChild variant="link" className="h-auto px-0">
+                  <Link to="/home/bots">
+                    {t('agents.eventProcessor.bindBot')}
+                  </Link>
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+                <div className="min-w-0 space-y-1.5 wrap-anywhere">
+                  <p className="font-medium">
+                    {eventPatternLabel(selected.metadata.event_type ?? '', t)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {new Date(selected.created_at * 1000).toLocaleString()}
+                  </p>
                 </div>
-                <div className="space-y-2 rounded-lg border p-3">
-                  <h3 className="text-sm font-medium">
-                    {t('agents.eventProcessor.input')}
-                  </h3>
-                  <ProcessorPayload
-                    title={t('agents.monitoring.eventData')}
-                    value={selected.metadata.input_event}
-                  />
-                  {selected.metadata.delivery != null && (
-                    <ProcessorPayload
-                      title={t('agents.eventProcessor.destination')}
-                      value={selected.metadata.delivery}
-                    />
+                <div className="flex items-center gap-3">
+                  {processorRunDuration(selected) !== null && (
+                    <span className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                      <Clock3 className="size-3.5" />
+                      {formatRunDuration(processorRunDuration(selected)!)}
+                    </span>
                   )}
+                  <Badge status={selected.status}>
+                    {t(`agents.eventProcessor.status_${selected.status}`, {
+                      defaultValue: selected.status,
+                    })}
+                  </Badge>
                 </div>
-                <section className="space-y-3">
-                  <h2 className="flex items-center gap-2 text-sm font-medium">
-                    <Puzzle className="size-4 text-amber-600 dark:text-amber-400" />
-                    {t('agents.eventProcessor.type')} ·{' '}
-                    {t('agents.eventProcessor.logsTab')}
-                  </h2>
-                  <PluginProcessorTrace
-                    events={events}
-                    toolLabels={toolLabels}
+              </div>
+              <div className="space-y-2 rounded-lg border p-3">
+                <h3 className="text-sm font-medium">
+                  {t('agents.eventProcessor.input')}
+                </h3>
+                <ProcessorPayload
+                  title={t('agents.monitoring.eventData')}
+                  value={selected.metadata.input_event}
+                />
+                {selected.metadata.delivery != null && (
+                  <ProcessorPayload
+                    title={t('agents.eventProcessor.destination')}
+                    value={selected.metadata.delivery}
                   />
-                </section>
-                {selected.status === 'failed' && selected.status_reason && (
-                  <Alert variant="destructive">
-                    <AlertDescription className="break-words">
-                      {selected.status_reason}
-                    </AlertDescription>
-                  </Alert>
                 )}
-                {eventCursor !== null && (
-                  <Button
-                    variant="ghost"
-                    disabled={pagingEvents}
-                    onClick={() => void loadMoreEvents()}
-                  >
-                    {t('agents.eventProcessor.loadMore')}
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+              </div>
+              <section className="space-y-3">
+                <h2 className="flex items-center gap-2 text-sm font-medium">
+                  <Puzzle className="size-4 text-amber-600 dark:text-amber-400" />
+                  {t('agents.eventProcessor.type')} ·{' '}
+                  {t('agents.eventProcessor.logsTab')}
+                </h2>
+                <PluginProcessorTrace events={events} toolLabels={toolLabels} />
+              </section>
+              {selected.status === 'failed' && selected.status_reason && (
+                <Alert variant="destructive">
+                  <AlertDescription className="break-words">
+                    {selected.status_reason}
+                  </AlertDescription>
+                </Alert>
+              )}
+              {eventCursor !== null && (
+                <Button
+                  variant="ghost"
+                  disabled={pagingEvents}
+                  onClick={() => void loadMoreEvents()}
+                >
+                  {t('agents.eventProcessor.loadMore')}
+                </Button>
+              )}
+            </>
+          )}
+        </ListDetailPane>
+      </ListDetail>
     </div>
   );
 

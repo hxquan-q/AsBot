@@ -288,7 +288,11 @@ test('select a plugin before creation and retain debug state while browsing run 
   await expect(runList.getByText('500 ms', { exact: true })).toBeVisible();
   await expect(runList.getByText('200 ms', { exact: true })).toBeVisible();
   await expect(runList.getByText('Member received')).toHaveCount(0);
-  await runList.getByRole('button', { name: /group.member_left/ }).click();
+  const olderRun = runList.getByRole('button', { name: /group.member_left/ });
+  await expect(olderRun).toHaveAccessibleName(/200 ms/);
+  await olderRun.focus();
+  await olderRun.press('Enter');
+  await expect(olderRun).toHaveAttribute('aria-pressed', 'true');
   await expect(logs.getByText('Older run selected')).toBeVisible();
   await runList.getByRole('button', { name: /group.member_joined/ }).click();
   await expect(
@@ -313,4 +317,16 @@ test('select a plugin before creation and retain debug state while browsing run 
   await logsTab.click();
   await logs.getByText('Final log after pagination').scrollIntoViewIfNeeded();
   await expect(logs.getByText('Final log after pagination')).toBeInViewport();
+  await page.route('**/api/v1/agents/processor-qa/runs', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: { items: [], has_more: false, next_cursor: null },
+      },
+    }),
+  );
+  await logs.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(runList).toHaveCount(0);
+  await expect(logs.getByText('Final log after pagination')).toHaveCount(0);
+  await expect(logs.getByRole('link')).toBeVisible();
 });

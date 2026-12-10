@@ -28,6 +28,7 @@ import EntityTitleEditButton from '@/app/home/components/entity-basic-info/Entit
 import DynamicFormComponent from '@/app/home/components/dynamic-form/DynamicFormComponent';
 import { commandProcessorPluginId } from '@/app/home/bots/components/bot-form/command-processors';
 import RunnerSelect from './components/RunnerSelect';
+import { ListDetail, ListDetailPane } from '@/components/page/list-detail';
 import ProcessorRunList from './components/ProcessorRunList';
 import CommandDebugPanel, {
   CommandOutputView,
@@ -128,10 +129,11 @@ export default function CommandProcessorDetailContent({
   }, [load]);
 
   const openRun = useCallback(
-    async (run: ProcessorRun) => {
+    async (run: ProcessorRun | null) => {
       const version = ++requestVersion.current;
       setSelected(run);
       setEvents([]);
+      if (!run) return;
       try {
         const page = await httpClient.getProcessorRunEvents(id, run.run_id);
         if (version !== requestVersion.current) return;
@@ -153,7 +155,7 @@ export default function CommandProcessorDetailContent({
       const page = await httpClient.getProcessorRuns(id);
       setRuns(page.items ?? []);
       setCursor(page.has_more ? page.next_cursor : null);
-      if (page.items?.[0]) await openRun(page.items[0]);
+      await openRun(page.items?.[0] ?? null);
     } catch {
       toast.error(t('agents.eventProcessor.loadError'));
     }
@@ -251,10 +253,9 @@ export default function CommandProcessorDetailContent({
           {t('agents.eventProcessor.refresh')}
         </Button>
       </div>
-      <div className="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <ListDetail>
         {runs.length > 0 && (
           <ProcessorRunList
-            className="max-h-64 overflow-y-auto rounded-lg border lg:max-h-none lg:h-full"
             runs={runs}
             selectedId={selected?.run_id}
             onSelect={(run) => void openRun(run)}
@@ -272,82 +273,81 @@ export default function CommandProcessorDetailContent({
             }
           />
         )}
-        {/* Phones scroll the page, not a box inside it (LANG-894). */}
-        <div className="min-w-0 lg:min-h-0 lg:overflow-y-auto">
-          <div className="space-y-4 pr-2">
-            {!selected ? (
-              <Alert>
-                <AlertDescription>
-                  {t('agents.commandProcessor.noRuns')}
-                  <Button asChild variant="link" className="h-auto px-0">
-                    <Link to="/home/bots">
-                      {t('agents.commandProcessor.bindBot')}
-                    </Link>
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-                  <div className="space-y-1.5">
-                    <code className="text-sm font-medium">
-                      {runInputText(selected)}
-                    </code>
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(selected.created_at * 1000).toLocaleString()}
-                      {' · '}
-                      {t(
-                        selected.metadata.source === 'debug'
-                          ? 'agents.commandProcessor.sourceDebug'
-                          : 'agents.commandProcessor.sourcePlatform',
-                      )}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {processorRunDuration(selected) !== null && (
-                      <span className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
-                        <Clock3 className="size-3.5" />
-                        {formatRunDuration(processorRunDuration(selected)!)}
-                      </span>
+        <ListDetailPane
+          className={runs.length === 0 ? 'lg:col-span-2' : undefined}
+        >
+          {!selected ? (
+            <Alert>
+              <AlertDescription>
+                {t('agents.commandProcessor.noRuns')}
+                <Button asChild variant="link" className="h-auto px-0">
+                  <Link to="/home/bots">
+                    {t('agents.commandProcessor.bindBot')}
+                  </Link>
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+                <div className="min-w-0 space-y-1.5 wrap-anywhere">
+                  <code className="text-sm font-medium">
+                    {runInputText(selected)}
+                  </code>
+                  <p className="text-xs text-muted-foreground">
+                    {new Date(selected.created_at * 1000).toLocaleString()}
+                    {' · '}
+                    {t(
+                      selected.metadata.source === 'debug'
+                        ? 'agents.commandProcessor.sourceDebug'
+                        : 'agents.commandProcessor.sourcePlatform',
                     )}
-                    <Badge status={selected.status}>
-                      {t(`agents.eventProcessor.status_${selected.status}`, {
-                        defaultValue: selected.status,
-                      })}
-                    </Badge>
-                  </div>
+                  </p>
                 </div>
-                <section className="space-y-2">
-                  <h3 className="text-sm font-medium">
-                    {t('agents.commandProcessor.outputs')}
-                  </h3>
-                  {outputs.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      {t('agents.commandProcessor.noOutput')}
-                    </p>
-                  ) : (
-                    outputs.map((output, index) => (
-                      <div
-                        key={index}
-                        className="rounded-md border bg-muted/30 px-3 py-2"
-                      >
-                        <CommandOutputView output={output} />
-                      </div>
-                    ))
+                <div className="flex items-center gap-3">
+                  {processorRunDuration(selected) !== null && (
+                    <span className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                      <Clock3 className="size-3.5" />
+                      {formatRunDuration(processorRunDuration(selected)!)}
+                    </span>
                   )}
-                </section>
-                {selected.status === 'failed' && selected.status_reason && (
-                  <Alert variant="destructive">
-                    <AlertDescription className="break-words">
-                      {selected.status_reason}
-                    </AlertDescription>
-                  </Alert>
+                  <Badge status={selected.status}>
+                    {t(`agents.eventProcessor.status_${selected.status}`, {
+                      defaultValue: selected.status,
+                    })}
+                  </Badge>
+                </div>
+              </div>
+              <section className="space-y-2">
+                <h3 className="text-sm font-medium">
+                  {t('agents.commandProcessor.outputs')}
+                </h3>
+                {outputs.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t('agents.commandProcessor.noOutput')}
+                  </p>
+                ) : (
+                  outputs.map((output, index) => (
+                    <div
+                      key={index}
+                      className="rounded-md border bg-muted/30 px-3 py-2"
+                    >
+                      <CommandOutputView output={output} />
+                    </div>
+                  ))
                 )}
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+              </section>
+              {selected.status === 'failed' && selected.status_reason && (
+                <Alert variant="destructive">
+                  <AlertDescription className="break-words">
+                    {selected.status_reason}
+                  </AlertDescription>
+                </Alert>
+              )}
+            </>
+          )}
+        </ListDetailPane>
+      </ListDetail>
     </div>
   );
 

@@ -205,6 +205,19 @@ test('debugs a command processor and shows its run logs', async ({ page }) => {
       input_event: { text: '/draw a cat', command: 'draw' },
     },
   };
+  let emptyHistory = false;
+  const longCommand = '/draw ' + 'x'.repeat(240);
+  const runs = Array.from({ length: 40 }, (_, index) => ({
+    ...run,
+    run_id: `command:run-${index + 1}`,
+    metadata: {
+      ...run.metadata,
+      input_event: {
+        ...run.metadata.input_event,
+        text: index === 0 ? '/draw a cat' : longCommand,
+      },
+    },
+  }));
   const debugBodies: unknown[] = [];
   await page.route('**/api/v1/agents**', async (route) => {
     const path = decodeURIComponent(new URL(route.request().url()).pathname);
@@ -230,9 +243,9 @@ test('debugs a command processor and shows its run logs', async ({ page }) => {
         outputs: [{ text: 'Here is your cat' }],
         error: null,
       };
-    } else if (path.endsWith('/runs/command:run-1/events')) {
+    } else if (path.endsWith('/events')) {
       data = {
-        run,
+        run: runs.find((item) => path.endsWith(`/runs/${item.run_id}/events`)),
         items: [
           {
             sequence: 1,
@@ -244,7 +257,15 @@ test('debugs a command processor and shows its run logs', async ({ page }) => {
         has_more: false,
       };
     } else if (path.endsWith('/command-debug/runs')) {
-      data = { items: [run], next_cursor: null, has_more: false };
+      const nextPage =
+        new URL(route.request().url()).searchParams.get('before_id') === '40';
+      const items = emptyHistory
+        ? []
+        : nextPage
+          ? runs.slice(20)
+          : runs.slice(0, 20);
+      const hasMore = !emptyHistory && !nextPage;
+      data = { items, next_cursor: hasMore ? 40 : null, has_more: hasMore };
     } else if (path === '/api/v1/agents') data = { agents: [processor] };
     else if (path.endsWith('/command-debug')) data = { agent: processor };
     else return route.fallback();
@@ -262,4 +283,40 @@ test('debugs a command processor and shows its run logs', async ({ page }) => {
     page.getByRole('button', { name: /\/draw a cat/ }).first(),
   ).toBeVisible();
   await expect(page.getByText('A cat, as requested')).toBeVisible();
+
+  const list = page.getByRole('group', { name: 'Runs', exact: true });
+  const pane = page.locator('[data-slot="list-detail-pane"]');
+  const first = list.getByRole('button', { name: /draw a cat/ });
+  await list.getByRole('button', { name: 'Load more' }).click();
+  await expect(list.getByRole('button')).toHaveCount(40);
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(() => list.evaluate((el) => el.scrollHeight > el.clientHeight))
+      .toBe(true);
+    await first.click();
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+    const last = list.getByRole('button').last();
+    await last.focus();
+    await last.press('Enter');
+    await expect(last).toHaveAttribute('aria-pressed', 'true');
+    await expect(pane.getByText(longCommand, { exact: true })).toBeVisible();
+    expect(await pane.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    const listBox = (await list.boundingBox())!;
+    const paneBox = (await pane.boundingBox())!;
+    if (width < 1024) {
+      expect(listBox.y + listBox.height).toBeLessThanOrEqual(paneBox.y);
+    } else {
+      expect(listBox.x + listBox.width).toBeLessThanOrEqual(paneBox.x);
+      expect(listBox.y + listBox.height).toBeLessThanOrEqual(800);
+    }
+  }
+  emptyHistory = true;
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(list).toHaveCount(0);
+  await expect(pane.getByText(longCommand, { exact: true })).toHaveCount(0);
+  await expect(pane.getByRole('link')).toBeVisible();
 });
