@@ -50,7 +50,7 @@ export default function BotEmployeesPanel({
   tableOnly = false,
   emptyText,
 }: BotEmployeesPanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const workspace = useCurrentWorkspace();
   // The Employees page, where roles are managed, needs this permission and a local deployment.
   const canManageRoles =
@@ -240,7 +240,17 @@ export default function BotEmployeesPanel({
                     t('bots.employees.noDepartment')}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  {formatDateTime(parseUTCTimestamp(employee.last_seen_at))}
+                  {/* Minutes are enough here; the full time is in the title. */}
+                  <span
+                    title={formatDateTime(
+                      parseUTCTimestamp(employee.last_seen_at),
+                    )}
+                  >
+                    {parseUTCTimestamp(employee.last_seen_at).toLocaleString(
+                      i18n.resolvedLanguage,
+                      { dateStyle: 'short', timeStyle: 'short' },
+                    )}
+                  </span>
                 </TableCell>
                 <TableCell>
                   {employee.assistant ? (
