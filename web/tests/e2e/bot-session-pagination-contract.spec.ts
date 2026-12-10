@@ -236,6 +236,19 @@ test('message pages replace the visible rows with the requested bounded page', a
 }) => {
   const requests = await openMonitor(page);
   await selectSession(page);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: undefined,
+    });
+    document.execCommand = () => false;
+  });
+  await page.getByRole('button', { name: 'Copy User ID', exact: true }).click();
+  await expect(page.getByText('Copy Failed', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Copy Successfully', { exact: true }),
+  ).toHaveCount(0);
+
   await expect(page.getByText('message row 49', { exact: true })).toHaveCount(
     1,
   );

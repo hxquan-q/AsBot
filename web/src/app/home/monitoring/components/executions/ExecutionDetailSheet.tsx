@@ -129,11 +129,11 @@ function RawData({
           <button
             type="button"
             className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-            onClick={() =>
-              copyToClipboard(text)
-                .then(() => toast.success(t('common.copySuccess')))
-                .catch(() => toast.error(t('common.copyFailed')))
-            }
+            onClick={async () => {
+              if (await copyToClipboard(text))
+                toast.success(t('common.copySuccess'));
+              else toast.error(t('common.copyFailed'));
+            }}
           >
             <Copy className="size-3" />
             {t('monitoring.unified.copyJson')}

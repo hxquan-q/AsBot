@@ -623,6 +623,19 @@ test('shows non-message events without fabricating a reply or a processor', asyn
     .first()
     .click();
   await expect(sheet.getByText(/No matching route/)).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: undefined,
+    });
+    document.execCommand = () => false;
+  });
+  await sheet.getByRole('button', { name: 'Copy JSON' }).first().click();
+  await expect(page.getByText('Copy Failed', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Copy Successfully', { exact: true }),
+  ).toHaveCount(0);
+
   await expect(
     sheet.getByRole('heading', { name: /Delivery records\s*0$/ }),
   ).toBeVisible();

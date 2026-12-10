@@ -37,14 +37,12 @@ export default function CopyableId({
         className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         aria-label={`${t('common.copy')}${label ? ` ${label}` : ''}`}
         title={t('common.copy')}
-        onClick={(event) => {
+        onClick={async (event) => {
           event.stopPropagation();
-          copyToClipboard(value)
-            .then(() => {
-              setCopied(true);
-              toast.success(t('common.copySuccess'));
-            })
-            .catch(() => toast.error(t('common.copyFailed')));
+          const ok = await copyToClipboard(value);
+          setCopied(ok);
+          if (ok) toast.success(t('common.copySuccess'));
+          else toast.error(t('common.copyFailed'));
         }}
       >
         {copied ? (
