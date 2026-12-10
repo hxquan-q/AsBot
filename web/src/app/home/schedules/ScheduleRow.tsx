@@ -1,7 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import type { ScheduledTask } from '@/app/infra/entities/schedule';
-import { formatDateTime, relativeTime, scheduleDescription } from './helpers';
+import {
+  formatDateTime,
+  localTimezone,
+  relativeTime,
+  scheduleDescription,
+} from './helpers';
 import { ActionTile, RunDots, StateBadge } from './parts';
 import TaskActions, { type TaskOperations } from './TaskActions';
 
@@ -44,6 +49,9 @@ export default function ScheduleRow({
         </button>
         <p className="truncate text-xs text-muted-foreground">
           {scheduleDescription(task, t)}
+          {task.timezone &&
+            task.timezone !== localTimezone() &&
+            ` · ${task.timezone}`}
           <span className="mx-1.5">·</span>
           {t(`schedules.actions.${task.action_type}`)}
         </p>
@@ -51,7 +59,7 @@ export default function ScheduleRow({
       <div className="flex w-full flex-wrap items-center gap-3 @sm:pl-13 @2xl:w-auto @2xl:flex-nowrap @2xl:gap-4 @2xl:pl-0">
         <div
           className="text-xs @2xl:w-32"
-          title={formatDateTime(task.next_run_at)}
+          title={formatDateTime(task.next_run_at, task.timezone)}
         >
           <div className="hidden text-muted-foreground @2xl:block">
             {t('schedules.nextRun')}

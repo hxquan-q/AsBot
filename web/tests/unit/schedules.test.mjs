@@ -9,6 +9,7 @@ const {
   draftFromTask,
   draftProblem,
   emptyDraft,
+  formatDateTime,
   previewForDisplay,
   recentRunsForDisplay,
   runReason,
@@ -115,6 +116,13 @@ test('friendly cadences round-trip through cron', () => {
   assert.equal(restored.frequency, 'weekly');
   assert.deepEqual(restored.weekdays, [1, 3, 5]);
   assert.equal(restored.time, '08:30');
+});
+
+test('a browser without the task time zone still shows the unambiguous instant', () => {
+  assert.equal(
+    formatDateTime('2030-04-01T12:00:00Z', 'Unknown/Zone'),
+    '2030-04-01T12:00:00.000Z',
+  );
 });
 
 test('descriptions read like sentences', () => {

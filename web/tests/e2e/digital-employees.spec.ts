@@ -4207,7 +4207,7 @@ test('edits the workflow start that owns an employee schedule in place', async (
     uuid: 'wf-repair',
     name: 'Repair workflow',
     graph,
-    timezone: 'UTC',
+    timezone: 'Asia/Tokyo',
     is_enabled: true,
   };
   await open(page, '/home/digital-employees?id=emp-repair&section=triggers', {
@@ -4219,6 +4219,9 @@ test('edits the workflow start that owns an employee schedule in place', async (
         name: 'Repair workflow timer',
         owner_type: 'workflow',
         owner_ref: wf.uuid,
+        owner_key: 'timer',
+        timezone: wf.timezone,
+        next_run_at: '2030-04-01T12:00:00Z',
         action_type: 'workflow',
         action_spec: {
           type: 'workflow',
@@ -4256,6 +4259,17 @@ test('edits the workflow start that owns an employee schedule in place', async (
   await row.getByRole('button').last().click();
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
   await expect(page.getByTestId('trigger-schedule')).toBeVisible();
+  const nextRun = new Date('2030-04-01T12:00:00Z').toLocaleString('en-US', {
+    timeZone: wf.timezone,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  await expect(
+    page.getByTestId('schedule-start-status').getByTitle(nextRun),
+  ).toBeVisible();
   await expect(page).toHaveURL(/id=emp-repair/);
   const stepName = page.getByRole('textbox', { name: 'Step name' });
   await expect(stepName).toHaveValue('Repair timer');

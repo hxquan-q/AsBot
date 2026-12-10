@@ -243,10 +243,12 @@ function duration(run: ScheduledTaskRun): string | null {
 
 function RunItem({
   run,
+  timezone,
   canManage,
   onCancel,
 }: {
   run: ScheduledTaskRun;
+  timezone: string;
   canManage: boolean;
   onCancel: () => void;
 }) {
@@ -259,7 +261,7 @@ function RunItem({
       <div className="flex flex-wrap items-center gap-2">
         <RunBadge status={run.status} />
         <span className="text-sm tabular-nums">
-          {formatDateTime(run.started_at || run.scheduled_for)}
+          {formatDateTime(run.started_at || run.scheduled_for, timezone)}
         </span>
         <span className="text-xs text-muted-foreground">
           {t(`schedules.sources.${run.trigger_source || 'schedule'}`, {
@@ -454,7 +456,7 @@ export default function ScheduleSheet({
                   <Notice>
                     {t('schedules.circuitOpenHint', {
                       count: task.consecutive_failures || 0,
-                      time: formatDateTime(task.circuit_open_until),
+                      time: formatDateTime(task.circuit_open_until, task.timezone),
                     })}
                   </Notice>
                 )}
@@ -473,7 +475,7 @@ export default function ScheduleSheet({
                   <Detail label={t('schedules.nextRun')}>
                     {task.next_run_at && task.status === 'active' ? (
                       <>
-                        {formatDateTime(task.next_run_at)}
+                        {formatDateTime(task.next_run_at, task.timezone)}
                         <span className="text-muted-foreground">
                           {' '}
                           · {relativeTime(task.next_run_at, i18n.language)}
@@ -488,7 +490,7 @@ export default function ScheduleSheet({
                       <span className="tabular-nums">
                         {upcoming
                           .slice(1)
-                          .map((value) => formatDateTime(value))
+                          .map((value) => formatDateTime(value, task.timezone))
                           .join(' · ')}
                       </span>
                     </Detail>
@@ -496,7 +498,7 @@ export default function ScheduleSheet({
                   <Detail label={t('schedules.lastRun')}>
                     {task.last_run_at ? (
                       <span className="flex flex-wrap items-center gap-2">
-                        {formatDateTime(task.last_run_at)}
+                        {formatDateTime(task.last_run_at, task.timezone)}
                         {task.last_run_status && (
                           <RunBadge status={task.last_run_status} />
                         )}
@@ -568,6 +570,7 @@ export default function ScheduleSheet({
                       <RunItem
                         key={run.uuid}
                         run={run}
+                        timezone={task.timezone}
                         canManage={canManage}
                         onCancel={() => void operations.cancelRun(task, run)}
                       />

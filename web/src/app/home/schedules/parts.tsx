@@ -170,7 +170,7 @@ export function RunDots({ task }: { task: ScheduledTask }) {
             <TooltipContent>
               {t(`schedules.runStatuses.${status}`, { defaultValue: status })}
               {run.scheduled_for
-                ? ` · ${formatDateTime(run.scheduled_for)}`
+                ? ` · ${formatDateTime(run.scheduled_for, task.timezone)}`
                 : ''}
             </TooltipContent>
           </Tooltip>

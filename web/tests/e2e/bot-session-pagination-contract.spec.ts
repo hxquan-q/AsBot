@@ -109,6 +109,54 @@ async function selectSession(page: Page) {
   await expect(page.getByText('message row 0', { exact: true })).toBeVisible();
 }
 
+test('a chat reminder shows its own time zone', async ({ page }) => {
+  await openMonitor(page);
+  await page.route('**/api/v1/monitoring/sessions?**', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          total: 1,
+          sessions: [
+            {
+              session_id: 'person_buyer',
+              bot_id: botId,
+              user_name: 'Demo buyer',
+              last_activity: timestamp(0),
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/schedules?**', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          schedules: [
+            {
+              uuid: 'buyer-reminder',
+              name: 'Buyer reminder',
+              owner_ref: botId + ':person_buyer',
+              status: 'active',
+              schedule_type: 'once',
+              run_at: '2030-04-01T12:00:00Z',
+              timezone: 'Asia/Tokyo',
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.getByRole('button', { name: /Demo buyer/ }).click();
+  await page.getByRole('button', { name: '1 reminder' }).click();
+  const reminder = page.getByTestId('chat-reminders');
+  await expect(reminder).toContainText('Asia/Tokyo');
+  await expect(reminder).toContainText('09:00 PM');
+});
+
 test('session pages send the server offset and reset it when the user filter is applied', async ({
   page,
 }) => {

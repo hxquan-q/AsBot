@@ -503,16 +503,21 @@ export function formatDateTime(
 ): string {
   if (!value) return '—';
   const date = serverDate(value);
-  return !date
-    ? value
-    : date.toLocaleString(undefined, {
-        ...(timeZone ? { timeZone } : {}),
-        year: 'numeric',
-        month: 'numeric',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+  if (!date) return value;
+  try {
+    return date.toLocaleString(undefined, {
+      ...(timeZone ? { timeZone } : {}),
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch (error) {
+    // A server may use a newer IANA zone than this browser supports.
+    if (error instanceof RangeError) return date.toISOString();
+    throw error;
+  }
 }
 
 /** "Every day at 09:00", "Every 15 minutes", "Once · 4/1/2030, 12:00". */
@@ -536,7 +541,7 @@ export function scheduleDescription(
       return `Every ${seconds}s`;
     }
     return task.run_at
-      ? `Once · ${serverDate(task.run_at)?.toLocaleString()}`
+      ? `Once · ${task.timezone ? formatDateTime(task.run_at, task.timezone) : serverDate(task.run_at)?.toLocaleString()}`
       : 'Once';
   }
   if (task.schedule_type === 'interval') {
@@ -548,7 +553,9 @@ export function scheduleDescription(
       : t('schedules.when.everyMinutes', { count: Math.round(seconds / 60) });
   }
   if (task.schedule_type === 'once')
-    return t('schedules.when.once', { time: formatDateTime(task.run_at) });
+    return t('schedules.when.once', {
+      time: formatDateTime(task.run_at, task.timezone),
+    });
   const shape = cronShape(task.cron_expression);
   const monthly = /^(\d{1,2}) (\d{1,2}) (\d{1,2}) \* \*$/.exec(
     (task.cron_expression || '').trim(),

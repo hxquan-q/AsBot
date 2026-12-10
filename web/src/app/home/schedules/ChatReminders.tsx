@@ -11,7 +11,12 @@ import {
 } from '@/components/ui/popover';
 import { backendClient } from '@/app/infra/http';
 import type { ScheduledTask } from '@/app/infra/entities/schedule';
-import { formatDateTime, scheduleDescription, sessionTarget } from './helpers';
+import {
+  formatDateTime,
+  localTimezone,
+  scheduleDescription,
+  sessionTarget,
+} from './helpers';
 
 /** Reminders set in one chat, shown where its messages are read. */
 export default function ChatReminders({
@@ -86,11 +91,14 @@ export default function ChatReminders({
                 <span className="line-clamp-2">{task.name}</span>
                 <span className="block text-xs text-muted-foreground">
                   {scheduleDescription(task, t)}
+                  {task.timezone &&
+                    task.timezone !== localTimezone() &&
+                    ` · ${task.timezone}`}
                   {task.status === 'paused'
                     ? ` · ${t('schedules.statuses.paused')}`
                     : task.next_run_at &&
                       task.schedule_type !== 'once' &&
-                      ` · ${formatDateTime(task.next_run_at)}`}
+                      ` · ${formatDateTime(task.next_run_at, task.timezone)}`}
                 </span>
               </Link>
               {canManage && (

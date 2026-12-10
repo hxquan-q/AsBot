@@ -85,10 +85,10 @@ export default function ScheduleStartStatus({
           <div className="text-muted-foreground">{t('schedules.nextRun')}</div>
           <div
             className="truncate tabular-nums"
-            title={formatDateTime(task.next_run_at)}
+            title={formatDateTime(task.next_run_at, task.timezone)}
           >
             {active && task.next_run_at
-              ? `${formatDateTime(task.next_run_at)} · ${relativeTime(task.next_run_at, i18n.language)}`
+              ? `${formatDateTime(task.next_run_at, task.timezone)} · ${relativeTime(task.next_run_at, i18n.language)}`
               : '—'}
           </div>
         </div>

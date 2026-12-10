@@ -70,7 +70,8 @@ const schedules: ScheduledTask[] = [
     circuit_state: 'open',
     schedule_type: 'once',
     run_at: '2030-04-01T12:00:00Z',
-    timezone: 'UTC',
+    timezone: 'Asia/Tokyo',
+    next_run_at: '2030-04-01T12:00:00Z',
     action_type: 'workflow',
     action_spec: {
       type: 'workflow',
@@ -321,6 +322,32 @@ test('list reads cadences and five-dot histories without fetching runs per row',
     row(page, 'Annual export').getByText('Workflow', { exact: true }),
   ).toBeVisible();
   expect(runReads(requests)).toHaveLength(0);
+});
+
+test('an operator in UTC sees the saved task time zone in the list, overview and run history', async ({
+  page,
+}) => {
+  await openSchedules(page);
+  const taskRow = row(page, 'Annual export');
+  const instant = '2030-04-01T12:00:00Z';
+  const expected = shown(instant, 'Asia/Tokyo');
+  await expect(taskRow).toContainText(expected);
+  await expect(taskRow).toContainText('Asia/Tokyo');
+  await expect(taskRow.getByTitle(expected)).toHaveCount(1);
+  await page.route('**' + api + '/export/runs**', (route) =>
+    reply(route, {
+      runs: [
+        { uuid: 'export-history', status: 'completed', started_at: instant },
+      ],
+    }),
+  );
+  await taskRow.getByRole('button', { name: /Annual export/ }).click();
+  const sheet = page.getByRole('dialog', { name: /Annual export/ });
+  await expect(
+    sheet.getByText('Next run', { exact: true }).locator('..'),
+  ).toContainText(expected);
+  await sheet.getByRole('tab', { name: 'Runs' }).click();
+  await expect(sheet.getByTestId('schedule-run')).toContainText(expected);
 });
 
 test('views, source filter and search narrow the list', async ({ page }) => {
