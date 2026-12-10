@@ -1044,6 +1044,54 @@ test('making its own copy moves only the channels chosen to the copy', async ({
   ]);
 });
 
+test('a member who manages roles can open them from a read-only employee', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?id=emp-purchase&section=access', {
+    workspaces: [
+      {
+        ...makeWorkspaceEntry('roles-only', 'Role manager', 'local'),
+        permissions: ['workspace.view', 'resource.view', 'member.invite'],
+      },
+    ],
+  });
+  await expect(
+    page.getByRole('radiogroup').getByRole('radio').first(),
+  ).toBeDisabled();
+  await page
+    .getByRole('link', { name: 'Manage employee roles', exact: true })
+    .click();
+  await expect(
+    page.getByRole('tabpanel', { name: 'Employee roles', exact: true }),
+  ).toBeVisible();
+});
+
+test('saves employee configuration before navigating to role management', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?id=emp-purchase');
+  const prompt = page.getByTestId('digital-employee-prompt');
+  await prompt.fill('Keep this role management draft');
+  await page.getByRole('tab', { name: 'Access', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Manage employee roles' }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole('link', { name: 'Manage employee roles' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText('Save your changes first', { exact: true }),
+  ).toBeVisible();
+  const update = nextRequest(page, 'PUT', '/api/v1/agents/agent-own');
+  await saveButton(page).click();
+  expect(
+    body(await update).config.runner_config[RUNNER].prompt[0].content,
+  ).toBe('Keep this role management draft');
+  await page.getByRole('link', { name: 'Manage employee roles' }).click();
+  await expect(
+    page.getByRole('tabpanel', { name: 'Employee roles' }),
+  ).toBeVisible();
+});
 test('role access refreshes deleted or renamed roles before writing', async ({
   page,
 }) => {
@@ -1082,6 +1130,16 @@ test('role access refreshes deleted or renamed roles before writing', async ({
   ).toBeVisible();
   await expect(search).toBeFocused();
   await expect(search).toHaveValue('demo-0001');
+  await page
+    .getByRole('link', { name: 'Manage employee roles', exact: true })
+    .click();
+  await expect(
+    page.getByRole('tabpanel', { name: 'Employee roles', exact: true }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(
+    page.getByRole('tab', { name: 'Access', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
   expect(writes).toEqual([]);
 });
 test('role access retries a failed inventory without publishing a grant', async ({
@@ -2261,6 +2319,11 @@ test('a member without manage rights reads the page and can still preview', asyn
   await composer.fill('Hello');
   await composer.press('Enter');
   expect(body(await run).text).toBe('Hello');
+
+  await page.getByRole('tab', { name: 'Access', exact: true }).click();
+  await expect(
+    page.getByRole('link', { name: 'Manage employee roles' }),
+  ).toHaveCount(0);
 
   // Channels are listed, without the controls to change them.
   await page.getByRole('tab', { name: 'Channels' }).click();

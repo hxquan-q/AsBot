@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
@@ -7,6 +8,7 @@ import type { WorkbenchRole } from '@/app/infra/http/BackendClient';
 import BotEmployeesPanel from '@/app/home/bots/components/bot-employees/BotEmployeesPanel';
 import { showBotError } from '@/app/home/bots/bot-error';
 import LoadErrorState from '@/components/LoadErrorState';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -22,12 +24,14 @@ export default function AccessTab({
   botUuid,
   access,
   canManage,
+  dirty,
   onAccessChange,
 }: {
   botUuid: string;
   /** The `employee_access` setting as saved; unknown without manage rights. */
   access: string | undefined;
   canManage: boolean;
+  dirty: boolean;
   onAccessChange: (access: 'all' | 'assigned') => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -137,6 +141,27 @@ export default function AccessTab({
         <SectionHeader
           title={t('asbot.digitalEmployees.accessTitle')}
           hint={t('asbot.digitalEmployees.accessDescription')}
+          action={
+            canSeeRoles &&
+            (dirty || changingAccess || pendingRole !== null ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {dirty && (
+                  <span className="text-xs text-muted-foreground">
+                    {t('asbot.digitalEmployees.saveFirst')}
+                  </span>
+                )}
+                <Button size="sm" variant="outline" disabled>
+                  {t('bots.employees.manageRoles')}
+                </Button>
+              </div>
+            ) : (
+              <Button size="sm" variant="outline" asChild>
+                <Link to="/home/employees?tab=roles">
+                  {t('bots.employees.manageRoles')}
+                </Link>
+              </Button>
+            ))
+          }
         />
         <RadioGroup
           value={access === 'assigned' ? 'assigned' : access ? 'all' : ''}

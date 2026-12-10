@@ -997,6 +997,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
             content: (
               <Pane>
                 <AccessTab
+                  dirty={dirty}
                   botUuid={id}
                   access={
                     // Members without manage rights do not get the settings.
