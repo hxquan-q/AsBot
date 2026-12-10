@@ -3311,6 +3311,31 @@ test.describe('triggers', () => {
     await search.fill('weekly');
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText(SCHEDULES[0].name);
+    await page.route('**/api/v1/schedules/sched-purchase/runs**', (route) =>
+      route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            runs: [
+              {
+                uuid: 'weekly',
+                status: 'completed',
+                result_summary: 'Weekly report ready',
+              },
+            ],
+          },
+        },
+      }),
+    );
+    const runsButton = rows.getByRole('button', { name: 'Runs', exact: true });
+    await runsButton.press('Enter');
+    const sheet = page.getByRole('dialog', { name: /Weekly purchase report/ });
+    await expect(sheet.getByTestId('schedule-run')).toContainText(
+      'Weekly report ready',
+    );
+    await page.keyboard.press('Escape');
+    await expect(runsButton).toBeFocused();
+    await expect(search).toHaveValue('weekly');
     await search.fill('repair');
     await expect(rows).toHaveCount(0);
     await expect(page.getByTestId('event-trigger-row')).toBeVisible();

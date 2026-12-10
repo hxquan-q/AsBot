@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Archive,
@@ -28,7 +29,7 @@ export interface TaskOperations {
   pause: (task: ScheduledTask) => Promise<void>;
   resume: (task: ScheduledTask) => Promise<void>;
   edit: (task: ScheduledTask) => void;
-  runs: (task: ScheduledTask) => void;
+  runs: (task: ScheduledTask, opener: HTMLButtonElement | null) => void;
   archive: (task: ScheduledTask) => void;
   remove: (task: ScheduledTask) => void;
   cancelRun: (task: ScheduledTask, run: ScheduledTaskRun) => Promise<void>;
@@ -50,6 +51,7 @@ export default function TaskActions({
   variant: 'row' | 'sheet';
 }) {
   const { t } = useTranslation();
+  const moreButton = useRef<HTMLButtonElement>(null);
   const row = variant === 'row';
   const stop = (event: React.SyntheticEvent) => event.stopPropagation();
   const archived = task.status === 'archived';
@@ -65,7 +67,7 @@ export default function TaskActions({
         aria-label={t('schedules.runs')}
         onClick={(event) => {
           stop(event);
-          operations.runs(task);
+          operations.runs(task, event.currentTarget);
         }}
       >
         <History className="size-4" />
@@ -146,6 +148,7 @@ export default function TaskActions({
             variant="ghost"
             size="icon"
             className="size-8"
+            ref={moreButton}
             title={t('schedules.more')}
             aria-label={t('schedules.more')}
           >
@@ -160,7 +163,9 @@ export default function TaskActions({
             </DropdownMenuItem>
           )}
           {row && (
-            <DropdownMenuItem onSelect={() => operations.runs(task)}>
+            <DropdownMenuItem
+              onSelect={() => operations.runs(task, moreButton.current)}
+            >
               <History className="size-4" />
               {t('schedules.runs')}
             </DropdownMenuItem>

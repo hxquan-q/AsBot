@@ -40,7 +40,7 @@ export function useScheduleOperations({
   /** Reloads the list after an operation. */
   load: () => Promise<void>;
   edit: (task: ScheduledTask) => void;
-  runs: (task: ScheduledTask) => void;
+  runs: TaskOperations['runs'];
   onRemoved?: (task: ScheduledTask) => void;
 }) {
   const { t } = useTranslation();

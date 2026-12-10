@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -67,6 +67,7 @@ export default function SchedulesPage() {
   const [view, setView] = useState<View>('all');
   const [source, setSource] = useState<ScheduleOwnerType | 'all'>('all');
   const [query, setQuery] = useState('');
+  const sheetOpener = useRef<HTMLButtonElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheetTab, setSheetTab] = useState<'overview' | 'runs'>('overview');
   const [editorOpen, setEditorOpen] = useState(false);
@@ -158,10 +159,14 @@ export default function SchedulesPage() {
     },
     [navigate],
   );
-  const showRuns = useCallback((task: ScheduledTask) => {
-    setSheetTab('runs');
-    setOpenId(task.uuid);
-  }, []);
+  const showRuns = useCallback(
+    (task: ScheduledTask, opener: HTMLButtonElement | null) => {
+      sheetOpener.current = opener;
+      setSheetTab('runs');
+      setOpenId(task.uuid);
+    },
+    [],
+  );
   const { operations, version, bump, dialog } = useScheduleOperations({
     load,
     edit,
@@ -298,7 +303,8 @@ export default function SchedulesPage() {
               task={task}
               canManage={canManage}
               operations={operations}
-              onOpen={(item) => {
+              onOpen={(item, opener) => {
+                sheetOpener.current = opener;
                 setSheetTab('overview');
                 setOpenId(item.uuid);
               }}
@@ -308,6 +314,7 @@ export default function SchedulesPage() {
       )}
 
       <ScheduleSheet
+        returnFocusRef={sheetOpener}
         task={openTask}
         open={!!openTask}
         onOpenChange={(open) => !open && setOpenId(null)}

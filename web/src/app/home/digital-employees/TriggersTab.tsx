@@ -256,6 +256,7 @@ function SchedulesSection({
 
   const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const sheetOpener = useRef<HTMLButtonElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheetTab, setSheetTab] = useState<'overview' | 'runs'>('overview');
   const [editorOpen, setEditorOpen] = useState(false);
@@ -291,10 +292,14 @@ function SchedulesSection({
     },
     [onOpenWorkflow, t],
   );
-  const showRuns = useCallback((task: ScheduledTask) => {
-    setSheetTab('runs');
-    setOpenId(task.uuid);
-  }, []);
+  const showRuns = useCallback(
+    (task: ScheduledTask, opener: HTMLButtonElement | null) => {
+      sheetOpener.current = opener;
+      setSheetTab('runs');
+      setOpenId(task.uuid);
+    },
+    [],
+  );
   const { operations, version, bump, dialog } = useScheduleOperations({
     load,
     edit,
@@ -418,7 +423,8 @@ function SchedulesSection({
               task={task}
               canManage={canManage}
               operations={operations}
-              onOpen={(item) => {
+              onOpen={(item, opener) => {
+                sheetOpener.current = opener;
                 setSheetTab('overview');
                 setOpenId(item.uuid);
               }}
@@ -428,6 +434,7 @@ function SchedulesSection({
       )}
 
       <ScheduleSheet
+        returnFocusRef={sheetOpener}
         task={openTask}
         onOpenWorkflow={edit}
         open={!!openTask}

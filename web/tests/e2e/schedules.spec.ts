@@ -700,6 +700,20 @@ test('the runs tab fetches only the chosen history and pairs targets with their 
   expect(
     runReads(requests).map((request) => new URL(request.url()).pathname),
   ).toEqual([api + '/summary/runs']);
+  await page.keyboard.press('Escape');
+  const item = row(page, 'Morning summary');
+  await expect(item.getByRole('button', { name: 'More' })).toBeFocused();
+  const name = item.getByRole('button', {
+    name: 'Morning summary',
+    exact: true,
+  });
+  await name.press('Enter');
+  await expect(sheet.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
+    'data-state',
+    'active',
+  );
+  await page.keyboard.press('Escape');
+  await expect(name).toBeFocused();
 });
 
 for (const retry of [false, true]) {

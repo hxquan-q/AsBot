@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import type { ScheduledTask } from '@/app/infra/entities/schedule';
@@ -25,18 +26,20 @@ export default function ScheduleRow({
   task: ScheduledTask;
   canManage: boolean;
   operations: TaskOperations;
-  onOpen: (task: ScheduledTask) => void;
+  onOpen: (task: ScheduledTask, opener: HTMLButtonElement | null) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const nameButton = useRef<HTMLButtonElement>(null);
   return (
     <li
       data-testid="schedule-row"
       className="group @container flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-muted/40"
-      onClick={() => onOpen(task)}
+      onClick={() => onOpen(task, nameButton.current)}
     >
       <ActionTile type={task.action_type} />
       <div className="min-w-0 flex-1 basis-56">
         <button
+          ref={nameButton}
           type="button"
           className="flex max-w-full items-center gap-2 text-left font-medium"
         >

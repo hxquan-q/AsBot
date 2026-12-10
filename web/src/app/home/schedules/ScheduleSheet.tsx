@@ -1,4 +1,10 @@
-import { useEffect, useReducer, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useReducer,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
@@ -7,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import {
   Sheet,
   SheetContent,
+  preserveMovedFocus,
   SheetDescription,
   SheetHeader,
   SheetTitle,
@@ -443,6 +450,7 @@ function ScheduleRuns({
 }
 
 export default function ScheduleSheet({
+  returnFocusRef,
   onOpenWorkflow,
   task,
   open,
@@ -454,6 +462,7 @@ export default function ScheduleSheet({
   version,
 }: {
   task: ScheduledTask | null;
+  returnFocusRef: RefObject<HTMLButtonElement | null>;
   onOpenWorkflow?: (task: ScheduledTask) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -473,7 +482,16 @@ export default function ScheduleSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+      <SheetContent
+        className="flex w-full flex-col gap-0 p-0 sm:max-w-xl"
+        onCloseAutoFocus={(event) => {
+          const origin = returnFocusRef.current;
+          returnFocusRef.current = null;
+          if (preserveMovedFocus(event) || !origin?.isConnected) return;
+          event.preventDefault();
+          origin.focus({ preventScroll: true });
+        }}
+      >
         {task && (
           <>
             <SheetHeader className="border-b p-5 pr-12">
