@@ -2938,6 +2938,77 @@ for (const moveFocus of [false, true]) {
   });
 }
 
+test('keeps bulk acknowledgement focused and retryable after a failed request', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  let attempts = 0;
+  let acknowledged = false;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    '**/api/v1/platform/bots/_/upgrade-checks**',
+    async (route) => {
+      if (route.request().method() === 'POST') {
+        attempts++;
+        if (attempts === 1) {
+          await pending;
+          return route.fulfill({
+            status: 503,
+            json: { code: 1, msg: 'Try again' },
+          });
+        }
+        acknowledged = true;
+        return route.fulfill({
+          json: { code: 0, data: { confirmed: ['qa'] } },
+        });
+      }
+      return route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            items: [
+              {
+                id: 'qa',
+                code: 'command_admin_missing',
+                confirmed: acknowledged,
+                params: {},
+                actions: [],
+              },
+            ],
+            reports: [],
+          },
+        },
+      });
+    },
+  );
+  await page.goto('/home/monitoring');
+  const region = page.getByRole('region', { name: 'Pending items' });
+  await region.getByRole('button', { name: 'Review' }).click();
+  const submit = page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Acknowledge all' });
+  await submit.focus();
+  await page.keyboard.press('Enter');
+  try {
+    await expect(submit).toBeDisabled();
+    await expect(submit).toBeFocused();
+    await page.keyboard.press('Enter');
+  } finally {
+    release();
+  }
+  await expect(submit).toBeEnabled();
+  await expect(submit).toBeFocused();
+  expect(attempts).toBe(1);
+  await page.keyboard.press('Enter');
+  await expect(
+    region.getByRole('button', { name: 'View acknowledged (1)' }),
+  ).toBeFocused();
+  expect(attempts).toBe(2);
+});
+
 test('acknowledges adjacent checks with the keyboard without resubmitting during refresh', async ({
   page,
 }) => {

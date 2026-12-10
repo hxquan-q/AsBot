@@ -467,6 +467,7 @@ export default function UpgradeChecksBanner({
   };
 
   const confirmAll = async () => {
+    if (busy !== null) return;
     if (await run('all', () => backendClient.confirmAllUpgradeChecks())) {
       toast.success(t(k('allConfirmed')));
       setView(null);
@@ -768,7 +769,11 @@ export default function UpgradeChecksBanner({
           </ScrollArea>
           {!historyOnly && canManage && openItems.length > 0 && (
             <SheetFooter className="border-t p-4">
-              <Button disabled={busy !== null} onClick={confirmAll}>
+              <Button
+                disabled={busy !== null && busy !== 'all'}
+                aria-disabled={busy !== null}
+                onClick={confirmAll}
+              >
                 {busy === 'all' && <Loader2 className="size-4 animate-spin" />}
                 {t(k('confirmAll'))}
               </Button>
