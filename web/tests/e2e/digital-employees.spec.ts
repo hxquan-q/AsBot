@@ -3340,13 +3340,27 @@ test.describe('triggers', () => {
       page,
       '/home/digital-employees?id=emp-purchase&section=triggers',
       {
-        bots: [full, ...BOTS],
+        bots: [
+          full,
+          chatBot(
+            'offline',
+            'Backup channel',
+            [...routes('agent-own'), CHAT_JOIN],
+            false,
+          ),
+          ...BOTS,
+        ],
         agents: [
           AGENTS[0],
           { ...AGENTS[1], supported_event_patterns: ['group.*'] },
         ],
       },
     );
+    const backupRule = page
+      .getByTestId('event-trigger-row')
+      .filter({ hasText: 'Backup channel' });
+    await expect(backupRule).toContainText('Channel disabled');
+    await expect(backupRule.getByRole('switch')).toBeChecked();
     await page.getByRole('button', { name: 'Add event trigger' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add event trigger' });
     const channel = dialog.getByRole('combobox', { name: 'Channel' }),
@@ -3360,6 +3374,14 @@ test.describe('triggers', () => {
     await page.getByRole('option', { name: /Full channel/ }).click();
     await expect(add).toBeDisabled();
     await expect(event).toHaveCount(0);
+    await channel.click();
+    await page
+      .getByRole('option', { name: /Backup channel.*Channel disabled/ })
+      .click();
+    await expect(channel).toContainText('Channel disabled');
+    await event.click();
+    await page.getByRole('option', { name: /group\.member_left/ }).click();
+    await expect(add).toBeEnabled();
     await channel.click();
     await page.getByRole('option', { name: /Chat Bot/ }).click();
     await expect(add).toBeDisabled();

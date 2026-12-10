@@ -233,6 +233,7 @@ export default {
     schedulesChatNeedsChannel:
       '它使用的是聊天（舊版處理器），排程任務只能發到渠道。請先新增接入渠道；業務系統工作台不能主動發訊息。',
     noSchedules: '還沒有排程任務。',
+    channelDisabled: '渠道已停用',
     eventsTitle: '事件觸發',
     eventsHint: '讓它處理渠道上訊息以外的事件，例如有人入群。',
     addEventTrigger: '新增事件觸發',

@@ -69,6 +69,20 @@ export function eventRuleButtonId(channelId: string, bindingId: string) {
   return `event-rule-${encodeURIComponent(channelId)}:${encodeURIComponent(bindingId)}`;
 }
 
+function TriggerChannel({ channel }: { channel: Bot }) {
+  const { t } = useTranslation();
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+      <BotOption bot={channel} />
+      {channel.enable === false && (
+        <span className="text-xs text-muted-foreground">
+          {t('asbot.digitalEmployees.channelDisabled')}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
  * What makes the digital employee work without being asked: schedules that
  * run it or have one of its channels act, and its channels' events other
@@ -617,7 +631,7 @@ function EventsSection({
                     </p>
                   )}
                   <div className="text-xs text-muted-foreground">
-                    <BotOption bot={channel} />
+                    <TriggerChannel channel={channel} />
                   </div>
                 </div>
                 <div className="ml-auto flex items-center gap-1">
@@ -735,8 +749,13 @@ function AddEventTriggerDialog({
   }));
   const [channelUuid, setChannelUuid] = useState(
     () =>
-      (choices.find((choice) => choice.events.length) ?? choices[0])?.channel
-        .uuid ?? '',
+      (
+        choices.find(
+          ({ channel, events }) => channel.enable !== false && events.length,
+        ) ??
+        choices.find(({ events }) => events.length) ??
+        choices[0]
+      )?.channel.uuid ?? '',
   );
   const [event, setEvent] = useState('');
   const [saving, setSaving] = useState(false);
@@ -837,7 +856,7 @@ function AddEventTriggerDialog({
                         : t('asbot.digitalEmployees.noEventsToAdd')
                     }
                   >
-                    <BotOption bot={item} />
+                    <TriggerChannel channel={item} />
                   </SelectItem>
                 ))}
               </SelectContent>

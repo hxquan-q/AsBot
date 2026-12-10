@@ -256,6 +256,7 @@ export default {
     schedulesChatNeedsChannel:
       'チャット（旧型の処理器）を使っているため、タスクはチャネルでしか発言できません。先にチャネルを追加してください。業務システムのワークベンチには自分から送信できません。',
     noSchedules: 'スケジュールタスクはありません。',
+    channelDisabled: 'チャネルは無効です',
     eventsTitle: 'イベントトリガー',
     eventsHint:
       'グループへの参加など、チャネルのメッセージ以外のイベントを処理させます。',

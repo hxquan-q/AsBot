@@ -260,6 +260,7 @@ export default {
     schedulesChatNeedsChannel:
       'Usa un chat, así que sus tareas solo pueden hablar en un canal. Añade un canal primero; el espacio de trabajo del sistema de negocio no admite mensajes iniciados por el bot.',
     noSchedules: 'No hay tareas programadas.',
+    channelDisabled: 'Canal desactivado',
     eventsTitle: 'Disparadores de eventos',
     eventsHint:
       'Eventos de sus canales distintos de los mensajes, como que alguien se una a un grupo, que atiende.',
