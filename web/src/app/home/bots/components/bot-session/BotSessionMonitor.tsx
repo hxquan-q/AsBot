@@ -55,6 +55,7 @@ import {
   parseSessionType,
   sessionGroupId,
 } from './session-scope';
+import { useReloadWhenShown } from '@/app/home/components/processor-detail/monitoring-visibility';
 
 interface SessionInfo {
   session_id: string;
@@ -385,6 +386,12 @@ export default function BotSessionMonitor({ botId }: BotSessionMonitorProps) {
       sessionRequestIdRef.current += 1;
     };
   }, [loadSessions]);
+
+  // Show what happened while the logs were hidden, keeping the selection.
+  useReloadWhenShown(() => {
+    void loadSessions();
+    if (selectedSessionId) void loadMessages(selectedSessionId, messagePage);
+  });
 
   useEffect(() => {
     setSelectedSessionId(null);

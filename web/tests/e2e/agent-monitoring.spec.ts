@@ -126,7 +126,9 @@ test('Agent logs show task execution and keep the debug draft when switching tab
     .getByRole('tab', { name: 'Configure & debug', exact: true })
     .click();
   await expect(draft).toHaveValue('Keep this draft');
-  await expect(page.getByTestId('agent-monitoring')).toHaveCount(0);
+  await expect(log).toBeHidden();
+  await page.getByRole('tab', { name: 'Run logs', exact: true }).click();
+  await expect(log.getByText('Model request timed out')).toBeVisible();
 });
 
 test('Agent log pagination retains selection and ignores a slow previous detail response', async ({

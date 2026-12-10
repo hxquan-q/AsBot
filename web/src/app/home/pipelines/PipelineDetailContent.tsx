@@ -285,6 +285,7 @@ export default function PipelineDetailContent({
             ? {
                 label: t('pipelines.monitoring.title'),
                 workbenchLabel: t('pipelines.monitoring.workbench'),
+                keepMounted: true,
                 content: (
                   <PipelineMonitoringTab
                     pipelineId={id}

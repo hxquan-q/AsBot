@@ -64,6 +64,10 @@ import { showBotError } from '@/app/home/bots/bot-error';
 import BotSessionMonitor from '@/app/home/bots/components/bot-session/BotSessionMonitor';
 import AgentDebugPanel from '@/app/home/agents/components/AgentDebugPanel';
 import AgentMonitoringTab from '@/app/home/agents/components/AgentMonitoringTab';
+import {
+  MonitoringVisibleContext,
+  useMonitoringVisible,
+} from '@/app/home/components/processor-detail/monitoring-visibility';
 import DebugDialog from '@/app/home/pipelines/components/debug-dialog/DebugDialog';
 import PipelineMonitoringTab from '@/app/home/pipelines/components/monitoring-tab/PipelineMonitoringTab';
 import { isCurrentPipelineConfig } from '@/app/home/pipelines/pipeline-config-safety';
@@ -1133,6 +1137,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
               ? {
                   label: t('pipelines.monitoring.title'),
                   workbenchLabel: t('pipelines.monitoring.workbench'),
+                  keepMounted: true,
                   content: (
                     <Monitoring
                       bot={bot}
@@ -1231,10 +1236,17 @@ function Monitoring({
   onNavigateToMonitoring: () => void;
 }) {
   const { t } = useTranslation();
+  const visible = useMonitoringVisible();
+  const [tab, setTab] = useState('runs');
   const [sessionBot, setSessionBot] = useState(bot.uuid!);
   const sources = [bot, ...channels];
+  // Both views stay mounted so switching keeps the selected run and session.
   return (
-    <Tabs defaultValue="runs" className="flex h-full min-h-0 flex-col gap-4">
+    <Tabs
+      value={tab}
+      onValueChange={setTab}
+      className="flex h-full min-h-0 flex-col gap-4"
+    >
       {/* Underlined: the page's own two views above are the filled tabs. */}
       <TabsList variant="line">
         <TabsTrigger value="runs">
@@ -1244,59 +1256,72 @@ function Monitoring({
           {t('asbot.digitalEmployees.tabSessions')}
         </TabsTrigger>
       </TabsList>
-      <TabsContent value="runs" className="mt-0 min-h-0 flex-1">
-        {!processor ? (
-          <EmptyState
-            compact
-            description={t('asbot.digitalEmployees.noProcessorRuns')}
-          />
-        ) : processor.ref.kind === 'agent' ? (
-          <AgentMonitoringTab
-            key={processor.ref.uuid}
-            agentId={processor.ref.uuid}
-            platformTools={processor.platformTools}
-          />
-        ) : (
-          <PipelineMonitoringTab
-            key={processor.ref.uuid}
-            pipelineId={processor.ref.uuid}
-            onNavigateToMonitoring={onNavigateToMonitoring}
-          />
-        )}
+      <TabsContent
+        value="runs"
+        forceMount
+        className="mt-0 min-h-0 flex-1 data-[state=inactive]:hidden"
+      >
+        <MonitoringVisibleContext.Provider value={visible && tab === 'runs'}>
+          {!processor ? (
+            <EmptyState
+              compact
+              description={t('asbot.digitalEmployees.noProcessorRuns')}
+            />
+          ) : processor.ref.kind === 'agent' ? (
+            <AgentMonitoringTab
+              key={processor.ref.uuid}
+              agentId={processor.ref.uuid}
+              platformTools={processor.platformTools}
+            />
+          ) : (
+            <PipelineMonitoringTab
+              key={processor.ref.uuid}
+              pipelineId={processor.ref.uuid}
+              onNavigateToMonitoring={onNavigateToMonitoring}
+            />
+          )}
+        </MonitoringVisibleContext.Provider>
       </TabsContent>
       <TabsContent
         value="sessions"
-        className="mt-0 flex min-h-0 flex-1 flex-col gap-3"
+        forceMount
+        className="mt-0 flex min-h-0 flex-1 flex-col gap-3 data-[state=inactive]:hidden"
       >
-        {channels.length > 0 && (
-          <Select value={sessionBot} onValueChange={setSessionBot}>
-            <SelectTrigger
-              className="w-64 max-w-full"
-              aria-label={t('asbot.digitalEmployees.sessionChannel')}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {sources.map((source) => (
-                <SelectItem key={source.uuid} value={source.uuid!}>
-                  <BotOption
-                    bot={
-                      source.uuid === bot.uuid
-                        ? {
-                            name: t('asbot.digitalEmployees.workbenchChannel'),
-                            adapter: source.adapter,
-                          }
-                        : source
-                    }
-                  />
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        <div className="min-h-0 flex-1">
-          <BotSessionMonitor key={sessionBot} botId={sessionBot} />
-        </div>
+        <MonitoringVisibleContext.Provider
+          value={visible && tab === 'sessions'}
+        >
+          {channels.length > 0 && (
+            <Select value={sessionBot} onValueChange={setSessionBot}>
+              <SelectTrigger
+                className="w-64 max-w-full"
+                aria-label={t('asbot.digitalEmployees.sessionChannel')}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {sources.map((source) => (
+                  <SelectItem key={source.uuid} value={source.uuid!}>
+                    <BotOption
+                      bot={
+                        source.uuid === bot.uuid
+                          ? {
+                              name: t(
+                                'asbot.digitalEmployees.workbenchChannel',
+                              ),
+                              adapter: source.adapter,
+                            }
+                          : source
+                      }
+                    />
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <div className="min-h-0 flex-1">
+            <BotSessionMonitor key={sessionBot} botId={sessionBot} />
+          </div>
+        </MonitoringVisibleContext.Provider>
       </TabsContent>
     </Tabs>
   );

@@ -4551,6 +4551,131 @@ for (const entry of ['employee', 'bot']) {
   });
 }
 
+test('keeps the selected run and session while visiting the workbench', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?id=emp-purchase');
+  const run = (id: string, text: string) => ({
+    run_id: id,
+    binding_id: 'route-agent-own-person',
+    runner_id: RUNNER,
+    status: 'completed',
+    status_reason: 'stop',
+    created_at: 1788000000,
+    metadata: { event_type: 'message.received', input: { text } },
+  });
+  const allRuns = [
+    run('run-1', 'Check order 1'),
+    run('run-2', 'Check order 2'),
+  ];
+  await page.route('**/api/v1/agents/agent-own/runs**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const runId = path.match(/\/runs\/([^/]+)/)?.[1];
+    return route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          ...(runId
+            ? { run: allRuns.find((item) => item.run_id === runId), items: [] }
+            : { items: allRuns, total: allRuns.length }),
+          has_more: false,
+          next_cursor: null,
+        },
+      },
+    });
+  });
+  let sessionReads = 0;
+  await page.route('**/api/v1/monitoring/sessions?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const buyer =
+      params.get('botId') === 'bot-chat' && params.get('userQuery') === 'buyer';
+    if (buyer) sessionReads++;
+    const sessions = buyer
+      ? [
+          {
+            session_id: 'person_buyer',
+            user_id: 'buyer',
+            user_name: 'Buyer session',
+            last_activity: '2026-12-09T14:00:00Z',
+          },
+        ]
+      : [];
+    return route.fulfill({
+      json: { code: 0, data: { sessions, total: sessions.length } },
+    });
+  });
+  let reply = 'First reply';
+  await page.route('**/api/v1/monitoring/messages?**', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          total: 1,
+          messages: [
+            {
+              id: 'reply',
+              timestamp: '2026-12-09T14:00:00Z',
+              bot_id: 'bot-chat',
+              bot_name: 'Chat Bot',
+              pipeline_id: 'agent-own',
+              pipeline_name: 'Own Agent',
+              message_content: reply,
+              session_id: 'person_buyer',
+              status: 'success',
+              level: 'info',
+              platform: 'bot',
+              user_id: 'buyer',
+              user_name: 'Buyer',
+              runner_name: 'local-agent',
+              variables: '{}',
+              role: 'assistant',
+            },
+          ],
+        },
+      },
+    }),
+  );
+  const config = page.getByRole('tab', {
+    name: 'Configure & debug',
+    exact: true,
+  });
+  const logs = page.getByRole('tab', { name: 'Run logs', exact: true });
+  await logs.click();
+  const card = page.getByRole('region', { name: 'Run logs', exact: true });
+  const secondRun = card
+    .getByTestId('agent-monitoring')
+    .getByRole('button')
+    .filter({ hasText: 'Check order 2' });
+  await secondRun.click();
+  await expect(secondRun).toHaveAttribute('aria-pressed', 'true');
+  await card.getByRole('tab', { name: 'Sessions', exact: true }).click();
+  await card.getByRole('combobox', { name: 'Channel' }).click();
+  await page.getByRole('option', { name: /Chat Bot/ }).click();
+  const search = card.getByRole('textbox', { name: 'User ID or name' });
+  await search.fill('buyer');
+  await search.press('Enter');
+  const session = card.getByRole('button', { name: /Buyer session/ });
+  await session.click();
+  await expect(card.getByText('First reply')).toBeVisible();
+  await expect.poll(() => sessionReads).toBe(1);
+
+  reply = 'Reply sent from the preview';
+  await config.click();
+  await expect(config).toHaveAttribute('aria-selected', 'true');
+  await logs.click();
+  await expect(
+    card.getByRole('tab', { name: 'Sessions', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(card.getByRole('combobox', { name: 'Channel' })).toContainText(
+    'Chat Bot',
+  );
+  await expect(search).toHaveValue('buyer');
+  await expect(session).toHaveAttribute('aria-pressed', 'true');
+  await expect(card.getByText('Reply sent from the preview')).toBeVisible();
+  expect(sessionReads).toBe(2);
+  await card.getByRole('tab', { name: 'Runs', exact: true }).click();
+  await expect(secondRun).toHaveAttribute('aria-pressed', 'true');
+});
 test('back visits each employee workbench view once after clicking the tabs', async ({
   page,
 }) => {

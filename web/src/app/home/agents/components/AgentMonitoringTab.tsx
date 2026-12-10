@@ -34,6 +34,7 @@ import {
   formatRunDuration,
   processorRunDuration,
 } from './processor-run-timing';
+import { useMonitoringVisible } from '@/app/home/components/processor-detail/monitoring-visibility';
 
 const activeStatuses = new Set([
   'created',
@@ -57,6 +58,7 @@ export default function AgentMonitoringTab({
   platformTools: AgentPlatformTool[];
 }) {
   const { t } = useTranslation();
+  const visible = useMonitoringVisible();
   const [runs, setRuns] = useState<ProcessorRun[]>([]);
   const [total, setTotal] = useState<number>();
   const [cursor, setCursor] = useState<number | null>(null);
@@ -112,12 +114,13 @@ export default function AgentMonitoringTab({
   }, [agentId]);
 
   useEffect(() => {
+    if (!visible) return;
     void refresh();
     const timer = window.setInterval(() => {
       if (!document.hidden) void refresh();
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, visible]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -180,6 +183,7 @@ export default function AgentMonitoringTab({
 
   useEffect(() => {
     if (
+      !visible ||
       !selected ||
       !activeStatuses.has(selected.status) ||
       eventCursor !== null
@@ -189,7 +193,7 @@ export default function AgentMonitoringTab({
       if (!document.hidden) void nextEvents();
     }, 3000);
     return () => window.clearInterval(timer);
-  }, [selected, eventCursor, nextEvents]);
+  }, [visible, selected, eventCursor, nextEvents]);
 
   async function moreRuns() {
     if (cursor === null || listBusy.current) return;

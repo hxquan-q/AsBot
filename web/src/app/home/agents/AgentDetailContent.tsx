@@ -362,6 +362,7 @@ export default function AgentDetailContent({
               ? {
                   label: t('pipelines.monitoring.title'),
                   workbenchLabel: t('pipelines.monitoring.workbench'),
+                  keepMounted: true,
                   content: (
                     <AgentMonitoringTab
                       key={id}

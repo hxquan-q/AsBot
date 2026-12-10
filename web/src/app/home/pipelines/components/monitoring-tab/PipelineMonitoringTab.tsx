@@ -17,6 +17,7 @@ import { ConversationTurnList } from '@/app/home/monitoring/components/Conversat
 import { buildConversationTurns } from '@/app/home/monitoring/utils/conversationTurns';
 import EntityLoadState from '@/components/EntityLoadState';
 import { EmptyState } from '@/components/page/empty-state';
+import { useReloadWhenShown } from '@/app/home/components/processor-detail/monitoring-visibility';
 
 interface PipelineMonitoringTabProps {
   pipelineId: string;
@@ -41,6 +42,7 @@ export default function PipelineMonitoringTab({
   );
 
   const { data, loading, refetch } = useMonitoringData(filterState);
+  useReloadWhenShown(refetch);
 
   const conversationTurns = useMemo(
     () =>

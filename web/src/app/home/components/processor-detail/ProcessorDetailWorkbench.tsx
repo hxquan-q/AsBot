@@ -14,11 +14,14 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardHeader, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { MonitoringVisibleContext } from './monitoring-visibility';
 
 interface ProcessorMonitoringView {
   label: string;
   workbenchLabel: string;
   content: ReactNode;
+  /** Keep the logs, with their selection and filters, while the workbench is shown. */
+  keepMounted?: boolean;
 }
 
 export interface ProcessorDetailStatus {
@@ -212,6 +215,11 @@ export default function ProcessorDetailWorkbench({
   useEffect(() => {
     if (showDebug) setDebugVisited(true);
   }, [showDebug]);
+  const showMonitoring = visibleView === 'monitoring';
+  const [monitoringVisited, setMonitoringVisited] = useState(false);
+  useEffect(() => {
+    if (showMonitoring) setMonitoringVisited(true);
+  }, [showMonitoring]);
   const saveButton = canSave && visibleView === 'workbench' && (
     <Button
       type="submit"
@@ -438,9 +446,12 @@ export default function ProcessorDetailWorkbench({
       {monitoring && (
         <TabsContent
           value="monitoring"
+          forceMount={
+            (monitoring.keepMounted && monitoringVisited) || undefined
+          }
           className={cn(
             // Phones scroll the whole log page; wide screens scroll inside it.
-            'mt-0 min-h-0 flex-1 overflow-y-auto lg:overflow-hidden',
+            'mt-0 min-h-0 flex-1 overflow-y-auto lg:overflow-hidden data-[state=inactive]:hidden',
             canvas && 'p-4',
           )}
         >
@@ -449,7 +460,9 @@ export default function ProcessorDetailWorkbench({
             aria-label={monitoring.label}
             className="min-h-full gap-0 p-4 lg:h-full lg:min-h-0 lg:overflow-y-auto"
           >
-            {monitoring.content}
+            <MonitoringVisibleContext.Provider value={showMonitoring}>
+              {monitoring.content}
+            </MonitoringVisibleContext.Provider>
           </Card>
         </TabsContent>
       )}
