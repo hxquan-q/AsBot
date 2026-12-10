@@ -427,6 +427,15 @@ for (const unavailable of ['agent', 'channel'] as const) {
 for (const kind of ['daily', 'interval', 'once'] as const) {
   test(`previews and creates a ${kind} Agent schedule`, async ({ page }) => {
     const requests = await openSchedules(page);
+    let releaseDefault!: () => void;
+    const held = new Promise<void>((resolve) => {
+      releaseDefault = resolve;
+    });
+    const timezoneRoute = '**/api/v1/workspaces/current/timezone';
+    await page.route(timezoneRoute, async (route) => {
+      await held;
+      await reply(route, { configured: true, timezone: 'Asia/Tokyo' });
+    });
     await page.getByRole('button', { name: 'New schedule' }).click();
     const dialog = page.getByRole('dialog', { name: 'New schedule' });
     const name = 'Created ' + kind;
@@ -438,6 +447,9 @@ for (const kind of ['daily', 'interval', 'once'] as const) {
     await dialog.getByRole('combobox', { name: 'Time zone' }).click();
     await page.getByPlaceholder('Search time zones').fill(timezone);
     await page.getByRole('option', { name: timezone, exact: true }).click();
+    const loadedDefault = page.waitForResponse(timezoneRoute);
+    releaseDefault();
+    await (await loadedDefault).finished();
     const cadence =
       kind === 'daily'
         ? { schedule_type: 'cron', cron_expression: '30 2 * * *' }
@@ -480,6 +492,10 @@ for (const kind of ['daily', 'interval', 'once'] as const) {
         response_delivery: { mode: 'none' },
       },
     });
+    await page.getByRole('button', { name: 'New schedule' }).click();
+    await expect(
+      dialog.getByRole('combobox', { name: 'Time zone' }),
+    ).toHaveText('Asia/Tokyo');
   });
 }
 

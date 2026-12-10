@@ -87,6 +87,7 @@ export default function ScheduleEditor({
   // Read when the editor opens; the caller may pass new objects each render.
   const setup = useRef(initialDraft);
   setup.current = initialDraft;
+  const timezoneChosen = useRef(false);
 
   const workflowOwned = task?.owner_type === 'workflow';
   const preserved = !!task && keepsAction(task);
@@ -94,6 +95,7 @@ export default function ScheduleEditor({
   useEffect(() => {
     if (!open) return;
     const initialDraft = setup.current;
+    timezoneChosen.current = false;
     setDraft(task ? draftFromTask(task) : { ...emptyDraft(), ...initialDraft });
     setShowProblem(false);
     let cancelled = false;
@@ -102,7 +104,7 @@ export default function ScheduleEditor({
       backendClient
         .getWorkspaceTimezone()
         .then((setting) => {
-          if (!cancelled && setting.configured)
+          if (!cancelled && setting.configured && !timezoneChosen.current)
             setDraft((current) => ({ ...current, timezone: setting.timezone }));
         })
         .catch(() => undefined);
@@ -210,9 +212,11 @@ export default function ScheduleEditor({
               <Section title={t('schedules.sections.when')}>
                 <CadenceFields
                   value={draft}
-                  onChange={(patch) =>
-                    setDraft((current) => ({ ...current, ...patch }))
-                  }
+                  onChange={(patch) => {
+                    if (patch.timezone !== undefined)
+                      timezoneChosen.current = true;
+                    setDraft((current) => ({ ...current, ...patch }));
+                  }}
                 />
               </Section>
 
