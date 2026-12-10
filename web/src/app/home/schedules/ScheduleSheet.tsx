@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
-import { toast } from 'sonner';
+import LoadErrorState from '@/components/LoadErrorState';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -316,6 +316,129 @@ function RunItem({
   );
 }
 
+function UpcomingRuns({ task }: { task: ScheduledTask }) {
+  const { t } = useTranslation();
+  const [upcoming, setUpcoming] = useState<string[]>([]);
+
+  useEffect(() => {
+    setUpcoming([]);
+    let active = true;
+    backendClient
+      .previewSchedule({
+        schedule_type: task.schedule_type,
+        cron_expression: task.cron_expression,
+        interval_seconds: task.interval_seconds,
+        run_at: task.run_at,
+        timezone: task.timezone,
+        count: 3,
+      })
+      .then((result) => {
+        if (active) setUpcoming(result.next_runs || []);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [task]);
+
+  if (upcoming.length < 2) return null;
+  return (
+    <Detail label={t('schedules.thenAt')}>
+      <span className="tabular-nums">
+        {upcoming
+          .slice(1)
+          .map((value) => formatDateTime(value, task.timezone))
+          .join(' · ')}
+      </span>
+    </Detail>
+  );
+}
+
+function ScheduleRuns({
+  task,
+  version,
+  canManage,
+  operations,
+}: {
+  task: ScheduledTask;
+  version: number;
+  canManage: boolean;
+  operations: TaskOperations;
+}) {
+  const { t } = useTranslation();
+  const [runs, setRuns] = useState<ScheduledTaskRun[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const uuid = task.uuid;
+
+  useEffect(() => {
+    let active = true;
+    let timer: number;
+    let followRunning = false;
+    async function load() {
+      try {
+        const response = await backendClient.getScheduleRuns(uuid);
+        if (!active) return;
+        const rows = response.runs || [];
+        setRuns(rows);
+        setFailed(false);
+        followRunning = rows.some((run) => run.status === 'running');
+      } catch {
+        if (!active) return;
+        setFailed(true);
+      }
+      if (followRunning) timer = window.setTimeout(load, 3000);
+    }
+    void load();
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [uuid, version, attempt]);
+
+  if (failed)
+    return (
+      <LoadErrorState
+        compact
+        title={t('schedules.loadRunsFailed')}
+        onRetry={() => {
+          setFailed(false);
+          setRuns(null);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  if (runs === null)
+    return (
+      <div
+        role="status"
+        aria-label={t('common.loading')}
+        className="flex justify-center py-12"
+      >
+        <Loader2 className="size-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  if (!runs.length)
+    return (
+      <p className="py-12 text-center text-sm text-muted-foreground">
+        {t('schedules.noRuns')}
+      </p>
+    );
+  return (
+    <ul className="divide-y">
+      {runs.map((run) => (
+        <RunItem
+          key={run.uuid}
+          run={run}
+          timezone={task.timezone}
+          canManage={canManage}
+          onCancel={() => void operations.cancelRun(task, run)}
+        />
+      ))}
+    </ul>
+  );
+}
+
 export default function ScheduleSheet({
   onOpenWorkflow,
   task,
@@ -339,57 +462,6 @@ export default function ScheduleSheet({
   version: number;
 }) {
   const { t, i18n } = useTranslation();
-  const [runs, setRuns] = useState<ScheduledTaskRun[] | null>(null);
-  const [upcoming, setUpcoming] = useState<string[]>([]);
-  const uuid = task?.uuid;
-
-  const loadRuns = useCallback(async () => {
-    if (!uuid) return;
-    try {
-      const response = await backendClient.getScheduleRuns(uuid);
-      setRuns(response.runs || []);
-    } catch (cause) {
-      toast.error(
-        (cause as { msg?: string }).msg || t('schedules.loadRunsFailed'),
-      );
-    }
-  }, [t, uuid]);
-
-  useEffect(() => {
-    setRuns(null);
-  }, [uuid]);
-
-  useEffect(() => {
-    if (!open || tab !== 'runs') return;
-    void loadRuns();
-  }, [loadRuns, open, tab, version]);
-
-  // Follow runs that are still going.
-  const running = runs?.some((run) => run.status === 'running');
-  useEffect(() => {
-    if (!open || tab !== 'runs' || !running) return;
-    const timer = window.setInterval(() => void loadRuns(), 3000);
-    return () => window.clearInterval(timer);
-  }, [loadRuns, open, running, tab]);
-
-  useEffect(() => {
-    if (!open || !task || task.status !== 'active') {
-      setUpcoming([]);
-      return;
-    }
-    backendClient
-      .previewSchedule({
-        schedule_type: task.schedule_type,
-        cron_expression: task.cron_expression,
-        interval_seconds: task.interval_seconds,
-        run_at: task.run_at,
-        timezone: task.timezone,
-        count: 3,
-      })
-      .then((result) => setUpcoming(result.next_runs || []))
-      .catch(() => setUpcoming([]));
-  }, [open, task]);
-
   const retry = (task?.retry_policy_json || {}) as { max_attempts?: number };
 
   return (
@@ -488,15 +560,8 @@ export default function ScheduleSheet({
                       '—'
                     )}
                   </Detail>
-                  {upcoming.length > 1 && (
-                    <Detail label={t('schedules.thenAt')}>
-                      <span className="tabular-nums">
-                        {upcoming
-                          .slice(1)
-                          .map((value) => formatDateTime(value, task.timezone))
-                          .join(' · ')}
-                      </span>
-                    </Detail>
+                  {open && tab === 'overview' && task.status === 'active' && (
+                    <UpcomingRuns key={task.uuid} task={task} />
                   )}
                   <Detail label={t('schedules.lastRun')}>
                     {task.last_run_at ? (
@@ -559,26 +624,14 @@ export default function ScheduleSheet({
                 value="runs"
                 className="min-h-0 flex-1 overflow-y-auto px-5"
               >
-                {runs === null ? (
-                  <div className="flex justify-center py-12">
-                    <Loader2 className="size-5 animate-spin text-muted-foreground" />
-                  </div>
-                ) : runs.length === 0 ? (
-                  <p className="py-12 text-center text-sm text-muted-foreground">
-                    {t('schedules.noRuns')}
-                  </p>
-                ) : (
-                  <ul className="divide-y">
-                    {runs.map((run) => (
-                      <RunItem
-                        key={run.uuid}
-                        run={run}
-                        timezone={task.timezone}
-                        canManage={canManage}
-                        onCancel={() => void operations.cancelRun(task, run)}
-                      />
-                    ))}
-                  </ul>
+                {open && tab === 'runs' && (
+                  <ScheduleRuns
+                    key={task.uuid}
+                    task={task}
+                    version={version}
+                    canManage={canManage}
+                    operations={operations}
+                  />
                 )}
               </TabsContent>
             </Tabs>

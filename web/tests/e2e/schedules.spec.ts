@@ -702,6 +702,73 @@ test('the runs tab fetches only the chosen history and pairs targets with their 
   ).toEqual([api + '/summary/runs']);
 });
 
+for (const retry of [false, true]) {
+  test(`switching tasks isolates delayed history (retry: ${retry})`, async ({
+    page,
+  }) => {
+    await openSchedules(page);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**' + api + '/summary/runs**', async (route) => {
+      await held;
+      await reply(route, {
+        runs: [
+          { uuid: 'old', status: 'running', result_summary: 'Old task output' },
+        ],
+      });
+    });
+    let attempts = 0;
+    await page.route('**' + api + '/cleanup/runs**', (route) => {
+      if (++attempts === 1 && retry)
+        return route.fulfill({ status: 503, json: { code: 503 } });
+      return reply(route, {
+        runs: [
+          {
+            uuid: 'current',
+            status: 'completed',
+            result_summary: 'Current task output',
+          },
+        ],
+      });
+    });
+    const pending = page.waitForRequest((r) =>
+      r.url().includes(api + '/summary/runs'),
+    );
+    await menu(page, row(page, 'Morning summary'), 'Runs');
+    const request = await pending;
+    const current = page.getByRole('dialog', { name: /Hourly cleanup/ });
+    try {
+      await page.keyboard.press('Escape');
+      await menu(page, row(page, 'Hourly cleanup'), 'Runs');
+      if (retry) {
+        await expect(current.getByRole('alert')).toContainText(
+          'Unable to load run history.',
+        );
+        await current.getByRole('button', { name: 'Retry' }).click();
+      }
+      await expect(current.getByTestId('schedule-run')).toHaveText(
+        /Current task output/,
+      );
+    } finally {
+      release();
+    }
+    await (await request.response())?.finished();
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    await expect(current.getByTestId('schedule-run')).toHaveText(
+      /Current task output/,
+    );
+    await expect(current.getByText('Old task output')).toHaveCount(0);
+    expect(attempts).toBe(retry ? 2 : 1);
+  });
+}
+
 test('viewer can inspect schedules and has no management controls', async ({
   page,
 }) => {
