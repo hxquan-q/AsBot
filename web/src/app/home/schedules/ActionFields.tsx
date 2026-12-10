@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils';
 import { backendClient } from '@/app/infra/http';
 import type { Agent, Bot } from '@/app/infra/entities/api';
 import {
-  BotOption,
+  ChannelOption,
   ProcessorOption,
 } from '@/app/home/components/entity-select/EntityOptions';
 import { formatDateTime, sessionTarget, type ScheduleDraft } from './helpers';
@@ -243,7 +243,7 @@ export default function ActionFields({
                 placeholder={t('schedules.selectBot')}
                 options={bots.map((bot) => ({
                   value: bot.uuid || '',
-                  label: <BotOption bot={bot} />,
+                  label: <ChannelOption channel={bot} />,
                 }))}
               />
             ) : (

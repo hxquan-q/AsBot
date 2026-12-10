@@ -19,7 +19,7 @@ import {
   eventPatternCovers,
   eventPatternLabel,
 } from '@/app/home/components/event-patterns/event-pattern-groups';
-import { BotOption } from '@/app/home/components/entity-select/EntityOptions';
+import { ChannelOption } from '@/app/home/components/entity-select/EntityOptions';
 import ScheduleEditor from '@/app/home/schedules/ScheduleEditor';
 import ScheduleRow from '@/app/home/schedules/ScheduleRow';
 import ScheduleSheet from '@/app/home/schedules/ScheduleSheet';
@@ -67,20 +67,6 @@ import {
 
 export function eventRuleButtonId(channelId: string, bindingId: string) {
   return `event-rule-${encodeURIComponent(channelId)}:${encodeURIComponent(bindingId)}`;
-}
-
-function TriggerChannel({ channel }: { channel: Bot }) {
-  const { t } = useTranslation();
-  return (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-      <BotOption bot={channel} />
-      {channel.enable === false && (
-        <span className="text-xs text-muted-foreground">
-          {t('asbot.digitalEmployees.channelDisabled')}
-        </span>
-      )}
-    </span>
-  );
 }
 
 /**
@@ -179,7 +165,7 @@ export default function TriggersTab({
               {sources.map((item) => (
                 <SelectItem key={item.uuid} value={item.uuid!}>
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                    <TriggerChannel channel={item} />
+                    <ChannelOption channel={item} />
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {t('asbot.digitalEmployees.workflowSubscriptionsCount', {
                         count: (item.plugin_processors ?? []).filter(isListener)
@@ -194,7 +180,7 @@ export default function TriggersTab({
         )}
         {sources.length === 1 && source?.enable === false && (
           <div className="text-sm">
-            <TriggerChannel channel={source} />
+            <ChannelOption channel={source} />
           </div>
         )}
         {source && (
@@ -348,7 +334,9 @@ function SchedulesSection({
   const initialDraft: Partial<ScheduleDraft> = {
     name: t('asbot.digitalEmployees.scheduleName', { name: bot.name }),
     processor_mode: 'route',
-    bot_uuid: channels[0]?.uuid ?? '',
+    bot_uuid:
+      (channels.find((channel) => channel.enable !== false) ?? channels[0])
+        ?.uuid ?? '',
     ...(agentUuid
       ? { action_type: 'agent', agent_uuid: agentUuid }
       : { action_type: 'conversation' }),
@@ -662,7 +650,7 @@ function EventsSection({
                     </p>
                   )}
                   <div className="text-xs text-muted-foreground">
-                    <TriggerChannel channel={channel} />
+                    <ChannelOption channel={channel} />
                   </div>
                 </div>
                 <div className="ml-auto flex items-center gap-1">
@@ -887,7 +875,7 @@ function AddEventTriggerDialog({
                         : t('asbot.digitalEmployees.noEventsToAdd')
                     }
                   >
-                    <TriggerChannel channel={item} />
+                    <ChannelOption channel={item} />
                   </SelectItem>
                 ))}
               </SelectContent>

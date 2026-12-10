@@ -3343,6 +3343,12 @@ test.describe('triggers', () => {
     await open(
       page,
       '/home/digital-employees?id=emp-purchase&section=triggers',
+      {
+        bots: [
+          chatBot('paused', 'Backup channel', routes('agent-own'), false),
+          ...BOTS,
+        ],
+      },
     );
     const rows = page.getByTestId('schedule-row');
     await expect(rows).toHaveCount(1, { timeout: 15_000 });
@@ -3362,11 +3368,15 @@ test.describe('triggers', () => {
 
     // Speaking in a chat goes through its other channels only.
     await dialog.getByRole('radio', { name: /Speak in a chat/ }).click();
-    await dialog.getByRole('combobox', { name: 'Bot', exact: true }).click();
+    const channel = dialog.getByRole('combobox', { name: 'Bot', exact: true });
+    await expect(channel).toContainText('Chat Bot');
+    await channel.click();
     const options = page.getByRole('option');
-    await expect(options).toHaveCount(1);
-    await expect(options).toContainText('Chat Bot');
-    await page.keyboard.press('Escape');
+    await expect(options).toHaveCount(2);
+    await page
+      .getByRole('option', { name: /Backup channel.*Channel disabled/ })
+      .click();
+    await expect(channel).toContainText('Channel disabled');
 
     await dialog.getByRole('radio', { name: /Run in the background/ }).click();
     await dialog

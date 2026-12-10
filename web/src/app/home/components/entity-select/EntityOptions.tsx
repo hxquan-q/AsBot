@@ -42,6 +42,24 @@ export function BotOption({
   );
 }
 
+export function ChannelOption({
+  channel,
+}: {
+  channel: { name: string; adapter?: string; enable?: boolean };
+}) {
+  const { t } = useTranslation();
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+      <BotOption bot={channel} />
+      {channel.enable === false && (
+        <span className="text-xs text-muted-foreground">
+          {t('asbot.digitalEmployees.channelDisabled')}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function KnowledgeBaseOption({
   base,
 }: {
