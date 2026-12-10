@@ -1150,6 +1150,49 @@ test('saves employee configuration before navigating to role management', async 
     page.getByRole('tabpanel', { name: 'Employee roles' }),
   ).toBeVisible();
 });
+test('keeps similar long role names readable when retrying a grant on mobile', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const prefix = 'DistributionCenterWarehouseReceivingQualityInspection';
+  const names = [prefix + 'Supervisor', prefix + 'Operator'];
+  await open(page, '/home/digital-employees?id=emp-purchase&section=access', {
+    workbenchRoles: names.map((name, index) => ({
+      id: index + 1,
+      name,
+      bot_uuids: [],
+    })),
+  });
+  const roles = page.getByTestId('digital-employee-roles');
+  for (const name of names) {
+    const label = roles.getByText(name, { exact: true });
+    await expect(label).toBeVisible();
+    expect(
+      await label.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    expect((await label.boundingBox())!.height).toBeGreaterThan(24);
+  }
+  const operator = roles.getByRole('checkbox', { name: new RegExp(names[1]) });
+  const endpoint = '**/api/v1/workbench/admin/roles/2/bots';
+  await page.route(endpoint, (r) =>
+    r.fulfill({
+      status: 503,
+      json: { code: 'unavailable', msg: 'Retry the grant' },
+    }),
+  );
+  await roles.getByText(names[1], { exact: true }).click();
+  await expect(
+    page.getByText('Retry the grant', { exact: true }),
+  ).toBeVisible();
+  await expect(operator).not.toBeChecked();
+  await page.unroute(endpoint);
+  await operator.click();
+  await expect(operator).toBeChecked();
+  await expect(
+    roles.getByRole('checkbox', { name: new RegExp(names[0]) }),
+  ).not.toBeChecked();
+});
+
 test('role access refreshes deleted or renamed roles before writing', async ({
   page,
 }) => {
