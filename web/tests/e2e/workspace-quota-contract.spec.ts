@@ -155,9 +155,11 @@ async function installQuotaFixtures(
       ],
     }),
   );
+  // One plugin and five MCP servers use the six extension slots; installed
+  // skills do not count toward this quota.
   await page.route('**/api/v1/mcp/servers', (route) =>
     fulfill(route, {
-      servers: Array.from({ length: 2 }, (_, i) => ({
+      servers: Array.from({ length: 5 }, (_, i) => ({
         name: `installed-mcp-${i}`,
         enable: true,
         runtime_info: { status: 'connected' },

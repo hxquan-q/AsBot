@@ -256,7 +256,8 @@ export default function ProcessorDetailWorkbench({
         )}
       >
         {configTabs ? (
-          // Keep every section visible when the configuration pane is narrow.
+          // Keep every section visible when the configuration pane is narrow;
+          // there the icons are dropped so the labels fit on fewer rows.
           <TabsList
             aria-label={configTitle}
             className="h-auto max-w-full min-w-0 flex-wrap justify-start gap-1"
@@ -264,7 +265,7 @@ export default function ProcessorDetailWorkbench({
             {configTabs.items.map((tab) => (
               <TabsTrigger
                 key={tab.value}
-                className="h-auto flex-none whitespace-normal text-start"
+                className="h-auto flex-none whitespace-normal text-start @max-lg/config:[&>svg]:hidden"
                 value={tab.value}
                 data-guide={`${saveFormId}-tab-${tab.value}`}
                 onFocus={(event) =>
@@ -422,8 +423,10 @@ export default function ProcessorDetailWorkbench({
           header,
         )
       ) : (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-4">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+        // Title, view switch and actions share one wrapping row; when it is
+        // full the actions move to the next line and stay on the right.
+        <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-3 pb-4">
+          <div className="contents">
             {titleIcon}
             <h1 className="truncate text-xl font-semibold">{title}</h1>
             {titleBadge}
@@ -433,7 +436,7 @@ export default function ProcessorDetailWorkbench({
             {hints}
             {statusBadge}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2 empty:hidden">
             {saveButton}
             {visibleView === 'workbench' && headerActions}
           </div>

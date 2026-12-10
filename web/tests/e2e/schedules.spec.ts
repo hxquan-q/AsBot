@@ -819,9 +819,12 @@ test('the runs tab fetches only the chosen history and pairs targets with their 
       sheet.getByText(target).locator('..').getByText(status, { exact: true }),
     ).toBeVisible();
   }
-  expect(
-    runReads(requests).map((request) => new URL(request.url()).pathname),
-  ).toEqual([api + '/summary/runs']);
+  // Development StrictMode may load the history twice; both are this task's.
+  expect([
+    ...new Set(
+      runReads(requests).map((request) => new URL(request.url()).pathname),
+    ),
+  ]).toEqual([api + '/summary/runs']);
   await page.keyboard.press('Escape');
   const item = row(page, 'Morning summary');
   await expect(item.getByRole('button', { name: 'More' })).toBeFocused();
@@ -855,10 +858,13 @@ for (const retry of [false, true]) {
         ],
       });
     });
+    // Development StrictMode may send the first load twice, so the history
+    // keeps failing until Retry is pressed.
     let attempts = 0;
+    let failing = retry;
     await page.route('**' + api + '/cleanup/runs**', (route) => {
-      if (++attempts === 1 && retry)
-        return route.fulfill({ status: 503, json: { code: 503 } });
+      attempts += 1;
+      if (failing) return route.fulfill({ status: 503, json: { code: 503 } });
       return reply(route, {
         runs: [
           {
@@ -882,6 +888,7 @@ for (const retry of [false, true]) {
         await expect(current.getByRole('alert')).toContainText(
           'Unable to load run history.',
         );
+        failing = false;
         await current.getByRole('button', { name: 'Retry' }).click();
       }
       await expect(current.getByTestId('schedule-run')).toHaveText(
@@ -901,9 +908,9 @@ for (const retry of [false, true]) {
       /Current task output/,
     );
     await expect(current.getByText('Old task output')).toHaveCount(0);
-    expect(attempts).toBe(retry ? 2 : 1);
+    const loads = attempts;
     await current.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await expect.poll(() => attempts).toBe(retry ? 3 : 2);
+    await expect.poll(() => attempts).toBe(loads + 1);
   });
 }
 

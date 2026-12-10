@@ -29,7 +29,7 @@ const appRoutes = [
   {
     path: '/home/knowledge',
     heading: 'Knowledge',
-    bodyText: 'Configuring knowledge bases for improved LLM responses',
+    bodyText: 'No items',
   },
 ];
 

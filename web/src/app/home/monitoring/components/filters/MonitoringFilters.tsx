@@ -380,7 +380,7 @@ export default function MonitoringFilters({
           ref={timeTrigger}
           aria-label={t('monitoring.filters.timeRange')}
           aria-description={customLabel}
-          className="h-9 w-auto max-w-48 min-w-0 gap-2 @max-md/monitoring:max-w-28 @max-md/monitoring:px-2.5 [&>svg]:shrink-0"
+          className="h-9 w-auto max-w-48 min-w-0 gap-2 @max-md/monitoring:max-w-32 @max-md/monitoring:px-2.5 [&>svg]:shrink-0"
           title={customLabel}
         >
           {customLabel ? (

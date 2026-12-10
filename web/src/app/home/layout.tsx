@@ -296,10 +296,9 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
             </>
           }
         >
-          <Breadcrumb className={cn(canvas && 'min-w-0 shrink')}>
-            <BreadcrumbList
-              className={cn('text-[15px]', canvas && 'flex-nowrap')}
-            >
+          <Breadcrumb className="min-w-0 shrink">
+            {/* One line: a long name is shortened rather than wrapped. */}
+            <BreadcrumbList className="flex-nowrap text-[15px]">
               <BreadcrumbItem
                 className={cn('hidden md:block', canvas && 'md:hidden')}
               >
@@ -311,7 +310,7 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
                 className={cn('hidden md:block', canvas && 'md:hidden')}
               />
               <BreadcrumbItem
-                className={cn(canvas && 'shrink-0 @max-3xl/header:hidden')}
+                className={cn('shrink-0', canvas && '@max-3xl/header:hidden')}
               >
                 <BreadcrumbPage>{title}</BreadcrumbPage>
                 {pathname.startsWith('/home/schedules') && <BetaBadge />}
@@ -325,9 +324,7 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
                     <BreadcrumbPage
                       className={cn(
                         'block truncate',
-                        canvas
-                          ? 'max-w-56 font-medium'
-                          : 'max-w-[38vw] md:max-w-none',
+                        canvas && 'max-w-56 font-medium',
                       )}
                     >
                       {detailEntityName}
@@ -363,7 +360,7 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
         <main
           className={cn(
             'min-h-0 min-w-0 flex-1 overflow-hidden',
-            !canvas && 'px-6 pt-6 pb-6 lg:pt-10',
+            !canvas && 'px-4 pt-4 pb-6 sm:px-6 sm:pt-6 lg:pt-10',
           )}
         >
           <div
