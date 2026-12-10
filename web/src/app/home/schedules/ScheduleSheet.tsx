@@ -456,7 +456,10 @@ export default function ScheduleSheet({
                   <Notice>
                     {t('schedules.circuitOpenHint', {
                       count: task.consecutive_failures || 0,
-                      time: formatDateTime(task.circuit_open_until, task.timezone),
+                      time: formatDateTime(
+                        task.circuit_open_until,
+                        task.timezone,
+                      ),
                     })}
                   </Notice>
                 )}
