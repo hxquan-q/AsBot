@@ -2655,6 +2655,33 @@ test.describe('channels', () => {
     await expect(page.getByText('jwt_issuer', { exact: true })).toBeVisible();
   });
 
+  test('shows the platform error when a saved channel switch cannot take effect', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=channels',
+    );
+    await page.route('**/api/v1/platform/bots/bot-chat', async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      await route.fulfill({
+        status: 400,
+        json: {
+          code: 'bot_apply_failed',
+          msg: 'Platform connection timed out.',
+          data: { uuid: 'bot-chat' },
+        },
+      });
+    });
+    await channelRow(page, 'Chat Bot').getByRole('switch').click();
+    await expect(
+      page.getByText('Configuration saved, but could not be applied'),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Platform connection timed out.'),
+    ).toBeVisible();
+  });
+
   test('switches a channel off and removes it without deleting the bot', async ({
     page,
   }) => {
@@ -3298,9 +3325,7 @@ test.describe('channels', () => {
     await dialog.getByRole('button', { name: 'Enable', exact: true }).click();
     expect(body(await enable)).toMatchObject({ enable: true });
     await expect(
-      page.getByText(
-        'The routes were saved, but the bot could not apply them.',
-      ),
+      page.getByText('Configuration saved, but could not be applied'),
     ).toBeVisible();
     await expect(dialog).toHaveCount(0);
   });

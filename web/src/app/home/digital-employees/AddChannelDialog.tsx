@@ -300,7 +300,7 @@ export default function AddChannelDialog({
         setBusy(false);
         return;
       }
-      toast.warning(t('asbot.digitalEmployees.savedNotApplied'), {
+      toast.warning(t('bots.applyFailed'), {
         description: errorMessage(error),
       });
     }

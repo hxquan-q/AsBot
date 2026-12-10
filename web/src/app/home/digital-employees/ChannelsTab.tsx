@@ -46,13 +46,14 @@ import { Switch } from '@/components/ui/switch';
 import AddChannelDialog from './AddChannelDialog';
 import AttachBotDialog from './AttachBotDialog';
 import { SectionHeader } from '@/app/home/components/setting-row/SettingRow';
-import { changeRoutes, setBotEnabled } from './actions';
+import { changeRoutes, isApplyFailure } from './actions';
 import { useEmployeeSchedules } from './hooks';
 import {
   type ProcessorRef,
   type Values,
   adapterConfigOf,
   channelBots,
+  errorMessage,
   quoteNames,
   scheduleUses,
   servesOthers,
@@ -145,14 +146,21 @@ export default function ChannelsTab({
   const shownChannels = channels.filter((channel) =>
     matches(channel.name, channel),
   );
-  async function run(channel: Bot, action: () => Promise<boolean>) {
+  async function run(channel: Bot, action: () => Promise<boolean | void>) {
     setPending(channel.uuid!);
     try {
       const applied = await action();
-      if (!applied) toast.warning(t('asbot.digitalEmployees.savedNotApplied'));
+      if (applied === false)
+        toast.warning(t('asbot.digitalEmployees.savedNotApplied'));
       else toast.success(t('asbot.digitalEmployees.saved'));
     } catch (error) {
-      showBotError(error, t('asbot.digitalEmployees.saveFailed'), t);
+      if (isApplyFailure(error)) {
+        toast.warning(t('bots.applyFailed'), {
+          description: errorMessage(error),
+        });
+      } else {
+        showBotError(error, t('asbot.digitalEmployees.saveFailed'), t);
+      }
     } finally {
       setPending(null);
       onChanged();
@@ -274,9 +282,11 @@ export default function ChannelsTab({
                         name: channel.name,
                       })}
                       onCheckedChange={(checked) =>
-                        void run(channel, () =>
-                          setBotEnabled(channel.uuid!, checked),
-                        )
+                        void run(channel, async () => {
+                          await httpClient.updateBot(channel.uuid!, {
+                            enable: checked,
+                          });
+                        })
                       }
                     />
                     <Button

@@ -277,17 +277,3 @@ export async function saveRoutes(
     throw error;
   }
 }
-
-/** Switches a bot on or off; false when saved but not applied. */
-export async function setBotEnabled(
-  botUuid: string,
-  enable: boolean,
-): Promise<boolean> {
-  try {
-    await httpClient.updateBot(botUuid, { enable });
-    return true;
-  } catch (error) {
-    if (isApplyFailure(error)) return false;
-    throw error;
-  }
-}
