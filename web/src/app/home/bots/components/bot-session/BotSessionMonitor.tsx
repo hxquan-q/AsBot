@@ -10,20 +10,13 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import LoadErrorState from '@/components/LoadErrorState';
-import React, {
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-  useMemo,
-  forwardRef,
-  useImperativeHandle,
-} from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import {
+  RefreshCw,
   RotateCcw,
   Ban,
   Bot,
@@ -131,10 +124,6 @@ type SessionTimelineItem =
       toolCall: SessionToolCall;
     };
 
-export interface BotSessionMonitorHandle {
-  refreshSessions: () => Promise<void>;
-}
-
 interface BotSessionMonitorProps {
   botId: string;
 }
@@ -158,10 +147,7 @@ const localDateBoundaryToISOString = (
   ).toISOString();
 };
 
-const BotSessionMonitor = forwardRef<
-  BotSessionMonitorHandle,
-  BotSessionMonitorProps
->(function BotSessionMonitor({ botId }, ref) {
+export default function BotSessionMonitor({ botId }: BotSessionMonitorProps) {
   const { t } = useTranslation();
   const workspace = useCurrentWorkspace();
   const canReset = workspace?.permissions.includes('resource.manage') ?? false;
@@ -304,14 +290,6 @@ const BotSessionMonitor = forwardRef<
       }
     }
   }, [appliedUserQuery, botId, endDate, groupFilter, sessionPage, startDate]);
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      refreshSessions: loadSessions,
-    }),
-    [loadSessions],
-  );
 
   const loadMessages = useCallback(
     async (sessionId: string, page: number) => {
@@ -880,6 +858,25 @@ const BotSessionMonitor = forwardRef<
               >
                 {t('common.search')}
               </button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-7 shrink-0"
+                title={t('bots.sessionMonitor.refresh')}
+                aria-label={t('bots.sessionMonitor.refresh')}
+                aria-disabled={loadingSessions}
+                onClick={() => {
+                  if (!loadingSessions) void loadSessions();
+                }}
+              >
+                <RefreshCw
+                  className={cn(
+                    'size-3.5',
+                    loadingSessions && 'motion-safe:animate-spin',
+                  )}
+                />
+              </Button>
             </div>
             <div className="grid grid-cols-2 gap-1">
               <input
@@ -950,12 +947,12 @@ const BotSessionMonitor = forwardRef<
                     session.session_id,
                   )?.groupId;
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={session.session_id}
-                      role="button"
-                      tabIndex={0}
+                      aria-pressed={isSelected}
                       className={cn(
-                        'w-full text-left px-2.5 py-2 rounded-md transition-colors cursor-pointer',
+                        'block w-full text-left px-2.5 py-2 rounded-md transition-colors cursor-pointer',
                         isSelected ? 'bg-accent' : 'hover:bg-accent/50',
                       )}
                       onClick={() => {
@@ -971,7 +968,7 @@ const BotSessionMonitor = forwardRef<
                           session.user_name || session.user_id || '';
                         return (
                           <>
-                            <div className="mb-0.5 flex items-center justify-between gap-2">
+                            <span className="mb-0.5 flex items-center justify-between gap-2">
                               <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
                                 {groupId ? (
                                   <Users className="size-3.5 shrink-0 text-muted-foreground" />
@@ -995,8 +992,8 @@ const BotSessionMonitor = forwardRef<
                                 )}
                                 {formatRelativeTime(session.last_activity)}
                               </span>
-                            </div>
-                            <div className="truncate pl-5 text-xs text-muted-foreground">
+                            </span>
+                            <span className="block truncate pl-5 text-xs text-muted-foreground">
                               {groupId
                                 ? person &&
                                   t(
@@ -1008,11 +1005,11 @@ const BotSessionMonitor = forwardRef<
                                 : session.user_id && session.user_name
                                   ? abbreviateId(session.user_id)
                                   : t('bots.sessionMonitor.privateChat')}
-                            </div>
+                            </span>
                           </>
                         );
                       })()}
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -1533,6 +1530,4 @@ const BotSessionMonitor = forwardRef<
       />
     </>
   );
-});
-
-export default BotSessionMonitor;
+}

@@ -22,7 +22,6 @@ import BotSessionMonitor from '@/app/home/bots/components/bot-session/BotSession
 import WxoaMenuEditor from '@/app/home/bots/components/bot-menu/WxoaMenuEditor';
 import BotEmployeesPanel from '@/app/home/bots/components/bot-employees/BotEmployeesPanel';
 import { MENU_PUBLISH_ACTION } from '@/app/home/bots/components/bot-menu/wxoa-menu-model';
-import type { BotSessionMonitorHandle } from '@/app/home/bots/components/bot-session/BotSessionMonitor';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 import { useTranslation } from 'react-i18next';
@@ -30,13 +29,11 @@ import {
   Settings,
   FileText,
   Users,
-  RefreshCw,
   Trash2,
   Loader2,
   PanelBottom,
   UserCheck,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { showBotError } from './bot-error';
 import { useCurrentWorkspace } from '@/app/infra/http';
@@ -110,8 +107,6 @@ export default function BotDetailContent({
   const [basicInfoOpen, setBasicInfoOpen] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [isRefreshingSessions, setIsRefreshingSessions] = useState(false);
-  const sessionMonitorRef = useRef<BotSessionMonitorHandle>(null);
   const botFormRef = useRef<BotFormHandle>(null);
 
   useEffect(() => {
@@ -405,31 +400,6 @@ export default function BotDetailContent({
                 </TabsTrigger>
               )}
             </TabsList>
-            {activeTab === 'sessions' && (
-              <button
-                type="button"
-                aria-label={t('bots.sessionMonitor.refresh')}
-                title={t('bots.sessionMonitor.refresh')}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
-                disabled={isRefreshingSessions}
-                onClick={() => {
-                  if (isRefreshingSessions) return;
-                  setIsRefreshingSessions(true);
-                  const minDelay = new Promise((r) => setTimeout(r, 500));
-                  Promise.all([
-                    sessionMonitorRef.current?.refreshSessions(),
-                    minDelay,
-                  ]).finally(() => setIsRefreshingSessions(false));
-                }}
-              >
-                <RefreshCw
-                  className={cn(
-                    'size-3.5',
-                    isRefreshingSessions && 'animate-spin',
-                  )}
-                />
-              </button>
-            )}
           </div>
 
           {/* Tab: Configuration */}
@@ -501,7 +471,7 @@ export default function BotDetailContent({
           {/* Tab: Sessions */}
           {canViewMonitoring && (
             <TabsContent value="sessions" className="flex-1 min-h-0 mt-4">
-              <BotSessionMonitor ref={sessionMonitorRef} botId={id} />
+              <BotSessionMonitor botId={id} />
             </TabsContent>
           )}
         </Tabs>

@@ -3768,6 +3768,74 @@ test.describe('triggers', () => {
   });
 });
 
+for (const entry of ['employee', 'bot']) {
+  test(`refreshes filtered channel sessions from the ${entry} page`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(
+      page,
+      entry === 'employee'
+        ? '/home/digital-employees?id=emp-purchase'
+        : '/home/bots?id=bot-chat',
+    );
+    let filteredReads = 0;
+    await page.route('**/api/v1/monitoring/sessions?**', (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      if (
+        params.get('botId') === 'bot-chat' &&
+        params.get('userQuery') === 'buyer'
+      )
+        filteredReads++;
+      const sessions =
+        filteredReads === 2
+          ? [
+              {
+                session_id: 'person_buyer',
+                user_id: 'buyer',
+                user_name: 'New buyer session',
+                last_activity: '2026-12-09T14:00:00Z',
+              },
+            ]
+          : [];
+      return route.fulfill({
+        json: { code: 0, data: { sessions, total: sessions.length } },
+      });
+    });
+    if (entry === 'employee') {
+      await page.route('**/api/v1/agents/agent-own/runs**', (route) =>
+        route.fulfill({
+          json: {
+            code: 0,
+            data: { items: [], total: 0, has_more: false, next_cursor: null },
+          },
+        }),
+      );
+      await page.getByRole('tab', { name: 'Run logs' }).click();
+    }
+    await page.getByRole('tab', { name: 'Sessions', exact: true }).click();
+    if (entry === 'employee') {
+      await page.getByRole('combobox', { name: 'Channel' }).click();
+      await page.getByRole('option', { name: /Chat Bot/ }).click();
+    }
+    const search = page.getByRole('textbox', { name: 'User ID or name' });
+    await search.fill('buyer');
+    await search.press('Enter');
+    await expect.poll(() => filteredReads).toBe(1);
+    const refresh = page.getByRole('button', { name: 'Refresh', exact: true });
+    await expect(refresh).toBeEnabled();
+    await refresh.focus();
+    await refresh.press('Enter');
+    await expect.poll(() => filteredReads).toBe(2);
+    await expect(search).toHaveValue('buyer');
+    await expect(refresh).toBeFocused();
+    const session = page.getByRole('button', { name: /New buyer session/ });
+    await session.focus();
+    await session.press(entry === 'employee' ? 'Enter' : 'Space');
+    await expect(session).toHaveAttribute('aria-pressed', 'true');
+  });
+}
+
 test('back visits each employee workbench view once after clicking the tabs', async ({
   page,
 }) => {
