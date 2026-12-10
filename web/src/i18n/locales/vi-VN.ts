@@ -4046,6 +4046,12 @@ const viVN = {
     title: 'Cơ sở tri thức',
     createKnowledgeBase: 'Tạo cơ sở tri thức',
     editKnowledgeBase: 'Chỉnh sửa cơ sở tri thức',
+    libraryCatalog: {
+      ready: 'Khóa này không có kho tri thức nào',
+      unconfigured: 'Hãy lưu URL dịch vụ và khóa truy xuất',
+      denied: 'Khóa không hợp lệ hoặc không có quyền xem danh sách',
+      failed: 'Không thể tải kho tri thức',
+    },
     selectKnowledgeBase: 'Chọn cơ sở tri thức',
     selectKnowledgeBases: 'Chọn cơ sở tri thức',
     addKnowledgeBase: 'Thêm cơ sở tri thức',

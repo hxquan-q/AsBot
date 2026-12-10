@@ -37,6 +37,8 @@ import {
   parseDynamicFormItemType,
 } from '@/app/home/components/dynamic-form/DynamicFormItemConfig';
 import { UUID } from 'uuidjs';
+import { useSearchParams } from 'react-router-dom';
+import { XiaoaiLibrarySelect, xiaoaiEngine } from './XiaoaiLibrarySelect';
 import KnowledgeEngineSelect from './KnowledgeEngineSelect';
 import GuidedTour, {
   GuidedTourStep,
@@ -95,8 +97,12 @@ export default function KBForm({
   guideEnabled?: boolean;
 }) {
   const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const requestedEngine = params.get('engine');
   const [ragEngines, setRagEngines] = useState<KnowledgeEngine[]>([]);
   const [selectedEngineId, setSelectedEngineId] = useState<string>('');
+  const isXiaoai = selectedEngineId === xiaoaiEngine;
+  const directXiaoai = !initKbId && requestedEngine === xiaoaiEngine;
   const [configSettings, setConfigSettings] = useState<Record<string, unknown>>(
     {},
   );
@@ -206,7 +212,9 @@ export default function KBForm({
         suppressNextAutoSelectRef.current = false;
         return;
       }
-      const firstEngine = ragEngines[0];
+      const firstEngine =
+        ragEngines.find((engine) => engine.plugin_id === requestedEngine) ??
+        ragEngines[0];
       setSelectedEngineId(firstEngine.plugin_id);
       form.setValue('ragEngineId', firstEngine.plugin_id);
       const formItems = parseCreationSchema(firstEngine.creation_schema);
@@ -218,7 +226,7 @@ export default function KBForm({
         setRetrievalSettings(getDefaultValues(retrievalItems));
       }
     }
-  }, [ragEngines, selectedEngineId, isEditing]);
+  }, [ragEngines, selectedEngineId, isEditing, requestedEngine]);
 
   const loadRagEngines = async (version: number) => {
     setLoading(true);
@@ -312,7 +320,10 @@ export default function KBForm({
   }, []);
 
   const onSubmit = async (data: z.infer<typeof formSchema>) => {
-    // Engine parameters are configured only after the draft has been created.
+    if (isXiaoai && !configSettings.knowledge_base_id) {
+      toast.error(t('knowledge.selectKnowledgeBase'));
+      return;
+    }
     if (initKbId && configValidateRef.current) {
       const configValid = await configValidateRef.current();
       if (!configValid) {
@@ -338,7 +349,7 @@ export default function KBForm({
       retrieval_settings: retrievalSettings,
       ...(initKbId
         ? { initialize_engine: !engineInitialized }
-        : { defer_initialization: true }),
+        : { defer_initialization: !isXiaoai }),
     };
 
     const submittedSnapshot = JSON.stringify({
@@ -438,21 +449,42 @@ export default function KBForm({
     return steps;
   }, [configFormItems, retrievalFormItems, t]);
 
-  if (loadFailed)
+  if (
+    loadFailed ||
+    (initialDataLoaded &&
+      directXiaoai &&
+      !ragEngines.some((engine) => engine.plugin_id === xiaoaiEngine))
+  )
     return (
       <EntityLoadState error onRetry={() => setLoadAttempt((n) => n + 1)} />
     );
-  if (!initialDataLoaded) return <EntityLoadState />;
+  if (!initialDataLoaded || (directXiaoai && !isXiaoai))
+    return <EntityLoadState />;
+
+  const libraryPicker = (
+    <XiaoaiLibrarySelect
+      value={String(configSettings.knowledge_base_id || '')}
+      onSelect={(library) => {
+        initialSettings.current.delete('config');
+        updateSettings('config', { knowledge_base_id: library.id });
+        if (!isEditing)
+          form.setValue('name', library.name, { shouldValidate: true });
+      }}
+    />
+  );
 
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit(onSubmit)}
+        onSubmit={form.handleSubmit(onSubmit, () => {
+          if (isXiaoai && !configSettings.knowledge_base_id)
+            toast.error(t('knowledge.selectKnowledgeBase'));
+        })}
         id="kb-form"
         className="space-y-6"
       >
         {/* Basic information is entered here only during creation. */}
-        {!isEditing && (
+        {!isEditing && !isXiaoai && (
           <Card data-guide="knowledge-basic">
             <CardHeader>
               <CardTitle>{t('knowledge.basicInfo')}</CardTitle>
@@ -516,71 +548,78 @@ export default function KBForm({
         )}
 
         {/* Knowledge engine selection and settings stay together. */}
-        <Card data-guide="knowledge-engine">
-          <CardHeader>
-            <CardTitle>{t('knowledge.engineSettings')}</CardTitle>
-            <CardDescription>
-              {t('knowledge.engineSettingsDescription')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <FormField
-              control={form.control}
-              name="ragEngineId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {t('knowledge.knowledgeEngine')}
-                    <span className="text-destructive">*</span>
-                  </FormLabel>
-                  <FormControl>
-                    <KnowledgeEngineSelect
-                      engines={ragEngines}
-                      value={field.value}
-                      disabled={isEditing}
-                      loading={loading}
-                      installScope="knowledge-base-create"
-                      onValueChange={handleEngineChange}
-                      onInstalled={handleEngineInstalled}
-                    />
-                  </FormControl>
-                  {selectedEngine?.description && (
-                    <FormDescription className="max-w-[28rem] leading-5">
-                      {extractI18nObject(selectedEngine.description)}
-                    </FormDescription>
-                  )}
-                  {isEditing && (
-                    <FormDescription>
-                      {t('knowledge.cannotChangeKnowledgeEngine')}
-                    </FormDescription>
-                  )}
-                  <FormMessage />
-                </FormItem>
+        {directXiaoai ? (
+          libraryPicker
+        ) : (
+          <Card data-guide="knowledge-engine">
+            <CardHeader>
+              <CardTitle>{t('knowledge.engineSettings')}</CardTitle>
+              {!isXiaoai && (
+                <CardDescription>
+                  {t('knowledge.engineSettingsDescription')}
+                </CardDescription>
               )}
-            />
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <FormField
+                control={form.control}
+                name="ragEngineId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      {t('knowledge.knowledgeEngine')}
+                      <span className="text-destructive">*</span>
+                    </FormLabel>
+                    <FormControl>
+                      <KnowledgeEngineSelect
+                        engines={ragEngines}
+                        value={field.value}
+                        disabled={isEditing}
+                        loading={loading}
+                        installScope="knowledge-base-create"
+                        onValueChange={handleEngineChange}
+                        onInstalled={handleEngineInstalled}
+                      />
+                    </FormControl>
+                    {!isXiaoai && selectedEngine?.description && (
+                      <FormDescription className="max-w-[28rem] leading-5">
+                        {extractI18nObject(selectedEngine.description)}
+                      </FormDescription>
+                    )}
+                    {isEditing && !isXiaoai && (
+                      <FormDescription>
+                        {t('knowledge.cannotChangeKnowledgeEngine')}
+                      </FormDescription>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-            {isEditing && configFormItems.length > 0 && (
-              <div
-                data-guide="knowledge-engine-parameters"
-                className="space-y-6"
-              >
-                <Separator />
-                <DynamicFormComponent
-                  itemConfigList={configFormItems}
-                  initialValues={configSettings as Record<string, object>}
-                  onSubmit={(val) =>
-                    updateSettings('config', val as Record<string, unknown>)
-                  }
-                  isEditing={engineInitialized}
-                  externalDependentValues={retrievalSettings}
-                  onValidate={(validateFn) =>
-                    (configValidateRef.current = validateFn)
-                  }
-                />
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              {isXiaoai && (!isEditing || !engineInitialized) && libraryPicker}
+              {!isXiaoai && isEditing && configFormItems.length > 0 && (
+                <div
+                  data-guide="knowledge-engine-parameters"
+                  className="space-y-6"
+                >
+                  <Separator />
+                  <DynamicFormComponent
+                    itemConfigList={configFormItems}
+                    initialValues={configSettings as Record<string, object>}
+                    onSubmit={(val) =>
+                      updateSettings('config', val as Record<string, unknown>)
+                    }
+                    isEditing={engineInitialized}
+                    externalDependentValues={retrievalSettings}
+                    onValidate={(validateFn) =>
+                      (configValidateRef.current = validateFn)
+                    }
+                  />
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Retrieval Settings (dynamic form from retrieval_schema) */}
         {isEditing && retrievalFormItems.length > 0 && (

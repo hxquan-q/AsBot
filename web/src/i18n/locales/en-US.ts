@@ -4068,6 +4068,12 @@ const enUS = {
     title: 'Knowledge',
     createKnowledgeBase: 'Create Knowledge Base',
     editKnowledgeBase: 'Edit Knowledge Base',
+    libraryCatalog: {
+      ready: 'No libraries available to this key',
+      unconfigured: 'Save the service URL and retrieval key first',
+      denied: 'The key is invalid or cannot list libraries',
+      failed: 'Could not load libraries',
+    },
     selectKnowledgeBase: 'Select Knowledge Base',
     selectKnowledgeBases: 'Select Knowledge Bases',
     addKnowledgeBase: 'Add Knowledge Base',

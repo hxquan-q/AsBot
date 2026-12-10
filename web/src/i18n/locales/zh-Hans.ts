@@ -3838,6 +3838,12 @@ const zhHans = {
     title: '知识库',
     createKnowledgeBase: '创建知识库',
     editKnowledgeBase: '编辑知识库',
+    libraryCatalog: {
+      ready: '此密钥没有可用知识库',
+      unconfigured: '请先保存服务地址和检索密钥',
+      denied: '密钥无效或无权列出知识库',
+      failed: '无法加载知识库',
+    },
     selectKnowledgeBase: '选择知识库',
     selectKnowledgeBases: '选择知识库',
     addKnowledgeBase: '添加知识库',

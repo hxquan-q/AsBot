@@ -3833,6 +3833,12 @@ const zhHant = {
     title: '知識庫',
     createKnowledgeBase: '建立知識庫',
     editKnowledgeBase: '編輯知識庫',
+    libraryCatalog: {
+      ready: '此密鑰沒有可用知識庫',
+      unconfigured: '請先儲存服務位址和檢索密鑰',
+      denied: '密鑰無效或無權列出知識庫',
+      failed: '無法載入知識庫',
+    },
     selectKnowledgeBase: '選擇知識庫',
     selectKnowledgeBases: '選擇知識庫',
     addKnowledgeBase: '新增知識庫',

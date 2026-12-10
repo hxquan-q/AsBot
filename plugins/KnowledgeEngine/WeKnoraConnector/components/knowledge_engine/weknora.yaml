@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: KnowledgeEngine
+metadata:
+  name: weknora
+  label: {en_US: Xiaoai Knowledge Base, zh_Hans: 小爱知识库, zh_Hant: 小愛知識庫}
+  description: {en_US: Search an existing library., zh_Hans: 检索已连接知识库中的文档。}
+spec:
+  creation_schema:
+    - name: knowledge_base_id
+      label: {en_US: Library ID, zh_Hans: 知识库 ID}
+      description: {en_US: Select the library to connect., zh_Hans: 选择要接入的知识库。}
+      type: string
+      required: true
+  retrieval_schema: []
+execution:
+  python: {path: engine.py, attr: WeKnoraEngine}

@@ -4082,6 +4082,12 @@ const jaJP = {
     title: '知識ベース',
     createKnowledgeBase: '知識ベースを作成',
     editKnowledgeBase: '知識ベースを編集',
+    libraryCatalog: {
+      ready: '利用できる知識ベースはありません',
+      unconfigured: 'サービス URL と検索キーを保存してください',
+      denied: 'キーが無効か、一覧を取得する権限がありません',
+      failed: '知識ベースを読み込めません',
+    },
     selectKnowledgeBase: '知識ベースを選択',
     selectKnowledgeBases: '知識ベースを選択',
     addKnowledgeBase: '知識ベースを追加',

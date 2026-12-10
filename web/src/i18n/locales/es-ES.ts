@@ -4127,6 +4127,12 @@ const esES = {
     title: 'Conocimiento',
     createKnowledgeBase: 'Crear base de conocimiento',
     editKnowledgeBase: 'Editar base de conocimiento',
+    libraryCatalog: {
+      ready: 'No hay bibliotecas disponibles para esta clave',
+      unconfigured: 'Guarda primero la URL y la clave',
+      denied: 'La clave no permite listar bibliotecas',
+      failed: 'No se pudieron cargar las bibliotecas',
+    },
     selectKnowledgeBase: 'Seleccionar base de conocimiento',
     selectKnowledgeBases: 'Seleccionar bases de conocimiento',
     addKnowledgeBase: 'Añadir base de conocimiento',

@@ -4101,6 +4101,12 @@ const ruRU = {
     title: 'Знания',
     createKnowledgeBase: 'Создать базу знаний',
     editKnowledgeBase: 'Редактировать базу знаний',
+    libraryCatalog: {
+      ready: 'Нет доступных баз знаний',
+      unconfigured: 'Сохраните адрес сервиса и ключ поиска',
+      denied: 'Ключ недействителен или не имеет доступа к списку',
+      failed: 'Не удалось загрузить базы знаний',
+    },
     selectKnowledgeBase: 'Выберите базу знаний',
     selectKnowledgeBases: 'Выберите базы знаний',
     addKnowledgeBase: 'Добавить базу знаний',

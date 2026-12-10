@@ -3982,6 +3982,12 @@ const thTH = {
     title: 'ฐานความรู้',
     createKnowledgeBase: 'สร้างฐานความรู้',
     editKnowledgeBase: 'แก้ไขฐานความรู้',
+    libraryCatalog: {
+      ready: 'ไม่มีคลังความรู้สำหรับคีย์นี้',
+      unconfigured: 'บันทึก URL บริการและคีย์ค้นหาก่อน',
+      denied: 'คีย์ไม่ถูกต้องหรือไม่มีสิทธิ์ดูรายการ',
+      failed: 'โหลดคลังความรู้ไม่สำเร็จ',
+    },
     selectKnowledgeBase: 'เลือกฐานความรู้',
     selectKnowledgeBases: 'เลือกฐานความรู้',
     addKnowledgeBase: 'เพิ่มฐานความรู้',
