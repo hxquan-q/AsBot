@@ -3406,8 +3406,12 @@ test.describe('triggers', () => {
         bots: [...BOTS, chatBot('warehouse', 'Warehouse', routes('agent-own'))],
       },
     );
+    let warehouseUnavailable = true;
     await page.route('**/api/v1/monitoring/sessions?**', (route) => {
       const bot = new URL(route.request().url()).searchParams.get('botId');
+      if (bot === 'warehouse' && warehouseUnavailable) {
+        return route.fulfill({ status: 503, json: { code: 503 } });
+      }
       return route.fulfill({
         json: {
           code: 0,
@@ -3449,6 +3453,16 @@ test.describe('triggers', () => {
     await page.getByRole('option', { name: 'Group', exact: true }).click();
     await expect(target).toHaveValue('');
     await recent.click();
+    const picker = page.locator('[data-slot="popover-content"]');
+    await expect(picker.getByRole('alert')).toContainText('Recent chats');
+    await expect(picker.getByText('No recent chats for this bot.')).toHaveCount(
+      0,
+    );
+    await expect(dialog.getByLabel('Task', { exact: true })).toHaveValue(
+      'Send the shift summary.',
+    );
+    warehouseUnavailable = false;
+    await picker.getByRole('button', { name: 'Retry' }).click();
     await page.getByRole('option', { name: /warehouse buyer/ }).click();
     const create = nextRequest(page, 'POST', '/api/v1/schedules');
     await dialog.getByRole('button', { name: 'Save' }).click();

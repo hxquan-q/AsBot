@@ -48,12 +48,14 @@ function RecentChats({
   const [sessions, setSessions] = useState<
     Array<{ type: string; id: string; label: string; last: string }>
   >([]);
-  const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>(
+    'loading',
+  );
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!open || !botUuid) return;
     let cancelled = false;
-    setLoading(true);
     backendClient
       .getBotSessions(botUuid, { limit: 50, offset: 0 })
       .then(({ sessions: rows }) => {
@@ -77,16 +79,24 @@ function RecentChats({
           });
         }
         setSessions(items);
+        setStatus('ready');
       })
-      .catch(() => setSessions([]))
-      .finally(() => !cancelled && setLoading(false));
+      .catch(() => {
+        if (!cancelled) setStatus('failed');
+      });
     return () => {
       cancelled = true;
     };
-  }, [botUuid, open]);
+  }, [botUuid, open, attempt]);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setStatus('loading');
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -100,44 +110,72 @@ function RecentChats({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align="end">
-        <Command>
-          <CommandList className="max-h-72">
-            {loading ? (
-              <div className="flex justify-center p-4">
-                <Loader2 className="size-4 animate-spin text-muted-foreground" />
-              </div>
-            ) : (
-              <>
-                <CommandEmpty>{t('schedules.noRecentChats')}</CommandEmpty>
-                <CommandGroup>
-                  {sessions.map((item) => (
-                    <CommandItem
-                      key={`${item.type}_${item.id}`}
-                      value={`${item.type}_${item.id} ${item.label}`}
-                      onSelect={() => {
-                        onPick({ target_type: item.type, target_id: item.id });
-                        setOpen(false);
-                      }}
-                    >
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate">
-                          {item.type === 'group'
-                            ? t('schedules.targetGroup')
-                            : t('schedules.targetPerson')}{' '}
-                          · {item.label}
+        {status === 'failed' ? (
+          <div className="flex items-center justify-between gap-2 p-3 text-sm">
+            <span role="alert">
+              {t('adminNav.list.sourceUnavailable', {
+                source: t('schedules.recentChats'),
+              })}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setStatus('loading');
+                setAttempt((value) => value + 1);
+              }}
+            >
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : (
+          <Command>
+            <CommandList className="max-h-72">
+              {status === 'loading' ? (
+                <div
+                  role="status"
+                  aria-label={t('common.loading')}
+                  className="flex justify-center p-4"
+                >
+                  <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <>
+                  <CommandEmpty>{t('schedules.noRecentChats')}</CommandEmpty>
+                  <CommandGroup>
+                    {sessions.map((item) => (
+                      <CommandItem
+                        key={`${item.type}_${item.id}`}
+                        value={`${item.type}_${item.id} ${item.label}`}
+                        onSelect={() => {
+                          onPick({
+                            target_type: item.type,
+                            target_id: item.id,
+                          });
+                          setOpen(false);
+                        }}
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate">
+                            {item.type === 'group'
+                              ? t('schedules.targetGroup')
+                              : t('schedules.targetPerson')}{' '}
+                            · {item.label}
+                          </span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {item.label !== item.id && `${item.id} · `}
+                            {formatDateTime(item.last)}
+                          </span>
                         </span>
-                        <span className="truncate text-xs text-muted-foreground">
-                          {item.label !== item.id && `${item.id} · `}
-                          {formatDateTime(item.last)}
-                        </span>
-                      </span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </>
-            )}
-          </CommandList>
-        </Command>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </>
+              )}
+            </CommandList>
+          </Command>
+        )}
       </PopoverContent>
     </Popover>
   );
