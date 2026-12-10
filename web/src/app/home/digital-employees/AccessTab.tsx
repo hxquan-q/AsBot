@@ -278,7 +278,7 @@ export default function AccessTab({
                           void toggleRole(role, checked === true)
                         }
                       />
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                      <span className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">
                         {role.name}
                       </span>
                       {pendingRole === role.id ? (

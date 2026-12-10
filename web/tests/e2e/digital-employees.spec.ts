@@ -1150,6 +1150,49 @@ test('saves employee configuration before navigating to role management', async 
     page.getByRole('tabpanel', { name: 'Employee roles' }),
   ).toBeVisible();
 });
+test('keeps similar long role names readable when retrying a grant on mobile', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const prefix = 'DistributionCenterWarehouseReceivingQualityInspection';
+  const names = [prefix + 'Supervisor', prefix + 'Operator'];
+  await open(page, '/home/digital-employees?id=emp-purchase&section=access', {
+    workbenchRoles: names.map((name, index) => ({
+      id: index + 1,
+      name,
+      bot_uuids: [],
+    })),
+  });
+  const roles = page.getByTestId('digital-employee-roles');
+  for (const name of names) {
+    const label = roles.getByText(name, { exact: true });
+    await expect(label).toBeVisible();
+    expect(
+      await label.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    expect((await label.boundingBox())!.height).toBeGreaterThan(24);
+  }
+  const operator = roles.getByRole('checkbox', { name: new RegExp(names[1]) });
+  const endpoint = '**/api/v1/workbench/admin/roles/2/bots';
+  await page.route(endpoint, (r) =>
+    r.fulfill({
+      status: 503,
+      json: { code: 'unavailable', msg: 'Retry the grant' },
+    }),
+  );
+  await roles.getByText(names[1], { exact: true }).click();
+  await expect(
+    page.getByText('Retry the grant', { exact: true }),
+  ).toBeVisible();
+  await expect(operator).not.toBeChecked();
+  await page.unroute(endpoint);
+  await operator.click();
+  await expect(operator).toBeChecked();
+  await expect(
+    roles.getByRole('checkbox', { name: new RegExp(names[0]) }),
+  ).not.toBeChecked();
+});
+
 test('role access refreshes deleted or renamed roles before writing', async ({
   page,
 }) => {
@@ -4604,6 +4647,58 @@ test('retrying connection settings retains the draft employee', async ({
     dialog.getByRole('button', { name: 'Create', exact: true }),
   ).toBeEnabled();
   await expect(dialog.getByLabel('Name')).toHaveValue('Draft identity');
+});
+
+test('keeps the basic information draft until a pending save finishes', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?id=emp-purchase');
+  const prompt = page.getByTestId('digital-employee-prompt');
+  await prompt.fill('Unsaved identity draft');
+  await page.getByRole('button', { name: 'Edit basic information' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit basic information' });
+  const name = dialog.getByLabel('Name', { exact: true });
+  const description = dialog.getByLabel('Description', { exact: true });
+  await name.fill('Receiving planner');
+  await description.fill('Coordinates incoming orders');
+  const endpoint = '**/api/v1/platform/bots/emp-purchase';
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(endpoint, async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    await pending;
+    await route.fulfill({
+      status: 503,
+      json: { code: 'unavailable', msg: 'Try again' },
+    });
+  });
+  const save = dialog.getByRole('button', { name: 'Save', exact: true });
+  try {
+    await save.click();
+    await expect(name).not.toBeEditable();
+    await expect(description).not.toBeEditable();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.getByText('Try again', { exact: true })).toBeVisible();
+  await expect(name).toHaveValue('Receiving planner');
+  await expect(description).toHaveValue('Coordinates incoming orders');
+  await page.unroute(endpoint);
+  await name.fill('Shift planner');
+  const write = nextRequest(page, 'PUT', '/api/v1/platform/bots/emp-purchase');
+  await save.click();
+  expect(body(await write)).toEqual({
+    name: 'Shift planner',
+    description: 'Coordinates incoming orders',
+  });
+  await expect(
+    page.getByRole('heading', { name: 'Shift planner', level: 1 }),
+  ).toBeVisible();
+  await expect(prompt).toHaveValue('Unsaved identity draft');
 });
 
 test('saved changes open the requested editor, failed saves retain the draft', async ({

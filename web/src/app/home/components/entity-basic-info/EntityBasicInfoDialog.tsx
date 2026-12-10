@@ -53,6 +53,7 @@ export default function EntityBasicInfoDialog({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSaving) return;
     const name = draft.name.trim();
     if (!name) {
       setNameError(true);
@@ -75,9 +76,14 @@ export default function EntityBasicInfoDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={handleSubmit}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!isSaving) onOpenChange(next);
+      }}
+    >
+      <DialogContent className="sm:max-w-md" hideCloseButton={isSaving}>
+        <form onSubmit={handleSubmit} aria-busy={isSaving}>
           <DialogHeader>
             <DialogTitle>{t('common.editBasicInfo')}</DialogTitle>
             <DialogDescription>
@@ -89,7 +95,7 @@ export default function EntityBasicInfoDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-5">
+          <fieldset disabled={isSaving} className="min-w-0 space-y-4 py-5">
             <div className="flex items-start gap-4">
               <div className="min-w-0 flex-1 space-y-2">
                 <Label htmlFor="entity-basic-name">{t('common.name')}</Label>
@@ -142,7 +148,7 @@ export default function EntityBasicInfoDialog({
                 }
               />
             </div>
-          </div>
+          </fieldset>
 
           <DialogFooter>
             <Button
