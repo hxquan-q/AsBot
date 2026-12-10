@@ -20,7 +20,6 @@ import {
 } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { backendClient } from '@/app/infra/http';
-import type { Agent, Bot } from '@/app/infra/entities/api';
 import type {
   ScheduledTask,
   ScheduledTaskRun,
@@ -39,34 +38,36 @@ import TaskActions, { type TaskOperations } from './TaskActions';
 const asRecord = (value: unknown) =>
   (value && typeof value === 'object' ? value : {}) as Record<string, any>;
 
-/** Names for the bots and Agents a task refers to, loaded once per sheet. */
-function useNames() {
-  const [agents, setAgents] = useState<Record<string, Agent>>({});
-  const [bots, setBots] = useState<Record<string, Bot>>({});
-  const [loaded, setLoaded] = useState(false);
+const agentNames = async () => (await backendClient.getAgents()).agents;
+const botNames = async () => (await backendClient.getBots()).bots;
+
+function useReferenceName(
+  id: string | undefined,
+  load: () => Promise<{ uuid?: string; name: string }[]>,
+) {
+  const { t } = useTranslation();
+  const [resolved, setResolved] = useState<{
+    id: string;
+    name?: string;
+  } | null>(null);
   useEffect(() => {
-    let cancelled = false;
-    Promise.all([backendClient.getAgents(), backendClient.getBots()])
-      .then(([agentResponse, botResponse]) => {
-        if (cancelled) return;
-        setAgents(
-          Object.fromEntries(
-            (agentResponse.agents || []).map((agent) => [agent.uuid, agent]),
-          ),
-        );
-        setBots(
-          Object.fromEntries(
-            (botResponse.bots || []).map((bot) => [bot.uuid, bot]),
-          ),
-        );
-        setLoaded(true);
+    if (!id) return;
+    let active = true;
+    load()
+      .then((rows) => {
+        if (active)
+          setResolved({ id, name: rows.find((row) => row.uuid === id)?.name });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setResolved(null);
+      });
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, []);
-  return { agents, bots, loaded };
+  }, [id, load]);
+  if (!id) return '—';
+  if (resolved?.id !== id) return id;
+  return resolved.name || t('schedules.missingRef', { id: id.slice(0, 8) });
 }
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
@@ -97,31 +98,29 @@ function targetText(
 /** What the task does, in sentences, for the sheet and the editor. */
 export function ActionSummary({ task }: { task: ScheduledTask }) {
   const { t } = useTranslation();
-  const { agents, bots, loaded } = useNames();
-  // A reference that no longer resolves is named as such, not shown as an id.
-  const named = (name: string | undefined, uuid?: string) =>
-    name ||
-    (uuid
-      ? loaded
-        ? t('schedules.missingRef', { id: uuid.slice(0, 8) })
-        : '…'
-      : '—');
   const action = asRecord(task.action_spec);
-  const botName = (uuid?: string) => named(uuid && bots[uuid]?.name, uuid);
+  const processor = asRecord(action.processor);
+  const delivery = asRecord(action.response_delivery);
+  const agentName = useReferenceName(
+    task.action_type === 'agent'
+      ? action.agent_uuid
+      : (processor.agent_uuid ?? processor.pipeline_uuid),
+    agentNames,
+  );
+  const botName = useReferenceName(
+    task.action_type === 'agent' ? delivery.bot_uuid : action.bot_uuid,
+    botNames,
+  );
   if (task.action_type === 'conversation') {
-    const processor = asRecord(action.processor);
     return (
       <div className="grid">
-        <Detail label={t('schedules.bot')}>{botName(action.bot_uuid)}</Detail>
+        <Detail label={t('schedules.bot')}>{botName}</Detail>
         <Detail label={t('schedules.inChat')}>
           {targetText(action.target, t)}
         </Detail>
         <Detail label={t('schedules.handledBy')}>
           {processor.mode === 'agent' || processor.mode === 'pipeline'
-            ? named(
-                agents[processor.agent_uuid ?? processor.pipeline_uuid]?.name,
-                processor.agent_uuid ?? processor.pipeline_uuid,
-              )
+            ? agentName
             : t('schedules.handledByRoute')}
         </Detail>
         <Detail label={t('schedules.prompt')}>
@@ -146,12 +145,9 @@ export function ActionSummary({ task }: { task: ScheduledTask }) {
     );
   }
   if (task.action_type === 'agent') {
-    const delivery = asRecord(action.response_delivery);
     return (
       <div className="grid">
-        <Detail label={t('schedules.agent')}>
-          {named(agents[action.agent_uuid]?.name, action.agent_uuid)}
-        </Detail>
+        <Detail label={t('schedules.agent')}>{agentName}</Detail>
         <Detail label={t('schedules.prompt')}>
           <span className="line-clamp-4 whitespace-pre-wrap">
             {action.prompt_template || '—'}
@@ -160,7 +156,7 @@ export function ActionSummary({ task }: { task: ScheduledTask }) {
         <Detail label={t('schedules.result')}>
           {delivery.mode === 'bot_target'
             ? t('schedules.resultSent', {
-                bot: botName(delivery.bot_uuid),
+                bot: botName,
                 target: targetText(delivery.target, t),
                 condition: t(
                   `schedules.conditions.${delivery.condition || 'always'}`,
@@ -177,7 +173,7 @@ export function ActionSummary({ task }: { task: ScheduledTask }) {
       : [action.message_chain];
     return (
       <div className="grid">
-        <Detail label={t('schedules.bot')}>{botName(action.bot_uuid)}</Detail>
+        <Detail label={t('schedules.bot')}>{botName}</Detail>
         <Detail label={t('schedules.sendTo')}>
           {targetText(action.target, t)}
         </Detail>
@@ -202,7 +198,7 @@ export function ActionSummary({ task }: { task: ScheduledTask }) {
           </Link>
         </Detail>
         {action.bot_uuid && (
-          <Detail label={t('schedules.bot')}>{botName(action.bot_uuid)}</Detail>
+          <Detail label={t('schedules.bot')}>{botName}</Detail>
         )}
         <Detail label={t('schedules.sendTo')}>
           {targets.length

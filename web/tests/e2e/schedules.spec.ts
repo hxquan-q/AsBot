@@ -101,7 +101,11 @@ function reply(route: Route, data: unknown) {
   });
 }
 
-async function openSchedules(page: Page, readOnly = false) {
+async function openSchedules(
+  page: Page,
+  readOnly = false,
+  initialTasks = schedules,
+) {
   const workspace = makeWorkspaceEntry(
     'workspace-playwright',
     'Playwright Workspace',
@@ -121,7 +125,7 @@ async function openSchedules(page: Page, readOnly = false) {
     }),
   );
 
-  let tasks = structuredClone(schedules);
+  let tasks = structuredClone(initialTasks);
   const requests: Request[] = [];
   await page.route(
     (url) => url.pathname === api || url.pathname.startsWith(api + '/'),
@@ -349,6 +353,54 @@ test('an operator in UTC sees the saved task time zone in the list, overview and
   await sheet.getByRole('tab', { name: 'Runs' }).click();
   await expect(sheet.getByTestId('schedule-run')).toContainText(expected);
 });
+
+for (const failed of ['agent', 'channel'] as const) {
+  test(`task details resolve the other name when the ${failed} directory fails`, async ({
+    page,
+  }) => {
+    await openSchedules(page, false, [
+      {
+        ...schedules[0],
+        action_type: 'conversation',
+        action_spec: {
+          type: 'conversation',
+          bot_uuid: 'desk-42',
+          processor: { mode: 'agent', agent_uuid: 'writer-18' },
+          target: { target_type: 'group', target_id: 'receiving' },
+        },
+      },
+    ]);
+    for (const source of ['channel', 'agent'] as const) {
+      await page.route(
+        source === 'agent' ? '**/api/v1/agents' : '**/api/v1/platform/bots',
+        (route) =>
+          source === failed
+            ? route.fulfill({ status: 503, json: { code: 503 } })
+            : reply(
+                route,
+                source === 'agent'
+                  ? { agents: [{ uuid: 'writer-18', name: 'Summary writer' }] }
+                  : { bots: [{ uuid: 'desk-42', name: 'Receiving desk' }] },
+              ),
+      );
+    }
+    await row(page, 'Morning summary')
+      .getByRole('button', { name: 'Morning summary', exact: true })
+      .click();
+    const sheet = page.getByRole('dialog', { name: /Morning summary/ });
+    await expect(
+      sheet.getByText(
+        failed === 'agent' ? 'Receiving desk' : 'Summary writer',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      sheet.getByText(failed === 'agent' ? 'writer-18' : 'desk-42', {
+        exact: true,
+      }),
+    ).toBeVisible();
+  });
+}
 
 test('views, source filter and search narrow the list', async ({ page }) => {
   await openSchedules(page);
