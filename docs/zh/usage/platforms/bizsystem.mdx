@@ -268,7 +268,7 @@ https://your-langbot/embed/chat/<bot_uuid>
 |------|------|
 | `GET /session` | 返回机器人名称和令牌对应的用户：`{bot: {name}, user: {id, name}}`。 |
 | `POST /messages` | 请求体 `{"text": "...", "image": "data:image/png;base64,..."}`，响应是回复流（SSE）。`image` 可省略；带图片时 `text` 可以为空。 |
-| `GET /messages?limit=50` | 当前对话的历史：`data.messages` 是从旧到新的列表，每条 `{id, role, text, time}`，用户发过图片的再带 `image`（图片路径，相对接口所在的服务地址，无需令牌）；`time` 是毫秒时间戳，`limit` 取 1 到 100。 |
+| `GET /messages?limit=50` | 当前对话的历史：`data.messages` 是从旧到新的列表，每条 `{id, role, text, time}`，用户发过图片的再带 `image`（图片路径，相对接口所在的服务地址，无需令牌）；`time` 是毫秒时间戳，`limit` 取 1 到 100。数字员工用「回复当前会话」工具分几条发出的回答，历史里也是这几条。 |
 | `POST /reset` | 开始新对话。还没提问过的用户返回 `{reset: false}`。 |
 | `GET /available-bots` | 当前用户可以打开的机器人：`data.bots` 是 `{uuid, name, description}` 的列表。 |
 

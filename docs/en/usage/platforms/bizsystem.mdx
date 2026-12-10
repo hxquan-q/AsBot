@@ -270,7 +270,7 @@ All routes are under the Chat API Address and take `Authorization: Bearer <token
 |-------|---------|
 | `GET /session` | The bot name and the user the token names: `{bot: {name}, user: {id, name}}`. |
 | `POST /messages` | Body `{"text": "...", "image": "data:image/png;base64,..."}`. The response is the reply stream (SSE). `image` is optional; with an image, `text` may be empty. |
-| `GET /messages?limit=50` | History of the current conversation: `data.messages` lists `{id, role, text, time}` items, oldest first, plus `image` (a path on the API host, readable without a token) where the user sent one. `time` is in epoch milliseconds; `limit` is 1 to 100. |
+| `GET /messages?limit=50` | History of the current conversation: `data.messages` lists `{id, role, text, time}` items, oldest first, plus `image` (a path on the API host, readable without a token) where the user sent one. `time` is in epoch milliseconds; `limit` is 1 to 100. An answer the digital employee sent as several messages through the reply-to-current-conversation tool shows as those messages. |
 | `POST /reset` | Starts a new conversation. Returns `{reset: false}` for a user who has not asked anything yet. |
 | `GET /available-bots` | The bots the user may open: `data.bots` lists `{uuid, name, description}` items. |
 

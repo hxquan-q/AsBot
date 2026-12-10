@@ -23,6 +23,7 @@ from langbot_plugin.api.entities.builtin.platform import events as platform_even
 from langbot_plugin.api.entities.builtin.platform import message as platform_message
 from langbot_plugin.api.entities.builtin.platform.errors import NotSupportedError
 
+from langbot.pkg.agent.runner.run_ledger_store import RunLedgerStore
 from langbot.pkg.agent.runner.transcript_store import TranscriptStore
 from langbot.pkg.api.http.service.bizsystem_assistant import AssistantError, admits_everyone
 from langbot.pkg.platform.adapters.bizsystem.auth import TokenError, TokenVerifier
@@ -333,24 +334,44 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
             limit = 0
         if not 1 <= limit <= HISTORY_MAX_LIMIT:
             return _error(400, 'bad_request', f'limit must be between 1 and {HISTORY_MAX_LIMIT}')
+        engine = self.runtime.ap.persistence_mgr.get_db_engine()
         # The conversation the model works from; a reset hides what came before it.
-        store = TranscriptStore(self.runtime.ap.persistence_mgr.get_db_engine())
-        items, *_ = await store.page_transcript(
+        items, *_ = await TranscriptStore(engine).page_transcript(
             _conversation_id(caller),
             limit=limit,
             bot_id=self.runtime.bot_entity.uuid,
             workspace_id=self.runtime.execution_context.workspace_uuid,
             include_attachments=True,
         )
+        ledger = RunLedgerStore(engine)
         messages = []
         # Records arrive newest first; the chat reads oldest first. Tool calls and their results are not shown.
         for item in reversed(items):
+            if item['item_type'] != 'message' or item['role'] not in ('user', 'assistant'):
+                continue
+            run_id = item['metadata'].get('run_id') if item['role'] == 'assistant' else None
+            replies = await _sent_replies(ledger, run_id) if run_id else []
+            messages.extend(
+                {
+                    'id': f'{item["transcript_id"]}-{index}',
+                    'role': 'assistant',
+                    'text': reply,
+                    'time': item['created_at'] * 1000,
+                }
+                for index, reply in enumerate(replies)
+                if reply
+            )
+            # The record is the run's last message, which the model keeps. Once a run has replied through
+            # event_reply, only a Pipeline still sends it: an Agent's automatic reply stops, and other
+            # processors do not send it on their own.
+            if replies and (await ledger.get_run_authorization(run_id)).get('processor_type') != 'pipeline':
+                continue
             text = transcript_text(item)
             # The image a user sent keeps the media cache file name the adapter gave it.
             image = next(
                 (ref['id'] for ref in item['attachment_refs'] if ref.get('type') == 'image' and ref.get('id')), None
             )
-            if item['item_type'] == 'message' and item['role'] in ('user', 'assistant') and (text or image):
+            if text or image:
                 messages.append(
                     {
                         'id': item['transcript_id'],
@@ -361,7 +382,8 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
                         'time': item['created_at'] * 1000,
                     }
                 )
-        return _ok({'messages': messages})
+        # A record that became several replies may push the oldest entries past the limit.
+        return _ok({'messages': messages[-limit:]})
 
     async def _post_reset(self, request, caller: Caller):
         try:
@@ -550,6 +572,35 @@ async def _read_json(request, *, with_image: bool = False) -> tuple[typing.Any, 
 
 def _sse(event: str, data: dict) -> str:
     return f'event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n'
+
+
+async def _sent_replies(ledger: RunLedgerStore, run_id: str) -> list[str]:
+    """The texts of the replies a run sent through ``event_reply``, oldest first, from its recorded tool events.
+
+    A reply whose events carry no text is an empty string.
+    """
+    parameters: dict[str, dict] = {}
+    sent: list[str] = []
+    after = None
+    while True:
+        events, after, _, has_more = await ledger.page_run_events(run_id=run_id, after_sequence=after, limit=100)
+        for event in events:
+            data = event['data']
+            if data.get('tool_name') != 'event_reply':
+                continue
+            call_id = str(data.get('tool_call_id'))
+            if event['type'] == 'tool.call.started':
+                parameters[call_id] = data.get('parameters') or {}
+            elif event['type'] == 'tool.call.completed' and not data.get('error'):
+                called = parameters.pop(call_id, {})
+                # A reply stream reports its text in the result, after the message policy when it streamed
+                # the reply. A Runner that replied with a message chain recorded only the chain.
+                chain_text = ''.join(
+                    part.get('text') or '' for part in called.get('message') or [] if part.get('type') == 'Plain'
+                )
+                sent.append((data.get('result') or {}).get('text') or called.get('text') or chain_text)
+        if not has_more:
+            return sent
 
 
 def _conversation_id(caller: Caller) -> str:

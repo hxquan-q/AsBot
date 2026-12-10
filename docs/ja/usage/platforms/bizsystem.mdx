@@ -268,7 +268,7 @@ https://your-langbot/embed/chat/<bot_uuid>
 |--------|------|
 | `GET /session` | ボット名とトークンが示すユーザーを返します：`{bot: {name}, user: {id, name}}`。 |
 | `POST /messages` | 本文は `{"text": "...", "image": "data:image/png;base64,..."}`。レスポンスは返信ストリーム（SSE）です。`image` は省略可能で、画像を付ける場合 `text` は空でも構いません。 |
-| `GET /messages?limit=50` | 現在の会話の履歴：`data.messages` に `{id, role, text, time}` が古い順に並びます。ユーザーが画像を送った項目には `image`（API と同じホスト上のパス。トークン不要）が付きます。`time` はミリ秒のエポック時刻、`limit` は 1〜100。 |
+| `GET /messages?limit=50` | 現在の会話の履歴：`data.messages` に `{id, role, text, time}` が古い順に並びます。ユーザーが画像を送った項目には `image`（API と同じホスト上のパス。トークン不要）が付きます。`time` はミリ秒のエポック時刻、`limit` は 1〜100。デジタル従業員が現在の会話への返信ツールで複数のメッセージに分けて送った回答は、履歴でもそのメッセージのまま表示されます。 |
 | `POST /reset` | 新しい会話を開始します。まだ質問していないユーザーには `{reset: false}` を返します。 |
 | `GET /available-bots` | ユーザーが開けるボット：`data.bots` に `{uuid, name, description}` が並びます。 |
 

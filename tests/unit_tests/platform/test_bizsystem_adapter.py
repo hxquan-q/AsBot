@@ -36,7 +36,7 @@ from langbot.pkg.api.http.service.bot import BotService
 from langbot.pkg.api.http.service.monitoring import MonitoringService
 from langbot.pkg.api.secrets import redact_secrets
 from langbot.pkg.discover.engine import Component
-from langbot.pkg.entity.persistence.agent_run import AgentRun
+from langbot.pkg.entity.persistence.agent_run import AgentRun, AgentRunEvent
 from langbot.pkg.entity.persistence.base import Base
 from langbot.pkg.entity.persistence.bizsystem import (
     BizSystemAssistant,
@@ -844,7 +844,16 @@ async def stored(tmp_path):
 
 
 async def record(
-    store, role, content, *, user='1001', bot=BOT_UUID, workspace=WORKSPACE, attachment_refs=None, **message
+    store,
+    role,
+    content,
+    *,
+    user='1001',
+    bot=BOT_UUID,
+    workspace=WORKSPACE,
+    attachment_refs=None,
+    run_id=None,
+    **message,
 ):
     """Write one record the way a run does: a text preview plus the whole provider message."""
     return await store.append_transcript(
@@ -857,6 +866,9 @@ async def record(
         content=content if isinstance(content, str) else None,
         content_json={'role': role, 'content': content, **message},
         attachment_refs=attachment_refs,
+        run_id=run_id,
+        # The run journal names the run of an assistant record in its metadata.
+        metadata={'run_id': run_id} if run_id else None,
     )
 
 
@@ -901,6 +913,81 @@ async def test_history_shows_the_image_a_user_sent(stored):
         ('这是什么缺陷', '/api/v1/files/media/' + 'f' * 32 + '.png'),
         ('', '/api/v1/files/media/' + 'f' * 32 + '.png'),
     ]
+
+
+@pytest.mark.asyncio
+async def test_history_shows_the_replies_a_run_sent(stored):
+    adapter, store, engine = stored
+    await record(store, 'user', '生成 IQC 检验单')
+    # The last message of an Agent run that replied through event_reply only sums up the run for the model.
+    summary = await record(store, 'assistant', '已回复张三：检验单 IQC-1', run_id='agent-run')
+    await record(store, 'user', '颜色呢')
+    # A run with no explicit reply sent its last message.
+    await record(store, 'assistant', '浅灰色', run_id='quiet-run')
+    await record(store, 'user', '设备状态')
+    # A Pipeline sends its last message after the replies the run made.
+    await record(store, 'assistant', '设备正常。', run_id='pipeline-run')
+
+    def tool_event(run_id, sequence, kind, call_id, **data):
+        return {
+            'run_id': run_id,
+            'sequence': sequence,
+            'type': f'tool.call.{kind}',
+            'data_json': json.dumps({'tool_call_id': call_id, 'tool_name': 'event_reply', **data}),
+        }
+
+    def run(run_id, processor_type):
+        return {
+            'run_id': run_id,
+            'event_id': run_id,
+            'agent_id': 'processor',
+            'binding_id': 'binding',
+            'runner_id': 'runner',
+            'workspace_id': WORKSPACE,
+            'bot_id': BOT_UUID,
+            'conversation_id': 'person_1001',
+            'status': 'completed',
+            'authorization_json': json.dumps({'processor_type': processor_type}),
+        }
+
+    chain = [{'type': 'Plain', 'text': '表单：'}, {'type': 'Plain', 'text': 'http://mes/iqc/1'}]
+    async with engine.begin() as conn:
+        await conn.execute(sa.insert(AgentRun), [run('agent-run', 'agent'), run('pipeline-run', 'pipeline')])
+        await conn.execute(
+            sa.insert(AgentRunEvent),
+            [
+                # The replies come after the first page of the run's events.
+                *(
+                    {'run_id': 'agent-run', 'sequence': n, 'type': 'message.delta', 'data_json': '{}'}
+                    for n in range(1, 101)
+                ),
+                tool_event('agent-run', 101, 'started', 'call-1', parameters={'text': '检验单 IQC-1 已生成。'}),
+                # The message policy changed the text the user was sent.
+                tool_event('agent-run', 102, 'completed', 'call-1', result={'text': '检验单 IQC-1 已生成。[MES]'}),
+                tool_event('agent-run', 103, 'started', 'call-2', parameters={'text': '没有送达'}),
+                tool_event('agent-run', 104, 'completed', 'call-2', error='delivery failed'),
+                # A Runner that replies with a message chain.
+                tool_event('agent-run', 105, 'started', 'call-3', parameters={'message': chain, 'quote_origin': False}),
+                tool_event('agent-run', 106, 'completed', 'call-3', result={'message_id': 'out_1'}),
+                tool_event('pipeline-run', 1, 'started', 'call-4', parameters={'text': '正在查询设备'}),
+                tool_event('pipeline-run', 2, 'completed', 'call-4', result={'text': '正在查询设备'}),
+            ],
+        )
+
+    messages = await history(adapter)
+    assert [(m['role'], m['text']) for m in messages] == [
+        ('user', '生成 IQC 检验单'),
+        ('assistant', '检验单 IQC-1 已生成。[MES]'),
+        ('assistant', '表单：http://mes/iqc/1'),
+        ('user', '颜色呢'),
+        ('assistant', '浅灰色'),
+        ('user', '设备状态'),
+        ('assistant', '正在查询设备'),
+        ('assistant', '设备正常。'),
+    ]
+    assert [m['id'] for m in messages[1:3]] == [f'{summary}-0', f'{summary}-1']
+    # Two records make three entries here; the newest two are returned.
+    assert [m['text'] for m in await history(adapter, '?limit=2')] == ['正在查询设备', '设备正常。']
 
 
 @pytest.mark.asyncio
