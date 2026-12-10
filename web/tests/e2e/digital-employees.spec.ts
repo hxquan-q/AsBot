@@ -4606,6 +4606,58 @@ test('retrying connection settings retains the draft employee', async ({
   await expect(dialog.getByLabel('Name')).toHaveValue('Draft identity');
 });
 
+test('keeps the basic information draft until a pending save finishes', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?id=emp-purchase');
+  const prompt = page.getByTestId('digital-employee-prompt');
+  await prompt.fill('Unsaved identity draft');
+  await page.getByRole('button', { name: 'Edit basic information' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit basic information' });
+  const name = dialog.getByLabel('Name', { exact: true });
+  const description = dialog.getByLabel('Description', { exact: true });
+  await name.fill('Receiving planner');
+  await description.fill('Coordinates incoming orders');
+  const endpoint = '**/api/v1/platform/bots/emp-purchase';
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(endpoint, async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    await pending;
+    await route.fulfill({
+      status: 503,
+      json: { code: 'unavailable', msg: 'Try again' },
+    });
+  });
+  const save = dialog.getByRole('button', { name: 'Save', exact: true });
+  try {
+    await save.click();
+    await expect(name).not.toBeEditable();
+    await expect(description).not.toBeEditable();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.getByText('Try again', { exact: true })).toBeVisible();
+  await expect(name).toHaveValue('Receiving planner');
+  await expect(description).toHaveValue('Coordinates incoming orders');
+  await page.unroute(endpoint);
+  await name.fill('Shift planner');
+  const write = nextRequest(page, 'PUT', '/api/v1/platform/bots/emp-purchase');
+  await save.click();
+  expect(body(await write)).toEqual({
+    name: 'Shift planner',
+    description: 'Coordinates incoming orders',
+  });
+  await expect(
+    page.getByRole('heading', { name: 'Shift planner', level: 1 }),
+  ).toBeVisible();
+  await expect(prompt).toHaveValue('Unsaved identity draft');
+});
+
 test('saved changes open the requested editor, failed saves retain the draft', async ({
   page,
 }) => {
