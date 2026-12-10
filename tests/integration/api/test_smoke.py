@@ -82,9 +82,12 @@ def fake_api_app():
     """
     app = FakeApp()
 
-    # API-specific config
+    # API-specific config. AsBot instances keep one administrator by default,
+    # which turns invitation registration off; these upstream smoke tests
+    # assert the multi-member capability, so they open it explicitly.
     app.instance_config.data.update(
         {
+            'workspace': {'single_admin': False},
             'api': {'port': 5300},
             'plugin': {'enable_marketplace': True},
             'space': {'url': 'https://space.langbot.app'},
