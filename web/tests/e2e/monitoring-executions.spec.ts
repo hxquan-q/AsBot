@@ -2579,6 +2579,56 @@ for (const width of [390, 1280]) {
 test.describe('touchscreen homepage checks', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 680 } });
 
+  test('opens a failed run and the full list by touch after retrying', async ({
+    page,
+  }) => {
+    const messages = Array.from({ length: 4 }, (_, i) => ({
+      ...monitoring.messages[0],
+      id: 'touch-' + i,
+      message_content: 'Failure input ' + i,
+      pipeline_name: 'Processor ' + i,
+      status: 'error',
+    }));
+    await installLangBotApiMocks(page, {
+      authenticated: true,
+      monitoringData: { messages },
+    });
+    const endpoint = '**/executions?*';
+    await page.route(endpoint, (route) =>
+      new URL(route.request().url()).searchParams.get('limit') === '3'
+        ? route.fulfill({ status: 503, json: { code: 503 } })
+        : route.fallback(),
+    );
+    await page.goto('/home/monitoring');
+    const card = page.getByRole('region', { name: 'Run failures' });
+    const retry = card.getByRole('button', { name: 'Retry' });
+    await expect(retry).toBeVisible();
+    expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.unroute(endpoint);
+    await retry.tap();
+    const more = card.getByRole('button', { name: 'View failed runs (4)' });
+    await expect(more).toBeVisible();
+    for (const button of await card.getByRole('button').all()) {
+      const box = (await button.boundingBox())!;
+      expect(Math.min(box.height, box.width)).toBeGreaterThanOrEqual(44);
+    }
+    const first = card.getByRole('listitem').first().getByRole('button');
+    await first.tap();
+    await expect(page.getByRole('dialog')).toContainText(/Failure input/);
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Close', exact: true })
+      .last()
+      .tap();
+    await more.tap();
+    const panel = page.getByRole('tabpanel', {
+      name: 'Executions',
+      exact: true,
+    });
+    for (const message of messages)
+      await expect(panel).toContainText(message.message_content);
+  });
+
   test('offers finger-sized controls for pending and acknowledged records', async ({
     page,
   }) => {

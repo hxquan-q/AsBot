@@ -65,7 +65,7 @@ export default function RecentFailures({
     <section
       aria-labelledby="dashboard-failures"
       aria-busy={loading || (!error && !matchesWindow)}
-      className="min-w-0 rounded-lg border p-3"
+      className="min-w-0 rounded-lg border p-3 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <h2
