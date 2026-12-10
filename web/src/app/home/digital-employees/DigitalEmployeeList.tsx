@@ -159,12 +159,7 @@ export default function DigitalEmployeeList() {
       const activeSchedules = schedules?.filter(
         (task) =>
           task.status === 'active' &&
-          isEmployeeSchedule(
-            task,
-            processor?.uuid ?? null,
-            channelUuids,
-            workflowIds,
-          ),
+          isEmployeeSchedule(task, processor, channelUuids, workflowIds),
       ).length;
       const activeEvents = processor
         ? triggerBots(all, processor).flatMap((channel) =>

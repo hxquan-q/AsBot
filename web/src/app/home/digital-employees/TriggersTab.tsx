@@ -328,7 +328,7 @@ function SchedulesSection({
       task.status !== 'archived' &&
       isEmployeeSchedule(
         task,
-        processor?.ref.uuid ?? null,
+        processor?.ref ?? null,
         [bot.uuid!, ...channelUuids],
         workflowIds,
       ),

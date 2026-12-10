@@ -184,9 +184,7 @@ function DeleteDigitalEmployeeDialog({
   // only when it works for nothing else; the rest are kept.
   const removable =
     processor && sharers.length === 0 && tasks !== null
-      ? channels.filter(
-          (channel) => !servesOthers(channel, processor.uuid, tasks),
-        )
+      ? channels.filter((channel) => !servesOthers(channel, processor, tasks))
       : [];
   const busyChannels =
     sharers.length === 0 && tasks !== null
@@ -221,7 +219,10 @@ function DeleteDigitalEmployeeDialog({
     const uses = scheduleUses(task);
     return (
       (deletedProcessor !== null &&
-        uses.processors.includes(deletedProcessor)) ||
+        uses.processors.some(
+          (target) =>
+            target.kind === 'agent' && target.uuid === deletedProcessor,
+        )) ||
       uses.bots.some((uuid) => deletedChannels.includes(uuid))
     );
   });
@@ -248,7 +249,10 @@ function DeleteDigitalEmployeeDialog({
         stillUsed.some(
           (uses) =>
             deletedProcessor !== null &&
-            uses.processors.includes(deletedProcessor),
+            uses.processors.some(
+              (target) =>
+                target.kind === 'agent' && target.uuid === deletedProcessor,
+            ),
         );
       const result = await deleteDigitalEmployee(
         bot.uuid!,
