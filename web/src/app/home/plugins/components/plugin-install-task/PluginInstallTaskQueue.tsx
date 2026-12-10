@@ -208,7 +208,10 @@ export default function PluginInstallTaskQueue() {
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" className="relative rounded-lg">
           <ListTodo />
-          {t('plugins.installProgress.taskQueue')}
+          {/* Phones keep the search wide; the name stays for screen readers. */}
+          <span className="max-sm:sr-only">
+            {t('plugins.installProgress.taskQueue')}
+          </span>
           {runningCount > 0 && (
             <Badge variant="default" className="h-5 min-w-5 px-1.5 text-xs">
               {runningCount}

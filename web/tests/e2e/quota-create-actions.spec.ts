@@ -592,12 +592,32 @@ test('an older installed bundled plugin offers the bundled version as an update'
       plugins: [installed(metadata, false), installed(debugging, true)],
     }),
   );
+  await page.route('**/api/v1/extensions', (r) =>
+    fulfill(r, {
+      extensions: [installed(metadata, false), installed(debugging, true)].map(
+        (plugin) => ({ type: 'plugin', plugin }),
+      ),
+    }),
+  );
   let posts = 0;
   await page.route('**/api/v1/plugins/install/bundled', (r) => {
     posts++;
     return fulfill(r, { task_id: 1 });
   });
-  await page.goto('/home/add-extension');
+  // The installed list points the older copy to the add extension page.
+  await page.goto('/home/extensions');
+  await page
+    .getByRole('button', { name: 'More actions for Debugging', exact: true })
+    .click();
+  await expect(
+    page.getByRole('menuitem', { name: /Update Plugin/ }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('button', { name: 'More actions for Demo', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: /Update Plugin/ }).click();
+  await expect(page).toHaveURL(/\/home\/add-extension$/);
   const card = page.locator('[data-bundled-plugin="fixture/demo"]');
   await expect(
     card.getByText('v1.0.0 installed', { exact: true }),

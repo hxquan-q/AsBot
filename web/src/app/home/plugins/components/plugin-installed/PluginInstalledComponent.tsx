@@ -120,15 +120,30 @@ const PluginInstalledComponent = forwardRef<
   async function getExtensionList(silent = false) {
     if (!silent) setLoading(true);
     try {
-      const [extensionsResp, marketplacePlugins] = await Promise.all([
-        httpClient.getExtensions().catch(() => ({ extensions: [] })),
-        // AsBot: update checks need the upstream marketplace.
-        systemInfo.enable_marketplace
-          ? getCloudServiceClientSync()
-              .getAllMarketplacePlugins()
-              .catch(() => [])
-          : Promise.resolve([]),
-      ]);
+      const [extensionsResp, marketplacePlugins, bundledVersions] =
+        await Promise.all([
+          httpClient.getExtensions().catch(() => ({ extensions: [] })),
+          // AsBot: update checks need the upstream marketplace.
+          systemInfo.enable_marketplace
+            ? getCloudServiceClientSync()
+                .getAllMarketplacePlugins()
+                .catch(() => [])
+            : Promise.resolve([]),
+          // AsBot: the plugins shipped with this instance can update the
+          // installed copies too. The list still loads when this check fails.
+          httpClient
+            .getBundledPlugins()
+            .then(
+              ({ plugins }) =>
+                new Map(
+                  plugins.map((plugin) => [
+                    `${plugin.author}/${plugin.name}`,
+                    plugin.version,
+                  ]),
+                ),
+            )
+            .catch(() => new Map<string, string>()),
+        ]);
 
       const marketplacePluginMap = new Map<string, any>();
       marketplacePlugins.forEach((plugin: any) => {
@@ -154,6 +169,12 @@ const PluginInstalledComponent = forwardRef<
             if (candidate) {
               hasUpdate = isNewerVersion(candidate, meta.version ?? '');
             }
+          } else if (plugin.install_source !== 'marketplace' && !plugin.debug) {
+            // The runtime refuses to replace a debugging plugin.
+            const bundledVersion = bundledVersions.get(marketplaceKey);
+            hasUpdate =
+              bundledVersion !== undefined &&
+              isNewerVersion(bundledVersion, meta.version ?? '');
           }
 
           extensions.push(
@@ -263,6 +284,11 @@ const PluginInstalledComponent = forwardRef<
   }
 
   function handleExtensionUpdate(extension: ExtensionCardVO) {
+    // AsBot: bundled plugin updates are confirmed on the add extension page.
+    if (extension.install_source !== 'marketplace') {
+      navigate('/home/add-extension');
+      return;
+    }
     setTargetExtension(extension);
     setOperationType(ExtensionOperationType.UPDATE);
     setShowOperationModal(true);

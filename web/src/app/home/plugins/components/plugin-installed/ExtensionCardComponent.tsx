@@ -304,8 +304,9 @@ export default function ExtensionCardComponent({
                 </DropdownMenuItem>
               )}
             {cardVO.type === 'plugin' &&
-              cardVO.install_source === 'marketplace' &&
-              systemInfo.enable_marketplace && (
+              (cardVO.hasUpdate ||
+                (cardVO.install_source === 'marketplace' &&
+                  systemInfo.enable_marketplace)) && (
                 <DropdownMenuItem
                   className="flex cursor-pointer flex-row items-center justify-start gap-[0.4rem]"
                   onClick={(e) => {
