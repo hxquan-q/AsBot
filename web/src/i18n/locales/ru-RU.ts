@@ -2710,6 +2710,8 @@ const ruRU = {
       autoRefreshLabel: 'Автообновление',
       autoRefreshOff: 'Автообновление: выкл.',
       autoRefreshEvery: 'Обновлять каждые {{seconds}} с',
+      durationValue: 'Длительность: {{value}}',
+      tokensValue: 'Токены: {{value}}',
       runStatus: 'Статус выполнения',
       toolCalls: 'Вызовы инструментов',
       delivery: 'Отправка сообщений',
@@ -3159,6 +3161,7 @@ const ruRU = {
     debugRunFailed: 'Ошибка отладки Agent',
   },
   plugins: {
+    moreActions: 'Другие действия: {{name}}',
     enabledOnBots: 'Плагин включён для ботов: {{count}}',
     notEnabledOnBots:
       'Плагин ещё не включён ни для одного бота, поэтому его команды и хуки событий чата неактивны.',
@@ -5639,6 +5642,8 @@ const ruRU = {
     },
   },
   addExtension: {
+    description:
+      'Установите встроенный плагин, загрузите пакет, установите с GitHub или подключите MCP-сервер.',
     installTitle: 'Установить {{type}}',
     installConfirm: 'Установить {{type}} «{{name}}»?',
     installInfoType: 'Тип',

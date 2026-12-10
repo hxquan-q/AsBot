@@ -63,6 +63,7 @@ import type {
 import SkillZipPreviewPanel from '@/app/home/skills/components/SkillZipPreviewPanel';
 import PluginLocalPreviewPanel from '@/app/home/plugins/components/PluginLocalPreviewPanel';
 import BundledPluginList from '@/app/home/plugins/components/bundled/BundledPluginList';
+import { PageHeader } from '@/components/page/page-header';
 import { useExtensionCapacityCheck } from '@/app/home/components/workspace-quota/useExtensionCapacityCheck';
 import { useWorkspaceQuotaStatus } from '@/app/home/components/workspace-quota/useWorkspaceQuotaStatus';
 import { WorkspaceQuotaTooltip } from '@/app/home/components/workspace-quota/WorkspaceQuotaTooltip';
@@ -1785,7 +1786,11 @@ function AddExtensionContent() {
             />
           ) : (
             <div className="space-y-4">
-              <div className="flex justify-end">{extensionActions}</div>
+              <PageHeader
+                title={t('sidebar.addExtension')}
+                description={t('addExtension.description')}
+                actions={extensionActions}
+              />
               <BundledPluginList
                 onInstall={handleInstallPlugin}
                 installDisabled={extensionsReached}

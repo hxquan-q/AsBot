@@ -2628,6 +2628,8 @@ const thTH = {
       autoRefreshLabel: 'รีเฟรชอัตโนมัติ',
       autoRefreshOff: 'รีเฟรชอัตโนมัติ: ปิด',
       autoRefreshEvery: 'รีเฟรชทุก {{seconds}} วินาที',
+      durationValue: 'ระยะเวลา: {{value}}',
+      tokensValue: 'โทเค็น: {{value}}',
       runStatus: 'สถานะการทำงาน',
       toolCalls: 'การเรียกเครื่องมือ',
       delivery: 'การส่งข้อความ',
@@ -3054,6 +3056,7 @@ const thTH = {
     debugRunFailed: 'ดีบัก Agent ไม่สำเร็จ',
   },
   plugins: {
+    moreActions: 'การดำเนินการอื่นสำหรับ {{name}}',
     enabledOnBots: 'เปิดใช้ปลั๊กอินบน {{count}} บอทแล้ว',
     notEnabledOnBots:
       'ปลั๊กอินยังไม่ได้เปิดใช้บนบอทใด คำสั่งและฮุกเหตุการณ์แชทจึงยังไม่ทำงาน',
@@ -5489,6 +5492,8 @@ const thTH = {
     },
   },
   addExtension: {
+    description:
+      'ติดตั้งปลั๊กอินในตัว หรืออัปโหลดแพ็กเกจ ติดตั้งจาก GitHub หรือเชื่อมต่อเซิร์ฟเวอร์ MCP',
     installTitle: 'ติดตั้ง {{type}}',
     installConfirm: 'ติดตั้ง {{type}} "{{name}}" หรือไม่?',
     installInfoType: 'ประเภท',

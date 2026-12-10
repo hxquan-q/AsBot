@@ -110,6 +110,8 @@ test('Agent logs show task execution and keep the debug draft when switching tab
     log.getByText('Task done', { exact: true }).last(),
   ).toBeVisible();
   await expect(log.getByText('test-model', { exact: true })).toBeVisible();
+  await expect(log.getByText('Tokens: 42', { exact: true })).toBeVisible();
+  await expect(log.getByText(/^Duration: \S/)).toBeVisible();
   await expect(log.getByText('weather_lookup', { exact: true })).toBeVisible();
   await expect(
     log.getByText('It will be sunny.', { exact: true }),

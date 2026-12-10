@@ -2697,6 +2697,8 @@ const jaJP = {
       autoRefreshLabel: '自動更新',
       autoRefreshOff: '自動更新：オフ',
       autoRefreshEvery: '{{seconds}} 秒ごとに更新',
+      durationValue: '所要時間：{{value}}',
+      tokensValue: 'トークン：{{value}}',
       runStatus: '実行状態',
       toolCalls: 'ツール呼び出し',
       delivery: 'メッセージ送信',
@@ -3137,6 +3139,7 @@ const jaJP = {
     debugRunFailed: 'Agent のデバッグ実行に失敗しました',
   },
   plugins: {
+    moreActions: '{{name}} のその他の操作',
     enabledOnBots: '{{count}} 個のボットで有効です',
     notEnabledOnBots:
       'このプラグインはまだどのボットでも有効ではないため、コマンドとチャットイベントフックは動作しません。',
@@ -5620,6 +5623,8 @@ const jaJP = {
     },
   },
   addExtension: {
+    description:
+      '組み込みプラグインをインストールするか、パッケージのアップロード、GitHub からのインストール、MCP サーバーの接続で追加します。',
     installTitle: '{{type}}をインストール',
     installConfirm: '{{type}}「{{name}}」をインストールしますか？',
     installInfoType: 'タイプ',

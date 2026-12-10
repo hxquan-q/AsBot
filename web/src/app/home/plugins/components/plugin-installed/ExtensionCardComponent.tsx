@@ -210,11 +210,17 @@ export default function ExtensionCardComponent({
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-px">
-        <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate text-[15px] font-medium" title={identity}>
+        {/* On a narrow card the tags move below the name before it is cut. */}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <h2
+            className="max-w-full truncate text-[15px] font-medium"
+            title={identity}
+          >
             {cardVO.label}
           </h2>
-          <div className="flex shrink-0 items-center gap-1">{renderTags()}</div>
+          <div className="flex flex-wrap items-center gap-1">
+            {renderTags()}
+          </div>
         </div>
         <p
           className="min-h-5 truncate text-sm text-muted-foreground"
@@ -254,6 +260,7 @@ export default function ExtensionCardComponent({
                 variant="ghost"
                 size="icon"
                 className="size-8 text-muted-foreground hover:text-foreground"
+                aria-label={t('plugins.moreActions', { name: cardVO.label })}
               >
                 <Ellipsis className="size-4" />
               </Button>

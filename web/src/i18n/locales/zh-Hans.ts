@@ -1555,7 +1555,7 @@ const zhHans = {
       moveDown: '下移',
       remove: '移除备用模型',
     },
-    customProviders: '自定义提供商',
+    customProviders: '自定义供应商',
   },
   upgradeChecks: {
     banner: '本次升级有 {{count}} 项变化待确认',
@@ -2536,6 +2536,8 @@ const zhHans = {
       autoRefreshLabel: '定时刷新',
       autoRefreshOff: '定时刷新：关闭',
       autoRefreshEvery: '每 {{seconds}} 秒刷新',
+      durationValue: '耗时：{{value}}',
+      tokensValue: 'Token 用量：{{value}}',
       runStatus: '执行状态',
       toolCalls: '工具调用',
       delivery: '消息发送',
@@ -2934,6 +2936,7 @@ const zhHans = {
     debugRunFailed: 'Agent 调试运行失败',
   },
   plugins: {
+    moreActions: '{{name}} 的更多操作',
     enabledOnBots: '插件已在 {{count}} 个机器人上启用',
     notEnabledOnBots:
       '插件尚未在任何机器人上启用，命令和聊天事件钩子暂不生效。',
@@ -5292,6 +5295,8 @@ const zhHans = {
     },
   },
   addExtension: {
+    description:
+      '安装平台内置的插件，或上传扩展包、从 GitHub 安装、连接 MCP 服务器。',
     installTitle: '安装{{type}}',
     installConfirm: '确定要安装{{type}} "{{name}}" 吗？',
     installInfoType: '类型',

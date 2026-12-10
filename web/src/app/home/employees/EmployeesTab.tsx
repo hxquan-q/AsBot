@@ -70,6 +70,7 @@ import {
   roleError,
 } from './helpers';
 import { cn } from '@/lib/utils';
+import { parseUTCTimestamp } from '@/app/home/monitoring/utils/dateUtils';
 
 // The actions column stays in view while the eight columns scroll sideways
 // (from a 640px window; on a phone the whole row scrolls). Opaque, so the
@@ -104,7 +105,7 @@ export default function EmployeesTab({
 }: {
   onViewTasks: (employee: EmployeeRef) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [employees, setEmployees] = useState<WorkbenchAdminEmployee[] | null>(
     null,
   );
@@ -486,7 +487,18 @@ export default function EmployeesTab({
                   )}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  {formatTime(employee.last_seen_at)}
+                  {/* Minutes are enough here; the full time is in the title. */}
+                  <span title={formatTime(employee.last_seen_at)}>
+                    {employee.last_seen_at
+                      ? parseUTCTimestamp(employee.last_seen_at).toLocaleString(
+                          i18n.resolvedLanguage,
+                          {
+                            dateStyle: 'short',
+                            timeStyle: 'short',
+                          },
+                        )
+                      : '—'}
+                  </span>
                 </TableCell>
                 <TableCell className={STICKY_ACTIONS}>
                   <div className="flex justify-end gap-1">

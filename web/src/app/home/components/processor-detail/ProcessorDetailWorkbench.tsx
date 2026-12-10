@@ -257,15 +257,16 @@ export default function ProcessorDetailWorkbench({
       >
         {configTabs ? (
           // Keep every section visible when the configuration pane is narrow;
-          // there the icons are dropped so the labels fit on fewer rows.
+          // there the icons are dropped and the tabs tighten so the labels
+          // fit on one row of a phone in Chinese.
           <TabsList
             aria-label={configTitle}
-            className="h-auto max-w-full min-w-0 flex-wrap justify-start gap-1"
+            className="h-auto max-w-full min-w-0 flex-wrap justify-start gap-1 @max-lg/config:gap-0.5"
           >
             {configTabs.items.map((tab) => (
               <TabsTrigger
                 key={tab.value}
-                className="h-auto flex-none whitespace-normal text-start @max-lg/config:[&>svg]:hidden"
+                className="h-auto flex-none whitespace-normal text-start @max-lg/config:px-1.5 @max-lg/config:text-[13px] @max-lg/config:[&>svg]:hidden"
                 value={tab.value}
                 data-guide={`${saveFormId}-tab-${tab.value}`}
                 onFocus={(event) =>

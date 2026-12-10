@@ -2532,6 +2532,8 @@ const zhHant = {
       autoRefreshLabel: '定時重新整理',
       autoRefreshOff: '定時重新整理：關閉',
       autoRefreshEvery: '每 {{seconds}} 秒重新整理',
+      durationValue: '耗時：{{value}}',
+      tokensValue: 'Token 用量：{{value}}',
       runStatus: '執行狀態',
       toolCalls: '工具呼叫',
       delivery: '訊息傳送',
@@ -2930,6 +2932,7 @@ const zhHant = {
     debugRunFailed: 'Agent 調試運行失敗',
   },
   plugins: {
+    moreActions: '{{name}} 的更多操作',
     enabledOnBots: '插件已在 {{count}} 個機器人上啟用',
     notEnabledOnBots:
       '插件尚未在任何機器人上啟用，指令和聊天事件鉤子暫不生效。',
@@ -5286,6 +5289,8 @@ const zhHant = {
     },
   },
   addExtension: {
+    description:
+      '安裝平台內建的插件，或上傳擴充套件、從 GitHub 安裝、連接 MCP 伺服器。',
     installTitle: '安裝{{type}}',
     installConfirm: '確定要安裝{{type}}「{{name}}」嗎？',
     installInfoType: '類型',

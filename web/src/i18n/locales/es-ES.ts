@@ -2724,6 +2724,8 @@ const esES = {
       autoRefreshLabel: 'Actualización automática',
       autoRefreshOff: 'Actualización: desactivada',
       autoRefreshEvery: 'Actualizar cada {{seconds}} s',
+      durationValue: 'Duración: {{value}}',
+      tokensValue: 'Tokens: {{value}}',
       runStatus: 'Estado de ejecución',
       toolCalls: 'Llamadas a herramientas',
       delivery: 'Envío de mensajes',
@@ -3173,6 +3175,7 @@ const esES = {
     debugRunFailed: 'Falló la depuración del Agent',
   },
   plugins: {
+    moreActions: 'Más acciones para {{name}}',
     enabledOnBots: 'Plugin habilitado en {{count}} bot(s)',
     notEnabledOnBots:
       'El plugin aún no está habilitado en ningún bot, así que sus comandos y hooks de eventos de chat están inactivos.',
@@ -5697,6 +5700,8 @@ const esES = {
     },
   },
   addExtension: {
+    description:
+      'Instala un plugin integrado, o sube un paquete, instala desde GitHub o conecta un servidor MCP.',
     installTitle: 'Instalar {{type}}',
     installConfirm: '¿Instalar {{type}} "{{name}}"?',
     installInfoType: 'Tipo',

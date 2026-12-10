@@ -391,15 +391,19 @@ export default function AgentMonitoringTab({
                     </time>
                     {duration !== null && (
                       <span>
-                        {t('monitoring.llmCalls.duration')}:{' '}
-                        {formatRunDuration(duration)}
+                        {t('agents.monitoring.durationValue', {
+                          value: formatRunDuration(duration),
+                        })}
                       </span>
                     )}
                     {models.length > 0 && <span>{models.join(', ')}</span>}
                     {selected.usage?.total_tokens != null && (
                       <span>
-                        {t('monitoring.llmCalls.totalTokens')}:{' '}
-                        {selected.usage.total_tokens.toLocaleString()}
+                        {t('agents.monitoring.tokensValue', {
+                          value: selected.usage.total_tokens.toLocaleString(
+                            i18n.resolvedLanguage,
+                          ),
+                        })}
                       </span>
                     )}
                   </div>

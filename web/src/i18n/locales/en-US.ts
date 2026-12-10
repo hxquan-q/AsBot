@@ -2689,6 +2689,8 @@ const enUS = {
       autoRefreshLabel: 'Auto refresh',
       autoRefreshOff: 'Auto refresh: off',
       autoRefreshEvery: 'Refresh every {{seconds}} s',
+      durationValue: 'Duration: {{value}}',
+      tokensValue: 'Tokens: {{value}}',
       runStatus: 'Run status',
       toolCalls: 'Tool calls',
       delivery: 'Message delivery',
@@ -3126,6 +3128,7 @@ const enUS = {
     debugRunFailed: 'Agent debug run failed',
   },
   plugins: {
+    moreActions: 'More actions for {{name}}',
     enabledOnBots: 'Plugin enabled on {{count}} bot(s)',
     notEnabledOnBots:
       'The plugin is not enabled on any bot yet, so its commands and chat event hooks are inactive.',
@@ -5599,6 +5602,8 @@ const enUS = {
     },
   },
   addExtension: {
+    description:
+      'Install a built-in plugin, or upload a package, install from GitHub or connect an MCP server.',
     installTitle: 'Install {{type}}',
     installConfirm: 'Install {{type}} "{{name}}"?',
     installInfoType: 'Type',

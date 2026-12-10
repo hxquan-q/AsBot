@@ -168,11 +168,12 @@ export function PrimaryBlock({
   children: ReactNode;
 }) {
   return (
+    // On a narrow configuration pane the icon gives its column to the fields.
     <section
       data-guide={guide}
-      className="flex gap-3 rounded-lg border bg-card p-4"
+      className="flex gap-3 rounded-lg border bg-card p-4 @max-lg/config:p-3"
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background text-primary">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background text-primary @max-lg/config:hidden">
         <Icon className="size-4" />
       </span>
       <div className="min-w-0 flex-1 space-y-3">

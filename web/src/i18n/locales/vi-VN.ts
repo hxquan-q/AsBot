@@ -2674,6 +2674,8 @@ const viVN = {
       autoRefreshLabel: 'Tự động làm mới',
       autoRefreshOff: 'Tự động làm mới: tắt',
       autoRefreshEvery: 'Làm mới mỗi {{seconds}} giây',
+      durationValue: 'Thời lượng: {{value}}',
+      tokensValue: 'Token: {{value}}',
       runStatus: 'Trạng thái thực thi',
       toolCalls: 'Lượt gọi công cụ',
       delivery: 'Gửi tin nhắn',
@@ -3106,6 +3108,7 @@ const viVN = {
     debugRunFailed: 'Chạy gỡ lỗi Agent thất bại',
   },
   plugins: {
+    moreActions: 'Thao tác khác cho {{name}}',
     enabledOnBots: 'Plugin đã bật trên {{count}} bot',
     notEnabledOnBots:
       'Plugin chưa được bật trên bot nào nên lệnh và hook sự kiện chat chưa hoạt động.',
@@ -5575,6 +5578,8 @@ const viVN = {
     },
   },
   addExtension: {
+    description:
+      'Cài plugin có sẵn, hoặc tải gói lên, cài từ GitHub hay kết nối máy chủ MCP.',
     installTitle: 'Cài đặt {{type}}',
     installConfirm: 'Cài đặt {{type}} "{{name}}"?',
     installInfoType: 'Loại',
