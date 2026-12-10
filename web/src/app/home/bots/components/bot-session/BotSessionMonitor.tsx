@@ -277,8 +277,15 @@ export default function BotSessionMonitor({ botId }: BotSessionMonitorProps) {
         launcherId: groupFilter ?? undefined,
       });
       if (requestId !== sessionRequestIdRef.current) return;
-      setSessions(response.sessions ?? []);
-      setSessionTotal(response.total ?? 0);
+      const rows = response.sessions ?? [];
+      const total = response.total ?? 0;
+      setSessions(rows);
+      setSessionTotal(total);
+      setSelectedSessionId((id) =>
+        id && rows.some((row) => row.session_id === id) ? id : null,
+      );
+      const lastPage = Math.max(0, Math.ceil(total / SESSION_PAGE_SIZE) - 1);
+      if (sessionPage > lastPage) setSessionPage(lastPage);
     } catch (error) {
       if (requestId === sessionRequestIdRef.current) {
         console.error('Failed to load sessions:', error);

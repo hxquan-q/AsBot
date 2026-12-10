@@ -21,7 +21,7 @@ const message = (index: number) => ({
   user_name: 'Boundary User',
 });
 
-async function openMonitor(page: Page) {
+async function openMonitor(page: Page, sessionCount = () => 21) {
   await installLangBotApiMocks(page, { authenticated: true });
   const requests: {
     path: string;
@@ -41,22 +41,25 @@ async function openMonitor(page: Page) {
     let data: unknown;
     if (path.endsWith('/sessions')) {
       data = {
-        total: 21,
-        sessions: [
-          {
-            session_id: `person-boundary-${offset}`,
-            bot_id: botId,
-            bot_name: 'Boundary Bot',
-            pipeline_id: 'pipeline-tool-timeline',
-            pipeline_name: 'Boundary Pipeline',
-            user_id: `boundary-${offset}`,
-            user_name: offset ? 'Page two User' : 'Boundary User',
-            message_count: 52,
-            start_time: timestamp(0),
-            last_activity: timestamp(51),
-            is_active: true,
-          },
-        ],
+        total: sessionCount(),
+        sessions:
+          offset < sessionCount()
+            ? [
+                {
+                  session_id: `person-boundary-${offset}`,
+                  bot_id: botId,
+                  bot_name: 'Boundary Bot',
+                  pipeline_id: 'pipeline-tool-timeline',
+                  pipeline_name: 'Boundary Pipeline',
+                  user_id: `boundary-${offset}`,
+                  user_name: offset ? 'Page two User' : 'Boundary User',
+                  message_count: 52,
+                  start_time: timestamp(0),
+                  last_activity: timestamp(51),
+                  is_active: true,
+                },
+              ]
+            : [],
       };
     } else if (path.endsWith('/messages')) {
       data = {
@@ -135,6 +138,49 @@ test('session pages send the server offset and reset it when the user filter is 
   await expect(page.getByRole('button', { name: /Page two User/ })).toHaveCount(
     0,
   );
+});
+
+test('a refresh keeps the current conversation until its session disappears', async ({
+  page,
+}) => {
+  let total = 21;
+  const requests = await openMonitor(page, () => total);
+  await selectSession(page);
+  const refresh = page.getByRole('button', { name: 'Refresh', exact: true });
+  await refresh.click();
+  await expect(
+    page.getByRole('button', { name: /Boundary User/ }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('message row 0', { exact: true })).toBeVisible();
+  total = 0;
+  await refresh.click();
+  await expect(
+    page.getByText('Select a session to view messages', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('message row 0', { exact: true })).toHaveCount(0);
+  expect(requests.filter((r) => r.path.endsWith('/messages'))).toHaveLength(1);
+});
+
+test('refreshing a removed last page opens the last available session page', async ({
+  page,
+}) => {
+  let total = 21;
+  const requests = await openMonitor(page, () => total);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: /Page two User/ }),
+  ).toBeVisible();
+  total = 1;
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: /Boundary User/ }),
+  ).toBeVisible();
+  expect(
+    requests
+      .filter((r) => r.path.endsWith('/sessions'))
+      .slice(-2)
+      .map((r) => r.query.offset),
+  ).toEqual(['20', '0']);
 });
 
 test('message pages replace the visible rows with the requested bounded page', async ({
