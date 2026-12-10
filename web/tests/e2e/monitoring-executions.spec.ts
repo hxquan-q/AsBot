@@ -2576,12 +2576,12 @@ for (const width of [390, 1280]) {
   });
 }
 
-for (const list of ['pending', 'confirmed', 'mixed']) {
+for (const list of ['pending', 'confirmed', 'mixed', 'moved focus']) {
   test(`returns from linked settings to the homepage check list (${list})`, async ({
     page,
   }) => {
-    if (list === 'mixed')
-      await page.setViewportSize({ width: 390, height: 844 });
+    const mixed = list === 'mixed' || list === 'moved focus';
+    if (mixed) await page.setViewportSize({ width: 390, height: 844 });
     const confirmed = list !== 'pending';
     await installLangBotApiMocks(page, {
       authenticated: true,
@@ -2593,7 +2593,7 @@ for (const list of ['pending', 'confirmed', 'mixed']) {
           code: 0,
           data: {
             items: [
-              ...(list === 'mixed'
+              ...(mixed
                 ? [
                     {
                       id: 'other',
@@ -2605,13 +2605,20 @@ for (const list of ['pending', 'confirmed', 'mixed']) {
                   ]
                 : []),
               {
+                id: 'first',
+                code: 'command_admin_missing',
+                confirmed,
+                params: { bot_uuid: 'bot-1' },
+                actions: [],
+              },
+              {
                 id: 'qa',
                 code: 'command_admin_missing',
                 confirmed,
                 params: { bot_uuid: 'bot-1' },
                 actions: [],
               },
-              ...(list === 'mixed'
+              ...(mixed
                 ? [
                     {
                       id: 'plugin',
@@ -2631,34 +2638,59 @@ for (const list of ['pending', 'confirmed', 'mixed']) {
     await page.goto('/home/monitoring');
     const pending = page.getByRole('region', { name: 'Pending items' });
     const trigger = pending.getByRole('button', {
-      name: list === 'confirmed' ? 'View acknowledged (1)' : 'Review',
+      name: list === 'confirmed' ? 'View acknowledged (2)' : 'Review',
     });
     await trigger.click();
     const sheet = page.getByRole('dialog', { name: 'Upgrade check' });
-    if (list === 'mixed') {
-      await sheet.getByRole('button', { name: '2 acknowledged' }).click();
+    if (mixed) {
+      await sheet.getByRole('button', { name: '3 acknowledged' }).click();
       const record = sheet.getByTestId('upgrade-check-command_plugin_enabled');
       await expect(record.getByRole('link')).toBeVisible();
       await expect(record.getByRole('button')).toHaveCount(0);
     }
-    await sheet.getByRole('link', { name: 'Set admins in Sessions' }).click();
+    const origin = sheet
+      .locator('[data-check-id="qa"]')
+      .getByRole('link', { name: 'Set admins in Sessions' });
+    await origin.focus();
+    await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/id=bot-1&tab=sessions/);
     await expect(page.getByRole('tab', { name: /Sessions/i })).toHaveAttribute(
       'aria-selected',
       'true',
     );
     await expect(sheet).not.toBeVisible();
+    let release!: () => void;
+    if (mixed) {
+      const waiting = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        '**/api/v1/platform/bots/_/upgrade-checks',
+        async (route) => {
+          await waiting;
+          await route.fallback();
+        },
+      );
+    }
     await page.goBack();
+    const close = sheet.getByRole('button', { name: 'Close', exact: true });
+    if (mixed) {
+      try {
+        await expect(sheet.getByRole('heading')).toBeFocused();
+        if (list === 'moved focus') await close.focus();
+      } finally {
+        release();
+      }
+    }
     await expect(page).toHaveURL(new URL('/home/monitoring', page.url()).href);
-    await expect(
-      sheet.getByRole('link', { name: 'Set admins in Sessions' }),
-    ).toBeVisible();
+    await expect(origin).toBeVisible();
+    await expect(list === 'moved focus' ? close : origin).toBeFocused();
     await expect(
       sheet.getByRole('button', { name: 'Acknowledge all' }),
     ).toHaveCount(list === 'confirmed' ? 0 : 1);
     await expect(
       sheet.getByRole('button', { name: /\d+ acknowledged/ }),
-    ).toHaveCount(list === 'mixed' ? 1 : 0);
+    ).toHaveCount(mixed ? 1 : 0);
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
   });

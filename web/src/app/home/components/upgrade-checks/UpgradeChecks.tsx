@@ -7,7 +7,12 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   ArrowUpRight,
@@ -163,12 +168,17 @@ export default function UpgradeChecksBanner({
   const trigger = useRef<HTMLButtonElement>(null);
   const attachTrigger = useCallback(
     (button: HTMLButtonElement | null) => {
-      if (
-        !button &&
-        trigger.current &&
-        document.activeElement === trigger.current
-      ) {
-        dashboardHeading?.current?.focus({ preventScroll: true });
+      const previous = trigger.current;
+      if (!button && previous && document.activeElement === previous) {
+        const heading = dashboardHeading?.current;
+        queueMicrotask(() => {
+          if (
+            !previous.isConnected &&
+            document.activeElement === document.body
+          ) {
+            heading?.focus({ preventScroll: true });
+          }
+        });
       }
       trigger.current = button;
     },
@@ -176,6 +186,7 @@ export default function UpgradeChecksBanner({
   );
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const [inlineView, setInlineView] = useState<'pending' | 'confirmed' | null>(
     null,
   );
@@ -190,7 +201,11 @@ export default function UpgradeChecksBanner({
       ? entry
       : null;
   const view = dashboardHeading ? (saved?.view ?? null) : inlineView;
-  function setView(next: 'pending' | 'confirmed' | null, expanded?: boolean) {
+  function setView(
+    next: 'pending' | 'confirmed' | null,
+    expanded?: boolean,
+    returnCheckId?: string,
+  ) {
     if (!dashboardHeading) {
       setInlineView(next);
       return;
@@ -204,11 +219,12 @@ export default function UpgradeChecksBanner({
       },
       {
         replace: true,
+        flushSync: Boolean(returnCheckId),
         preventScrollReset: true,
         state: {
           ...location.state,
           dashboardChecks: next
-            ? { workspace, account, view: next, expanded }
+            ? { workspace, account, view: next, expanded, returnCheckId }
             : null,
         },
       },
@@ -218,6 +234,17 @@ export default function UpgradeChecksBanner({
   const historyOnly = view === 'confirmed';
   const openList = useRef<HTMLUListElement>(null);
   const sheetTitle = useRef<HTMLHeadingElement>(null);
+  const returnId =
+    dashboardHeading && navigationType === 'POP' ? saved?.returnCheckId : null;
+  const returnLink = useRef<HTMLAnchorElement>(null);
+  const waitingForLink = useRef(false);
+  useLayoutEffect(() => {
+    if (!waitingForLink.current || loading) return;
+    waitingForLink.current = false;
+    if (returnId && document.activeElement === sheetTitle.current) {
+      returnLink.current?.focus();
+    }
+  }, [loading, returnId]);
   const retryButton = useRef<HTMLButtonElement>(null);
   const [inlineEmptyFocused, setInlineEmptyFocused] = useState(false);
   const focusedRetry = useRef<'card' | 'sheet' | null>(null);
@@ -506,7 +533,20 @@ export default function UpgradeChecksBanner({
       <Button asChild variant="ghost" size="sm" className="h-7 px-2">
         <Link
           to={target.href}
-          onClick={dashboardHeading ? undefined : () => setView(null)}
+          ref={item.id === returnId ? returnLink : undefined}
+          onClick={(event) => {
+            if (!dashboardHeading) {
+              setView(null);
+            } else if (
+              event.button === 0 &&
+              !event.altKey &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.shiftKey
+            ) {
+              setView(view, item.confirmed || saved?.expanded, item.id);
+            }
+          }}
         >
           {t(target.label)}
           <ArrowUpRight className="size-3.5" />
@@ -648,6 +688,12 @@ export default function UpgradeChecksBanner({
         ) : null}
         <SheetContent
           className="flex w-full flex-col gap-0 p-0 sm:max-w-lg"
+          onOpenAutoFocus={(event) => {
+            if (!returnId) return;
+            event.preventDefault();
+            waitingForLink.current = loading && !returnLink.current;
+            (returnLink.current ?? sheetTitle.current)?.focus();
+          }}
           onCloseAutoFocus={(event) => {
             if (preserveMovedFocus(event)) return;
             if (!trigger.current && dashboardHeading?.current) {
@@ -659,6 +705,9 @@ export default function UpgradeChecksBanner({
           <SheetHeader className="border-b p-5">
             <SheetTitle
               ref={sheetTitle}
+              onBlur={() => {
+                waitingForLink.current = false;
+              }}
               tabIndex={-1}
               className="w-fit rounded focus-visible:ring-2 focus-visible:ring-ring"
             >
