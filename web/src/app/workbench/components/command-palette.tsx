@@ -191,6 +191,36 @@ export function CommandPalette({
       )
     : pages;
 
+  const employeeFirst = Boolean(
+    q &&
+    shownBots[0]?.name.toLowerCase() === q &&
+    shownTasks[0]?.title?.toLowerCase() !== q,
+  );
+  const employeeGroup =
+    shownBots.length > 0 ? (
+      <CommandGroup heading={t('workbench.nav.bots')}>
+        {shownBots.map((bot) => (
+          <CommandItem
+            key={bot.uuid}
+            value={`bot:${bot.uuid}`}
+            onSelect={() => go(`/workbench/bots/${bot.uuid}`)}
+            className="gap-2"
+          >
+            <BotIcon
+              className="text-muted-foreground size-4 shrink-0"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 truncate">{bot.name}</span>
+            {bot.description ? (
+              <span className="text-muted-foreground max-w-[50%] shrink-0 truncate text-xs">
+                {bot.description}
+              </span>
+            ) : null}
+          </CommandItem>
+        ))}
+      </CommandGroup>
+    ) : null;
+
   // The blank palette lists recent tasks and pages. Searching also needs the employee directory.
   const directoryError = q ? botsError : null;
   const loadingTasks = tasks === null && !tasksError;
@@ -243,6 +273,7 @@ export function CommandPalette({
             {complete && (
               <CommandEmpty>{t('workbench.palette.empty')}</CommandEmpty>
             )}
+            {employeeFirst && employeeGroup}
             {shownTasks.length > 0 ? (
               <CommandGroup heading={t('workbench.palette.tasks')}>
                 {shownTasks.map((task) => {
@@ -269,29 +300,7 @@ export function CommandPalette({
                 })}
               </CommandGroup>
             ) : null}
-            {shownBots.length > 0 ? (
-              <CommandGroup heading={t('workbench.nav.bots')}>
-                {shownBots.map((bot) => (
-                  <CommandItem
-                    key={bot.uuid}
-                    value={`bot:${bot.uuid}`}
-                    onSelect={() => go(`/workbench/bots/${bot.uuid}`)}
-                    className="gap-2"
-                  >
-                    <BotIcon
-                      className="text-muted-foreground size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 flex-1 truncate">{bot.name}</span>
-                    {bot.description ? (
-                      <span className="text-muted-foreground max-w-[50%] shrink-0 truncate text-xs">
-                        {bot.description}
-                      </span>
-                    ) : null}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ) : null}
+            {!employeeFirst && employeeGroup}
             {shownPages.length > 0 ? (
               <CommandGroup heading={t('workbench.palette.pages')}>
                 {shownPages.map((page) => (

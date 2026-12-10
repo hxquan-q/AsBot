@@ -82,6 +82,61 @@ test('directory loading, failure and recovery keep partial matches available and
   await expect(input).toBeFocused();
   await expect(input).toHaveValue('Line Planner');
   expect(taskReads).toBe(readsBeforeRetry);
+  const matches = searchBox.getByRole('option');
+  await expect(matches.first()).toHaveText('Line Planner');
+  await expect(matches.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(matches.nth(1)).toContainText('Receiving report');
+  await input.press('Enter');
+  await expect(page).toHaveURL(/workbench\/bots\/qa-plan$/);
+});
+
+test('an exact employee name opens their profile while an exact task title keeps priority', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.route('**/api/v1/workbench/bots', (r) =>
+    r.fulfill({
+      json: {
+        code: 0,
+        data: {
+          bots: [
+            employee,
+            { ...employee, uuid: 'same-title', name: task.title },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/workbench/tasks', (r) =>
+    r.fulfill({ json: { code: 0, data: { tasks: [task] } } }),
+  );
+  await page.route('**/qa-plan/capabilities', (r) =>
+    r.fulfill({
+      json: {
+        code: 0,
+        data: {
+          skills: [],
+          knowledge_bases: [],
+          tools: [],
+          month_tokens: { used: 0, limit: 0 },
+        },
+      },
+    }),
+  );
+  const palette = await openSearch(page);
+  const input = palette.getByRole('combobox');
+  await input.fill(task.title);
+  await expect(palette.getByRole('option')).toHaveCount(2);
+  await expect(palette.getByRole('option').first()).toContainText(
+    employee.name,
+  );
+  await input.fill('  LINE PLANNER  ');
+  const selected = palette.getByRole('option', { selected: true });
+  await expect(selected).toHaveText(employee.name);
+  await input.press('Enter');
+  await expect(
+    page.getByRole('heading', { name: employee.name, exact: true }),
+  ).toBeVisible();
 });
 
 test('one keyboard retry recovers both sources independently on a short screen', async ({
