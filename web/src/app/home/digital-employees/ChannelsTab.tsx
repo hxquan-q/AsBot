@@ -86,6 +86,10 @@ function missingSettings(bot: Bot, adapter: Adapter | undefined) {
   });
 }
 
+export function channelSettingsButtonId(uuid: string) {
+  return `employee-channel-settings-${encodeURIComponent(uuid)}`;
+}
+
 /**
  * Where people reach the digital employee: the business system first, then
  * other platforms' bots whose messages go to it.
@@ -209,6 +213,7 @@ export default function ChannelsTab({
         />
         {(channels.length > 0 || query) && (
           <ClearableInput
+            id="employee-channel-search"
             type="search"
             value={query}
             placeholder={t('asbot.digitalEmployees.searchExistingChannels')}
@@ -278,6 +283,7 @@ export default function ChannelsTab({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      id={channelSettingsButtonId(channel.uuid!)}
                       onClick={() => onOpenSettings(channel.uuid!)}
                     >
                       <Settings />

@@ -770,6 +770,9 @@ test('employee search finds linked channels beyond the card preview and keeps ca
     .getByRole('button', { name: 'Discard and return' })
     .click();
   await expect(hit).toBeVisible();
+  await expect(
+    hit.getByRole('button', { name: 'Settings', exact: true }),
+  ).toBeFocused();
   await expect(channelSearch).toHaveValue('DESK 4');
   await page.goBack();
   await expect(
@@ -779,6 +782,51 @@ test('employee search finds linked channels beyond the card preview and keeps ca
   ).toBeFocused();
   await expect(search).toHaveValue('  DESK 4 ');
   await expect(cards(page)).toHaveCount(1);
+});
+
+test('returning from a channel that no longer matches focuses the saved search', async ({
+  page,
+}) => {
+  await open(
+    page,
+    '/home/digital-employees?id=emp-purchase&section=channels&channelSearch=Chat+Bot',
+  );
+  const row = page.getByTestId('channel-row').filter({ hasText: 'Chat Bot' });
+  await row.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page
+    .locator('#bot-form')
+    .getByRole('textbox', { name: 'App ID', exact: true })
+    .fill('unsaved-test-id');
+  await page.route('**/api/v1/platform/bots', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          bots: BOTS.map((bot) =>
+            bot.uuid === 'bot-chat' ? { ...bot, name: 'Warehouse' } : bot,
+          ),
+        },
+      },
+    }),
+  );
+  await page
+    .getByRole('button', { name: 'Purchase Helper', exact: true })
+    .first()
+    .click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Discard and return' })
+    .click();
+  await expect(row).toHaveCount(0);
+  const search = page.getByRole('searchbox', {
+    name: 'Search by channel name or platform',
+  });
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('Chat Bot');
+  await search.fill('Warehouse');
+  await expect(
+    page.getByTestId('channel-row').filter({ hasText: 'Warehouse' }),
+  ).toBeVisible();
 });
 
 test('channel search can be cleared while employee name matches keep their normal destination', async ({

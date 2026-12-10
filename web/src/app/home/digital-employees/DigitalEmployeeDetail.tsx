@@ -75,7 +75,7 @@ import AgentDetailContent from '../agents/AgentDetailContent';
 import BotDetailContent from '../bots/BotDetailContent';
 import { hasUnsavedForms } from '../components/assistant/unsaved-changes';
 import AccessTab from './AccessTab';
-import ChannelsTab from './ChannelsTab';
+import ChannelsTab, { channelSettingsButtonId } from './ChannelsTab';
 import ConnectionTab from './ConnectionTab';
 import DigitalEmployeeMenu from './DigitalEmployeeMenu';
 import EmployeeAvatar from './EmployeeAvatar';
@@ -209,7 +209,8 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   const transitionOrigin = useRef<HTMLElement | null>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
   const [transitionFailed, setTransitionFailed] = useState(false);
-  const returningFromRule = useRef<{
+  const returningFromEditor = useRef<{
+    section: 'triggers' | 'channels';
     buttonId: string;
     previousBots: Bot[];
   } | null>(null);
@@ -231,15 +232,18 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   );
 
   useEffect(() => {
-    const origin = returningFromRule.current;
+    const origin = returningFromEditor.current;
     if (!origin || editor || bots === origin.previousBots) return;
-    returningFromRule.current = null;
-    if (section !== 'triggers' || document.activeElement !== document.body)
+    returningFromEditor.current = null;
+    if (section !== origin.section || document.activeElement !== document.body)
       return;
     const target =
       document.getElementById(origin.buttonId) ??
+      (section === 'channels'
+        ? document.getElementById('employee-channel-search')
+        : null) ??
       document.querySelector<HTMLElement>(
-        `[data-guide="${FORM_ID}-tab-triggers"]`,
+        `[data-guide="${FORM_ID}-tab-${section}"]`,
       );
     target?.focus();
   }, [bots, editor, section]);
@@ -616,13 +620,20 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
   const openProcessorSettings = () => {
     if (processor) openEditor('processor', processor.ref.uuid);
   };
-  function closeEditor() {
-    if (editor?.kind === 'bot' && editor.itemId && section === 'triggers') {
-      returningFromRule.current = {
+  function editorOrigin() {
+    if (editor?.kind !== 'bot') return null;
+    if (section === 'channels' && editor.id !== id)
+      return { section, buttonId: channelSettingsButtonId(editor.id) } as const;
+    if (section === 'triggers' && editor.itemId)
+      return {
+        section,
         buttonId: eventRuleButtonId(editor.id, editor.itemId),
-        previousBots: bots,
-      };
-    }
+      } as const;
+    return null;
+  }
+  function closeEditor() {
+    const origin = editorOrigin();
+    if (origin) returningFromEditor.current = { ...origin, previousBots: bots };
     setEditor(null);
     reload();
   }
@@ -639,9 +650,7 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
           event.preventDefault();
           if (
             transition === 'return' &&
-            editor?.kind === 'bot' &&
-            editor.itemId &&
-            section === 'triggers' &&
+            editorOrigin() &&
             !returnButton.current
           )
             return;
