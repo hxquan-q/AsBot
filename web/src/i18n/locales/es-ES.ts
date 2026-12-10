@@ -1667,6 +1667,9 @@ const esES = {
       primary: 'Modelo principal',
       fallbackList: 'Modelos de respaldo',
       addFallback: 'Añadir modelo de respaldo',
+      moveUp: 'Subir',
+      moveDown: 'Bajar',
+      remove: 'Quitar modelo de respaldo',
     },
     customProviders: 'Tus proveedores',
   },
@@ -4944,6 +4947,7 @@ const esES = {
       success: 'Correcto',
       error: 'Error',
       pending: 'Pendiente',
+      warning: 'Fallo parcial',
     },
     messageList: {
       timestamp: 'Marca de tiempo',

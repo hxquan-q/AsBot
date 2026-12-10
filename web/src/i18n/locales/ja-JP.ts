@@ -1642,6 +1642,9 @@ const jaJP = {
       primary: 'プライマリモデル',
       fallbackList: 'フォールバックモデル',
       addFallback: 'フォールバックモデルを追加',
+      moveUp: '上へ移動',
+      moveDown: '下へ移動',
+      remove: 'フォールバックモデルを削除',
     },
     customProviders: 'カスタムプロバイダー',
   },
@@ -4830,8 +4833,7 @@ const jaJP = {
       },
     },
     title: 'ダッシュボード',
-    description:
-      'ボットアクティビティ、LLM呼び出し、システムパフォーマンスを監視',
+    description: 'デジタル社員の実行状況、モデル呼び出し、システムの状態を確認',
     overview: '概要',
     totalMessages: '総メッセージ数',
     llmCallsCount: 'LLM呼び出し',
@@ -4883,6 +4885,7 @@ const jaJP = {
       success: '成功',
       error: '失敗',
       pending: '処理待ち',
+      warning: '一部失敗',
     },
     messageList: {
       timestamp: 'タイムスタンプ',

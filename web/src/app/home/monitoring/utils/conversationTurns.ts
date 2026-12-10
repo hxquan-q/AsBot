@@ -26,7 +26,7 @@ export interface ConversationTurn {
   llmCalls: LLMCall[];
   toolCalls: ToolCall[];
   errors: ErrorLog[];
-  status: 'success' | 'error' | 'pending';
+  status: 'success' | 'error' | 'pending' | 'warning';
   level: 'info' | 'warning' | 'error' | 'debug';
   inputTokens: number;
   outputTokens: number;
@@ -222,6 +222,7 @@ export function buildConversationTurns(
 
   const allTurns = Array.from(sessionTurns.values()).flat();
 
+  const failedSteps = new Set<ConversationTurn>();
   for (const call of llmCalls) {
     const turn = call.messageId
       ? messageIdToTurn.get(call.messageId)
@@ -243,10 +244,7 @@ export function buildConversationTurns(
     turn.totalDuration += call.duration;
     updateTurnActivity(turn, call.timestamp);
 
-    if (call.status === 'error') {
-      turn.status = 'error';
-      turn.level = 'error';
-    }
+    if (call.status === 'error') failedSteps.add(turn);
   }
 
   for (const call of toolCalls) {
@@ -267,10 +265,7 @@ export function buildConversationTurns(
     turn.totalToolDuration += call.duration;
     updateTurnActivity(turn, call.timestamp);
 
-    if (call.status === 'error') {
-      turn.status = 'error';
-      turn.level = 'error';
-    }
+    if (call.status === 'error') failedSteps.add(turn);
   }
 
   for (const error of errors) {
@@ -294,6 +289,16 @@ export function buildConversationTurns(
   }
 
   for (const turn of allTurns) {
+    if (failedSteps.has(turn)) {
+      // A reply sent despite a failed model or tool call is a partial failure.
+      const replied =
+        turn.status === 'success' &&
+        turn.level !== 'error' &&
+        turn.errors.length === 0 &&
+        turn.assistantMessages.length > 0;
+      turn.status = replied ? 'warning' : 'error';
+      turn.level = replied ? 'warning' : 'error';
+    }
     turn.messages.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
     turn.assistantMessages.sort(
       (a, b) => a.timestamp.getTime() - b.timestamp.getTime(),

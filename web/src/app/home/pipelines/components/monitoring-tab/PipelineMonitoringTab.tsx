@@ -288,7 +288,11 @@ export default function PipelineMonitoringTab({
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
-                          <Badge status={call.status}>{call.status}</Badge>
+                          <Badge status={call.status}>
+                            {t(`monitoring.pipelineTrace.${call.status}`, {
+                              defaultValue: call.status,
+                            })}
+                          </Badge>
                         </div>
                         <div className="font-medium text-sm text-foreground mb-2">
                           {call.modelName}

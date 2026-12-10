@@ -1539,8 +1539,9 @@ export default function DynamicFormItemComponent({
             <p className="text-xs text-muted-foreground mb-1">
               {t('models.fallback.primary')}
             </p>
-            <div className="flex min-w-0 items-center gap-1.5">
-              <div className="min-w-0 flex-1">
+            {/* Narrow forms keep the model name whole; its controls wrap below. */}
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+              <div className="min-w-0 flex-[1_1_12rem]">
                 {renderModelSelect(
                   modelValue.primary,
                   (val) =>
@@ -1581,11 +1582,14 @@ export default function DynamicFormItemComponent({
                 {t('models.fallback.fallbackList')}
               </p>
               {modelValue.fallbacks.map((fbUuid: string, index: number) => (
-                <div key={index} className="flex min-w-0 items-center gap-2">
-                  <span className="w-4 shrink-0 text-xs text-muted-foreground">
-                    {index + 1}.
-                  </span>
-                  <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                <div
+                  key={index}
+                  className="flex min-w-0 flex-wrap items-center justify-end gap-1.5"
+                >
+                  <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-2">
+                    <span className="w-4 shrink-0 text-xs text-muted-foreground">
+                      {index + 1}.
+                    </span>
                     <div className="min-w-0 flex-1">
                       {renderModelSelect(
                         fbUuid,
@@ -1593,14 +1597,15 @@ export default function DynamicFormItemComponent({
                         t('models.selectModel'),
                       )}
                     </div>
-                    {renderReasoningPicker(fbUuid)}
                   </div>
-                  <div className="flex gap-1 shrink-0">
+                  {renderReasoningPicker(fbUuid)}
+                  <div className="flex shrink-0 gap-1">
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       className="h-8 w-8 p-0"
+                      aria-label={t('models.fallback.moveUp')}
                       onClick={() => moveFallbackModel(index, 'up')}
                       disabled={index === 0}
                     >
@@ -1611,6 +1616,7 @@ export default function DynamicFormItemComponent({
                       variant="ghost"
                       size="sm"
                       className="h-8 w-8 p-0"
+                      aria-label={t('models.fallback.moveDown')}
                       onClick={() => moveFallbackModel(index, 'down')}
                       disabled={index === modelValue.fallbacks.length - 1}
                     >
@@ -1621,6 +1627,7 @@ export default function DynamicFormItemComponent({
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      aria-label={t('models.fallback.remove')}
                       onClick={() => removeFallbackModel(index)}
                     >
                       <Trash2 className="size-4" />

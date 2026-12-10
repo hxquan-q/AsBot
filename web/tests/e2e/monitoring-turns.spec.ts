@@ -610,6 +610,30 @@ test.describe('monitoring conversation turn grouping', () => {
     expect(turns[0].totalToolDuration).toBe(45);
   });
 
+  test('marks a turn as partly failed when it replied despite a failed tool call', () => {
+    const user = message('partial-user', 'user', 1, 'Check receipts');
+    const reply = message('partial-reply', 'assistant', 3, 'Lookup failed');
+    const failed = toolCall(
+      'partial-tool',
+      2,
+      'partial-user',
+      'list_receipt_notices',
+      30,
+      'session-agent',
+      'error',
+    );
+    const [replied] = buildConversationTurns([user, reply], [], [], [failed]);
+    expect(replied.status).toBe('warning');
+    const [unanswered] = buildConversationTurns([user], [], [], [failed]);
+    expect(unanswered.status).toBe('error');
+    const [logged] = buildConversationTurns(
+      [user, reply],
+      [],
+      [errorLog('partial-error', 2, 'partial-user')],
+      [failed],
+    );
+    expect(logged.status).toBe('error');
+  });
   test('replaces the messages tab with full execution inputs, deliveries and calls', async ({
     page,
   }) => {

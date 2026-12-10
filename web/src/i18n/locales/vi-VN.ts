@@ -1631,6 +1631,9 @@ const viVN = {
       primary: 'Mô hình chính',
       fallbackList: 'Mô hình dự phòng',
       addFallback: 'Thêm mô hình dự phòng',
+      moveUp: 'Di chuyển lên',
+      moveDown: 'Di chuyển xuống',
+      remove: 'Xóa mô hình dự phòng',
     },
     customProviders: 'Nhà cung cấp của bạn',
   },
@@ -4838,6 +4841,7 @@ const viVN = {
       success: 'Thành công',
       error: 'Thất bại',
       pending: 'Đang chờ',
+      warning: 'Lỗi một phần',
     },
     messageList: {
       timestamp: 'Thời gian',

@@ -1651,6 +1651,9 @@ const ruRU = {
       primary: 'Основная модель',
       fallbackList: 'Резервные модели',
       addFallback: 'Добавить резервную модель',
+      moveUp: 'Переместить вверх',
+      moveDown: 'Переместить вниз',
+      remove: 'Удалить резервную модель',
     },
     customProviders: 'Ваши провайдеры',
   },
@@ -4898,6 +4901,7 @@ const ruRU = {
       success: 'Успешно',
       error: 'Ошибка',
       pending: 'Ожидание',
+      warning: 'Частичный сбой',
     },
     messageList: {
       timestamp: 'Время',

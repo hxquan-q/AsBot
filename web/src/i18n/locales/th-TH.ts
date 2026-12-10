@@ -1603,6 +1603,9 @@ const thTH = {
       primary: 'โมเดลหลัก',
       fallbackList: 'โมเดลสำรอง',
       addFallback: 'เพิ่มโมเดลสำรอง',
+      moveUp: 'เลื่อนขึ้น',
+      moveDown: 'เลื่อนลง',
+      remove: 'ลบโมเดลสำรอง',
     },
     customProviders: 'ผู้ให้บริการของคุณ',
   },
@@ -4763,6 +4766,7 @@ const thTH = {
       success: 'สำเร็จ',
       error: 'ล้มเหลว',
       pending: 'รอดำเนินการ',
+      warning: 'ล้มเหลวบางส่วน',
     },
     messageList: {
       timestamp: 'เวลา',
