@@ -142,7 +142,11 @@ export default function TriggersTab({
         workflowIds={ids}
         onOpenWorkflow={onOpenWorkflow}
       />
-      <section className="space-y-3" data-testid="employee-workflow-listeners">
+      <section
+        aria-label={t('workflows.listeners.title')}
+        className="space-y-3"
+        data-testid="employee-workflow-listeners"
+      >
         <SectionHeader
           title={t('workflows.listeners.title')}
           hint={t('workflows.listeners.description')}
@@ -256,6 +260,8 @@ function SchedulesSection({
 
   const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const latestLoad = useRef(0);
+  const section = useRef<HTMLElement>(null);
   const sheetOpener = useRef<HTMLButtonElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheetTab, setSheetTab] = useState<'overview' | 'runs'>('overview');
@@ -263,12 +269,14 @@ function SchedulesSection({
   const [editing, setEditing] = useState<ScheduledTask | null>(null);
 
   const load = useCallback(async () => {
+    const request = ++latestLoad.current;
     try {
       const response = await httpClient.getSchedules();
+      if (request !== latestLoad.current) return;
       setTasks(response.schedules ?? []);
       setLoadFailed(false);
     } catch {
-      setLoadFailed(true);
+      if (request === latestLoad.current) setLoadFailed(true);
     }
   }, []);
   useEffect(() => {
@@ -348,7 +356,12 @@ function SchedulesSection({
   };
 
   return (
-    <section className="space-y-3">
+    <section
+      ref={section}
+      tabIndex={-1}
+      aria-label={t('asbot.digitalEmployees.schedulesTitle')}
+      className="space-y-3"
+    >
       <SectionHeader
         title={t('asbot.digitalEmployees.schedulesTitle')}
         hint={t('asbot.digitalEmployees.schedulesHint')}
@@ -393,14 +406,32 @@ function SchedulesSection({
           />
         )}
       {loadFailed ? (
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+        <div
+          role="alert"
+          className="flex items-center gap-3 text-sm text-muted-foreground"
+        >
           {t('schedules.loadFailed')}
-          <Button variant="outline" size="sm" onClick={() => void load()}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              section.current?.focus({ preventScroll: true });
+              setTasks(null);
+              setLoadFailed(false);
+              void load();
+            }}
+          >
             {t('common.retry')}
           </Button>
         </div>
       ) : tasks === null ? (
-        <Loader2 className="size-5 animate-spin text-muted-foreground" />
+        <p
+          role="status"
+          className="flex items-center gap-2 text-sm text-muted-foreground"
+        >
+          <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+          {t('common.loading')}
+        </p>
       ) : visible.length === 0 ? (
         <p
           role="status"
@@ -559,7 +590,10 @@ function EventsSection({
   }
 
   return (
-    <section className="space-y-3">
+    <section
+      aria-label={t('asbot.digitalEmployees.eventsTitle')}
+      className="space-y-3"
+    >
       <SectionHeader
         title={t('asbot.digitalEmployees.eventsTitle')}
         hint={t('asbot.digitalEmployees.eventsHint')}

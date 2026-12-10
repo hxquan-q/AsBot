@@ -3281,6 +3281,61 @@ test.describe('channels', () => {
 });
 
 test.describe('triggers', () => {
+  test('keeps event rules available while scheduled tasks load and recover', async ({
+    page,
+  }) => {
+    await open(page, '/home');
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const endpoint = '**/api/v1/schedules';
+    await page.route(endpoint, async (route) => {
+      await held;
+      await route.fulfill({ status: 503, json: { code: 503 } });
+    });
+    const schedules = page.getByRole('region', {
+      name: 'Scheduled tasks',
+      exact: true,
+    });
+    const events = page.getByRole('region', {
+      name: 'Event triggers',
+      exact: true,
+    });
+    try {
+      await page.goto(
+        '/home/digital-employees?id=emp-purchase&section=triggers',
+      );
+      await expect(schedules.getByRole('status')).toContainText(/loading/i);
+      await expect(events.getByTestId('event-trigger-row')).toBeVisible();
+    } finally {
+      release();
+    }
+    const error = schedules.getByRole('alert');
+    await expect(error).toBeVisible();
+    await page.unroute(endpoint);
+    let finishRetry!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      finishRetry = resolve;
+    });
+    await page.route(endpoint, async (route) => {
+      await waiting;
+      await route.fallback();
+    });
+    try {
+      await error.getByRole('button', { name: 'Retry' }).click();
+      await expect(schedules.getByRole('status')).toContainText(/loading/i);
+      await expect(schedules).toBeFocused();
+      await expect(
+        schedules.getByRole('button', { name: 'Retry' }),
+      ).toHaveCount(0);
+    } finally {
+      finishRetry();
+    }
+    await expect(schedules.getByTestId('schedule-row').first()).toBeVisible();
+    await expect(error).toHaveCount(0);
+  });
+
   test('searches only this employee’s scheduled tasks by name or description', async ({
     page,
   }) => {
@@ -3307,8 +3362,22 @@ test.describe('triggers', () => {
         ],
       },
     );
-    const rows = page.getByTestId('schedule-row');
-    const search = page.getByRole('searchbox');
+    const schedules = page.getByRole('region', {
+      name: 'Scheduled tasks',
+      exact: true,
+    });
+    const events = page.getByRole('region', {
+      name: 'Event triggers',
+      exact: true,
+    });
+    await expect(
+      page.getByRole('region', {
+        name: 'Workflows that listen along',
+        exact: true,
+      }),
+    ).toBeVisible();
+    const rows = schedules.getByTestId('schedule-row');
+    const search = schedules.getByRole('searchbox');
     await expect(
       page.getByRole('button', { name: 'New scheduled task', exact: true }),
     ).toHaveCount(0);
@@ -3348,7 +3417,7 @@ test.describe('triggers', () => {
     await expect(search).toHaveValue('weekly');
     await search.fill('repair');
     await expect(rows).toHaveCount(0);
-    await expect(page.getByTestId('event-trigger-row')).toBeVisible();
+    await expect(events.getByTestId('event-trigger-row')).toBeVisible();
     await search.locator('..').getByRole('button', { name: 'Clear' }).click();
     await expect(search).toBeFocused();
     await expect(rows).toHaveCount(2);
