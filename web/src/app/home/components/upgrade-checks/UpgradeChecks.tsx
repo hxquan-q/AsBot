@@ -370,6 +370,7 @@ export default function UpgradeChecksBanner({
           onBlur={() => {
             focusedRetry.current = null;
           }}
+          className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           size="sm"
           variant="ghost"
           aria-disabled={loading}
@@ -673,7 +674,7 @@ export default function UpgradeChecksBanner({
                 type="button"
                 size="sm"
                 variant={openItems.length > 0 ? 'outline' : 'link'}
-                className="min-h-8 max-w-full whitespace-normal"
+                className="min-h-8 max-w-full whitespace-normal pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >
                 {openItems.length > 0
                   ? t(k('review'))
@@ -687,7 +688,7 @@ export default function UpgradeChecksBanner({
           </p>
         ) : null}
         <SheetContent
-          className="flex w-full flex-col gap-0 p-0 sm:max-w-lg"
+          className="flex w-full flex-col gap-0 p-0 sm:max-w-lg pointer-coarse:[&_:is(button,a)]:min-h-11 pointer-coarse:[&_:is(button,a)]:min-w-11 pointer-coarse:[&>button]:top-2 pointer-coarse:[&>button]:right-2 pointer-coarse:[&>button]:grid pointer-coarse:[&>button]:place-items-center"
           onOpenAutoFocus={(event) => {
             if (!returnId) return;
             event.preventDefault();
@@ -702,7 +703,7 @@ export default function UpgradeChecksBanner({
             }
           }}
         >
-          <SheetHeader className="border-b p-5">
+          <SheetHeader className="border-b p-5 pointer-coarse:pr-16">
             <SheetTitle
               ref={sheetTitle}
               onBlur={() => {
@@ -810,7 +811,7 @@ export default function UpgradeChecksBanner({
                 })}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogFooter className="pointer-coarse:[&>button]:min-h-11 pointer-coarse:[&>button]:min-w-11">
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={!pendingItem}

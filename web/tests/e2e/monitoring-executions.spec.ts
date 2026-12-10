@@ -2576,6 +2576,78 @@ for (const width of [390, 1280]) {
   });
 }
 
+test.describe('touchscreen homepage checks', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 680 } });
+
+  test('offers finger-sized controls for pending and acknowledged records', async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, {
+      authenticated: true,
+      bots: [{ uuid: 'bot-1', name: 'Purchasing', adapter: 'aiocqhttp' }],
+    });
+    await page.route('**/api/v1/platform/bots/_/upgrade-checks', (route) =>
+      route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            items: [false, true].map((confirmed) => ({
+              id: confirmed ? 'done' : 'pending',
+              code: confirmed
+                ? 'command_admin_missing'
+                : 'command_plugin_enabled',
+              confirmed,
+              params: { bot_uuid: 'bot-1', plugin: 'Inventory' },
+              actions: confirmed ? [] : ['remove_plugin'],
+            })),
+            reports: [],
+          },
+        },
+      }),
+    );
+    await page.goto('/home/monitoring');
+    const review = page
+      .getByRole('region', { name: 'Pending items' })
+      .getByRole('button', { name: 'Review' });
+    await expect(review).toBeVisible();
+    expect((await review.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await review.tap();
+    const sheet = page.getByRole('dialog', { name: 'Upgrade check' });
+    const expand = sheet.getByRole('button', { name: '1 acknowledged' });
+    await expand.tap();
+    await expect(sheet.getByRole('link')).toHaveCount(2);
+    for (const target of [
+      ...(await sheet.getByRole('button').all()),
+      ...(await sheet.getByRole('link').all()),
+    ]) {
+      const box = await target.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+    }
+    await sheet.getByRole('button', { name: /Remove/i }).tap();
+    const confirmation = page.getByRole('alertdialog');
+    await expect(confirmation.getByRole('button')).toHaveCount(2);
+    for (const button of await confirmation.getByRole('button').all()) {
+      await expect
+        .poll(async () => {
+          const box = await button.boundingBox();
+          return box ? Math.min(box.width, box.height) : 0;
+        })
+        .toBeGreaterThanOrEqual(44);
+    }
+    await confirmation.getByRole('button', { name: 'Cancel' }).tap();
+    const origin = sheet.locator('[data-check-id="done"]').getByRole('link');
+    await origin.tap();
+    await expect(page).toHaveURL(/id=bot-1&tab=sessions/);
+    await page.goBack();
+    await expect(origin).toBeFocused();
+    await sheet.getByRole('button', { name: 'Close' }).tap();
+    await expect(sheet).toBeHidden();
+  });
+});
+
 for (const list of ['pending', 'confirmed', 'mixed', 'moved focus']) {
   test(`returns from linked settings to the homepage check list (${list})`, async ({
     page,
