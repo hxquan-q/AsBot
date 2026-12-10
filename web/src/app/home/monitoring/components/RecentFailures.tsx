@@ -152,7 +152,9 @@ export default function RecentFailures({
                                 row.created_at_ms,
                               ).toISOString()}
                             >
-                              {new Date(row.created_at_ms).toLocaleString()}
+                              {new Date(row.created_at_ms).toLocaleString(
+                                i18n.resolvedLanguage,
+                              )}
                             </time>
                           )}
                         </span>

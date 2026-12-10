@@ -57,7 +57,7 @@ import { LoadingPage } from '@/components/ui/loading-spinner';
 import { useCurrentWorkspace } from '@/app/infra/http';
 
 function MonitoringPageContent() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const currentWorkspace = useCurrentWorkspace();
   const canExport =
     currentWorkspace?.permissions.includes('data.export') ?? false;
@@ -816,7 +816,9 @@ function MonitoringPageContent() {
                                   )}
                                 </div>
                                 <span className="ml-4 flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
-                                  {call.timestamp.toLocaleString()}
+                                  {call.timestamp.toLocaleString(
+                                    i18n.resolvedLanguage,
+                                  )}
                                   {target && (
                                     <ChevronRight className="h-4 w-4" />
                                   )}

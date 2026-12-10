@@ -57,7 +57,7 @@ export default function AgentMonitoringTab({
   agentId: string;
   platformTools: AgentPlatformTool[];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const visible = useMonitoringVisible();
   const [runs, setRuns] = useState<ProcessorRun[]>([]);
   const [total, setTotal] = useState<number>();
@@ -333,7 +333,11 @@ export default function AgentMonitoringTab({
                 </span>
               )}
               <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <time>{new Date(run.created_at * 1000).toLocaleString()}</time>
+                <time>
+                  {new Date(run.created_at * 1000).toLocaleString(
+                    i18n.resolvedLanguage,
+                  )}
+                </time>
                 {debugRun(run) && (
                   <Badge status="debug">{t('agents.debugTab')}</Badge>
                 )}
@@ -381,7 +385,9 @@ export default function AgentMonitoringTab({
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     <time>
-                      {new Date(selected.created_at * 1000).toLocaleString()}
+                      {new Date(selected.created_at * 1000).toLocaleString(
+                        i18n.resolvedLanguage,
+                      )}
                     </time>
                     {duration !== null && (
                       <span>

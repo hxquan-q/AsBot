@@ -15,7 +15,7 @@ export function MonitoringRecordHeader({
   children: ReactNode;
   onViewMessage?: (trigger: HTMLButtonElement) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const titleId = useId();
   const timeId = useId();
   return (
@@ -38,7 +38,7 @@ export function MonitoringRecordHeader({
           </span>
           {children}
           <span id={timeId} className="text-xs text-muted-foreground">
-            {timestamp.toLocaleString()}
+            {timestamp.toLocaleString(i18n.resolvedLanguage)}
           </span>
         </span>
       </CollapsibleTrigger>
