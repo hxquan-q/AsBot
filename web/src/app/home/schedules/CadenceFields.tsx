@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
@@ -50,39 +51,10 @@ export default function CadenceFields({
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
-  const [runs, setRuns] = useState<string[]>([]);
-  const [warning, setWarning] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
-
   const body = useMemo(() => {
     const payload = toPreview(value);
     return payload ? JSON.stringify(payload) : null;
   }, [toPreview, value]);
-
-  useEffect(() => {
-    if (!body) {
-      setRuns([]);
-      setWarning(null);
-      setInvalid(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      backendClient
-        .previewSchedule({ ...JSON.parse(body), count: 3 })
-        .then((result) => {
-          const display = previewForDisplay(result);
-          setRuns(display.nextRuns);
-          setWarning(display.warning);
-          setInvalid(false);
-        })
-        .catch(() => {
-          setRuns([]);
-          setWarning(null);
-          setInvalid(true);
-        });
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [body]);
 
   const id = (name: string) => `${idPrefix}-${name}`;
 
@@ -222,33 +194,93 @@ export default function CadenceFields({
       </div>
 
       {body && (
-        <div
-          className="rounded-lg border bg-muted/20 p-3"
-          data-testid="schedule-preview"
-        >
-          <div className="mb-1.5 text-xs font-medium text-muted-foreground">
-            {t('schedules.preview')}
-          </div>
-          {warning && (
-            <div className="mb-2 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
-              <AlertTriangle className="size-3.5" />
-              {warning}
-            </div>
-          )}
-          {runs.length ? (
-            <ul className="grid gap-1 text-sm tabular-nums">
-              {runs.map((run) => (
-                <li key={run}>{formatDateTime(run, value.timezone)}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {invalid
-                ? t('schedules.previewInvalid')
-                : t('schedules.noPreview')}
-            </p>
-          )}
+        <CadencePreview key={body} body={body} timezone={value.timezone} />
+      )}
+    </div>
+  );
+}
+
+function CadencePreview({
+  body,
+  timezone,
+}: {
+  body: string;
+  timezone: string;
+}) {
+  const { t } = useTranslation();
+  const [result, setResult] = useState<
+    ReturnType<typeof previewForDisplay> | 'loading' | 'invalid' | 'failed'
+  >('loading');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      backendClient
+        .previewSchedule({ ...JSON.parse(body), count: 3 })
+        .then((preview) => {
+          if (active) setResult(previewForDisplay(preview));
+        })
+        .catch((error) => {
+          if (active)
+            setResult(error?.httpStatus === 400 ? 'invalid' : 'failed');
+        });
+    }, 350);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [body, attempt]);
+
+  return (
+    <div
+      className="rounded-lg border bg-muted/20 p-3"
+      data-testid="schedule-preview"
+    >
+      <div className="mb-1.5 text-xs font-medium text-muted-foreground">
+        {t('schedules.preview')}
+      </div>
+      {typeof result === 'object' && result.warning && (
+        <div className="mb-2 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
+          <AlertTriangle className="size-3.5" />
+          {result.warning}
         </div>
+      )}
+      {result === 'failed' ? (
+        <div className="flex items-center gap-2 text-sm">
+          <span role="alert">
+            {t('adminNav.list.sourceUnavailable', {
+              source: t('schedules.preview'),
+            })}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setResult('loading');
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : typeof result === 'object' && result.nextRuns.length ? (
+        <ul className="grid gap-1 text-sm tabular-nums">
+          {result.nextRuns.map((run) => (
+            <li key={run}>{formatDateTime(run, timezone)}</li>
+          ))}
+        </ul>
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t(
+            result === 'loading'
+              ? 'common.loading'
+              : result === 'invalid'
+                ? 'schedules.previewInvalid'
+                : 'schedules.noPreview',
+          )}
+        </p>
       )}
     </div>
   );

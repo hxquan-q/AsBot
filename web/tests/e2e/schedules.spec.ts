@@ -424,6 +424,66 @@ for (const unavailable of ['agent', 'channel'] as const) {
   });
 }
 
+test('a late preview cannot replace the current error or retried run times', async ({
+  page,
+}) => {
+  await openSchedules(page);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let recovered = false;
+  const path = api + '/preview';
+  const first = '5 8 * * *';
+  const second = '10 8 * * *';
+  await page.route('**' + path, async (route) => {
+    const cron = route.request().postDataJSON().cron_expression;
+    if (cron === '0 8 * * *')
+      return reply(route, { next_runs: previewDates.interval });
+    if (cron === '15 8 * * *')
+      return route.fulfill({ status: 400, json: { code: 400 } });
+    if (cron === first) {
+      await held;
+      return reply(route, {
+        next_runs: previewDates.daily,
+        warning: 'Old preview',
+      });
+    }
+    if (cron !== second) return route.fallback();
+    if (!recovered) return route.fulfill({ status: 503, json: { code: 503 } });
+    return reply(route, { next_runs: previewDates.once });
+  });
+  await page.getByRole('button', { name: 'New schedule' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New schedule' });
+  const preview = dialog.getByTestId('schedule-preview');
+  const time = dialog.getByLabel('At', { exact: true });
+  await time.fill('08:00');
+  await expect(preview.getByRole('listitem')).toHaveCount(3);
+  const pending = page.waitForRequest(
+    (r) => r.url().endsWith(path) && r.postDataJSON().cron_expression === first,
+  );
+  await time.fill('08:05');
+  const oldRequest = await pending;
+  try {
+    await expect(preview.getByRole('listitem')).toHaveCount(0);
+    await time.fill('08:10');
+    await expect(preview.getByRole('alert')).toContainText('Next runs');
+  } finally {
+    release();
+  }
+  await (await oldRequest.response())?.finished();
+  recovered = true;
+  await preview.getByRole('button', { name: 'Retry' }).click();
+  await expect(preview.getByRole('listitem')).toHaveText(
+    previewDates.once.map((date) => shown(date, 'UTC')),
+  );
+  await expect(preview.getByText('Old preview')).toHaveCount(0);
+  await expect(time).toHaveValue('08:10');
+  await time.fill('08:15');
+  await expect(preview.getByRole('status')).toContainText('not valid');
+  await expect(preview.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+});
+
 for (const kind of ['daily', 'interval', 'once'] as const) {
   test(`previews and creates a ${kind} Agent schedule`, async ({ page }) => {
     const requests = await openSchedules(page);
@@ -506,15 +566,15 @@ test('saving explains what is missing instead of sending an incomplete task', as
   await page.getByRole('button', { name: 'New schedule' }).click();
   const dialog = page.getByRole('dialog', { name: 'New schedule' });
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog.getByRole('status')).toHaveText(
-    'Give the schedule a name.',
-  );
+  await expect(
+    dialog.locator('[data-slot="dialog-footer"]').getByRole('status'),
+  ).toHaveText('Give the schedule a name.');
   await dialog.getByLabel('Name').fill('Reminder');
   await dialog.getByRole('radio', { name: /Send a fixed message/ }).click();
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog.getByRole('status')).toHaveText(
-    'Choose the bot that sends it.',
-  );
+  await expect(
+    dialog.locator('[data-slot="dialog-footer"]').getByRole('status'),
+  ).toHaveText('Choose the bot that sends it.');
   expect(callsTo(requests, 'POST', '')).toHaveLength(0);
 });
 
