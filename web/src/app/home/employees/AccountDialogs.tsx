@@ -33,10 +33,13 @@ export function AccountDialog({
   action,
   onClose,
   onDone,
+  onCloseAutoFocus,
 }: {
   action: AccountAction | null;
   onClose: () => void;
   onDone: (password?: string) => void;
+  /** Where focus goes when the dialog closes; Radix's default otherwise. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { t } = useTranslation();
   const [password, setPassword] = useState('');
@@ -88,7 +91,10 @@ export function AccountDialog({
       open={action !== null}
       onOpenChange={(open) => !open && !saving && close()}
     >
-      <DialogContent className="sm:max-w-[440px]">
+      <DialogContent
+        className="sm:max-w-[440px]"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>
@@ -164,9 +170,12 @@ export interface RevealedPassword {
 export function PasswordRevealDialog({
   revealed,
   onClose,
+  onCloseAutoFocus,
 }: {
   revealed: RevealedPassword | null;
   onClose: () => void;
+  /** Where focus goes when the dialog closes; Radix's default otherwise. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { t } = useTranslation();
 
@@ -186,6 +195,7 @@ export function PasswordRevealDialog({
       <DialogContent
         className="sm:max-w-[440px]"
         onInteractOutside={(event) => event.preventDefault()}
+        onCloseAutoFocus={onCloseAutoFocus}
       >
         <DialogHeader>
           <DialogTitle>

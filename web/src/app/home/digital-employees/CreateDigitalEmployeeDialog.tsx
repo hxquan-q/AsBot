@@ -249,6 +249,23 @@ export default function CreateDigitalEmployeeDialog({
                 onChange={(event) => setDescription(event.target.value)}
               />
             </div>
+            <div
+              role="group"
+              aria-labelledby="digital-employee-avatar-label"
+              className="space-y-2"
+            >
+              <span
+                id="digital-employee-avatar-label"
+                className="text-sm leading-none font-medium"
+              >
+                {t('employeeAvatar.label')}
+              </span>
+              <EmployeeAvatarPicker
+                value={avatar}
+                onChange={setAvatar}
+                onUploadingChange={setUploadingAvatar}
+              />
+            </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -367,11 +384,6 @@ export default function CreateDigitalEmployeeDialog({
                 </CollapsibleContent>
               </div>
             </Collapsible>
-            <EmployeeAvatarPicker
-              value={avatar}
-              onChange={setAvatar}
-              onUploadingChange={setUploadingAvatar}
-            />
           </fieldset>
         </form>
         <DialogFooter className="shrink-0 [@media(max-height:30rem)]:flex-row [@media(max-height:30rem)]:flex-wrap [@media(max-height:30rem)]:justify-end">

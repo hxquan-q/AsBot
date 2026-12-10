@@ -129,3 +129,92 @@ test('the bot Employees tab lists the granting roles read-only', async ({
     page.getByRole('tab', { name: 'Employee roles' }),
   ).toHaveAttribute('aria-selected', 'true');
 });
+
+test('occasional account actions sit in a menu, and account dialogs return focus to the row', async ({
+  page,
+}) => {
+  let created = false;
+  await installLangBotApiMocks(page, {
+    authenticated: true,
+    bots: BOTS,
+    workbenchEmployees: EMPLOYEES,
+  });
+  await page.route('**/api/v1/workbench/admin/employees', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        msg: 'ok',
+        data: {
+          employees: EMPLOYEES.map((employee, index) => ({
+            ...employee,
+            last_seen_at: '2026-01-05T08:00:00',
+            account: index === 0 || created ? { status: 'active' } : null,
+            department: null,
+            roles: [],
+            bots: [],
+          })),
+        },
+      },
+    }),
+  );
+  await page.goto('/home/employees');
+  const withAccount = page.getByRole('row', { name: /Demo Employee A/ });
+  const withoutAccount = page.getByRole('row', { name: /Demo Employee B/ });
+  await expect(
+    withoutAccount.getByRole('button', { name: 'Create account' }),
+  ).toBeVisible();
+  await expect(
+    withAccount.getByRole('button', { name: 'Reset password' }),
+  ).toHaveCount(0);
+  const more = withAccount.getByRole('button', {
+    name: 'More actions for Demo Employee A',
+  });
+  await more.click();
+  await expect(
+    page.getByRole('menuitem', { name: 'Reset password' }),
+  ).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Disable' }).click();
+  const confirm = page.getByRole('alertdialog', {
+    name: 'Disable the account of Demo Employee A?',
+  });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(more).toBeFocused();
+
+  // Creating an account replaces the row's button with its menu, which then
+  // takes the focus back from the generated password.
+  await page.route(
+    '**/api/v1/workbench/admin/employees/demo-0002/account',
+    (route) => {
+      created = true;
+      return route.fulfill({
+        json: {
+          code: 0,
+          msg: 'ok',
+          data: {
+            user_id: 'demo-0002',
+            user_name: 'Demo Employee B',
+            password: 'generated',
+          },
+        },
+      });
+    },
+  );
+  await withoutAccount.getByRole('button', { name: 'Create account' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Create', exact: true })
+    .click();
+  const generated = page.getByRole('dialog', {
+    name: 'Password for Demo Employee B',
+  });
+  await expect(generated).toBeVisible();
+  await generated.getByRole('button', { name: 'Done' }).click();
+  await expect(generated).toHaveCount(0);
+  await expect(
+    withoutAccount.getByRole('button', {
+      name: 'More actions for Demo Employee B',
+    }),
+  ).toBeFocused();
+});

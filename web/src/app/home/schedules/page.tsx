@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -65,6 +66,7 @@ export default function SchedulesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>('all');
+  const viewTabs = useRef<HTMLDivElement>(null);
   const [source, setSource] = useState<ScheduleOwnerType | 'all'>('all');
   const [query, setQuery] = useState('');
   const sheetOpener = useRef<HTMLButtonElement>(null);
@@ -193,6 +195,7 @@ export default function SchedulesPage() {
       />
       <div className="flex flex-wrap items-center gap-2">
         <Tabs
+          ref={viewTabs}
           value={view}
           onValueChange={(value) => setView(value as View)}
           className="min-w-0 max-w-full"
@@ -291,6 +294,46 @@ export default function SchedulesPage() {
                 {t('schedules.create')}
               </Button>
             )
+          }
+        />
+      ) : tasks.length > 0 &&
+        visible.length === 0 &&
+        view === 'all' &&
+        source === 'all' &&
+        !query.trim() ? (
+        // Every task is archived: say so, and offer the archive and a new task.
+        <EmptyState
+          icon={CalendarClock}
+          title={t('schedules.allArchivedTitle')}
+          description={t('schedules.allArchivedHint')}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  // This button leaves with the empty state; focus the tab.
+                  flushSync(() => setView('archived'));
+                  viewTabs.current
+                    ?.querySelector<HTMLElement>(
+                      '[role="tab"][data-state="active"]',
+                    )
+                    ?.focus();
+                }}
+              >
+                {t('schedules.views.archived')}
+              </Button>
+              {canManage && (
+                <Button
+                  onClick={() => {
+                    setEditing(null);
+                    setEditorOpen(true);
+                  }}
+                >
+                  <Plus className="size-4" />
+                  {t('schedules.create')}
+                </Button>
+              )}
+            </div>
           }
         />
       ) : visible.length === 0 ? (

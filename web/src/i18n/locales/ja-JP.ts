@@ -279,7 +279,7 @@ const jaJP = {
   workspaceLanguage: {
     label: 'ワークスペースの言語',
     description:
-      'バックエンドの通知とボットの既定の返信に使用します。個人の表示言語には影響しません。',
+      'バックエンドの通知とデジタル社員の既定の返信に使用します。個人の表示言語には影響しません。',
     saved: '言語設定を保存しました',
     saveFailed: '言語設定の保存に失敗しました',
   },
@@ -888,6 +888,8 @@ const jaJP = {
     emptyHint:
       '毎日 Agent に日報を書かせる、毎週月曜にリマインドを送る、1 時間ごとにチェックする、などができます。ワークフローの定期実行の起点もここに表示されます。',
     empty: '条件に合うスケジュールはありません。',
+    allArchivedTitle: 'すべてのスケジュールがアーカイブされています',
+    allArchivedHint: '「アーカイブ」で確認できます。',
     searchPlaceholder: 'スケジュールを検索',
     allSources: 'すべての作成元',
     owner: '作成元',
@@ -1470,7 +1472,7 @@ const jaJP = {
       confirmDisconnect: '切断を確認',
     },
     title: 'モデル設定',
-    description: 'チャットで使用できるモデルを設定・管理',
+    description: 'デジタル社員とワークフローが使うモデルを設定します',
     createModel: 'モデルを作成',
     editModel: 'モデルを編集',
     getModelListError: 'モデルリストの取得に失敗しました：',
@@ -3141,7 +3143,7 @@ const jaJP = {
     goEnable: '有効にする',
     title: '拡張機能',
     description:
-      'LangBotの機能を拡張するプラグインをインストール・設定。チャット設定で使用します',
+      'インストール済みのプラグイン、MCP サーバー、スキルを管理し、デジタル社員の編成で選択します',
     createPlugin: 'プラグインを作成',
     editPlugin: 'プラグインを編集',
     installed: 'インストール済み',
@@ -6976,7 +6978,7 @@ const jaJP = {
     },
     title: 'アラート',
     description:
-      'ボット、チャット、モデルが失敗し続けたときにメールと Webhook で通知します',
+      'デジタル社員、ワークフロー、モデルが失敗し続けたときにメールと Webhook で通知します',
     enabled: 'アラートを有効化',
     firingCount: '{{count}} 件発生中',
     allClear: '問題なし',
@@ -7424,6 +7426,7 @@ const jaJP = {
     loadError: '従業員の読み込みに失敗しました',
     createAccount: 'アカウント作成',
     resetPassword: 'パスワード再設定',
+    moreActions: '{{name}} のその他の操作',
     disable: '無効化',
     enable: '有効化',
     createTitle: '{{name}} のアカウントを作成',
@@ -7637,6 +7640,7 @@ const jaJP = {
     },
   },
   employeeAvatar: {
+    label: 'アバター',
     default: 'デフォルト',
     uploadedImage: 'アップロードしたアバター',
     presetsLabel: 'プリセットアバター',

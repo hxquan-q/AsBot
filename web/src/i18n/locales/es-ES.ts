@@ -276,7 +276,7 @@ const esES = {
   workspaceLanguage: {
     label: 'Idioma del espacio de trabajo',
     description:
-      'Idioma de los mensajes del servidor y respuestas predeterminadas del bot. No cambia tu interfaz.',
+      'Idioma de los mensajes del servidor y respuestas predeterminadas de los empleados digitales. No cambia tu interfaz.',
     saved: 'Idioma guardado',
     saveFailed: 'No se pudo guardar el idioma',
   },
@@ -891,6 +891,8 @@ const esES = {
     emptyHint:
       'Haz que un Agent escriba un informe diario, envíe un recordatorio cada lunes o ejecute una comprobación cada hora. Los inicios programados de flujos de trabajo también aparecen aquí.',
     empty: 'Ninguna tarea programada coincide con estos filtros.',
+    allArchivedTitle: 'Todas las tareas programadas están archivadas',
+    allArchivedHint: 'Abre Archivadas para revisarlas.',
     searchPlaceholder: 'Buscar tareas programadas',
     allSources: 'Todos los orígenes',
     owner: 'Origen',
@@ -1490,7 +1492,7 @@ const esES = {
     },
     title: 'Modelos',
     description:
-      'Configura y gestiona los modelos que se pueden usar en los Chats',
+      'Configura los modelos que usan los empleados digitales y los flujos de trabajo',
     createModel: 'Crear modelo',
     editModel: 'Editar modelo',
     getModelListError: 'Error al obtener la lista de modelos: ',
@@ -3177,7 +3179,7 @@ const esES = {
     goEnable: 'Habilitar',
     title: 'Extensiones',
     description:
-      'Instala y configura plugins para ampliar la funcionalidad, selecciónalos en la configuración del Chat',
+      'Gestiona los plugins, servidores MCP y habilidades instalados, y selecciónalos en el diseño de un empleado digital',
     createPlugin: 'Crear plugin',
     editPlugin: 'Editar plugin',
     installed: 'Instalados',
@@ -7068,7 +7070,7 @@ const esES = {
     },
     title: 'Alertas',
     description:
-      'Avisos por correo y webhook cuando bots, Chats o modelos fallan repetidamente',
+      'Avisos por correo y webhook cuando empleados digitales, flujos de trabajo o modelos fallan repetidamente',
     enabled: 'Alertas activadas',
     firingCount: '{{count}} activas',
     allClear: 'Todo en orden',
@@ -7521,6 +7523,7 @@ const esES = {
     loadError: 'No se pudieron cargar los empleados',
     createAccount: 'Crear cuenta',
     resetPassword: 'Restablecer contraseña',
+    moreActions: 'Más acciones para {{name}}',
     disable: 'Desactivar',
     enable: 'Activar',
     createTitle: 'Crear una cuenta para {{name}}',
@@ -7735,6 +7738,7 @@ const esES = {
     },
   },
   employeeAvatar: {
+    label: 'Avatar',
     default: 'Predeterminado',
     uploadedImage: 'Avatar subido',
     presetsLabel: 'Avatares predefinidos',

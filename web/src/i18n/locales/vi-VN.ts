@@ -268,7 +268,7 @@ const viVN = {
   workspaceLanguage: {
     label: 'Ngôn ngữ không gian làm việc',
     description:
-      'Dùng cho thông báo máy chủ và phản hồi mặc định của bot. Không thay đổi ngôn ngữ giao diện cá nhân.',
+      'Dùng cho thông báo máy chủ và phản hồi mặc định của nhân viên số. Không thay đổi ngôn ngữ giao diện cá nhân.',
     saved: 'Đã lưu ngôn ngữ',
     saveFailed: 'Không thể lưu ngôn ngữ',
   },
@@ -876,6 +876,8 @@ const viVN = {
     emptyHint:
       'Hãy để Agent viết báo cáo hằng ngày, gửi lời nhắc vào mỗi thứ Hai hoặc chạy kiểm tra mỗi giờ. Các điểm bắt đầu theo lịch của quy trình làm việc cũng hiển thị ở đây.',
     empty: 'Không có tác vụ theo lịch nào khớp với bộ lọc.',
+    allArchivedTitle: 'Tất cả tác vụ theo lịch đã được lưu trữ',
+    allArchivedHint: 'Mở mục Đã lưu trữ để xem lại.',
     searchPlaceholder: 'Tìm tác vụ theo lịch',
     allSources: 'Tất cả nguồn',
     owner: 'Nguồn',
@@ -1458,7 +1460,7 @@ const viVN = {
       confirmDisconnect: 'Xác nhận ngắt kết nối',
     },
     title: 'Mô hình',
-    description: 'Cấu hình và quản lý các mô hình có thể sử dụng trong Chat',
+    description: 'Cấu hình các mô hình mà nhân viên số và quy trình sử dụng',
     createModel: 'Tạo mô hình',
     editModel: 'Chỉnh sửa mô hình',
     getModelListError: 'Lấy danh sách mô hình thất bại: ',
@@ -3110,7 +3112,7 @@ const viVN = {
     goEnable: 'Bật',
     title: 'Tiện ích mở rộng',
     description:
-      'Cài đặt và cấu hình plugin để mở rộng chức năng, vui lòng chọn chúng trong cấu hình Chat',
+      'Quản lý plugin, máy chủ MCP và kỹ năng đã cài đặt, rồi chọn chúng khi thiết kế nhân viên số',
     createPlugin: 'Tạo Plugin',
     editPlugin: 'Chỉnh sửa Plugin',
     installed: 'Đã cài đặt',
@@ -6931,7 +6933,7 @@ const viVN = {
     },
     title: 'Cảnh báo',
     description:
-      'Thông báo qua email và webhook khi bot, Chat hoặc mô hình liên tục lỗi',
+      'Thông báo qua email và webhook khi nhân viên số, quy trình hoặc mô hình liên tục lỗi',
     enabled: 'Bật cảnh báo',
     firingCount: '{{count}} đang cảnh báo',
     allClear: 'Mọi thứ ổn',
@@ -7374,6 +7376,7 @@ const viVN = {
     loadError: 'Không tải được danh sách nhân viên',
     createAccount: 'Tạo tài khoản',
     resetPassword: 'Đặt lại mật khẩu',
+    moreActions: 'Thao tác khác cho {{name}}',
     disable: 'Vô hiệu hóa',
     enable: 'Kích hoạt',
     createTitle: 'Tạo tài khoản cho {{name}}',
@@ -7586,6 +7589,7 @@ const viVN = {
     },
   },
   employeeAvatar: {
+    label: 'Ảnh đại diện',
     default: 'Mặc định',
     uploadedImage: 'Ảnh đại diện đã tải lên',
     presetsLabel: 'Ảnh đại diện có sẵn',

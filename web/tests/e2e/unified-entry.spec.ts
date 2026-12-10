@@ -164,8 +164,15 @@ test('settings sections are pages of the navigation', async ({ page }) => {
   ).toHaveText('Models');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(
-    page.getByRole('link', { name: 'Models', exact: true }),
+    page
+      .locator('[data-slot="sidebar"]')
+      .getByRole('link', { name: 'Models', exact: true }),
   ).toHaveAttribute('data-active', 'true');
+  // The breadcrumb and the tab title name the section, as the navigation does.
+  await expect(
+    page.getByRole('navigation', { name: 'breadcrumb' }),
+  ).toContainText('Models');
+  await expect(page).toHaveTitle(/^Models\b/);
 
   await page.goto('/home/settings');
   await expect(page).toHaveURL(/\/home\/settings\/workspace$/);

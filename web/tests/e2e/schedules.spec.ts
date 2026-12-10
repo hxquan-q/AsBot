@@ -402,6 +402,34 @@ for (const failed of ['agent', 'channel'] as const) {
   });
 }
 
+test('archiving the last live schedule points to the archive and a new task', async ({
+  page,
+}) => {
+  await openSchedules(
+    page,
+    false,
+    schedules.map((task) =>
+      task.uuid === 'summary' ? task : { ...task, status: 'archived' },
+    ),
+  );
+  await menu(page, row(page, 'Morning summary'), 'Archive');
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Archive' })
+    .click();
+  const empty = page.getByRole('status').filter({
+    hasText: 'All schedules are archived',
+  });
+  await expect(empty).toBeVisible();
+  await expect(
+    empty.getByRole('button', { name: 'New schedule', exact: true }),
+  ).toBeVisible();
+  await empty.getByRole('button', { name: 'Archived', exact: true }).click();
+  const archivedTab = page.getByRole('tab', { name: /Archived/ });
+  await expect(archivedTab).toHaveAttribute('data-state', 'active');
+  await expect(archivedTab).toBeFocused();
+  await expect(row(page, 'Morning summary')).toBeVisible();
+});
 test('views, source filter and search narrow the list', async ({ page }) => {
   await openSchedules(page);
   await page.getByRole('tab', { name: /Paused/ }).click();

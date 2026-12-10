@@ -2,7 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { detailRoute } from '@/app/home/digital-employees/model';
-import { Info, KeyRound, ListChecks, Power, UserPlus } from 'lucide-react';
+import {
+  Info,
+  KeyRound,
+  ListChecks,
+  MoreHorizontal,
+  Power,
+  UserPlus,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import type {
@@ -25,6 +32,13 @@ import { EmptyState } from '@/components/page/empty-state';
 import { PageSearch } from '@/components/page/page-controls';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Select,
   SelectContent,
@@ -105,6 +119,22 @@ export default function EmployeesTab({
   const [action, setAction] = useState<AccountAction | null>(null);
   const [revealed, setRevealed] = useState<RevealedPassword | null>(null);
   const [toggling, setToggling] = useState<WorkbenchAdminEmployee | null>(null);
+  // The actions cell whose account control opened an account dialog.
+  // Closing the dialog, or the generated password that follows it, returns
+  // to that row's account control: "Create account", or the account menu
+  // that replaces it once the account exists.
+  const actionCell = useRef<HTMLElement | null>(null);
+  function rememberAccountControl(control: HTMLElement | null) {
+    actionCell.current = control?.closest('td') ?? null;
+  }
+  function returnToAccountControl(event: Event) {
+    const control = actionCell.current?.querySelector<HTMLElement>(
+      '[data-account-control]',
+    );
+    if (!control?.isConnected) return;
+    event.preventDefault();
+    control.focus();
+  }
   const [busy, setBusy] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
 
@@ -472,39 +502,27 @@ export default function EmployeesTab({
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setAction({ kind: 'create', employee })}
+                        data-account-control
+                        onClick={(event) => {
+                          rememberAccountControl(event.currentTarget);
+                          setAction({ kind: 'create', employee });
+                        }}
                       >
                         <UserPlus />
                         {t('employeesAdmin.createAccount')}
                       </Button>
                     ) : (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setAction({ kind: 'reset', employee })}
-                        >
-                          <KeyRound />
-                          {t('employeesAdmin.resetPassword')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className={
-                            employee.account.status === 'active'
-                              ? 'text-destructive hover:text-destructive'
-                              : undefined
-                          }
-                          onClick={() => setToggling(employee)}
-                        >
-                          <Power />
-                          {t(
-                            employee.account.status === 'active'
-                              ? 'employeesAdmin.disable'
-                              : 'employeesAdmin.enable',
-                          )}
-                        </Button>
-                      </>
+                      <AccountMenu
+                        employee={employee}
+                        onReset={(origin) => {
+                          rememberAccountControl(origin);
+                          setAction({ kind: 'reset', employee });
+                        }}
+                        onToggle={(origin) => {
+                          rememberAccountControl(origin);
+                          setToggling(employee);
+                        }}
+                      />
                     )}
                   </div>
                 </TableCell>
@@ -518,10 +536,12 @@ export default function EmployeesTab({
         action={action}
         onClose={() => setAction(null)}
         onDone={accountSaved}
+        onCloseAutoFocus={returnToAccountControl}
       />
       <PasswordRevealDialog
         revealed={revealed}
         onClose={() => setRevealed(null)}
+        onCloseAutoFocus={returnToAccountControl}
       />
       <BulkAccountsDialog
         open={bulkOpen}
@@ -532,7 +552,7 @@ export default function EmployeesTab({
         open={toggling !== null}
         onOpenChange={(open) => !open && !busy && setToggling(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={returnToAccountControl}>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {toggling &&
@@ -575,5 +595,54 @@ export default function EmployeesTab({
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** Password reset and account status: occasional, so they share a menu. */
+function AccountMenu({
+  employee,
+  onReset,
+  onToggle,
+}: {
+  employee: WorkbenchAdminEmployee;
+  onReset: (origin: HTMLButtonElement | null) => void;
+  onToggle: (origin: HTMLButtonElement | null) => void;
+}) {
+  const { t } = useTranslation();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const active = employee.account?.status === 'active';
+  const label = t('employeesAdmin.moreActions', {
+    name: displayName(employee),
+  });
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          ref={trigger}
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          data-account-control
+          aria-label={label}
+          title={label}
+        >
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => onReset(trigger.current)}>
+          <KeyRound />
+          {t('employeesAdmin.resetPassword')}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant={active ? 'destructive' : 'default'}
+          onSelect={() => onToggle(trigger.current)}
+        >
+          <Power />
+          {t(active ? 'employeesAdmin.disable' : 'employeesAdmin.enable')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

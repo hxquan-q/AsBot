@@ -274,7 +274,7 @@ const enUS = {
   workspaceLanguage: {
     label: 'Workspace language',
     description:
-      'Language for backend messages and default bot replies. Your interface language stays independent.',
+      'Language for backend messages and default digital employee replies. Your interface language stays independent.',
     saved: 'Language saved',
     saveFailed: 'Failed to save language',
   },
@@ -884,6 +884,8 @@ const enUS = {
     emptyHint:
       'Let an Agent write a daily report, send a reminder every Monday, or run a check every hour. Schedule starts of workflows also show up here.',
     empty: 'No schedules match these filters.',
+    allArchivedTitle: 'All schedules are archived',
+    allArchivedHint: 'Open Archived to review them.',
     searchPlaceholder: 'Search schedules',
     allSources: 'All sources',
     owner: 'Source',
@@ -1465,7 +1467,8 @@ const enUS = {
       confirmDisconnect: 'Confirm disconnect',
     },
     title: 'Models',
-    description: 'Configure and manage models that can be used in chats',
+    description:
+      'Configure the models that digital employees and workflows use',
     createModel: 'Create Model',
     editModel: 'Edit Model',
     getModelListError: 'Failed to get model list: ',
@@ -3129,7 +3132,7 @@ const enUS = {
     goEnable: 'Enable',
     title: 'Extensions',
     description:
-      'Install and configure plugins to extend functionality, please select them in the chat configuration',
+      "Manage installed plugins, MCP servers and skills, then choose them in a digital employee's design",
     createPlugin: 'Create Plugin',
     editPlugin: 'Edit Plugin',
     installed: 'Installed',
@@ -6971,7 +6974,7 @@ const enUS = {
     },
     title: 'Alerts',
     description:
-      'Email and webhook notifications when bots, Chats or models keep failing',
+      'Email and webhook notifications when digital employees, workflows or models keep failing',
     enabled: 'Alerts on',
     firingCount: '{{count}} firing',
     allClear: 'All clear',
@@ -7415,6 +7418,7 @@ const enUS = {
     loadError: 'Failed to load employees',
     createAccount: 'Create account',
     resetPassword: 'Reset password',
+    moreActions: 'More actions for {{name}}',
     disable: 'Disable',
     enable: 'Enable',
     createTitle: 'Create an account for {{name}}',
@@ -7626,6 +7630,7 @@ const enUS = {
     },
   },
   employeeAvatar: {
+    label: 'Avatar',
     default: 'Default',
     uploadedImage: 'Uploaded avatar',
     presetsLabel: 'Preset avatars',

@@ -14,6 +14,10 @@ import React, {
 } from 'react';
 import { SidebarChildVO } from '@/app/home/components/home-sidebar/HomeSidebarChild';
 import {
+  settingsSectionRoute,
+  useSettingsNavItems,
+} from '@/app/home/components/settings-dialog/SettingsDialog';
+import {
   SidebarDataProvider,
   useSidebarData,
 } from '@/app/home/components/home-sidebar/SidebarDataContext';
@@ -236,6 +240,12 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
   const { detailEntityName } = useSidebarData();
   const location = useLocation();
   const pathname = location.pathname;
+  const { navItems: settingsNavItems } = useSettingsNavItems();
+  // A settings section opened as a page is named after the section, as in
+  // the navigation, rather than after Settings as a whole.
+  const pageTitle =
+    settingsNavItems.find((item) => settingsSectionRoute(item.id) === pathname)
+      ?.label ?? title;
   // A canvas takes the whole surface; its controls go to the top bar.
   const canvas =
     pathname === '/home/workflows' &&
@@ -274,9 +284,9 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
       routeEntry && t(routeEntry.key) !== routeEntry.key
         ? t(routeEntry.key)
         : null;
-    const typeLabel = title || fallbackType;
+    const typeLabel = pageTitle || fallbackType;
     setDocumentTitle(detailEntityName, typeLabel);
-  }, [pathname, title, detailEntityName, t]);
+  }, [pathname, pageTitle, detailEntityName, t]);
 
   return (
     <AppShell side={<WorkspaceAssistant />}>
@@ -313,12 +323,12 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
                 className={cn('shrink-0', canvas && '@max-3xl/header:hidden')}
               >
                 {/* On a detail page the list name leads back to the list. */}
-                {detailEntityName && title ? (
+                {detailEntityName && pageTitle ? (
                   <BreadcrumbLink asChild>
-                    <Link to={pathname}>{title}</Link>
+                    <Link to={pathname}>{pageTitle}</Link>
                   </BreadcrumbLink>
                 ) : (
-                  <BreadcrumbPage>{title}</BreadcrumbPage>
+                  <BreadcrumbPage>{pageTitle}</BreadcrumbPage>
                 )}
                 {pathname.startsWith('/home/schedules') && <BetaBadge />}
               </BreadcrumbItem>
