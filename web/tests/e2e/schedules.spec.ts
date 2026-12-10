@@ -766,6 +766,8 @@ for (const retry of [false, true]) {
     );
     await expect(current.getByText('Old task output')).toHaveCount(0);
     expect(attempts).toBe(retry ? 2 : 1);
+    await current.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await expect.poll(() => attempts).toBe(retry ? 3 : 2);
   });
 }
 

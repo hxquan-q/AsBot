@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useReducer, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
@@ -357,18 +357,21 @@ function UpcomingRuns({ task }: { task: ScheduledTask }) {
 function ScheduleRuns({
   task,
   version,
+  refreshCount,
+  refresh,
   canManage,
   operations,
 }: {
   task: ScheduledTask;
   version: number;
+  refreshCount: number;
+  refresh: () => void;
   canManage: boolean;
   operations: TaskOperations;
 }) {
   const { t } = useTranslation();
   const [runs, setRuns] = useState<ScheduledTaskRun[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const uuid = task.uuid;
 
   useEffect(() => {
@@ -394,7 +397,7 @@ function ScheduleRuns({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [uuid, version, attempt]);
+  }, [uuid, version, refreshCount]);
 
   if (failed)
     return (
@@ -404,7 +407,7 @@ function ScheduleRuns({
         onRetry={() => {
           setFailed(false);
           setRuns(null);
-          setAttempt((n) => n + 1);
+          refresh();
         }}
       />
     );
@@ -461,6 +464,10 @@ export default function ScheduleSheet({
   /** Bumped after any operation, so the run list reloads. */
   version: number;
 }) {
+  const [refreshCount, refreshHistory] = useReducer(
+    (count: number) => count + 1,
+    0,
+  );
   const { t, i18n } = useTranslation();
   const retry = (task?.retry_policy_json || {}) as { max_attempts?: number };
 
@@ -509,7 +516,7 @@ export default function ScheduleSheet({
                     variant="ghost"
                     size="icon"
                     className="size-8"
-                    onClick={() => void loadRuns()}
+                    onClick={refreshHistory}
                     aria-label={t('common.refresh')}
                   >
                     <RefreshCw className="size-4" />
@@ -629,6 +636,8 @@ export default function ScheduleSheet({
                     key={task.uuid}
                     task={task}
                     version={version}
+                    refreshCount={refreshCount}
+                    refresh={refreshHistory}
                     canManage={canManage}
                     operations={operations}
                   />
