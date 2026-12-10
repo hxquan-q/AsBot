@@ -91,17 +91,18 @@ test('an employee signs in and receives a scripted reply from a digital employee
     QUESTION,
   );
 
-  // The scripted model calls its demo tool and answers with the demo table.
-  await expect(
-    page
-      .locator('[data-testid="workbench-step"]')
-      .filter({ hasText: EXPECTED_TOOL })
-      .first(),
-  ).toBeVisible({ timeout: 60_000 });
+  // Completed steps are collapsed. Inspect the tool after checking the reply.
   await expect(page.getByTestId('workbench-reply')).toContainText(
     EXPECTED_REPLY,
     { timeout: 90_000 },
   );
+  const steps = page.getByTestId('workbench-step-group');
+  const toggle = steps.getByRole('button', { name: /^Steps:/ });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(
+    steps.getByTestId('workbench-step').filter({ hasText: EXPECTED_TOOL }),
+  ).toBeVisible();
   await expect(
     page.getByText('The digital employee ran into an error'),
   ).toHaveCount(0);
