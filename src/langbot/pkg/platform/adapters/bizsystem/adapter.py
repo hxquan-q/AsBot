@@ -276,8 +276,10 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
 
         image_id = None
         if decoded is not None:
-            # The media cache serves the image again when the user reopens the conversation.
-            _, storage_key, _ = await self.runtime.ap.storage_mgr.media_cache.save_media(*decoded)
+            # The media cache serves the image again when the user reopens the conversation. Persistent
+            # content storage publishes media only inside a Workspace: the bot's, as for its history.
+            async with self.runtime.ap.persistence_mgr.tenant_scope(self.runtime.execution_context.workspace_uuid):
+                _, storage_key, _ = await self.runtime.ap.storage_mgr.media_cache.save_media(*decoded)
             image_id = os.path.basename(storage_key)
         message = BizSystemMessage(
             message_id=f'in_{uuid.uuid4().hex}',

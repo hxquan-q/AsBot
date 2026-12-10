@@ -348,6 +348,10 @@ async def test_image_reaches_runner_as_attachment(text):
     adapter = build_adapter()
     save_media = AsyncMock(return_value=('a' * 32, f'media_cache/{"a" * 32}.png', 3))
     adapter.runtime.ap.storage_mgr = SimpleNamespace(media_cache=SimpleNamespace(save_media=save_media))
+    scopes = []
+    adapter.runtime.ap.persistence_mgr = SimpleNamespace(
+        tenant_scope=lambda workspace: scopes.append(workspace) or contextlib.nullcontext()
+    )
     received = []
     adapter.register_listener(platform_events.EBAEvent, agent_listener('ok', received=received))
     response = await client_for(adapter).post(
@@ -356,6 +360,7 @@ async def test_image_reaches_runner_as_attachment(text):
     assert response.status_code == 200
     await response.get_data()
     save_media.assert_awaited_once_with(buffer.getvalue(), 'image/png')
+    assert scopes == [WORKSPACE]
     image = received[0].message_chain[-1]
     assert isinstance(image, platform_message.Image)
     assert image.image_id == f'{"a" * 32}.png'
