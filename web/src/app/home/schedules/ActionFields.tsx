@@ -6,6 +6,7 @@ import {
   Command,
   CommandEmpty,
   CommandGroup,
+  CommandInput,
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
@@ -131,6 +132,11 @@ function RecentChats({
           </div>
         ) : (
           <Command>
+            <CommandInput
+              autoFocus={attempt > 0}
+              aria-label={t('common.search')}
+              placeholder={t('common.search')}
+            />
             <CommandList className="max-h-72">
               {status === 'loading' ? (
                 <div
@@ -142,7 +148,13 @@ function RecentChats({
                 </div>
               ) : (
                 <>
-                  <CommandEmpty>{t('schedules.noRecentChats')}</CommandEmpty>
+                  <CommandEmpty>
+                    {t(
+                      sessions.length
+                        ? 'sidebar.searchEmpty'
+                        : 'schedules.noRecentChats',
+                    )}
+                  </CommandEmpty>
                   <CommandGroup>
                     {sessions.map((item) => (
                       <CommandItem

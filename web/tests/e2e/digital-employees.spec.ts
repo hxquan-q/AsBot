@@ -3416,8 +3416,12 @@ test.describe('triggers', () => {
         json: {
           code: 0,
           data: {
-            total: 1,
+            total: 2,
             sessions: [
+              {
+                session_id: 'group_receiving-42',
+                last_activity: '2026-12-04T09:05:00Z',
+              },
               {
                 session_id: 'person_' + bot,
                 user_name: bot + ' buyer',
@@ -3434,7 +3438,17 @@ test.describe('triggers', () => {
     const target = dialog.getByRole('textbox', { name: 'Target ID' });
     const recent = dialog.getByRole('button', { name: 'Recent chats' });
     await recent.click();
-    await page.getByRole('option', { name: /bot-chat buyer/ }).click();
+    const picker = page.locator('[data-slot="popover-content"]');
+    const search = picker.getByRole('combobox');
+    await expect(search).toBeFocused();
+    await search.fill('unmatched');
+    await expect(picker.getByText('No matching results')).toBeVisible();
+    await search.fill('receiving-42');
+    await expect(picker.getByRole('option')).toHaveCount(1);
+    await expect(picker.getByRole('option')).toContainText('receiving-42');
+    await search.fill('buyer');
+    await expect(picker.getByRole('option')).toHaveCount(1);
+    await search.press('Enter');
     await expect(target).toHaveValue('bot-chat');
     await dialog
       .getByLabel('Task', { exact: true })
@@ -3453,7 +3467,6 @@ test.describe('triggers', () => {
     await page.getByRole('option', { name: 'Group', exact: true }).click();
     await expect(target).toHaveValue('');
     await recent.click();
-    const picker = page.locator('[data-slot="popover-content"]');
     await expect(picker.getByRole('alert')).toContainText('Recent chats');
     await expect(picker.getByText('No recent chats for this bot.')).toHaveCount(
       0,
@@ -3462,8 +3475,11 @@ test.describe('triggers', () => {
       'Send the shift summary.',
     );
     warehouseUnavailable = false;
-    await picker.getByRole('button', { name: 'Retry' }).click();
-    await page.getByRole('option', { name: /warehouse buyer/ }).click();
+    await picker.getByRole('button', { name: 'Retry' }).press('Enter');
+    await expect(search).toBeFocused();
+    await search.fill('warehouse');
+    await expect(picker.getByRole('option')).toHaveCount(1);
+    await search.press('Enter');
     const create = nextRequest(page, 'POST', '/api/v1/schedules');
     await dialog.getByRole('button', { name: 'Save' }).click();
     expect(body(await create)).toMatchObject({
