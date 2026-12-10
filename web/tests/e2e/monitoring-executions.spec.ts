@@ -162,10 +162,27 @@ test('loads collapsed history on demand, retries and pages without reloading it 
     history.getByText('Recent history').filter({ visible: true }),
   ).toBeVisible();
   const count = requests.length;
-  // Switching away and back reuses the loaded pages; tabs never vanish.
-  await sheet.getByRole('tab', { name: /^Tool calls/ }).click();
-  await expect(sheet.getByRole('tab', { name: /^Tool calls/ })).toBeVisible();
-  await historyTab.click();
+  // Browsing the diagnostic strip does not request data until a tab is activated.
+  const tools = sheet.getByRole('tab', { name: /^Tool calls/ });
+  await historyTab.focus();
+  await page.keyboard.press('Home');
+  await expect(
+    sheet.getByRole('tablist').getByRole('tab').first(),
+  ).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(tools).toBeFocused();
+  await expect(historyTab).toHaveAttribute('aria-selected', 'true');
+  expect(requests.length).toBe(count);
+  await page.keyboard.press('Enter');
+  await expect(
+    sheet.getByRole('tabpanel', { name: /^Tool calls/ }),
+  ).toBeVisible();
+  await page.keyboard.press('End');
+  await expect(historyTab).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(
+    sheet.getByRole('tabpanel', { name: /^Conversation context/ }),
+  ).toBeVisible();
   await expect(
     history.getByText('Older history').filter({ visible: true }),
   ).toBeVisible();
@@ -173,6 +190,49 @@ test('loads collapsed history on demand, retries and pages without reloading it 
   expect(requests.every((query) => !query.includes('section=related'))).toBe(
     true,
   );
+});
+
+test('a nonempty diagnostic opens first and arrow keys leave its data in place', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, {
+    authenticated: true,
+    monitoringData: monitoring,
+  });
+  const reads: string[] = [];
+  await page.route('**/api/v1/monitoring/executions/*/*?*', (r) => {
+    const section = new URL(r.request().url()).searchParams.get('section')!;
+    reads.push(section);
+    return r.fulfill({
+      json: {
+        code: 0,
+        data: {
+          source: 'pipeline',
+          row,
+          counts: { tool_calls: 1 },
+          pages: section === 'overview' ? {} : { [section]: pageOf([]) },
+        },
+      },
+    });
+  });
+  await page.goto('/home/monitoring');
+  await page
+    .getByRole('button')
+    .filter({ hasText: 'Open this execution' })
+    .click();
+  const sheet = page.getByRole('dialog');
+  const tools = sheet.getByRole('tab', { name: /^Tool calls/ });
+  await expect(
+    sheet.getByRole('tabpanel', { name: /^Tool calls/ }),
+  ).toBeVisible();
+  await expect.poll(() => reads).toEqual(['overview', 'tool_calls']);
+  await tools.focus();
+  await page.keyboard.press('End');
+  await expect(
+    sheet.getByRole('tab', { name: /^Conversation context/ }),
+  ).toBeFocused();
+  await expect(tools).toHaveAttribute('aria-selected', 'true');
+  expect(reads).toEqual(['overview', 'tool_calls']);
 });
 
 test('ignores a late history response after selecting a different execution', async ({

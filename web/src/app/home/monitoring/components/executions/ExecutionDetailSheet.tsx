@@ -1,3 +1,4 @@
+import * as Tabs from '@radix-ui/react-tabs';
 import LoadErrorState from '@/components/LoadErrorState';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -935,48 +936,59 @@ export default function ExecutionDetailSheet({
                   <h3 className="text-sm font-semibold">
                     {t('monitoring.unified.diagnostics')}
                   </h3>
-                  <div
-                    role="tablist"
-                    className="flex flex-wrap gap-1.5"
-                    aria-label={t('monitoring.unified.diagnostics')}
+                  <Tabs.Root
+                    value={activeDiagnostic ?? ''}
+                    activationMode="manual"
+                    onValueChange={(value) =>
+                      selectDiagnostic(value as ExecutionSection)
+                    }
                   >
-                    {diagnosticSections.map((section) => {
-                      const { label, count } = pageTitle(section);
-                      const selected = activeDiagnostic === section;
-                      return (
-                        <button
-                          key={section}
-                          type="button"
-                          role="tab"
-                          aria-selected={selected}
-                          onClick={() => selectDiagnostic(section)}
-                          className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors ${
-                            selected
-                              ? 'border-primary bg-primary text-primary-foreground'
-                              : count === '0'
-                                ? 'text-muted-foreground/70 hover:bg-accent'
-                                : 'hover:bg-accent'
-                          }`}
-                        >
-                          {label}
-                          {count != null && (
-                            <span
-                              className={`tabular-nums ${selected ? 'opacity-80' : 'text-muted-foreground'}`}
-                            >
-                              {count}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {activeDiagnostic ? (
-                    <div role="tabpanel">{renderList(activeDiagnostic)}</div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      {t('monitoring.unified.diagnosticsHint')}
-                    </p>
-                  )}
+                    <Tabs.List
+                      className="flex flex-wrap gap-1.5"
+                      aria-label={t('monitoring.unified.diagnostics')}
+                    >
+                      {diagnosticSections.map((section) => {
+                        const { label, count } = pageTitle(section);
+                        const selected = activeDiagnostic === section;
+                        return (
+                          <Tabs.Trigger
+                            key={section}
+                            value={section}
+                            className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors ${
+                              selected
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : count === '0'
+                                  ? 'text-muted-foreground/70 hover:bg-accent'
+                                  : 'hover:bg-accent'
+                            }`}
+                          >
+                            {label}
+                            {count != null && (
+                              <span
+                                className={`tabular-nums ${selected ? 'opacity-80' : 'text-muted-foreground'}`}
+                              >
+                                {count}
+                              </span>
+                            )}
+                          </Tabs.Trigger>
+                        );
+                      })}
+                    </Tabs.List>
+                    {diagnosticSections.map((section) => (
+                      <Tabs.Content
+                        key={section}
+                        value={section}
+                        className="mt-3"
+                      >
+                        {section === activeDiagnostic && renderList(section)}
+                      </Tabs.Content>
+                    ))}
+                    {!activeDiagnostic && (
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        {t('monitoring.unified.diagnosticsHint')}
+                      </p>
+                    )}
+                  </Tabs.Root>
                 </section>
                 <Collapsible className="rounded-lg border px-3 py-2">
                   <CollapsibleTrigger className="group flex w-full items-center gap-1 text-sm">
