@@ -346,6 +346,84 @@ test('views, source filter and search narrow the list', async ({ page }) => {
   await expect(row(page, 'Morning summary')).toHaveCount(0);
 });
 
+for (const unavailable of ['agent', 'channel'] as const) {
+  test(`recovers the ${unavailable} selector without resetting the task draft`, async ({
+    page,
+  }) => {
+    await openSchedules(page);
+    const reads = { agent: 0, channel: 0 };
+    let recovered = false;
+    for (const source of ['agent', 'channel'] as const) {
+      await page.route(
+        source === 'agent' ? '**/api/v1/agents' : '**/api/v1/platform/bots',
+        (route) => {
+          reads[source]++;
+          if (source === unavailable && !recovered)
+            return route.fulfill({ status: 503, json: { code: 503 } });
+          return reply(
+            route,
+            source === 'agent'
+              ? {
+                  agents: [
+                    { uuid: 'writer', kind: 'agent', name: 'Summary writer' },
+                  ],
+                }
+              : {
+                  bots: [
+                    {
+                      uuid: 'desk',
+                      adapter: 'demo-chat',
+                      name: 'Receiving desk',
+                    },
+                  ],
+                },
+          );
+        },
+      );
+    }
+    await page.getByRole('button', { name: 'New schedule' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New schedule' });
+    await dialog.getByLabel('Name').fill('Shift handover');
+    const background = dialog.getByRole('radio', {
+      name: /Run in the background/,
+    });
+    const chat = dialog.getByRole('radio', { name: /Speak in a chat/ });
+    const agentFailed = unavailable === 'agent';
+    await (agentFailed ? chat : background).click();
+    await choose(
+      dialog,
+      page,
+      agentFailed ? 'Bot' : 'Agent',
+      agentFailed ? 'Receiving desk' : 'Summary writer',
+    );
+    await (agentFailed ? background : chat).click();
+    await expect(dialog.getByRole('alert')).toContainText(
+      agentFailed ? 'Agent' : 'Bot',
+    );
+    const before = { ...reads };
+    recovered = true;
+    await dialog.getByRole('button', { name: 'Retry' }).click();
+    await choose(
+      dialog,
+      page,
+      agentFailed ? 'Agent' : 'Bot',
+      agentFailed ? 'Summary writer' : 'Receiving desk',
+    );
+    await expect(dialog.getByLabel('Name')).toHaveValue('Shift handover');
+    await (agentFailed ? chat : background).click();
+    await expect(
+      dialog.getByRole('combobox', {
+        name: agentFailed ? 'Bot' : 'Agent',
+        exact: true,
+      }),
+    ).toContainText(agentFailed ? 'Receiving desk' : 'Summary writer');
+    expect(reads).toEqual({
+      ...before,
+      [unavailable]: before[unavailable] + 1,
+    });
+  });
+}
+
 for (const kind of ['daily', 'interval', 'once'] as const) {
   test(`previews and creates a ${kind} Agent schedule`, async ({ page }) => {
     const requests = await openSchedules(page);

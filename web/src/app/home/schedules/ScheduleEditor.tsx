@@ -82,20 +82,18 @@ export default function ScheduleEditor({
   const [draft, setDraft] = useState<ScheduleDraft>(() =>
     task ? draftFromTask(task) : { ...emptyDraft(), ...initialDraft },
   );
-  const [agents, setAgents] = useState<Agent[]>([]);
-  const [bots, setBots] = useState<Bot[]>([]);
   const [saving, setSaving] = useState(false);
   const [showProblem, setShowProblem] = useState(false);
   // Read when the editor opens; the caller may pass new objects each render.
-  const setup = useRef({ initialDraft, limits });
-  setup.current = { initialDraft, limits };
+  const setup = useRef(initialDraft);
+  setup.current = initialDraft;
 
   const workflowOwned = task?.owner_type === 'workflow';
   const preserved = !!task && keepsAction(task);
 
   useEffect(() => {
     if (!open) return;
-    const { initialDraft, limits } = setup.current;
+    const initialDraft = setup.current;
     setDraft(task ? draftFromTask(task) : { ...emptyDraft(), ...initialDraft });
     setShowProblem(false);
     let cancelled = false;
@@ -108,16 +106,6 @@ export default function ScheduleEditor({
             setDraft((current) => ({ ...current, timezone: setting.timezone }));
         })
         .catch(() => undefined);
-    Promise.all([backendClient.getAgents(), backendClient.getBots()])
-      .then(([agentResponse, botResponse]) => {
-        if (cancelled) return;
-        // Limits shape new tasks; an existing one keeps all its choices.
-        const offered = <T,>(items: T[], keep?: (item: T) => boolean) =>
-          task || !keep ? items : items.filter(keep);
-        setAgents(offered(agentResponse.agents || [], limits?.agents));
-        setBots(offered(botResponse.bots || [], limits?.bots));
-      })
-      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -214,9 +202,7 @@ export default function ScheduleEditor({
                   <ActionFields
                     draft={draft}
                     set={set}
-                    agents={agents}
-                    bots={bots}
-                    kinds={task ? undefined : limits?.actionTypes}
+                    limits={task ? undefined : limits}
                   />
                 )}
               </Section>

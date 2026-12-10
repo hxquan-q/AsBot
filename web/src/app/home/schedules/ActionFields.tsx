@@ -20,7 +20,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { backendClient } from '@/app/infra/http';
-import type { Agent, Bot } from '@/app/infra/entities/api';
+import type { ScheduleEditorLimits } from './ScheduleEditor';
 import {
   ChannelOption,
   ProcessorOption,
@@ -193,22 +193,86 @@ function RecentChats({
   );
 }
 
+const loadAgents = async () => (await backendClient.getAgents()).agents ?? [];
+const loadBots = async () => (await backendClient.getBots()).bots ?? [];
+
+function useScheduleOptions<T>(load: () => Promise<T[]>) {
+  const [items, setItems] = useState<T[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>(
+    'loading',
+  );
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    load()
+      .then((rows) => {
+        if (active) {
+          setItems(rows);
+          setStatus('ready');
+        }
+      })
+      .catch(() => {
+        if (active) setStatus('failed');
+      });
+    return () => {
+      active = false;
+    };
+  }, [load, attempt]);
+
+  function retry() {
+    setStatus('loading');
+    setAttempt((n) => n + 1);
+  }
+  return { items, status, retry };
+}
+
 /** "What to do" for schedules created on this page. */
 export default function ActionFields({
   draft,
   set,
-  agents,
-  bots,
-  kinds = KINDS,
+  limits,
 }: {
   draft: ScheduleDraft;
   set: Set;
-  agents: Agent[];
-  bots: Bot[];
-  /** The kinds of action offered; all of them by default. */
-  kinds?: readonly ScheduleDraft['action_type'][];
+  limits?: ScheduleEditorLimits;
 }) {
   const { t } = useTranslation();
+  const agentCatalog = useScheduleOptions(loadAgents);
+  const botCatalog = useScheduleOptions(loadBots);
+  const agents = limits?.agents
+    ? agentCatalog.items.filter(limits.agents)
+    : agentCatalog.items;
+  const bots = limits?.bots
+    ? botCatalog.items.filter(limits.bots)
+    : botCatalog.items;
+  const kinds = limits?.actionTypes ?? KINDS;
+  function catalogNotice(
+    label: string,
+    catalog: Pick<typeof botCatalog, 'status' | 'retry'>,
+  ) {
+    if (catalog.status === 'loading')
+      return (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t('common.loading')}
+        </p>
+      );
+    return (
+      <div className="flex items-center gap-2 text-sm">
+        <span role="alert">
+          {t('adminNav.list.sourceUnavailable', { source: label })}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={catalog.retry}
+        >
+          {t('common.retry')}
+        </Button>
+      </div>
+    );
+  }
   const inChat = draft.action_type !== 'agent';
   function changeTargetScope(field: 'bot_uuid' | 'target_type', value: string) {
     if (value === draft[field]) return;
@@ -231,13 +295,17 @@ export default function ActionFields({
     }));
   const agentPicker = (
     <Field label={t('schedules.agent')}>
-      <Choice
-        label={t('schedules.agent')}
-        value={draft.agent_uuid}
-        onChange={(value) => set('agent_uuid', value)}
-        placeholder={t('schedules.selectAgent')}
-        options={agentOptions}
-      />
+      {agentCatalog.status !== 'ready' ? (
+        catalogNotice(t('schedules.agent'), agentCatalog)
+      ) : (
+        <Choice
+          label={t('schedules.agent')}
+          value={draft.agent_uuid}
+          onChange={(value) => set('agent_uuid', value)}
+          placeholder={t('schedules.selectAgent')}
+          options={agentOptions}
+        />
+      )}
     </Field>
   );
 
@@ -290,7 +358,9 @@ export default function ActionFields({
       {inChat && (
         <div className="grid gap-4 rounded-lg border bg-muted/20 p-4">
           <Field label={t('schedules.bot')}>
-            {bots.length ? (
+            {botCatalog.status !== 'ready' ? (
+              catalogNotice(t('schedules.bot'), botCatalog)
+            ) : bots.length ? (
               <Choice
                 label={t('schedules.bot')}
                 value={draft.bot_uuid}
