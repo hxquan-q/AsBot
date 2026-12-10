@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: 'Ошибки выполнения',
+    noFailures: 'За этот период неудачных запусков нет.',
     moreFailures: 'Показать неудачные запуски ({{total}})',
     pending: 'Требуют внимания',
     pendingStale:

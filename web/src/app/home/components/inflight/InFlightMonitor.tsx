@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { backendClient, useCurrentWorkspace } from '@/app/infra/http';
 import type { InflightSnapshot } from '@/app/infra/entities/api/monitoring-executions';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import {
   Popover,
   PopoverContent,
@@ -173,7 +174,9 @@ function WorkspaceMonitor() {
                 <DockIcon kind="activity" />
               )}
             </span>
-            <span className={total > 0 ? 'text-foreground' : ''}>
+            <span
+              className={cn('hidden sm:inline', total > 0 && 'text-foreground')}
+            >
               {t('inflight.title')}
             </span>
             <span className="font-mono tabular-nums">{total}</span>

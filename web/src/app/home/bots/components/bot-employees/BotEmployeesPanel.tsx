@@ -182,10 +182,7 @@ export default function BotEmployeesPanel({
               <TableHead className="sticky left-0 z-10 bg-card">
                 {t('bots.employees.name')}
               </TableHead>
-              <TableHead>{t('bots.employees.userId')}</TableHead>
-              <TableHead>{t('bots.employees.department')}</TableHead>
-              <TableHead>{t('bots.employees.lastSeen')}</TableHead>
-              <TableHead>{t('bots.employees.assistant')}</TableHead>
+              {/* Access comes right after the name so narrow screens show it. */}
               <TableHead>
                 {t(
                   employeeAccess
@@ -193,6 +190,10 @@ export default function BotEmployeesPanel({
                     : 'bots.employees.viaRoles',
                 )}
               </TableHead>
+              <TableHead>{t('bots.employees.userId')}</TableHead>
+              <TableHead>{t('bots.employees.department')}</TableHead>
+              <TableHead>{t('bots.employees.lastSeen')}</TableHead>
+              <TableHead>{t('bots.employees.assistant')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -203,6 +204,29 @@ export default function BotEmployeesPanel({
                   title={employee.user_name || employee.user_id}
                 >
                   {employee.user_name || employee.user_id}
+                </TableCell>
+                <TableCell className="whitespace-normal">
+                  {employeeAccess === 'all' ? (
+                    <Badge variant="secondary">
+                      {t('asbot.digitalEmployees.accessAll')}
+                    </Badge>
+                  ) : employee.roles.length === 0 ? (
+                    <span className="text-muted-foreground">
+                      {t(
+                        employeeAccess === 'assigned'
+                          ? 'asbot.digitalEmployees.noAccess'
+                          : 'bots.employees.notGranted',
+                      )}
+                    </span>
+                  ) : (
+                    <div className="flex flex-wrap gap-1">
+                      {employee.roles.map((role) => (
+                        <Badge key={role.id} variant="secondary">
+                          {role.name}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="font-mono text-xs text-muted-foreground">
                   {employee.user_id}
@@ -245,29 +269,6 @@ export default function BotEmployeesPanel({
                     <span className="text-muted-foreground">
                       {t('bots.employees.noAssistant')}
                     </span>
-                  )}
-                </TableCell>
-                <TableCell className="whitespace-normal">
-                  {employeeAccess === 'all' ? (
-                    <Badge variant="secondary">
-                      {t('asbot.digitalEmployees.accessAll')}
-                    </Badge>
-                  ) : employee.roles.length === 0 ? (
-                    <span className="text-muted-foreground">
-                      {t(
-                        employeeAccess === 'assigned'
-                          ? 'asbot.digitalEmployees.noAccess'
-                          : 'bots.employees.notGranted',
-                      )}
-                    </span>
-                  ) : (
-                    <div className="flex flex-wrap gap-1">
-                      {employee.roles.map((role) => (
-                        <Badge key={role.id} variant="secondary">
-                          {role.name}
-                        </Badge>
-                      ))}
-                    </div>
                   )}
                 </TableCell>
               </TableRow>

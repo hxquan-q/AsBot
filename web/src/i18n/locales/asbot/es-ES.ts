@@ -150,7 +150,7 @@ export default {
     roleUpdateFailed: 'No se pudo actualizar el rol',
     employeesTitle: 'Empleados registrados',
     employeesHint:
-      'La última columna indica quién puede usar este empleado digital y cómo se concede el acceso.',
+      'La columna Acceso efectivo indica quién puede usar este empleado digital y cómo se concede el acceso.',
     employeesEmpty:
       'Aún no hay empleados. Aparecen aquí después de abrir por primera vez un empleado digital desde el sistema de negocio.',
     connectionTitle: 'Dirección de chat y tokens',

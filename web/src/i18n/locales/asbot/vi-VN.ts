@@ -146,7 +146,7 @@ export default {
     roleUpdateFailed: 'Không thể cập nhật vai trò',
     employeesTitle: 'Nhân viên đã đăng ký',
     employeesHint:
-      'Cột cuối cho biết ai có thể dùng nhân viên số này và quyền được cấp theo cách nào.',
+      'Cột Quyền sử dụng cho biết ai có thể dùng nhân viên số này và quyền được cấp theo cách nào.',
     employeesEmpty:
       'Chưa có nhân viên. Nhân viên sẽ xuất hiện ở đây sau lần đầu mở nhân viên số từ hệ thống nghiệp vụ.',
     connectionTitle: 'Địa chỉ trò chuyện và token',

@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: '執行異常',
+    noFailures: '這段時間沒有失敗的執行。',
     moreFailures: '查看失敗記錄（{{total}}）',
     pending: '待處理事項',
     pendingStale: '重新整理失敗，目前顯示上次載入的檢查項目。',

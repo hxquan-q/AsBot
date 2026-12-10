@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: 'Lỗi thực thi',
+    noFailures: 'Không có lượt chạy thất bại trong khoảng thời gian này.',
     moreFailures: 'Xem các lượt chạy thất bại ({{total}})',
     pending: 'Mục chờ xử lý',
     pendingStale:

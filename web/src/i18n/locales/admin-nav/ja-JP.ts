@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: '実行エラー',
+    noFailures: 'この期間に失敗した実行はありません。',
     moreFailures: '失敗した実行を表示（{{total}} 件）',
     pending: '要対応の項目',
     pendingStale:

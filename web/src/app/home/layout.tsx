@@ -312,7 +312,14 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
               <BreadcrumbItem
                 className={cn('shrink-0', canvas && '@max-3xl/header:hidden')}
               >
-                <BreadcrumbPage>{title}</BreadcrumbPage>
+                {/* On a detail page the list name leads back to the list. */}
+                {detailEntityName && title ? (
+                  <BreadcrumbLink asChild>
+                    <Link to={pathname}>{title}</Link>
+                  </BreadcrumbLink>
+                ) : (
+                  <BreadcrumbPage>{title}</BreadcrumbPage>
+                )}
                 {pathname.startsWith('/home/schedules') && <BetaBadge />}
               </BreadcrumbItem>
               {detailEntityName && (

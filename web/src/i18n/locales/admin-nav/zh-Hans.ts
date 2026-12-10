@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: '运行异常',
+    noFailures: '这段时间没有失败的执行。',
     moreFailures: '查看失败记录（{{total}}）',
     pending: '待处理事项',
     pendingStale: '刷新失败，当前显示上次加载的检查项。',

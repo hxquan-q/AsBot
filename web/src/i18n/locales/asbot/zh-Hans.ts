@@ -132,7 +132,8 @@ export default {
     roleRevoked: '「{{role}}」不能再使用它',
     roleUpdateFailed: '更新角色失败',
     employeesTitle: '已登记员工',
-    employeesHint: '最后一列显示员工能否使用这位数字员工，以及获得权限的方式。',
+    employeesHint:
+      '「使用资格」一列显示员工能否使用这位数字员工，以及获得权限的方式。',
     employeesEmpty:
       '还没有员工。员工第一次从业务系统打开数字员工后会出现在这里。',
     connectionTitle: '对话地址与令牌',

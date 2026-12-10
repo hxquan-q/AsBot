@@ -147,7 +147,7 @@ export default {
     roleUpdateFailed: 'ロールを更新できませんでした',
     employeesTitle: '登録済みの従業員',
     employeesHint:
-      '最後の列で各従業員の利用可否と権限の付与方法を確認できます。',
+      '「利用資格」列で各従業員の利用可否と権限の付与方法を確認できます。',
     employeesEmpty:
       '従業員はまだいません。業務システムからデジタル社員を初めて開くと、ここに表示されます。',
     connectionTitle: '会話アドレスとトークン',

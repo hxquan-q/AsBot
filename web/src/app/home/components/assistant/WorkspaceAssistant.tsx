@@ -1063,7 +1063,7 @@ function AssistantPanel({
                 className="size-3.5 text-primary"
               />
             )}
-            {t('assistant.ask')}
+            <span className="max-sm:sr-only">{t('assistant.ask')}</span>
             {waiting && (
               <Badge className="h-4 px-1.5 text-[10px] font-normal">
                 {t('assistant.needsYou')}

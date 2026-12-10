@@ -146,7 +146,7 @@ export default {
     roleUpdateFailed: 'Could not update the role',
     employeesTitle: 'Registered employees',
     employeesHint:
-      'The last column shows who can use this digital employee and how access is granted.',
+      'The Access eligibility column shows who can use this digital employee and how access is granted.',
     employeesEmpty:
       'No employees yet. Employees appear here after they first open a digital employee from the business system.',
     connectionTitle: 'Chat address and tokens',

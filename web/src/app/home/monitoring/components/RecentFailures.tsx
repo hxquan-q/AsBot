@@ -109,7 +109,7 @@ export default function RecentFailures({
           tabIndex={-1}
           className="mt-2 text-sm text-muted-foreground"
         >
-          {t('monitoring.errors.noErrors')}
+          {t('adminNav.dashboard.noFailures')}
         </p>
       ) : (
         <>

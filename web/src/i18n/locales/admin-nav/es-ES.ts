@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: 'Errores de ejecución',
+    noFailures: 'No hay ejecuciones fallidas en este periodo.',
     moreFailures: 'Ver ejecuciones fallidas ({{total}})',
     pending: 'Tareas pendientes',
     pendingStale:

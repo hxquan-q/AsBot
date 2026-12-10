@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     failures: 'Run failures',
+    noFailures: 'No failed runs in this period.',
     moreFailures: 'View failed runs ({{total}})',
     pending: 'Pending items',
     pendingStale: 'Refresh failed. Showing the last loaded checks.',

@@ -132,7 +132,8 @@ export default {
     roleRevoked: '「{{role}}」不能再使用它',
     roleUpdateFailed: '更新角色失敗',
     employeesTitle: '已登記員工',
-    employeesHint: '最後一欄顯示員工能否使用這位數位員工，以及取得權限的方式。',
+    employeesHint:
+      '「使用資格」一欄顯示員工能否使用這位數位員工，以及取得權限的方式。',
     employeesEmpty:
       '還沒有員工。員工第一次從業務系統開啟數位員工後會出現在這裡。',
     connectionTitle: '對話位址與權杖',
