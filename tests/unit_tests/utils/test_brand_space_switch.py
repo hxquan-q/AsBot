@@ -41,6 +41,33 @@ def test_space_switch_defaults_off_and_env_override_stays_boolean():
     assert result['space']['enabled'] is True
 
 
+@pytest.mark.parametrize(
+    'config, single',
+    [
+        ({}, True),
+        ({'workspace': {}}, True),
+        ({'workspace': {'single_admin': True}}, True),
+        ({'workspace': {'single_admin': 'false'}}, True),
+        ({'workspace': {'single_admin': False}}, False),
+        ({'workspace': {'single_admin': None}}, True),
+    ],
+)
+def test_single_admin_switch_defaults_on_and_only_explicit_false_opens(config, single):
+    assert brand.single_admin(config) is single
+
+
+def test_single_admin_defaults_backfilled_before_env_override():
+    load_config = import_module('langbot.pkg.core.stages.load_config')
+
+    assert load_config._complete_runtime_policy_defaults({})['workspace'] == {'single_admin': True}
+    kept = load_config._complete_runtime_policy_defaults({'workspace': {'invitations': {}}})
+    assert kept['workspace'] == {'invitations': {}, 'single_admin': True}
+
+    with patch.dict(os.environ, {'WORKSPACE__SINGLE_ADMIN': 'false'}, clear=True):
+        result = load_config._apply_env_overrides_to_config(load_config._complete_runtime_policy_defaults({}))
+    assert result['workspace']['single_admin'] is False
+
+
 def test_space_service_refuses_calls_while_space_is_off():
     from langbot.pkg.api.http.service.space import SpaceService
 

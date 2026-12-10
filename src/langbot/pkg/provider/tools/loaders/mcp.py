@@ -34,7 +34,6 @@ from pydantic import AnyUrl
 
 from .. import loader
 from ..errors import ToolExecutionDeniedError
-from ....core import app
 from ....core.task_boundary import create_detached_task, run_in_workspace_uow
 from ....api.http.context import ExecutionContext
 from ....api.http.service.tenant import TenantContext, require_workspace_uuid
@@ -51,6 +50,9 @@ from .mcp_stdio import (
     _get_default_memory_mb,
 )
 from .mcp_policy import require_stdio_mcp_enabled, stdio_mcp_enabled
+
+if typing.TYPE_CHECKING:
+    from ....core.app import Application
 
 # Synthesized LLM tools for MCP resources (not from server tools/list).
 # Dispatched in MCPLoader.invoke_tool; placeholder func on LLMTool is never used.
@@ -310,7 +312,7 @@ class MCPConnectionLostError(ConnectionError):
 class RuntimeMCPSession:
     """运行时 MCP 会话"""
 
-    ap: app.Application
+    ap: Application
 
     server_name: str
 
@@ -355,7 +357,7 @@ class RuntimeMCPSession:
         server_name: str,
         server_config: dict,
         enable: bool,
-        ap: app.Application,
+        ap: Application,
         execution_context: ExecutionContext,
     ):
         self.server_name = server_name
@@ -1887,7 +1889,7 @@ class MCPLoader(loader.ToolLoader):
 
     _hosted_mcp_tasks: list[asyncio.Task]
 
-    def __init__(self, ap: app.Application):
+    def __init__(self, ap: Application):
         super().__init__(ap)
         self.sessions = {}
         self._task_sessions_by_query: dict[tuple, list[RuntimeMCPSession]] = {}

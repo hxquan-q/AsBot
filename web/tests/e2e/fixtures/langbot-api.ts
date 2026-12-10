@@ -118,6 +118,7 @@ interface LangBotApiMockState {
   bots: BotMock[];
   workbenchEmployees: Required<WorkbenchEmployeeMock>[];
   workbenchRoles: WorkbenchRoleMock[];
+  workbenchDepartments: { id: number; name: string; employee_count: number }[];
   counters: Record<string, number>;
   knowledgeBases: KnowledgeBaseMock[];
   mcpServers: MCPServerMock[];
@@ -135,6 +136,8 @@ interface LangBotApiMockState {
   withRunnerPrompt: boolean;
   withRunnerToolSelector: boolean;
   workspaces: WorkspaceEntryMock[];
+  /** AsBot: one administrator owns the instance (members and invitations hidden). */
+  singleAdmin: boolean;
 }
 
 function ok(data: unknown) {
@@ -986,31 +989,98 @@ async function handleWorkbenchAdmin(
   const admin = '/api/v1/workbench/admin';
 
   if (path === `${admin}/employees`) {
+    if (method === 'GET') {
+      await fulfillJson(route, {
+        employees: state.workbenchEmployees.map((employee) => {
+          const roles = rolesOf(state, employee);
+          return {
+            user_id: employee.user_id,
+            user_name: employee.user_name,
+            last_seen_at: seenAt,
+            account: null,
+            department: null,
+            roles: roles.map(({ id, name }) => ({ id, name })),
+            bots: state.bots
+              .filter(
+                (bot) =>
+                  restricted(bot) &&
+                  roles.some((role) => role.bot_uuids.includes(bot.uuid)),
+              )
+              .map((bot) => ({ uuid: bot.uuid, name: bot.name })),
+          };
+        }),
+      });
+      return true;
+    }
+  }
+
+  // The admin "New employee" dialog: create the account, then the department
+  // and the roles of the employee it names.
+  const newAccountMatch = path.match(
+    new RegExp(`^${admin}/employees/([^/]+)/account$`),
+  );
+  if (newAccountMatch && method === 'POST') {
+    const userId = decodeURIComponent(newAccountMatch[1]);
+    const body = parseJsonBody(route) as { user_name?: string };
+    const existing = state.workbenchEmployees.find(
+      (employee) => employee.user_id === userId,
+    );
+    if (existing) {
+      await fulfillError(route, 409, 'account_exists', 'account exists');
+      return true;
+    }
+    state.workbenchEmployees.push({
+      user_id: userId,
+      user_name: String(body.user_name || ''),
+      role_ids: [],
+    });
     await fulfillJson(route, {
-      employees: state.workbenchEmployees.map((employee) => {
-        const roles = rolesOf(state, employee);
-        return {
-          user_id: employee.user_id,
-          user_name: employee.user_name,
-          last_seen_at: seenAt,
-          account: null,
-          department: null,
-          roles: roles.map(({ id, name }) => ({ id, name })),
-          bots: state.bots
-            .filter(
-              (bot) =>
-                restricted(bot) &&
-                roles.some((role) => role.bot_uuids.includes(bot.uuid)),
-            )
-            .map((bot) => ({ uuid: bot.uuid, name: bot.name })),
-        };
-      }),
+      user_id: userId,
+      user_name: String(body.user_name || ''),
+      password: 'generated-password',
     });
     return true;
   }
 
+  const departmentMatch = path.match(
+    new RegExp(`^${admin}/employees/([^/]+)/department$`),
+  );
+  if (departmentMatch && method === 'PUT') {
+    const userId = decodeURIComponent(departmentMatch[1]);
+    const employee = state.workbenchEmployees.find(
+      (item) => item.user_id === userId,
+    );
+    if (!employee) {
+      await fulfillError(route, 404, 'employee_not_found', 'not found');
+      return true;
+    }
+    await fulfillJson(route, { department: null });
+    return true;
+  }
+
   if (path === `${admin}/departments`) {
-    await fulfillJson(route, { departments: [] });
+    if (method === 'POST') {
+      const name = String(parseJsonBody(route).name || '').trim();
+      if (state.workbenchDepartments.some((item) => item.name === name)) {
+        await fulfillError(
+          route,
+          409,
+          'department_exists',
+          'department exists',
+        );
+        return true;
+      }
+      const id = Number(nextId(state, 'department').split('-')[1]);
+      const department = { id, name, employee_count: 0 };
+      state.workbenchDepartments.push(department);
+      await fulfillJson(route, department);
+      return true;
+    }
+    await fulfillJson(route, {
+      departments: [...state.workbenchDepartments].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      ),
+    });
     return true;
   }
 
@@ -1134,6 +1204,8 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
       version: 'frontend-smoke',
       edition: 'community',
       space_enabled: true,
+      // AsBot default: one administrator owns the instance.
+      single_admin: state.singleAdmin,
       cloud_service_url: 'https://space.langbot.app',
       enable_marketplace: true,
       allow_modify_login_info: true,
@@ -1238,6 +1310,18 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
     return fulfillJson(route, {
       workspaces: state.workspaces.map((entry) => entry.workspace),
     });
+  }
+
+  // The members panel reads both lists for every Workspace it shows.
+  const membersMatch = path.match(/^\/api\/v1\/workspaces\/([^/]+)\/members$/);
+  if (membersMatch && method === 'GET') {
+    return fulfillJson(route, { members: [] });
+  }
+  const invitationsMatch = path.match(
+    /^\/api\/v1\/workspaces\/([^/]+)\/invitations$/,
+  );
+  if (invitationsMatch && method === 'GET') {
+    return fulfillJson(route, { invitations: [] });
   }
 
   if (path === '/api/v1/schedules' || path.startsWith('/api/v1/schedules/')) {
@@ -2063,6 +2147,8 @@ export async function installLangBotApiMocks(
     withRunnerPrompt?: boolean;
     withRunnerToolSelector?: boolean;
     workspaces?: WorkspaceEntryMock[];
+    /** AsBot: one administrator owns the instance. Defaults to true. */
+    singleAdmin?: boolean;
   } = {},
 ) {
   const {
@@ -2086,20 +2172,24 @@ export async function installLangBotApiMocks(
     withRunnerPrompt = false,
     withRunnerToolSelector = false,
     workspaces = [defaultWorkspaceEntry()],
+    singleAdmin = true,
   } = options;
   const state: LangBotApiMockState = {
     maxExtensions: options.maxExtensions ?? -1,
     authenticated,
     withAssistant,
+    singleAdmin,
     bots: [],
     workbenchEmployees: workbenchEmployees.map((employee) => ({
       ...employee,
       role_ids: employee.role_ids ?? [],
     })),
     workbenchRoles: workbenchRoles.map((role) => ({ ...role })),
+    workbenchDepartments: [],
     // Role IDs created by the page continue after the seeded ones.
     counters: {
       role: Math.max(0, ...workbenchRoles.map((role) => role.id)),
+      department: 0,
     },
     knowledgeBases: [],
     mcpServers: [],

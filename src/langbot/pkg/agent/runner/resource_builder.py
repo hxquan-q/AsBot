@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import typing
 
-from ...core import app
 from ...api.http.context import ExecutionContext
 from .descriptor import RunnerDescriptor
 from .context_builder import (
@@ -20,6 +19,9 @@ from .host_models import AgentEventEnvelope, AgentBinding
 from .resource_policy import ResourcePolicyProjector
 from ...provider.tools.loaders.mcp import MCP_TOOL_LIST_RESOURCES, MCP_TOOL_READ_RESOURCE
 from ...provider.tools.toolmgr import ToolSourceRef
+
+if typing.TYPE_CHECKING:
+    from ...core.app import Application
 
 
 class AgentResourceBuilder:
@@ -43,9 +45,9 @@ class AgentResourceBuilder:
     - StorageResource: plugin_storage, workspace_storage
     """
 
-    ap: app.Application
+    ap: Application
 
-    def __init__(self, ap: app.Application):
+    def __init__(self, ap: Application):
         self.ap = ap
 
     async def build_resources_from_binding(

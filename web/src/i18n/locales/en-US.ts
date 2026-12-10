@@ -4550,6 +4550,9 @@ const enUS = {
     logoutAndReturn: 'Sign out and return to this invitation',
     switchAccount: 'Switch account',
     registerAndAccept: 'Create account and accept',
+    // AsBot: a single-admin instance has no invitation flow to register.
+    adminIssuedAccounts:
+      'This instance issues accounts through its administrator. Ask the administrator for your account.',
     alreadyHaveAccount: 'I already have an account',
     confirmPassword: 'Confirm password',
     passwordMinimum: 'Password must contain at least 8 characters.',
@@ -7394,8 +7397,9 @@ const enUS = {
   },
   employeesAdmin: {
     title: 'Employees',
-    description: 'Workbench accounts and usage of business system employees',
-    noPermission: 'You do not have permission to manage employees.',
+    description:
+      'The administrator creates workbench accounts, assigns roles, and reads usage of business system employees',
+    noPermission: 'Only the administrator manages employees.',
     localOnly:
       'Employee workbench accounts are available in local deployments only.',
     tabs: {
@@ -7406,9 +7410,10 @@ const enUS = {
       activity: 'Activity',
     },
     intro:
-      'Business system users are registered here the first time they open a digital employee. Their employee roles decide which digital employees they may use; create roles in the Employee roles tab.',
+      "The administrator creates each employee's workbench account and assigns the department and scope here. Business system users are also registered automatically the first time they open a digital employee, and are then given an account from this list. Their employee roles decide which digital employees they may use; create roles in the Employee roles tab.",
     openToAllNote:
       'Digital employees open to all signed-in users serve everyone, so they are not listed under each employee.',
+    newEmployee: 'New employee',
     search: 'Search by name or employee ID',
     name: 'Name',
     userId: 'Employee ID',
@@ -7439,6 +7444,24 @@ const enUS = {
     passwordPlaceholder: 'Leave blank to generate one',
     passwordHint:
       'At least {{min}} characters. A generated password is shown only once.',
+    new: {
+      title: 'New employee',
+      description:
+        'Enter the employee ID and name, and optionally a department and employee roles. The employee signs in to the workbench with this ID and password.',
+      userIdLabel: 'Employee ID',
+      nameLabel: 'Name',
+      departmentLabel: 'Department',
+      rolesLabel: 'Employee roles',
+      rolesHint:
+        "An employee's roles decide which digital employees they may use; an employee without roles sees none.",
+      noRolesWarning: 'This employee sees no digital employees yet.',
+      create: 'New employee',
+      createError: 'Failed to create the employee',
+      departmentError:
+        'The account was created, but the department was not set',
+      rolesError:
+        'The account was created, but the employee roles were not set',
+    },
     create: 'Create',
     reset: 'Reset',
     created: 'Account created.',

@@ -4279,6 +4279,8 @@ const zhHans = {
     logoutAndReturn: '退出并返回此邀请',
     switchAccount: '切换账号',
     registerAndAccept: '创建账户并接受',
+    // AsBot: a single-admin instance has no invitation flow to register.
+    adminIssuedAccounts: '本实例由管理员统一开号，请联系管理员获取你的账号。',
     alreadyHaveAccount: '我已有账户',
     confirmPassword: '确认密码',
     passwordMinimum: '密码至少需要 8 个字符。',
@@ -7006,8 +7008,8 @@ const zhHans = {
   },
   employeesAdmin: {
     title: '员工',
-    description: '业务系统员工的工作台账号和用量',
-    noPermission: '你没有管理员工的权限。',
+    description: '管理员为业务系统员工开号、分配角色，并查看用量',
+    noPermission: '只有管理员可以管理员工。',
     localOnly: '员工工作台账号仅在本地部署中可用。',
     tabs: {
       employees: '员工',
@@ -7017,9 +7019,10 @@ const zhHans = {
       activity: '使用记录',
     },
     intro:
-      '业务系统的用户第一次打开数字员工时会自动登记在这里。员工能使用哪些数字员工，由他们的员工角色决定；员工角色在“员工角色”标签里新建。',
+      '管理员在这里为员工开通工作台账号、分配部门和工作范围。业务系统的用户第一次打开数字员工时也会自动登记，之后在列表里给他们开号。员工能使用哪些数字员工，由他们的员工角色决定；员工角色在“员工角色”标签里新建。',
     openToAllNote:
       '设为“所有登录用户”可用的数字员工对所有人开放，不在每位员工名下列出。',
+    newEmployee: '新建员工',
     search: '按姓名或工号搜索',
     name: '姓名',
     userId: '工号',
@@ -7046,6 +7049,22 @@ const zhHans = {
     passwordLabel: '密码',
     passwordPlaceholder: '留空则自动生成',
     passwordHint: '至少 {{min}} 位。自动生成的密码只显示一次。',
+    new: {
+      title: '新建员工',
+      description:
+        '填写工号和姓名，选填部门和员工角色。员工用这个工号和密码登录工作台。',
+      userIdLabel: '工号',
+      nameLabel: '姓名',
+      departmentLabel: '部门',
+      rolesLabel: '员工角色',
+      rolesHint:
+        '员工能使用哪些数字员工由角色决定；没有角色的员工看不到任何数字员工。',
+      noRolesWarning: '该员工暂时看不到任何数字员工。',
+      create: '新建员工',
+      createError: '新建员工失败',
+      departmentError: '账号已开通，但部门未设置',
+      rolesError: '账号已开通，但员工角色未设置',
+    },
     create: '开号',
     reset: '重置',
     created: '账号已开通。',

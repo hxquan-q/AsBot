@@ -26,6 +26,7 @@ from langbot.pkg.workspace.collaboration import (
     LastOwnerError,
     MemberLimitReachedError,
     MembershipPermissionError,
+    SingleAdminError,
     WorkspaceCollaborationService,
 )
 from langbot.pkg.workspace.errors import WorkspaceNotFoundError
@@ -43,7 +44,11 @@ async def collaboration_context(tmp_path):
         await conn.run_sync(Base.metadata.create_all)
 
     persistence_mgr = SimpleNamespace(get_db_engine=lambda: engine)
-    application = SimpleNamespace(persistence_mgr=persistence_mgr)
+    application = SimpleNamespace(
+        persistence_mgr=persistence_mgr,
+        # A multi-member Workspace unless a test says otherwise.
+        instance_config=SimpleNamespace(data={'workspace': {'single_admin': False}}),
+    )
     workspace_service = WorkspaceService(application, instance_uuid='instance-collaboration-test')
     service = WorkspaceCollaborationService(application, workspace_service)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
@@ -446,3 +451,27 @@ async def test_self_hosted_invitations_ignore_member_limit(collaboration_context
 
     await service.create_invitation(workspace.uuid, owner_membership, 'a@example.com', 'viewer')
     await service.create_invitation(workspace.uuid, owner_membership, 'b@example.com', 'viewer')
+
+
+async def test_single_admin_refuses_invitations_at_the_service_layer(collaboration_context):
+    """The guard fires without any HTTP route: the Application API reaches the same service."""
+    service, _, session_factory, _, workspace, owner_membership = collaboration_context
+    service.ap.instance_config = SimpleNamespace(data={'workspace': {'single_admin': True}})
+
+    with pytest.raises(SingleAdminError) as invite:
+        await service.create_invitation(workspace.uuid, owner_membership, 'member@example.com', 'viewer')
+    assert invite.value.code == 'single_admin'
+
+    account = await _add_account(session_factory, 'member@example.com')
+    with pytest.raises(SingleAdminError):
+        await service.accept_invitation('lbi_any-invitation', account.uuid)
+
+
+async def test_single_admin_explicitly_off_keeps_invitations(collaboration_context):
+    service, _, session_factory, _, workspace, owner_membership = collaboration_context
+    service.ap.instance_config = SimpleNamespace(data={'workspace': {'single_admin': False}})
+
+    created = await service.create_invitation(workspace.uuid, owner_membership, 'member@example.com', 'viewer')
+    account = await _add_account(session_factory, 'member@example.com')
+    membership = await service.accept_invitation(created.token, account.uuid)
+    assert membership.role == 'viewer'

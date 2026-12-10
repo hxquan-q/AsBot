@@ -16,6 +16,12 @@ api:
     # Keep this value secret; only enable it on trusted/internal deployments.
     global_api_key: ''
 workspace:
+    # AsBot: one administrator owns the instance. With this true (the default)
+    # the member list and invitations are hidden and refused, and employees get
+    # their workbench accounts from the administrator on the Employees page.
+    # Set via WORKSPACE__SINGLE_ADMIN=false to restore the upstream
+    # multi-member Workspace (member invitations and the Members settings).
+    single_admin: true
     invitations:
         # Public WebUI origin used to build invitation links. Leave empty to
         # use api.webui_url, then api.webhook_prefix. Set via

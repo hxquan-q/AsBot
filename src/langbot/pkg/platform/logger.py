@@ -8,13 +8,12 @@ import pydantic
 import traceback
 import uuid
 
-from ..core import app
 from ..api.http.context import ExecutionContext
 import langbot_plugin.api.entities.builtin.platform.message as platform_message
 import langbot_plugin.api.definition.abstract.platform.event_logger as abstract_platform_event_logger
 
 if typing.TYPE_CHECKING:
-    from ..core import app
+    from ..core.app import Application
 
 
 class EventLogLevel(enum.Enum):
@@ -68,7 +67,7 @@ MAX_LOG_TEXT_CHARS = 20000
 class EventLogger(abstract_platform_event_logger.AbstractEventLogger):
     """used for logging bot events"""
 
-    ap: app.Application
+    ap: Application
 
     seq_id_inc: int
 
@@ -81,7 +80,7 @@ class EventLogger(abstract_platform_event_logger.AbstractEventLogger):
     def __init__(
         self,
         name: str,
-        ap: app.Application,
+        ap: Application,
         execution_context: ExecutionContext,
         owner: str,
     ):

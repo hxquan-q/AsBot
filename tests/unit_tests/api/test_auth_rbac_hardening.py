@@ -288,8 +288,12 @@ async def test_member_listing_rejects_inactive_workspace_before_reading_members(
 
 async def test_invitation_inspection_rejects_a_workspace_from_another_instance():
     service = WorkspaceCollaborationService(
-        SimpleNamespace(),
-        SimpleNamespace(instance_uuid='instance-a', policy=SimpleNamespace()),
+        # A multi-member Workspace: the inspection guard is covered separately.
+        SimpleNamespace(instance_config=SimpleNamespace(data={'workspace': {'single_admin': False}})),
+        SimpleNamespace(
+            instance_uuid='instance-a',
+            policy=SimpleNamespace(multi_workspace_enabled=False),
+        ),
     )
     invitation = SimpleNamespace(
         workspace_uuid='workspace-b',

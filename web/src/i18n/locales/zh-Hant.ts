@@ -4274,6 +4274,9 @@ const zhHant = {
     logoutAndReturn: '登出並返回此邀請',
     switchAccount: '切換帳號',
     registerAndAccept: '建立帳號並接受',
+    // AsBot: a single-admin instance has no invitation flow to register.
+    adminIssuedAccounts:
+      '本執行個體由管理員統一開通帳號，請聯絡管理員取得你的帳號。',
     alreadyHaveAccount: '我已有帳號',
     confirmPassword: '確認密碼',
     passwordMinimum: '密碼至少需要 8 個字元。',
@@ -7001,8 +7004,8 @@ const zhHant = {
   },
   employeesAdmin: {
     title: '員工',
-    description: '業務系統員工的工作台帳號與用量',
-    noPermission: '你沒有管理員工的權限。',
+    description: '管理員為業務系統員工開通帳號、分配角色，並查看用量',
+    noPermission: '只有管理員可以管理員工。',
     localOnly: '員工工作台帳號僅在本機部署中可用。',
     tabs: {
       employees: '員工',
@@ -7012,9 +7015,10 @@ const zhHant = {
       activity: '使用紀錄',
     },
     intro:
-      '業務系統的使用者第一次開啟數位員工時會自動登記在這裡。員工能使用哪些數位員工，由他們的員工角色決定；員工角色在「員工角色」分頁新增。',
+      '管理員在這裡為員工開通工作台帳號、分配部門和工作範圍。業務系統的使用者第一次開啟數位員工時也會自動登記，之後在列表裡為他們開通帳號。員工能使用哪些數位員工，由他們的員工角色決定；員工角色在「員工角色」分頁新增。',
     openToAllNote:
       '設為「所有登入使用者」可用的數位員工對所有人開放，不會列在每位員工名下。',
+    newEmployee: '新建員工',
     search: '依姓名或工號搜尋',
     name: '姓名',
     userId: '工號',
@@ -7041,6 +7045,22 @@ const zhHant = {
     passwordLabel: '密碼',
     passwordPlaceholder: '留空則自動產生',
     passwordHint: '至少 {{min}} 個字元。自動產生的密碼只顯示一次。',
+    new: {
+      title: '新建員工',
+      description:
+        '填寫工號和姓名，選填部門和員工角色。員工用這個工號和密碼登入工作台。',
+      userIdLabel: '工號',
+      nameLabel: '姓名',
+      departmentLabel: '部門',
+      rolesLabel: '員工角色',
+      rolesHint:
+        '員工能使用哪些數位員工由角色決定；沒有角色的員工看不到任何數位員工。',
+      noRolesWarning: '該員工暫時看不到任何數位員工。',
+      create: '新建員工',
+      createError: '新建員工失敗',
+      departmentError: '帳號已開通，但部門未設定',
+      rolesError: '帳號已開通，但員工角色未設定',
+    },
     create: '開通',
     reset: '重設',
     created: '帳號已開通。',

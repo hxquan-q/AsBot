@@ -4524,6 +4524,9 @@ const viVN = {
     logoutAndReturn: 'Đăng xuất và quay lại lời mời này',
     switchAccount: 'Chuyển tài khoản',
     registerAndAccept: 'Tạo tài khoản và chấp nhận',
+    // AsBot: a single-admin instance has no invitation flow to register.
+    adminIssuedAccounts:
+      'Instance này cấp tài khoản qua quản trị viên. Hãy liên hệ quản trị viên để nhận tài khoản của bạn.',
     alreadyHaveAccount: 'Tôi đã có tài khoản',
     confirmPassword: 'Xác nhận mật khẩu',
     passwordMinimum: 'Mật khẩu phải có ít nhất 8 ký tự.',
@@ -7352,8 +7355,8 @@ const viVN = {
   employeesAdmin: {
     title: 'Nhân viên',
     description:
-      'Tài khoản bàn làm việc và mức sử dụng của nhân viên hệ thống nghiệp vụ',
-    noPermission: 'Bạn không có quyền quản lý nhân viên.',
+      'Quản trị viên tạo tài khoản bàn làm việc, gán vai trò và xem mức sử dụng của nhân viên hệ thống nghiệp vụ',
+    noPermission: 'Chỉ quản trị viên quản lý nhân viên.',
     localOnly:
       'Tài khoản bàn làm việc nhân viên chỉ khả dụng trong triển khai cục bộ.',
     tabs: {
@@ -7364,9 +7367,10 @@ const viVN = {
       activity: 'Lịch sử sử dụng',
     },
     intro:
-      'Người dùng hệ thống nghiệp vụ được tự động đăng ký tại đây khi lần đầu mở một nhân viên số. Vai trò nhân viên của họ quyết định họ được dùng những nhân viên số nào; hãy tạo vai trò trong thẻ Vai trò nhân viên.',
+      'Quản trị viên tạo tài khoản bàn làm việc cho từng nhân viên và gán phòng ban cùng phạm vi tại đây. Người dùng hệ thống nghiệp vụ cũng được tự động đăng ký khi lần đầu mở một nhân viên số, sau đó nhận tài khoản từ danh sách này. Vai trò nhân viên của họ quyết định họ được dùng những nhân viên số nào; hãy tạo vai trò trong thẻ Vai trò nhân viên.',
     openToAllNote:
       'Nhân viên số mở cho mọi người dùng đã đăng nhập phục vụ tất cả mọi người, nên không được liệt kê dưới từng nhân viên.',
+    newEmployee: 'Nhân viên mới',
     search: 'Tìm theo tên hoặc mã nhân viên',
     name: 'Tên',
     userId: 'Mã nhân viên',
@@ -7397,6 +7401,22 @@ const viVN = {
     passwordPlaceholder: 'Để trống để tự tạo',
     passwordHint:
       'Tối thiểu {{min}} ký tự. Mật khẩu tự tạo chỉ hiển thị một lần.',
+    new: {
+      title: 'Nhân viên mới',
+      description:
+        'Nhập mã nhân viên và tên, có thể chọn thêm phòng ban và vai trò nhân viên. Nhân viên đăng nhập bàn làm việc bằng mã này và mật khẩu này.',
+      userIdLabel: 'Mã nhân viên',
+      nameLabel: 'Tên',
+      departmentLabel: 'Phòng ban',
+      rolesLabel: 'Vai trò nhân viên',
+      rolesHint:
+        'Vai trò quyết định nhân viên số nào họ được dùng; nhân viên không có vai trò sẽ không thấy nhân viên số nào.',
+      noRolesWarning: 'Nhân viên này chưa thấy nhân viên số nào.',
+      create: 'Nhân viên mới',
+      createError: 'Không tạo được nhân viên',
+      departmentError: 'Đã tạo tài khoản nhưng chưa đặt phòng ban',
+      rolesError: 'Đã tạo tài khoản nhưng chưa đặt vai trò nhân viên',
+    },
     create: 'Tạo',
     reset: 'Đặt lại',
     created: 'Đã tạo tài khoản.',

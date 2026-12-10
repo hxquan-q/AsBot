@@ -107,20 +107,8 @@
       "depends_on": [
         "utils"
       ],
-      "legacy_upward_depends_on": [
-        "core"
-      ],
-      "legacy_upward_readiness": {
-        "core": {
-          "coverage_tier": "partial",
-          "mutation_status": "not_run",
-          "refactor_admitted": false,
-          "tests": [
-            "tests/unit_tests/discover/test_engine.py"
-          ],
-          "notes": "E11 (discover->core): TYPE_ONLY import in discover/engine.py, but module branch coverage is 40.3%B with weak error-branch assertions."
-        }
-      }
+      "legacy_upward_depends_on": [],
+      "legacy_upward_readiness": {}
     },
     "operation_trace": {
       "layer": "infrastructure",
@@ -668,7 +656,6 @@
       ],
       "legacy_upward_depends_on": [
         "api",
-        "core",
         "platform"
       ],
       "legacy_upward_readiness": {
@@ -685,19 +672,6 @@
             "tests/unit_tests/api/test_runner_workspace_operations.py"
           ],
           "notes": "E01 (agent->api): 6/7 files well covered (83.5-92.9%L), but agent/runner/default_config.py has 0 tests (28.9%L/0%B)."
-        },
-        "core": {
-          "coverage_tier": "partial",
-          "mutation_status": "not_run",
-          "refactor_admitted": false,
-          "tests": [
-            "tests/unit_tests/agent/test_orchestrator_integration.py",
-            "tests/unit_tests/agent/test_context_builder_state.py",
-            "tests/unit_tests/agent/test_invoker_interaction_deadline.py",
-            "tests/unit_tests/agent/test_registry.py",
-            "tests/unit_tests/agent/test_run_journal.py"
-          ],
-          "notes": "E02 (agent->core): TYPE_ONLY imports across 8 files; 7 files 85.1-92.9%L, but agent/runner/default_config.py lacks behavioral tests."
         },
         "platform": {
           "coverage_tier": "partial",

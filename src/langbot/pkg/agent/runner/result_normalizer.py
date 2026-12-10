@@ -37,9 +37,11 @@ except ImportError:
 
 from langbot_plugin.api.entities.builtin.provider import message as provider_message
 
-from ...core import app
 from .descriptor import RunnerDescriptor
 from .errors import RunnerExecutionError, RunnerProtocolError
+
+if typing.TYPE_CHECKING:
+    from ...core.app import Application
 
 
 # Maximum size for a single result payload (prevent memory exhaustion)
@@ -86,9 +88,9 @@ class AgentResultNormalizer:
     - action.requested (non-whitelisted actions are telemetry only)
     """
 
-    ap: app.Application
+    ap: Application
 
-    def __init__(self, ap: app.Application):
+    def __init__(self, ap: Application):
         self.ap = ap
 
     async def normalize(

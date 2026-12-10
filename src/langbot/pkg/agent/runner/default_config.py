@@ -3,20 +3,23 @@
 from __future__ import annotations
 
 import sqlalchemy
+import typing
 
-from ...core import app
 from ...api.http.service.tenant import TenantContext, require_workspace_uuid
 from ...entity.persistence import pipeline as persistence_pipeline
 from . import config_schema
 from .config_resolver import RunnerConfigResolver
 
+if typing.TYPE_CHECKING:
+    from ...core.app import Application
+
 
 class RunnerDefaultConfigService:
     """Apply Runner schema-defined defaults to host binding config."""
 
-    ap: app.Application
+    ap: Application
 
-    def __init__(self, ap: app.Application) -> None:
+    def __init__(self, ap: Application) -> None:
         self.ap = ap
 
     async def _get_runner_descriptor(self, context: TenantContext, runner_id: str):

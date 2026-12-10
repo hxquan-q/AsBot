@@ -41,7 +41,7 @@ import ExecutionEnvironmentPanel from '@/app/home/components/workspace-settings/
 import AssistantSettingsPanel from '@/app/home/components/workspace-settings/AssistantSettingsPanel';
 import AlertsPanel from '@/app/home/components/alerts/AlertsPanel';
 import OperationTracePanel from '@/app/home/components/workspace-settings/OperationTracePanel';
-import { useCurrentWorkspace } from '@/app/infra/http';
+import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
 
 // The set of settings sections shown in the unified dialog. The string values
 // are also reused as the ?action= query param suffix so deep links keep working.
@@ -199,6 +199,11 @@ export function useSettingsNavItems() {
   // that also hold the audit permission (owner / admin).
   const canViewOperationTrace = canViewAudit;
   const navItems = allNavItems.filter((item) => {
+    if (item.id === 'members') {
+      // AsBot: a single-admin instance keeps one administrator; the members
+      // settings stays hidden and employees get accounts on the Employees page.
+      return !systemInfo.single_admin;
+    }
     if (item.id === 'apiIntegration') {
       return canManageApiKeys;
     }
@@ -256,6 +261,7 @@ export default function SettingsDialog({
 
   useEffect(() => {
     const forbiddenSection =
+      (section === 'members' && systemInfo.single_admin) ||
       (section === 'apiIntegration' && !canManageApiKeys) ||
       (section === 'storageAnalysis' && !canViewStorageAnalysis) ||
       (section === 'operationTrace' && !canViewOperationTrace) ||
@@ -423,7 +429,10 @@ export function SettingsSectionPanel({
     case 'workspace':
       return <WorkspaceSettingsPanel active={active} />;
     case 'members':
-      return <WorkspaceMembersPanel active={active} />;
+      // Hidden on a single-admin instance; the page redirects there anyway.
+      return systemInfo.single_admin ? null : (
+        <WorkspaceMembersPanel active={active} />
+      );
     case 'executionEnvironment':
       return <ExecutionEnvironmentPanel active={active} />;
     case 'assistant':

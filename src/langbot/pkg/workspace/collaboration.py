@@ -24,6 +24,7 @@ from ..entity.persistence.workspace import (
     WorkspaceMembership,
     WorkspaceStatus,
 )
+from ..utils import brand
 from .entities import WorkspaceExecutionBinding
 from .errors import WorkspaceExecutionUnavailableError, WorkspaceInvariantError, WorkspaceNotFoundError
 from .policy import CloudWorkspacePolicy, SingleWorkspacePolicy
@@ -81,6 +82,12 @@ class AlreadyMemberError(InvitationError):
 
 class MemberLimitReachedError(InvitationError):
     code = 'member_limit_reached'
+
+
+class SingleAdminError(MembershipPermissionError):
+    """A second Workspace member was requested while ``workspace.single_admin`` is on."""
+
+    code = 'single_admin'
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -355,6 +362,7 @@ class WorkspaceCollaborationService:
         expires_in: datetime.timedelta = datetime.timedelta(days=7),
         session: AsyncSession | None = None,
     ) -> CreatedInvitation:
+        self._require_invitations_allowed()
         if role not in {
             MembershipRole.ADMIN.value,
             MembershipRole.DEVELOPER.value,
@@ -431,6 +439,7 @@ class WorkspaceCollaborationService:
         *,
         session: AsyncSession | None = None,
     ) -> tuple[WorkspaceInvitation, Workspace]:
+        self._require_invitations_allowed()
         if session is None:
             scoped_session = getattr(self.ap.persistence_mgr, 'current_session', lambda: None)()
             invitation_uow = getattr(self.ap.persistence_mgr, 'invitation_discovery_uow', None)
@@ -464,6 +473,7 @@ class WorkspaceCollaborationService:
         *,
         session: AsyncSession | None = None,
     ) -> WorkspaceMembership:
+        self._require_invitations_allowed()
         if session is None:
             scoped_session = getattr(self.ap.persistence_mgr, 'current_session', lambda: None)()
             invitation_uow = getattr(self.ap.persistence_mgr, 'invitation_discovery_uow', None)
@@ -705,6 +715,18 @@ class WorkspaceCollaborationService:
         if invitation is None:
             raise InvitationError('Invitation not found')
         return invitation
+
+    def _require_invitations_allowed(self) -> None:
+        """Refuse new members on a single-admin instance.
+
+        The guard lives here, not on the HTTP routes: the Application API
+        operation ``workspace.invitation.create`` and the accept page's
+        registration reach the service without a guarded route, so the
+        assistant and plugins could create an invitation too. Cloud
+        Workspaces keep their upstream behaviour.
+        """
+        if not self.policy.multi_workspace_enabled and brand.single_admin(self.ap.instance_config.data):
+            raise SingleAdminError('This instance has one administrator; invite no second member')
 
     async def _require_active_workspace(
         self,

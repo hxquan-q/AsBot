@@ -597,7 +597,11 @@ class UserRouterGroup(group.RouterGroup):
             if cloud_mode:
                 capabilities['password_login_enabled'] = False
             capabilities['authenticated_invitation_acceptance_enabled'] = cloud_mode
-            capabilities['invitation_registration_enabled'] = not cloud_mode
+            # AsBot: a single-admin instance invites no second member, so the
+            # invitation page offers nothing to register.
+            capabilities['invitation_registration_enabled'] = not cloud_mode and not brand.single_admin(
+                self.ap.instance_config.data
+            )
             if space_dedicated_members_enabled(self.ap):
                 # Dedicated Cloud instances always offer LangBot Account login,
                 # even when the owner initialized the instance with a password,

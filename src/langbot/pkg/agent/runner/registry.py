@@ -9,12 +9,14 @@ from langbot_plugin.api.entities.builtin.runner.manifest import (
     RunnerManifest,
 )
 
-from ...core import app
 from ...api.http.context import ExecutionContext
 from ...api.http.service.tenant import TenantContext
 from .descriptor import RunnerDescriptor
 from .id import parse_runner_id, format_runner_id
 from .errors import RunnerNotFoundError
+
+if typing.TYPE_CHECKING:
+    from ...core.app import Application
 
 
 class RunnerRegistry:
@@ -28,7 +30,7 @@ class RunnerRegistry:
     - Handle manifest errors gracefully (log warning, skip runner)
     """
 
-    ap: app.Application
+    ap: Application
 
     _cache: dict[tuple[str, str, int], dict[str, RunnerDescriptor]]
     """Runner descriptors keyed by immutable Workspace execution scope."""
@@ -36,7 +38,7 @@ class RunnerRegistry:
     _cache_lock: asyncio.Lock
     """Lock for cache refresh operations"""
 
-    def __init__(self, ap: app.Application):
+    def __init__(self, ap: Application):
         self.ap = ap
         self._cache = {}
         self._cache_lock = asyncio.Lock()

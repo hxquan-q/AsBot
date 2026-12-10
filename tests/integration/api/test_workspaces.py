@@ -68,6 +68,9 @@ async def workspace_api(tmp_path):
                 'allow_modify_login_info': True,
             },
             'api': {'global_api_key': '', 'webui_url': 'https://langbot.example'},
+            # The upstream invitation cases need a multi-member Workspace; the
+            # single-admin guards get their own test.
+            'workspace': {'single_admin': False},
         }
     )
     from langbot.pkg.api.application import ApplicationAPI
@@ -603,6 +606,43 @@ async def test_oss_invitation_accept_requires_logout_before_registration(workspa
 
     assert response.status_code == 409
     assert (await response.get_json())['code'] == 'invitation_logout_required'
+
+
+async def test_single_admin_refuses_invitations_and_their_acceptance(workspace_api):
+    """AsBot's default: one administrator, so no second member can be created."""
+    application, client, _, owner_token = workspace_api
+    application.instance_config.data['workspace'] = {'single_admin': True}
+
+    current_response = await client.get('/api/v1/workspaces/current', headers=_auth(owner_token))
+    workspace_uuid = (await current_response.get_json())['data']['workspace']['uuid']
+
+    invite_response = await client.post(
+        f'/api/v1/workspaces/{workspace_uuid}/invitations',
+        headers=_auth(owner_token, workspace_uuid),
+        json={'email': 'member@example.com', 'role': 'viewer'},
+    )
+    assert invite_response.status_code == 403
+    assert (await invite_response.get_json())['code'] == 'single_admin'
+
+    # The guard fires before the token is looked up, so an unknown token still
+    # gets the single-admin refusal instead of invitation_invalid.
+    accept_response = await client.post(
+        '/api/v1/invitations/accept',
+        json={
+            'token': 'lbi_any-invitation',
+            'registration': {
+                'email': 'member@example.com',
+                'password': 'member-password',
+            },
+        },
+    )
+    assert accept_response.status_code == 403, await accept_response.get_json()
+    assert (await accept_response.get_json())['code'] == 'single_admin'
+
+    info_response = await client.get('/api/v1/user/account-info')
+    assert info_response.status_code == 200
+    capabilities = (await info_response.get_json())['data']
+    assert capabilities['invitation_registration_enabled'] is False
 
 
 async def test_invalid_bearer_on_cloud_invitation_is_authentication_failure(workspace_api):

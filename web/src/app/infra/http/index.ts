@@ -31,6 +31,8 @@ export const systemInfo: ApiRespSystemInfo = {
   mcp_stdio_enabled: false,
   // AsBot: upstream Space entries stay hidden until the backend enables them.
   space_enabled: false,
+  // AsBot: one administrator owns the instance until the backend says otherwise.
+  single_admin: true,
   enable_marketplace: false,
   cloud_service_url: '',
   allow_modify_login_info: true,

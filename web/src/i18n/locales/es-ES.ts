@@ -4627,6 +4627,9 @@ const esES = {
     logoutAndReturn: 'Cerrar sesión y volver a esta invitación',
     switchAccount: 'Cambiar de cuenta',
     registerAndAccept: 'Crear cuenta y aceptar',
+    // AsBot: a single-admin instance has no invitation flow to register.
+    adminIssuedAccounts:
+      'Esta instancia emite las cuentas a través de su administrador. Pídesela al administrador.',
     alreadyHaveAccount: 'Ya tengo una cuenta',
     confirmPassword: 'Confirmar contraseña',
     passwordMinimum: 'La contraseña debe tener al menos 8 caracteres.',
@@ -7499,8 +7502,8 @@ const esES = {
   employeesAdmin: {
     title: 'Empleados',
     description:
-      'Cuentas del panel y uso de los empleados del sistema de negocio',
-    noPermission: 'No tienes permiso para gestionar empleados.',
+      'El administrador crea cuentas del panel, asigna roles y lee el uso de los empleados del sistema de negocio',
+    noPermission: 'Solo el administrador gestiona a los empleados.',
     localOnly:
       'Las cuentas del panel del empleado solo están disponibles en despliegues locales.',
     tabs: {
@@ -7511,9 +7514,10 @@ const esES = {
       activity: 'Actividad',
     },
     intro:
-      'Los usuarios del sistema de negocio se registran aquí la primera vez que abren un empleado digital. Sus roles de empleado deciden qué empleados digitales pueden usar; crea los roles en la pestaña Roles de empleado.',
+      'El administrador crea aquí la cuenta del panel de cada empleado y asigna su departamento y alcance. Los usuarios del sistema de negocio también se registran automáticamente la primera vez que abren un empleado digital, y después reciben una cuenta desde esta lista. Sus roles de empleado deciden qué empleados digitales pueden usar; crea los roles en la pestaña Roles de empleado.',
     openToAllNote:
       'Los empleados digitales abiertos a todos los usuarios con sesión iniciada atienden a todos, por lo que no aparecen en cada empleado.',
+    newEmployee: 'Nuevo empleado',
     search: 'Buscar por nombre o número de empleado',
     name: 'Nombre',
     userId: 'Número de empleado',
@@ -7544,6 +7548,24 @@ const esES = {
     passwordPlaceholder: 'Déjala vacía para generar una',
     passwordHint:
       'Al menos {{min}} caracteres. Una contraseña generada solo se muestra una vez.',
+    new: {
+      title: 'Nuevo empleado',
+      description:
+        'Introduce el número de empleado y el nombre, y opcionalmente un departamento y roles de empleado. El empleado inicia sesión en el panel con este número y esta contraseña.',
+      userIdLabel: 'Número de empleado',
+      nameLabel: 'Nombre',
+      departmentLabel: 'Departamento',
+      rolesLabel: 'Roles de empleado',
+      rolesHint:
+        'Los roles de un empleado deciden qué empleados digitales puede usar; un empleado sin roles no ve ninguno.',
+      noRolesWarning: 'Este empleado todavía no ve ningún empleado digital.',
+      create: 'Nuevo empleado',
+      createError: 'No se pudo crear al empleado',
+      departmentError:
+        'La cuenta se creó, pero el departamento no se estableció',
+      rolesError:
+        'La cuenta se creó, pero los roles de empleado no se establecieron',
+    },
     create: 'Crear',
     reset: 'Restablecer',
     created: 'Cuenta creada.',

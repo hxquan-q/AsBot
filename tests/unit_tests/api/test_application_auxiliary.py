@@ -32,7 +32,9 @@ async def foundation(collaboration_context, tmp_path, monkeypatch):
     ap = collaboration.ap
     ap.workspace_service = workspace_service
     ap.workspace_collaboration_service = collaboration
-    ap.instance_config = SimpleNamespace(data={})
+    # This fixture exercises the upstream multi-member collaboration; AsBot's
+    # single-admin default is covered by test_workspace_collaboration.
+    ap.instance_config = SimpleNamespace(data={'workspace': {'single_admin': False}})
     ap.logger = logging.getLogger('application-auxiliary-test')
     ap.event_loop = asyncio.get_running_loop()
     manager = ap.persistence_mgr

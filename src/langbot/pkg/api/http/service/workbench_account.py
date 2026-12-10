@@ -19,7 +19,6 @@ import uuid
 import argon2
 import sqlalchemy
 
-from ....core import app
 from ....entity.persistence import bot as persistence_bot
 from ....entity.persistence import user as persistence_user
 from ....entity.persistence.bizsystem import (
@@ -44,6 +43,9 @@ from .bizsystem_assistant import (
 from .tenant import TenantContext, require_workspace_uuid, scope_statement
 from .totp import TotpRequiredError
 from .workbench_run import WorkbenchError
+
+if typing.TYPE_CHECKING:
+    from ....core.app import Application
 
 # Failed logins per employee ID within one window; then every login is refused until it ends.
 MAX_FAILURES = 5
@@ -139,9 +141,9 @@ def password_problem(password: str) -> str | None:
 
 
 class WorkbenchAccountService:
-    ap: app.Application
+    ap: Application
 
-    def __init__(self, ap: app.Application) -> None:
+    def __init__(self, ap: Application) -> None:
         self.ap = ap
         # employee ID -> (monotonic start of the failure window, failures in it). Process-local:
         # only one Core process serves the workbench.

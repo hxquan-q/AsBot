@@ -5,6 +5,7 @@ const EMPLOYEE = { user_id: 'demo-0001', user_name: 'Demo Employee' };
 /**
  * The employee workbench API: `employee` decides whether the signed-in
  * account is an employee, `workspaces` whether it belongs to a Workspace.
+ * `bots` overrides the digital employees list the employee may use.
  */
 export async function mockWorkbench(
   page: Page,
@@ -12,7 +13,13 @@ export async function mockWorkbench(
     employee,
     workspaces,
     cloud = false,
-  }: { employee: boolean; workspaces?: boolean; cloud?: boolean },
+    bots,
+  }: {
+    employee: boolean;
+    workspaces?: boolean;
+    cloud?: boolean;
+    bots?: unknown[];
+  },
 ) {
   const logins: unknown[] = [];
   await page.route('**/api/v1/workbench/**', async (route) => {
@@ -48,7 +55,7 @@ export async function mockWorkbench(
       });
     const data: Record<string, unknown> = {
       '/me': EMPLOYEE,
-      '/bots': { bots: [] },
+      '/bots': { bots: bots ?? [] },
       '/tasks': { tasks: [] },
       '/schedules': { schedules: [] },
       '/artifacts': { artifacts: [] },

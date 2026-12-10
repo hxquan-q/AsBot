@@ -255,6 +255,9 @@ class SystemRouterGroup(group.RouterGroup):
                     'cloud_banner': resolve_cloud_banner(self.ap),
                     # AsBot: with space.enabled off the WebUI hides every Space entry.
                     'space_enabled': space_on,
+                    # AsBot: one administrator owns the instance; the WebUI hides
+                    # members and invitations and the Employees page opens accounts.
+                    'single_admin': brand.single_admin(config) and not is_cloud,
                     'enable_marketplace': brand.marketplace_enabled(config),
                     'cloud_service_url': (
                         config.get('space', {}).get(

@@ -4568,6 +4568,9 @@ const jaJP = {
     logoutAndReturn: 'ログアウトしてこの招待に戻る',
     switchAccount: 'アカウントを切り替える',
     registerAndAccept: 'アカウントを作成して承認',
+    // AsBot: a single-admin instance has no invitation flow to register.
+    adminIssuedAccounts:
+      'このインスタンスのアカウントは管理者が発行します。管理者に問い合わせください。',
     alreadyHaveAccount: 'アカウントを持っています',
     confirmPassword: 'パスワードを確認',
     passwordMinimum: 'パスワードは8文字以上にしてください。',
@@ -7402,8 +7405,9 @@ const jaJP = {
   },
   employeesAdmin: {
     title: '従業員',
-    description: '業務システム従業員のワークベンチアカウントと利用状況',
-    noPermission: '従業員を管理する権限がありません。',
+    description:
+      '管理者が業務システム従業員のアカウントを発行し、ロールを割り当て、利用状況を見る',
+    noPermission: '従業員を管理できるのは管理者だけです。',
     localOnly:
       '従業員ワークベンチのアカウントはローカルデプロイでのみ利用できます。',
     tabs: {
@@ -7414,9 +7418,10 @@ const jaJP = {
       activity: '利用履歴',
     },
     intro:
-      '業務システムのユーザーは、デジタル社員を初めて開いたときにここへ自動登録されます。利用できるデジタル社員は従業員ロールで決まります。ロールは「従業員ロール」タブで作成します。',
+      '管理者はここで従業員のワークベンチアカウントを発行し、部署と範囲を割り当てます。業務システムのユーザーはデジタル社員を初めて開いたときにも自動登録され、その後この一覧からアカウントを発行します。利用できるデジタル社員は従業員ロールで決まります。ロールは「従業員ロール」タブで作成します。',
     openToAllNote:
       '「すべてのログインユーザー」に公開されているデジタル社員は全員が利用できるため、各従業員の欄には表示されません。',
+    newEmployee: '従業員を新規作成',
     search: '氏名または社員番号で検索',
     name: '氏名',
     userId: '社員番号',
@@ -7447,6 +7452,23 @@ const jaJP = {
     passwordPlaceholder: '空欄の場合は自動生成',
     passwordHint:
       '{{min}} 文字以上。自動生成されたパスワードは一度だけ表示されます。',
+    new: {
+      title: '従業員を新規作成',
+      description:
+        '社員番号と氏名を入力し、部署と従業員ロールは任意です。従業員はこの社員番号とパスワードでワークベンチにログインします。',
+      userIdLabel: '社員番号',
+      nameLabel: '氏名',
+      departmentLabel: '部署',
+      rolesLabel: '従業員ロール',
+      rolesHint:
+        '従業員が利用できるデジタル社員はロールで決まります。ロールのない従業員はどのデジタル社員も表示されません。',
+      noRolesWarning: 'この従業員はまだどのデジタル社員も表示されません。',
+      create: '従業員を新規作成',
+      createError: '従業員の作成に失敗しました',
+      departmentError: 'アカウントは作成されましたが、部署が設定されていません',
+      rolesError:
+        'アカウントは作成されましたが、従業員ロールが設定されていません',
+    },
     create: '作成',
     reset: '再設定',
     created: 'アカウントを作成しました。',

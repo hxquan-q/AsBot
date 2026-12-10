@@ -7,10 +7,12 @@ import time
 import typing
 
 from ...api.http.context import ExecutionContext
-from ...core import app
 from .descriptor import RunnerDescriptor
 from .persistent_state_store import get_persistent_state_store
 from .host_models import AgentEventEnvelope, AgentBinding
+
+if typing.TYPE_CHECKING:
+    from ...core.app import Application
 
 
 DEFAULT_RUNNER_TIMEOUT_SECONDS = 300
@@ -186,9 +188,9 @@ class RunnerContextBuilder:
     Query adaptation belongs to QueryEntryAdapter, not this builder.
     """
 
-    ap: app.Application
+    ap: Application
 
-    def __init__(self, ap: app.Application):
+    def __init__(self, ap: Application):
         self.ap = ap
 
     @staticmethod

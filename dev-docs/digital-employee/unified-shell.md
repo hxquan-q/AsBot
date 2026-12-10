@@ -12,6 +12,7 @@
 | 管理导航 | 分组：运营（含数字员工）、人员、能力、高级配置、系统，外加按插件分组的插件页面。侧栏不再列出机器人、处理器、知识库、插件等实体 | `home-sidebar/useAdminNav.tsx`，`components/layout/nav-group.tsx` |
 | 列表页 | 机器人、处理器、知识库、插件页面不带 `?id` 时显示列表页：页头、新建、搜索、筛选、卡片；只有占位的 `/home/workflows`、`/home/pipelines` 转到处理器列表，`/home/mcp` 转到已安装扩展 | `home/components/entity-list/EntityListPage.tsx`，`home/agents/AgentList.tsx` |
 | 设置 | 导航里的设置项是整页 `/home/settings/:section`；`?action=show…` 深链、账号菜单和工作区助手仍打开设置弹窗，盖在当前页上，不丢正在编辑的内容 | `home/settings/page.tsx`，`SettingsDialog.tsx` 的 `SettingsSectionPanel` 和 `settingsSectionRoute` |
+| 成员 | 单管理员模式（`workspace.single_admin`，默认开）隐藏 members 节，`/home/settings/members` 落到首项；见 [single-admin.md](single-admin.md) | `SettingsDialog.tsx` 的 `useSettingsNavItems` 和 `SettingsSectionPanel` |
 | 页头 | 管理页统一以 `PageHeader` 开头：标题、说明、整页操作 | `components/page/page-header.tsx` |
 
 ## 规范化的组件
@@ -23,7 +24,7 @@
 - `EntityGrid` + `EntityCard`：实体卡片网格，整张卡片是一个链接。
 - `EmptyState`（`components/page/empty-state.tsx`，基于 shadcn `empty`）：没有数据、搜索无结果和读取失败，管理端和工作台共用这一个；`compact` 用在标签页和对话框里。
 - `EntityLoadState`：列表和标签页的加载中状态。
-- `ListDetail`（`components/page/list-detail.tsx`）：左侧记录列表、右侧所选记录详情的版式，由 `ListDetail`、`ListDetailList`、`ListDetailItem`、`ListDetailPane` 组成。宽屏上两栏占满所给高度并各自滚动，宿主是 flex 列或定高容器都可以；窄于 1024px 时列表是限高的滚动框，整页滚动。Agent 运行日志和对话轮次列表用它。
+- `ListDetail`（`components/page/list-detail.tsx`）：左侧记录列表、右侧所选记录详情的版式，由 `ListDetail`、`ListDetailList`、`ListDetailItem`、`ListDetailPane` 组成。宽屏上两栏占满所给高度并各自滚动，宿主是 flex 列或定高容器都可以；窄于 1024px 时列表是限高的滚动框，整页滚动。Agent 运行日志和对话轮次列表用它。插件和命令处理器的运行日志共用顶部刷新工具栏，因此直接使用其中的滚动列表容器 `ListDetailRows`，保留记录分页和各自的详情内容。
 - `NavGroup`：侧栏分组，条目都是链接，可折叠的条目收起侧栏时变成图标和下拉。
 
 这些零件改编自成熟开源项目，来源、提交和许可证记在 `web/src/components/third_party/README.md`：shadcn-admin（MIT）的导航分组、页头和卡片网格；搜索、筛选、空状态和列表-详情版式是 AsBot 在 shadcn/ui 原件上自写的。LinkSense（CPAL）和 Dify（附加 logo 条款）只作设计参照，不复制代码、文案或图标。

@@ -117,6 +117,8 @@ In **Triggers**, select a linked workflow to edit its starts. On a workflow-owne
 
 **Run logs** in the header switches to the runs of its processor (status, duration and tokens of each run) and the sessions of each channel; choose the channel above the sessions. Refresh the session list beside the user search to keep the selected channel and applied filters. If the current page disappears, the list opens the last available page. The conversation detail closes if the selected session is no longer on the page. Use browser Back and Forward to revisit the configuration and run logs in order. Switching between **Configure & debug** and **Run logs** keeps the selected run, channel, session and filters, and the logs refresh when you return.
 
+In the run logs for a plugin or command processor, use Tab to focus a run and Enter to view its details. On wide screens the list and details scroll independently. On narrow screens the details appear below the list.
+
 The shared settings indicator means another digital employee routes events to this processor. A workflow with the same ID does not count as a shared processor.
 
 When you duplicate a digital employee or give it its own processor, rules targeting that processor point to its copy. Rules targeting a workflow keep their original destination.
@@ -413,7 +415,7 @@ Workbench tasks and embedded chat page conversations are separate; they do not s
 
 ### Accounts
 
-An employee is registered automatically the first time they call any `Business System` bot with a token (see [Employees and roles](#employees-and-roles)); they then appear in the employee list, where an administrator can create their workbench account. Employees who are not registered yet can be registered and given an account at once through bulk creation.
+An employee is registered automatically the first time they call any `Business System` bot with a token (see [Employees and roles](#employees-and-roles)); they then appear in the employee list, where an administrator can create their workbench account. An administrator can also register and open the account at once with **New employee** in the page header; employees who are not registered yet can be registered and given an account through bulk creation as well.
 
 In the AsBot WebUI, open **Employees** in the sidebar. The **Employees** tab lists every registered employee of the Workspace with name, employee ID, department, roles, account status (`No account`, `Active`, `Disabled`), usable digital employees and last activity. Usable digital employees are those the employee's roles grant; bots set to `All signed-in users` serve everyone and are not listed under each employee. Set an employee's roles here; an employee can hold several. The department column is a drop-down that changes the employee's department directly, and the department filter next to the search box shows only the employees of one department or those without one.
 
@@ -421,15 +423,16 @@ In the AsBot WebUI, open **Employees** in the sidebar. The **Employees** tab lis
 
 | Action | Description |
 |--------|-------------|
-| Create account | Enter a password of 8 to 128 characters, or leave it blank to generate one. A generated password is shown only once in the dialog; copy it and give it to the employee, who signs in with their employee ID and this password. |
+| New employee | Click **New employee** in the page header: enter the employee ID and the name (both required); the department and employee roles are optional. The employee signs in to the workbench with this ID and password. An employee without roles sees no digital employee; give them roles from the list afterwards. |
+| Create account | Open an account for a registered employee: enter a password of 8 to 128 characters, or leave it blank to generate one. A generated password is shown only once in the dialog; copy it and give it to the employee, who signs in with their employee ID and this password. |
 | Reset password | Same rules as creating an account. Sessions already signed in stay valid; disable the account to end them. |
 | Disable | From the employee's next action on, the workbench rejects the account and returns to the sign-in page; a disabled account cannot sign in. Replies already in progress are not interrupted. |
 | Enable | The employee can sign in again with their current password. |
 
 To create accounts for several employees at once, click **Create accounts in bulk** to the right of the search box and enter one employee per line: the employee ID, the name and the department, separated by commas or tabs, so rows can be pasted from a spreadsheet. A line that holds a tab is split at tabs only, so commas in a name stay. A registered employee needs only the ID, and their name is not changed; an employee who is not registered yet needs a name and is registered with the account. The department is optional; departments that do not exist yet are created first, and after each row's account is handled (including rows that already have one) the employee is moved to that department; the results give the reason for any row whose department could not be set. Up to 200 employees fit in one batch, and a repeated ID counts once. Every row to be created is listed below the input; check that the ID and name columns are not swapped and that any header row is deleted, otherwise the header is registered as an employee too. All passwords are generated. Leaving the page during the batch or before closing the results (reloading, closing the tab, going back or following a link) asks first; once you leave, the remaining rows are not created and the passwords shown cannot be viewed again, so reset those employees' passwords one by one in the employee list if needed. The dialog then lists the outcome of every row: created accounts show their password, existing accounts are left unchanged and failures show the reason. The passwords are shown only this once; **Copy IDs and passwords** copies every created row, only **Done** closes the results, and the passwords cannot be viewed again after that.
 
-- A workbench account serves only the employee workbench. It is not a Workspace member and has no access to the AsBot WebUI.
-- The **Employees** page requires the permission to invite members (by default only the Owner and Admin roles have it) and is available in local deployments only.
+- A workbench account serves only the employee workbench. It is not a Workspace member and has no access to the AsBot WebUI. AsBot local deployments have one administrator: the settings have no **Members** and invitations are unavailable; the administrator issues every employee account here.
+- The **Employees** page is visible to the administrator only (by default the Owner and Admin roles hold the permission) and is available in local deployments only.
 - Employees and administrators sign in on the same login page. A browser keeps one session at a time; to try the workbench as an employee, an administrator uses another browser or a private window.
 
 ### Roles

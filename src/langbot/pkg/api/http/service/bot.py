@@ -7,7 +7,6 @@ import asyncio
 import datetime
 import sqlalchemy
 
-from ....core import app
 from ....discover import engine
 from ....command import processor as command_processor
 from ....command.permissions import (
@@ -37,6 +36,9 @@ from ....platform.adapter_names import canonical_adapter_name
 from ....cloud.plan_policy import require_workspace_platform
 from ....agent.runner.errors import RunnerNotFoundError
 from ....message_policy import schema as message_policy_schema
+
+if typing.TYPE_CHECKING:
+    from ....core.app import Application
 
 from ...application.contracts import ApplicationAPIError, ApplicationAPIException
 from ....i18n import t, language_scope
@@ -70,7 +72,7 @@ def _require_secure_adapter_config(adapter: str, adapter_config: typing.Any) -> 
 class BotService:
     """Bot service"""
 
-    ap: app.Application
+    ap: Application
     FAILURE_ROUTE_NOT_FOUND = 'route_not_found'
     FAILURE_PROCESSOR_NOT_FOUND = 'processor_not_found'
     FAILURE_PROCESSOR_INCOMPATIBLE = 'processor_incompatible'
@@ -90,7 +92,7 @@ class BotService:
         'message_policy',
     }
 
-    def __init__(self, ap: app.Application) -> None:
+    def __init__(self, ap: Application) -> None:
         self.ap = ap
         self._default_pipeline_lock = asyncio.Lock()
 

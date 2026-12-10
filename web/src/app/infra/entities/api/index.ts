@@ -920,6 +920,9 @@ export interface ApiRespSystemInfo {
   mcp_stdio_enabled: boolean;
   /** AsBot master switch for the upstream Space services (default off). */
   space_enabled: boolean;
+  /** AsBot: one administrator owns the instance; members and invitations stay hidden.
+   *  False on Cloud and when WORKSPACE__SINGLE_ADMIN=false restores a multi-member Workspace. */
+  single_admin: boolean;
   cloud_service_url: string;
   enable_marketplace: boolean;
   allow_modify_login_info: boolean;

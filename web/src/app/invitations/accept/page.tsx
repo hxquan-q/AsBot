@@ -304,119 +304,145 @@ export default function AcceptInvitationPage() {
             </div>
           )}
 
-          {(status === 'ready' || status === 'submitting') && view && (
-            <div className="space-y-4">
-              {errorMessage && (
-                <div className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
-                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                  <span data-testid="invitation-error">{errorMessage}</span>
-                </div>
-              )}
-
-              {!invitationCapabilitiesLoaded ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 className="size-6 animate-spin" />
-                </div>
-              ) : hasLoginToken && authenticatedInvitationAcceptanceEnabled ? (
-                <Button
-                  className="w-full"
-                  disabled={status === 'submitting'}
-                  onClick={() => void finishAcceptance()}
-                >
-                  {status === 'submitting' ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : null}
-                  {t('workspace.acceptInvitation')}
+          {(status === 'ready' || status === 'submitting') &&
+            view &&
+            invitationCapabilitiesLoaded &&
+            !invitationRegistrationEnabled &&
+            !authenticatedInvitationAcceptanceEnabled &&
+            !hasLoginToken && (
+              // AsBot: a single-admin instance creates no invitations, so this
+              // page has nothing to register; say who issues the accounts.
+              <div className="flex flex-col items-center gap-3 py-4 text-center">
+                <p className="text-sm text-muted-foreground">
+                  {t('workspace.adminIssuedAccounts')}
+                </p>
+                <Button variant="outline" onClick={returnToLogin}>
+                  {t('workspace.backToLogin')}
                 </Button>
-              ) : hasLoginToken ? (
-                <div className="space-y-3">
-                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
-                    {t('workspace.authenticatedInvitationNotice')}
+              </div>
+            )}
+
+          {(status === 'ready' || status === 'submitting') &&
+            view &&
+            !(
+              invitationCapabilitiesLoaded &&
+              !invitationRegistrationEnabled &&
+              !authenticatedInvitationAcceptanceEnabled &&
+              !hasLoginToken
+            ) && (
+              <div className="space-y-4">
+                {errorMessage && (
+                  <div className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
+                    <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                    <span data-testid="invitation-error">{errorMessage}</span>
                   </div>
-                  <Button className="w-full" onClick={logoutAndReturn}>
-                    {t('workspace.logoutAndReturn')}
-                  </Button>
-                </div>
-              ) : invitationRegistrationEnabled ? (
-                <>
-                  <div className="space-y-2">
-                    <label
-                      className="text-sm font-medium"
-                      htmlFor="invite-email"
-                    >
-                      {t('common.email')}
-                    </label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-3 size-4 text-muted-foreground" />
-                      <Input
-                        id="invite-email"
-                        value={view.invitation.normalized_email}
-                        readOnly
-                        className="pl-10"
-                      />
-                    </div>
+                )}
+
+                {!invitationCapabilitiesLoaded ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="size-6 animate-spin" />
                   </div>
-                  <div className="space-y-2">
-                    <label
-                      className="text-sm font-medium"
-                      htmlFor="invite-password"
-                    >
-                      {t('common.password')}
-                    </label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-3 size-4 text-muted-foreground" />
-                      <Input
-                        id="invite-password"
-                        type="password"
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        className="pl-10"
-                        autoComplete="new-password"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <label
-                      className="text-sm font-medium"
-                      htmlFor="invite-password-confirm"
-                    >
-                      {t('workspace.confirmPassword')}
-                    </label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-3 size-4 text-muted-foreground" />
-                      <Input
-                        id="invite-password-confirm"
-                        type="password"
-                        value={confirmPassword}
-                        onChange={(event) =>
-                          setConfirmPassword(event.target.value)
-                        }
-                        className="pl-10"
-                        autoComplete="new-password"
-                      />
-                    </div>
-                  </div>
+                ) : hasLoginToken &&
+                  authenticatedInvitationAcceptanceEnabled ? (
                   <Button
                     className="w-full"
                     disabled={status === 'submitting'}
-                    onClick={registerAndAccept}
+                    onClick={() => void finishAcceptance()}
                   >
-                    {status === 'submitting' && (
-                      <Loader2 className="size-4 animate-spin" />
-                    )}
-                    {t('workspace.registerAndAccept')}
+                    {status === 'submitting' ? (
+                      <Loader2 className="mr-2 size-4 animate-spin" />
+                    ) : null}
+                    {t('workspace.acceptInvitation')}
                   </Button>
-                </>
-              ) : (
-                <Button
-                  className="w-full"
-                  onClick={() => navigate('/login?invitation=1&auto=space')}
-                >
-                  {t('common.loginWithSpace')}
-                </Button>
-              )}
-            </div>
-          )}
+                ) : hasLoginToken ? (
+                  <div className="space-y-3">
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+                      {t('workspace.authenticatedInvitationNotice')}
+                    </div>
+                    <Button className="w-full" onClick={logoutAndReturn}>
+                      {t('workspace.logoutAndReturn')}
+                    </Button>
+                  </div>
+                ) : invitationRegistrationEnabled ? (
+                  <>
+                    <div className="space-y-2">
+                      <label
+                        className="text-sm font-medium"
+                        htmlFor="invite-email"
+                      >
+                        {t('common.email')}
+                      </label>
+                      <div className="relative">
+                        <Mail className="absolute left-3 top-3 size-4 text-muted-foreground" />
+                        <Input
+                          id="invite-email"
+                          value={view.invitation.normalized_email}
+                          readOnly
+                          className="pl-10"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label
+                        className="text-sm font-medium"
+                        htmlFor="invite-password"
+                      >
+                        {t('common.password')}
+                      </label>
+                      <div className="relative">
+                        <Lock className="absolute left-3 top-3 size-4 text-muted-foreground" />
+                        <Input
+                          id="invite-password"
+                          type="password"
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          className="pl-10"
+                          autoComplete="new-password"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label
+                        className="text-sm font-medium"
+                        htmlFor="invite-password-confirm"
+                      >
+                        {t('workspace.confirmPassword')}
+                      </label>
+                      <div className="relative">
+                        <Lock className="absolute left-3 top-3 size-4 text-muted-foreground" />
+                        <Input
+                          id="invite-password-confirm"
+                          type="password"
+                          value={confirmPassword}
+                          onChange={(event) =>
+                            setConfirmPassword(event.target.value)
+                          }
+                          className="pl-10"
+                          autoComplete="new-password"
+                        />
+                      </div>
+                    </div>
+                    <Button
+                      className="w-full"
+                      disabled={status === 'submitting'}
+                      onClick={registerAndAccept}
+                    >
+                      {status === 'submitting' && (
+                        <Loader2 className="size-4 animate-spin" />
+                      )}
+                      {t('workspace.registerAndAccept')}
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    className="w-full"
+                    onClick={() => navigate('/login?invitation=1&auto=space')}
+                  >
+                    {t('common.loginWithSpace')}
+                  </Button>
+                )}
+              </div>
+            )}
         </CardContent>
       </Card>
     </div>

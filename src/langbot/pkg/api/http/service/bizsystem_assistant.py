@@ -18,7 +18,6 @@ import uuid
 
 import sqlalchemy
 
-from ....core import app
 from ....core.errors import TaskCapacityError
 from ....entity.persistence import bot as persistence_bot
 from ....entity.persistence import pipeline as persistence_pipeline
@@ -38,6 +37,9 @@ from ....utils.outbound_url import UnsafeOutboundUrlError, assert_safe_outbound_
 from ....workspace.errors import WorkspaceNotFoundError
 from .pipeline import default_stage_order
 from .tenant import TenantContext, require_workspace_uuid, scope_statement
+
+if typing.TYPE_CHECKING:
+    from ....core.app import Application
 
 LOCAL_AGENT_RUNNER = 'plugin:langbot-team/LocalAgent/default'
 LOCAL_AGENT_PLUGIN = {'author': 'langbot-team', 'name': 'LocalAgent'}
@@ -125,9 +127,9 @@ def current_month() -> str:
 
 
 class BizSystemAssistantService:
-    ap: app.Application
+    ap: Application
 
-    def __init__(self, ap: app.Application) -> None:
+    def __init__(self, ap: Application) -> None:
         self.ap = ap
         # (workspace_uuid, assistant_id) -> WeChat login session. Process-local, like
         # the console's credential exchanges.

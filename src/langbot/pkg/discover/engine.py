@@ -6,8 +6,10 @@ import os
 import yaml
 import pydantic
 
-from langbot.pkg.core import app
 from langbot.pkg.utils import brand, importutil
+
+if typing.TYPE_CHECKING:
+    from langbot.pkg.core.app import Application
 
 
 class I18nString(pydantic.BaseModel):
@@ -219,13 +221,13 @@ def _brand_display(value: typing.Any) -> typing.Any:
 class ComponentDiscoveryEngine:
     """组件发现引擎"""
 
-    ap: app.Application
+    ap: Application
     """应用实例"""
 
     components: typing.Dict[str, typing.List[Component]] = {}
     """组件列表"""
 
-    def __init__(self, ap: app.Application):
+    def __init__(self, ap: Application):
         self.ap = ap
         self.components = {}
 

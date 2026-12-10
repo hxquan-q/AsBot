@@ -42,6 +42,15 @@ def space_enabled(config: typing.Mapping[str, typing.Any] | None) -> bool:
     return _section(config, 'space').get('enabled', False) is True
 
 
+def single_admin(config: typing.Mapping[str, typing.Any] | None) -> bool:
+    """Whether this instance keeps one administrator: members and invitations off.
+
+    ``workspace.single_admin`` defaults to ``true`` (see ``load_config``); only
+    an explicit ``false`` restores the upstream multi-member Workspace.
+    """
+    return _section(config, 'workspace').get('single_admin', True) is not False
+
+
 def marketplace_enabled(config: typing.Mapping[str, typing.Any] | None) -> bool:
     """Whether the upstream plugin marketplace may be used."""
     return space_enabled(config) and _section(config, 'plugin').get('enable_marketplace', True) is not False

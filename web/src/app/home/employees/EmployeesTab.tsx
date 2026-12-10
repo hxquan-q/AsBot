@@ -9,13 +9,14 @@ import {
   MoreHorizontal,
   Power,
   UserPlus,
+  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import type {
   WorkbenchAdminEmployee,
   WorkbenchDepartment,
-  WorkbenchRoleRef,
+  WorkbenchRole,
 } from '@/app/infra/http/BackendClient';
 import {
   AlertDialog,
@@ -61,6 +62,7 @@ import {
   type RevealedPassword,
 } from './AccountDialogs';
 import { BulkAccountsDialog } from './BulkAccountsDialog';
+import { NewEmployeeDialog, type NewEmployeeResult } from './NewEmployeeDialog';
 import { ChecklistButton, ChecklistPopover } from './ChecklistPopover';
 import type { EmployeeRef } from './EmployeeTasksSheet';
 import {
@@ -110,8 +112,9 @@ export default function EmployeesTab({
     null,
   );
   const [departments, setDepartments] = useState<WorkbenchDepartment[]>([]);
-  // The Workspace's roles to choose from; null until they load.
-  const [roles, setRoles] = useState<WorkbenchRoleRef[] | null>(null);
+  // The Workspace's roles to choose from, with the digital employees each grants;
+  // null until they load.
+  const [roles, setRoles] = useState<WorkbenchRole[] | null>(null);
   const [rolesFailed, setRolesFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState(ALL_DEPARTMENTS);
@@ -138,6 +141,7 @@ export default function EmployeesTab({
   }
   const [busy, setBusy] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
 
   // Only the latest employee list applies: an older one read before a later role change.
   const employeesRequest = useRef(0);
@@ -308,6 +312,22 @@ export default function EmployeesTab({
 
   const disabling = toggling?.account?.status === 'active';
 
+  // The new-employee dialog reports the account it created; reuse the one-time
+  // password reveal and refresh the list.
+  function newEmployeeSaved(result: NewEmployeeResult) {
+    setNewOpen(false);
+    if (result.password) {
+      setRevealed({
+        name: result.userName,
+        userId: result.userId,
+        password: result.password,
+      });
+    } else {
+      toast.success(t('employeesAdmin.created'));
+    }
+    load();
+  }
+
   return (
     <div className="flex flex-col gap-3 pb-4">
       <p className="text-sm text-muted-foreground">
@@ -347,9 +367,17 @@ export default function EmployeesTab({
           </SelectContent>
         </Select>
         <Button
-          variant="outline"
           size="sm"
           className="ml-auto rounded-lg"
+          onClick={() => setNewOpen(true)}
+        >
+          <Users />
+          {t('employeesAdmin.newEmployee')}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="rounded-lg"
           onClick={() => setBulkOpen(true)}
         >
           <UserPlus />
@@ -565,6 +593,13 @@ export default function EmployeesTab({
         open={bulkOpen}
         onClose={() => setBulkOpen(false)}
         onDone={load}
+      />
+      <NewEmployeeDialog
+        open={newOpen}
+        departments={departments}
+        roles={roles ?? []}
+        onClose={() => setNewOpen(false)}
+        onDone={newEmployeeSaved}
       />
       <AlertDialog
         open={toggling !== null}

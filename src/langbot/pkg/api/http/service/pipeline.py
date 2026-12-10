@@ -7,7 +7,6 @@ import sqlalchemy
 import typing
 import copy
 
-from ....core import app
 from ....agent.runner.config_resolver import RunnerConfigResolver
 from ....agent.runner.errors import RunnerNotFoundError
 from ....entity.persistence import pipeline as persistence_pipeline
@@ -22,6 +21,9 @@ from ...application.plugin_permissions import workspace_operation_grants
 from ....agent.runner.platform_tools import default_pipeline_platform_tools, platform_tool_catalog
 from .secrets import redact_secrets, restore_secret_placeholders
 from .tenant import TenantContext, require_workspace_uuid, scope_statement
+
+if typing.TYPE_CHECKING:
+    from ....core.app import Application
 
 
 default_stage_order = [
@@ -43,12 +45,12 @@ default_stage_order = [
 
 
 class PipelineService:
-    ap: app.Application
+    ap: Application
 
     # Columns that exist for schema migrations only.
     _INTERNAL_COLUMNS = ['message_policy_backup']
 
-    def __init__(self, ap: app.Application) -> None:
+    def __init__(self, ap: Application) -> None:
         self.ap = ap
 
     @staticmethod

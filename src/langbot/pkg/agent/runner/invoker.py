@@ -9,10 +9,12 @@ import typing
 
 from langbot_plugin.entities.io.errors import ActionCallTimeoutError
 
-from ...core import app
 from .context_builder import RunnerContextPayload
 from .descriptor import RunnerDescriptor
 from .errors import RunnerExecutionError
+
+if typing.TYPE_CHECKING:
+    from ...core.app import Application
 
 
 class RunnerInvoker:
@@ -22,9 +24,9 @@ class RunnerInvoker:
     mapping out of the orchestration state machine.
     """
 
-    ap: app.Application
+    ap: Application
 
-    def __init__(self, ap: app.Application):
+    def __init__(self, ap: Application):
         self.ap = ap
 
     async def invoke(

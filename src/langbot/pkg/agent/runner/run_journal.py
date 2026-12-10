@@ -6,7 +6,6 @@ import datetime
 import math
 import typing
 
-from ...core import app
 from ...storage.media import MediaCache
 from .descriptor import RunnerDescriptor
 from .errors import RunnerProtocolError
@@ -14,16 +13,19 @@ from .host_models import AgentBinding, AgentEventEnvelope
 from .persistent_state_store import PersistentStateStore, get_persistent_state_store
 from .run_ledger_store import RunLedgerStore
 
+if typing.TYPE_CHECKING:
+    from ...core.app import Application
+
 
 class AgentRunJournal:
     """Persist run events, transcript records, and state updates."""
 
-    ap: app.Application
+    ap: Application
 
     _persistent_state_store: PersistentStateStore | None
     _run_ledger_store: RunLedgerStore | None
 
-    def __init__(self, ap: app.Application):
+    def __init__(self, ap: Application):
         self.ap = ap
         self._persistent_state_store = None
         self._run_ledger_store = None

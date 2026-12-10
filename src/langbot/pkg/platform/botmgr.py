@@ -24,7 +24,10 @@ import typing
 import uuid
 import sqlalchemy
 
-from ..core import app, entities as core_entities, taskmgr
+from ..core import entities as core_entities, taskmgr
+
+if typing.TYPE_CHECKING:
+    from ..core.app import Application
 
 from ..discover import engine
 
@@ -111,7 +114,7 @@ _GROUP_RULES_BYPASSED_BY_COMMAND: contextvars.ContextVar[bool] = contextvars.Con
 class RuntimeBot:
     """运行时机器人"""
 
-    ap: app.Application
+    ap: Application
 
     bot_entity: persistence_bot.Bot
 
@@ -133,7 +136,7 @@ class RuntimeBot:
 
     def __init__(
         self,
-        ap: app.Application,
+        ap: Application,
         bot_entity: persistence_bot.Bot,
         adapter: abstract_platform_adapter.AbstractMessagePlatformAdapter,
         logger: EventLogger,
@@ -3322,7 +3325,7 @@ class RuntimeBot:
 # 控制QQ消息输入输出的类
 class PlatformManager:
     # ====== 4.0 ======
-    ap: app.Application = None
+    ap: Application = None
 
     bots: list[RuntimeBot]
 
@@ -3332,7 +3335,7 @@ class PlatformManager:
 
     adapter_dict: dict[str, type[abstract_platform_adapter.AbstractMessagePlatformAdapter]]
 
-    def __init__(self, ap: app.Application = None):
+    def __init__(self, ap: Application = None):
         self.ap = ap
         self._bots_by_key: dict[tuple[str, str, str], RuntimeBot] = {}
         self._bot_keys_by_workspace: dict[

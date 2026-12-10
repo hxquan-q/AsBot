@@ -103,6 +103,9 @@ _RUNTIME_POLICY_DEFAULTS = {
     },
     # AsBot: upstream Space services stay off unless SPACE__ENABLED=true.
     'space': {'enabled': False},
+    # AsBot: one administrator owns the instance; members and invitations are
+    # hidden and refused unless WORKSPACE__SINGLE_ADMIN=false.
+    'workspace': {'single_admin': True},
 }
 
 

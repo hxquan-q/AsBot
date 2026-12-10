@@ -19,7 +19,6 @@ from langbot_plugin.api.entities.builtin.pipeline import query as pipeline_query
 
 from langbot_plugin.entities.io.actions.enums import PluginToRuntimeAction
 from .reply_stream import ReplyStreamRequest, ReplyStreamSession
-from ...core import app
 from ...i18n import t
 from ...i18n.workspace import get_workspace_language
 from ...api.http.context import ExecutionContext
@@ -58,6 +57,9 @@ from ...telemetry import trace as trace_mod
 from ...telemetry.execution import bind_trace as bind_execution_trace
 from ...telemetry.execution import close_trace as close_execution_trace
 from ...telemetry.execution import record as record_execution
+
+if typing.TYPE_CHECKING:
+    from ...core.app import Application
 
 
 _TERMINAL_WRITE_SECONDS = 10.0
@@ -106,7 +108,7 @@ class AgentRunOrchestrator:
     collaborators.
     """
 
-    ap: app.Application
+    ap: Application
     registry: RunnerRegistry
     context_builder: RunnerContextBuilder
     resource_builder: AgentResourceBuilder
@@ -120,7 +122,7 @@ class AgentRunOrchestrator:
 
     def __init__(
         self,
-        ap: app.Application,
+        ap: Application,
         registry: RunnerRegistry,
     ):
         self.ap = ap
