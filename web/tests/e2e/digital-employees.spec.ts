@@ -3396,6 +3396,70 @@ test.describe('triggers', () => {
     await expect(rows).toHaveCount(2);
   });
 
+  test('a scheduled conversation requires a recipient from the newly selected channel', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=triggers',
+      {
+        bots: [...BOTS, chatBot('warehouse', 'Warehouse', routes('agent-own'))],
+      },
+    );
+    await page.route('**/api/v1/monitoring/sessions?**', (route) => {
+      const bot = new URL(route.request().url()).searchParams.get('botId');
+      return route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            total: 1,
+            sessions: [
+              {
+                session_id: 'person_' + bot,
+                user_name: bot + ' buyer',
+                last_activity: '2026-12-04T09:00:00Z',
+              },
+            ],
+          },
+        },
+      });
+    });
+    await page.getByRole('button', { name: 'New scheduled task' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New schedule' });
+    await dialog.getByRole('radio', { name: /Speak in a chat/ }).click();
+    const target = dialog.getByRole('textbox', { name: 'Target ID' });
+    const recent = dialog.getByRole('button', { name: 'Recent chats' });
+    await recent.click();
+    await page.getByRole('option', { name: /bot-chat buyer/ }).click();
+    await expect(target).toHaveValue('bot-chat');
+    await dialog
+      .getByLabel('Task', { exact: true })
+      .fill('Send the shift summary.');
+    await dialog.getByRole('combobox', { name: 'Bot', exact: true }).click();
+    await page.getByRole('option', { name: 'Warehouse' }).click();
+    await expect(target).toHaveValue('');
+    const posts = recordRequests(page, 'POST');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(
+      dialog.getByText('Enter the group or user ID to send to.'),
+    ).toBeVisible();
+    expect(posts).not.toContain('/api/v1/schedules');
+    await target.fill('temporary-person');
+    await dialog.getByRole('combobox', { name: 'Target type' }).click();
+    await page.getByRole('option', { name: 'Group', exact: true }).click();
+    await expect(target).toHaveValue('');
+    await recent.click();
+    await page.getByRole('option', { name: /warehouse buyer/ }).click();
+    const create = nextRequest(page, 'POST', '/api/v1/schedules');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    expect(body(await create)).toMatchObject({
+      action_spec: {
+        bot_uuid: 'warehouse',
+        target: { target_type: 'person', target_id: 'warehouse' },
+      },
+    });
+  });
+
   test('offers an eligible channel first and clears the event when switching channels', async ({
     page,
   }) => {

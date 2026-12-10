@@ -160,6 +160,11 @@ export default function ActionFields({
 }) {
   const { t } = useTranslation();
   const inChat = draft.action_type !== 'agent';
+  function changeTargetScope(field: 'bot_uuid' | 'target_type', value: string) {
+    if (value === draft[field]) return;
+    set(field, value);
+    set('target_id', '');
+  }
   const agentOptions = agents
     .filter(
       (agent) => agent.kind === 'agent' || agent.kind === 'event_processor',
@@ -239,7 +244,7 @@ export default function ActionFields({
               <Choice
                 label={t('schedules.bot')}
                 value={draft.bot_uuid}
-                onChange={(value) => set('bot_uuid', value)}
+                onChange={(value) => changeTargetScope('bot_uuid', value)}
                 placeholder={t('schedules.selectBot')}
                 options={bots.map((bot) => ({
                   value: bot.uuid || '',
@@ -269,7 +274,7 @@ export default function ActionFields({
                 className="w-24 shrink-0"
                 label={t('schedules.targetType')}
                 value={draft.target_type}
-                onChange={(value) => set('target_type', value)}
+                onChange={(value) => changeTargetScope('target_type', value)}
                 options={[
                   { value: 'group', label: t('schedules.targetGroup') },
                   { value: 'person', label: t('schedules.targetPerson') },
@@ -282,6 +287,7 @@ export default function ActionFields({
                 onChange={(event) => set('target_id', event.target.value)}
               />
               <RecentChats
+                key={draft.bot_uuid}
                 botUuid={draft.bot_uuid}
                 onPick={(target) => {
                   set('target_type', target.target_type);
