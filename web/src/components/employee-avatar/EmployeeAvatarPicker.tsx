@@ -73,10 +73,12 @@ export function useUploadedImage(key: string | null) {
 export default function EmployeeAvatarPicker({
   value,
   onChange,
+  onUploadingChange,
   botUuid,
 }: {
   value: string;
   onChange: (value: string) => void;
+  onUploadingChange?: (uploading: boolean) => void;
   /** Picks the default preset shown while no avatar is chosen. */
   botUuid?: string;
 }) {
@@ -113,6 +115,7 @@ export default function EmployeeAvatarPicker({
     }
 
     setUploading(true);
+    onUploadingChange?.(true);
     try {
       const { file_key } = await httpClient.uploadImage(file);
       onChange(`image:${file_key}`);
@@ -122,6 +125,7 @@ export default function EmployeeAvatarPicker({
       });
     } finally {
       setUploading(false);
+      onUploadingChange?.(false);
     }
   };
 

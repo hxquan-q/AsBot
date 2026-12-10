@@ -2201,27 +2201,90 @@ test('a digital employee routed nowhere gets its own Agent', async ({
   );
 });
 
+test('waits for an uploaded avatar before creating an employee', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?action=create');
+  const form = page.getByRole('dialog', { name: 'New digital employee' });
+  const name = form.getByRole('textbox', { name: 'Name', exact: true });
+  await name.fill('Shift Planner');
+  const submit = form.getByRole('button', { name: 'Create', exact: true });
+  await expect(submit).toBeEnabled();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/v1/files/images', async (route) => {
+    await held;
+    await route.fulfill({ json: { code: 0, data: { file_key: 'shift.png' } } });
+  });
+  const creates = recordRequests(page, 'POST');
+  try {
+    await form.locator('input[type=file]').setInputFiles({
+      name: 'shift.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('mock upload'),
+    });
+    await expect(submit).toBeDisabled();
+    await name.press('Enter');
+    expect(creates).not.toContain('/api/v1/platform/bots/_/digital-employees');
+  } finally {
+    release();
+  }
+  await expect(submit).toBeEnabled();
+  const request = nextRequest(
+    page,
+    'POST',
+    '/api/v1/platform/bots/_/digital-employees',
+  );
+  await submit.click();
+  expect(body(await request).adapter_config.workbench_avatar).toBe(
+    'image:shift.png',
+  );
+  await expect(
+    page.getByRole('heading', { name: 'Shift Planner', level: 1 }),
+  ).toBeVisible();
+});
+
 test('a rejected employee creation keeps the form open without a client-side rollback', async ({
   page,
 }) => {
   await open(page, '/home/digital-employees?action=create');
-  await page.route('**/api/v1/platform/bots/_/digital-employees', (route) =>
-    route.request().method() === 'POST'
-      ? route.fulfill({
-          status: 500,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            code: -1,
-            msg: 'The bot service is unavailable.',
-            data: null,
-          }),
-        })
-      : route.fallback(),
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    '**/api/v1/platform/bots/_/digital-employees',
+    async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await pending;
+      return route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: -1,
+          msg: 'The bot service is unavailable.',
+          data: null,
+        }),
+      });
+    },
   );
   const dialog = page.getByRole('dialog', { name: 'New digital employee' });
   await dialog.getByLabel('Name').fill('Line Planner', { timeout: 15_000 });
+  const description = dialog.getByLabel('One-line description');
+  const identity = dialog.getByLabel('Identity');
+  await description.fill('Plans production lines.');
+  await identity.fill('Plan maintenance for the next shift.');
   const deletions = recordRequests(page, 'DELETE');
-  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  const submit = dialog.getByRole('button', { name: 'Create', exact: true });
+  await submit.click();
+  try {
+    await expect(submit).toBeDisabled();
+    await expect(description).not.toBeEditable();
+  } finally {
+    release();
+  }
 
   await expect(
     page.getByText('Could not create the digital employee'),
@@ -2229,6 +2292,15 @@ test('a rejected employee creation keeps the form open without a client-side rol
   await expect(dialog).toBeVisible();
   expect(deletions).toEqual([]);
   await expect(page).toHaveURL(/action=create/);
+  await expect(description).toBeEditable();
+  await expect(description).toHaveValue('Plans production lines.');
+  await expect(identity).toHaveValue('Plan maintenance for the next shift.');
+  await page.unroute('**/api/v1/platform/bots/_/digital-employees');
+  await dialog.getByLabel('Name').fill('Shift Planner');
+  await submit.click();
+  await expect(
+    page.getByRole('heading', { name: 'Shift Planner', level: 1 }),
+  ).toBeVisible();
 });
 
 for (const viewport of [

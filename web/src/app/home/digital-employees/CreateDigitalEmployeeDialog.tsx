@@ -82,6 +82,7 @@ export default function CreateDigitalEmployeeDialog({
     validateRef.current = validate;
   }, []);
   const [avatar, setAvatar] = useState('');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   // The identity follows the name until it is edited.
@@ -126,7 +127,7 @@ export default function CreateDigitalEmployeeDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting || schemaState !== 'ready') return;
+    if (submitting || uploadingAvatar || schemaState !== 'ready') return;
     const form = event.currentTarget;
     const trimmed = name.trim();
     const missingName = !trimmed;
@@ -196,175 +197,182 @@ export default function CreateDigitalEmployeeDialog({
         </DialogHeader>
         <form
           id="create-digital-employee"
-          className="-mx-6 min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-1"
+          className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6 py-1"
+          aria-busy={submitting}
           onSubmit={(event) => void submit(event)}
           noValidate
         >
-          <div className="space-y-2">
-            <Label htmlFor="digital-employee-name">
-              {t('asbot.digitalEmployees.name')}
-              <span aria-hidden="true" className="text-destructive">
-                *
-              </span>
-            </Label>
-            <Input
-              id="digital-employee-name"
-              ref={nameInput}
-              required
-              aria-describedby={
-                nameError ? 'digital-employee-name-error' : undefined
-              }
-              value={name}
-              maxLength={100}
-              placeholder={t('asbot.digitalEmployees.namePlaceholder')}
-              aria-invalid={nameError}
-              onChange={(event) => {
-                setName(event.target.value);
-                setNameError(false);
-              }}
-            />
-            {nameError && (
-              <p
-                id="digital-employee-name-error"
-                role="alert"
-                className="text-xs text-destructive"
-              >
-                {t('asbot.digitalEmployees.nameRequired')}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="digital-employee-description">
-              {t('asbot.digitalEmployees.oneLine')}
-            </Label>
-            <Input
-              id="digital-employee-description"
-              value={description}
-              maxLength={200}
-              placeholder={t('asbot.digitalEmployees.oneLinePlaceholder')}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="digital-employee-identity">
-                {t('asbot.digitalEmployees.identity')}
+          <fieldset className="min-w-0 space-y-5" disabled={submitting}>
+            <div className="space-y-2">
+              <Label htmlFor="digital-employee-name">
+                {t('asbot.digitalEmployees.name')}
+                <span aria-hidden="true" className="text-destructive">
+                  *
+                </span>
               </Label>
-              {identity !== null && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => setIdentity(null)}
+              <Input
+                id="digital-employee-name"
+                ref={nameInput}
+                required
+                aria-describedby={
+                  nameError ? 'digital-employee-name-error' : undefined
+                }
+                value={name}
+                maxLength={100}
+                placeholder={t('asbot.digitalEmployees.namePlaceholder')}
+                aria-invalid={nameError}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setNameError(false);
+                }}
+              />
+              {nameError && (
+                <p
+                  id="digital-employee-name-error"
+                  role="alert"
+                  className="text-xs text-destructive"
                 >
-                  <RotateCcw />
-                  {t('asbot.digitalEmployees.resetIdentity')}
-                </Button>
+                  {t('asbot.digitalEmployees.nameRequired')}
+                </p>
               )}
             </div>
-            <Textarea
-              id="digital-employee-identity"
-              rows={5}
-              value={identityText}
-              onChange={(event) => setIdentity(event.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              {t('asbot.digitalEmployees.identityHint')}
-            </p>
-          </div>
 
-          <Collapsible open={editConnection} onOpenChange={setEditConnection}>
-            <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
-              {schemaState === 'failed' && (
-                <div
-                  role="alert"
-                  className="flex flex-wrap items-center justify-between gap-2 text-sm"
-                >
-                  {t('asbot.digitalEmployees.connectionLoadFailed')}
+            <div className="space-y-2">
+              <Label htmlFor="digital-employee-description">
+                {t('asbot.digitalEmployees.oneLine')}
+              </Label>
+              <Input
+                id="digital-employee-description"
+                value={description}
+                maxLength={200}
+                placeholder={t('asbot.digitalEmployees.oneLinePlaceholder')}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="digital-employee-identity">
+                  {t('asbot.digitalEmployees.identity')}
+                </Label>
+                {identity !== null && (
                   <Button
                     type="button"
+                    variant="ghost"
                     size="sm"
-                    variant="outline"
-                    onClick={() => setAttempt((n) => n + 1)}
+                    className="h-7 text-xs"
+                    onClick={() => setIdentity(null)}
                   >
-                    {t('common.retry')}
+                    <RotateCcw />
+                    {t('asbot.digitalEmployees.resetIdentity')}
                   </Button>
-                </div>
-              )}
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-sm font-medium">
-                    {t('asbot.digitalEmployees.connection')}
-                  </p>
-                  <p
-                    className="text-xs text-muted-foreground"
-                    data-testid="digital-employee-connection-source"
-                  >
-                    {canInherit && source
-                      ? t('asbot.digitalEmployees.connectionInherited', {
-                          name: source.name,
-                        })
-                      : t('asbot.digitalEmployees.connectionNew')}
-                  </p>
-                </div>
-                {canInherit && (
-                  <CollapsibleTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 shrink-0 text-xs"
-                    >
-                      {t('asbot.digitalEmployees.editConnection')}
-                      <ChevronRight
-                        className={cn(
-                          'transition-transform',
-                          editConnection && 'rotate-90',
-                        )}
-                      />
-                    </Button>
-                  </CollapsibleTrigger>
                 )}
               </div>
-              <CollapsibleContent className="space-y-3 pt-2">
-                {/* The token settings, as the adapter describes them; the
+              <Textarea
+                id="digital-employee-identity"
+                rows={5}
+                value={identityText}
+                onChange={(event) => setIdentity(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t('asbot.digitalEmployees.identityHint')}
+              </p>
+            </div>
+
+            <Collapsible open={editConnection} onOpenChange={setEditConnection}>
+              <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+                {schemaState === 'failed' && (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                  >
+                    {t('asbot.digitalEmployees.connectionLoadFailed')}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setAttempt((n) => n + 1)}
+                    >
+                      {t('common.retry')}
+                    </Button>
+                  </div>
+                )}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-medium">
+                      {t('asbot.digitalEmployees.connection')}
+                    </p>
+                    <p
+                      className="text-xs text-muted-foreground"
+                      data-testid="digital-employee-connection-source"
+                    >
+                      {canInherit && source
+                        ? t('asbot.digitalEmployees.connectionInherited', {
+                            name: source.name,
+                          })
+                        : t('asbot.digitalEmployees.connectionNew')}
+                    </p>
+                  </div>
+                  {canInherit && (
+                    <CollapsibleTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 shrink-0 text-xs"
+                      >
+                        {t('asbot.digitalEmployees.editConnection')}
+                        <ChevronRight
+                          className={cn(
+                            'transition-transform',
+                            editConnection && 'rotate-90',
+                          )}
+                        />
+                      </Button>
+                    </CollapsibleTrigger>
+                  )}
+                </div>
+                <CollapsibleContent className="space-y-3 pt-2">
+                  {/* The token settings, as the adapter describes them; the
                     form starts once they are known, so it shows and keeps
                     their defaults. */}
-                {schemaState === 'ready' ? (
-                  <DynamicFormComponent
-                    key={connectionFields.map((item) => item.name).join(',')}
-                    itemConfigList={connectionFields}
-                    initialValues={connection}
-                    onValidate={keepValidate}
-                    onSubmit={(values) => {
-                      setConnection(values as Values);
-                      if (
-                        String((values as Values).jwt_public_key ?? '').trim()
-                      )
-                        setKeyError(false);
-                    }}
-                  />
-                ) : schemaState === 'loading' ? (
-                  <span
-                    role="status"
-                    className="flex items-center gap-2 text-sm text-muted-foreground"
-                  >
-                    <Loader2 className="size-4 animate-spin" />
-                    {t('common.loading')}
-                  </span>
-                ) : null}
-                {keyError && (
-                  <p className="text-xs text-destructive">
-                    {t('asbot.digitalEmployees.keyRequired')}
-                  </p>
-                )}
-              </CollapsibleContent>
-            </div>
-          </Collapsible>
-          <EmployeeAvatarPicker value={avatar} onChange={setAvatar} />
+                  {schemaState === 'ready' ? (
+                    <DynamicFormComponent
+                      key={connectionFields.map((item) => item.name).join(',')}
+                      itemConfigList={connectionFields}
+                      initialValues={connection}
+                      onValidate={keepValidate}
+                      onSubmit={(values) => {
+                        setConnection(values as Values);
+                        if (
+                          String((values as Values).jwt_public_key ?? '').trim()
+                        )
+                          setKeyError(false);
+                      }}
+                    />
+                  ) : schemaState === 'loading' ? (
+                    <span
+                      role="status"
+                      className="flex items-center gap-2 text-sm text-muted-foreground"
+                    >
+                      <Loader2 className="size-4 animate-spin" />
+                      {t('common.loading')}
+                    </span>
+                  ) : null}
+                  {keyError && (
+                    <p className="text-xs text-destructive">
+                      {t('asbot.digitalEmployees.keyRequired')}
+                    </p>
+                  )}
+                </CollapsibleContent>
+              </div>
+            </Collapsible>
+            <EmployeeAvatarPicker
+              value={avatar}
+              onChange={setAvatar}
+              onUploadingChange={setUploadingAvatar}
+            />
+          </fieldset>
         </form>
         <DialogFooter className="shrink-0 [@media(max-height:30rem)]:flex-row [@media(max-height:30rem)]:flex-wrap [@media(max-height:30rem)]:justify-end">
           <Button
@@ -378,7 +386,7 @@ export default function CreateDigitalEmployeeDialog({
           <Button
             type="submit"
             form="create-digital-employee"
-            disabled={submitting || schemaState !== 'ready'}
+            disabled={submitting || uploadingAvatar || schemaState !== 'ready'}
           >
             {submitting && <Loader2 className="animate-spin" />}
             {t('asbot.digitalEmployees.createSubmit')}
