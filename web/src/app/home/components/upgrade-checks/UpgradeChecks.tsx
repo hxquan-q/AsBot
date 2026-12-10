@@ -269,6 +269,15 @@ export default function UpgradeChecksBanner({
   useEffect(() => {
     if (!open) focusAfterConfirm.current = null;
   }, [open]);
+  // Advances when this sheet closes or the page unmounts.
+  const sheetVisit = useRef(0);
+  useEffect(() => {
+    if (!open) return;
+    const visit = sheetVisit;
+    return () => {
+      visit.current += 1;
+    };
+  }, [open]);
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [running, setBusy] = useState<string | null>(null);
   const actionOrigin = useRef<HTMLButtonElement>(null);
@@ -468,9 +477,11 @@ export default function UpgradeChecksBanner({
 
   const confirmAll = async () => {
     if (busy !== null) return;
+    const visit = sheetVisit.current;
     if (await run('all', () => backendClient.confirmAllUpgradeChecks())) {
       toast.success(t(k('allConfirmed')));
-      setView(null);
+      // Keep the page the user moved to while the request was running.
+      if (sheetVisit.current === visit) setView(null);
     }
   };
 

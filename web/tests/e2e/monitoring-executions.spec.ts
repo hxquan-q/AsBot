@@ -2938,6 +2938,91 @@ for (const moveFocus of [false, true]) {
   });
 }
 
+for (const destination of ['settings', 'reopened list']) {
+  test(`late bulk acknowledgement preserves the current ${destination}`, async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, {
+      authenticated: true,
+      bots: [{ uuid: 'bot-1', name: 'Purchasing', adapter: 'aiocqhttp' }],
+    });
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let confirmed = false;
+    await page.route(
+      '**/api/v1/platform/bots/_/upgrade-checks**',
+      async (route) => {
+        if (route.request().method() === 'POST') {
+          await pending;
+          confirmed = true;
+          return route.fulfill({
+            json: { code: 0, data: { confirmed: ['qa'] } },
+          });
+        }
+        return route.fulfill({
+          json: {
+            code: 0,
+            data: {
+              reports: [],
+              items: [
+                {
+                  id: 'qa',
+                  code: 'command_admin_missing',
+                  confirmed,
+                  params: { bot_uuid: 'bot-1' },
+                  actions: [],
+                },
+              ],
+            },
+          },
+        });
+      },
+    );
+    await page.goto('/home/monitoring');
+    const review = page
+      .getByRole('region', { name: 'Pending items' })
+      .getByRole('button', { name: 'Review' });
+    const sheet = page.getByRole('dialog', { name: 'Upgrade check' });
+    await review.click();
+    await sheet.getByRole('button', { name: 'Acknowledge all' }).click();
+    try {
+      if (destination === 'settings') {
+        await sheet
+          .getByRole('link', { name: 'Set admins in Sessions' })
+          .click();
+        await expect(
+          page.getByRole('tab', { name: /Sessions/i }),
+        ).toHaveAttribute('aria-selected', 'true');
+      } else {
+        await page.keyboard.press('Escape');
+        await expect(review).toBeFocused();
+        await review.click();
+        await expect(sheet).toBeVisible();
+      }
+    } finally {
+      release();
+    }
+    await expect(
+      page.getByText('All changes acknowledged', { exact: true }),
+    ).toBeVisible();
+    if (destination === 'settings') {
+      await expect(page).toHaveURL(/id=bot-1&tab=sessions/);
+      await expect(
+        page.getByRole('tab', { name: /Sessions/i }),
+      ).toHaveAttribute('aria-selected', 'true');
+    } else {
+      const history = sheet.getByRole('button', { name: '1 acknowledged' });
+      await history.click();
+      await expect(
+        sheet.getByText('Admin-only commands without admins', { exact: true }),
+      ).toBeHidden();
+      await expect(sheet).toBeVisible();
+    }
+  });
+}
+
 test('keeps bulk acknowledgement focused and retryable after a failed request', async ({
   page,
 }) => {
