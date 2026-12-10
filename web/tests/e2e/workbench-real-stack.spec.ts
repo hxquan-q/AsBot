@@ -106,4 +106,21 @@ test('an employee signs in and receives a scripted reply from a digital employee
   await expect(
     page.getByText('The digital employee ran into an error'),
   ).toHaveCount(0);
+
+  // Search for the employee after creating a task that also matches its name.
+  await page.keyboard.press('Control+k');
+  const palette = page.getByTestId('workbench-palette');
+  const search = palette.getByRole('combobox');
+  await search.fill(BOT_NAME);
+  await expect(
+    palette.getByRole('option').filter({ hasText: QUESTION }).first(),
+  ).toBeVisible();
+  await expect(palette.getByRole('option', { selected: true })).toContainText(
+    BOT_NAME,
+  );
+  await search.press('Enter');
+  await expect(page).toHaveURL(/\/workbench\/bots\/[^/]+$/);
+  await expect(
+    page.getByRole('heading', { name: BOT_NAME, exact: true }),
+  ).toBeVisible();
 });
