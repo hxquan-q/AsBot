@@ -256,11 +256,14 @@ export default function CreateDigitalEmployeeDialog({
             >
               <span
                 id="digital-employee-avatar-label"
-                className="text-sm leading-none font-medium"
+                className="block text-sm leading-none font-medium"
               >
                 {t('employeeAvatar.label')}
               </span>
+              {/* The form's own padding leaves room for the selection rings,
+                  so the picker lines up with the fields around it. */}
               <EmployeeAvatarPicker
+                className="-m-1"
                 value={avatar}
                 onChange={setAvatar}
                 onUploadingChange={setUploadingAvatar}

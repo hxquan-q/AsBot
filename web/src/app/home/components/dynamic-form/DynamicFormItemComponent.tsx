@@ -91,8 +91,10 @@ import { sortModelsByCatalog } from '@/app/home/components/model-availability/so
 import { useLangBotModelAvailability } from '@/app/home/components/model-availability/useLangBotModelAvailability';
 import EmployeeAvatarPicker from '@/components/employee-avatar/EmployeeAvatarPicker';
 
+// On a narrow configuration pane the selected model keeps its name whole; the
+// capability icons stay in the option list.
 const MODEL_SELECT_TRIGGER_CLASS =
-  'w-full min-w-0 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1';
+  'w-full min-w-0 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 @max-lg/config:[&_[data-model-ability]]:hidden';
 const MODEL_SELECT_ITEM_CLASS = '*:[span]:last:min-w-0 *:[span]:last:flex-1';
 
 function hasUsableUuid<T extends { uuid?: string | null }>(
@@ -1541,7 +1543,7 @@ export default function DynamicFormItemComponent({
             </p>
             {/* Narrow forms keep the model name whole; its controls wrap below. */}
             <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
-              <div className="min-w-0 flex-[1_1_12rem]">
+              <div className="min-w-0 flex-[1_1_12rem] @max-lg/config:basis-full">
                 {renderModelSelect(
                   modelValue.primary,
                   (val) =>
@@ -1586,7 +1588,7 @@ export default function DynamicFormItemComponent({
                   key={index}
                   className="flex min-w-0 flex-wrap items-center justify-end gap-1.5"
                 >
-                  <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-2">
+                  <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-2 @max-lg/config:basis-full">
                     <span className="w-4 shrink-0 text-xs text-muted-foreground">
                       {index + 1}.
                     </span>

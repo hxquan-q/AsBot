@@ -115,13 +115,17 @@ export function ModelOption({
         )}
         <span className="truncate">{model.name}</span>
         {model.abilities?.includes('vision') && (
-          <Eye className="h-3 w-3 text-muted-foreground" />
+          <Eye data-model-ability className="h-3 w-3 text-muted-foreground" />
         )}
         {model.abilities?.includes('func_call') && (
-          <Wrench className="h-3 w-3 text-muted-foreground" />
+          <Wrench
+            data-model-ability
+            className="h-3 w-3 text-muted-foreground"
+          />
         )}
         {hasModelReasoningAbility(model) && (
           <BrainCircuit
+            data-model-ability
             className="h-3 w-3 shrink-0 text-muted-foreground"
             aria-label={t('models.reasoningAbility')}
           />

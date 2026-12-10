@@ -76,43 +76,47 @@ export default function BundledPluginList({
               !current.debug &&
               isNewerVersion(plugin.latest_version, current.version ?? '');
             return (
+              // On a narrow card the action moves below the text so the
+              // name and description keep their width.
               <div
                 key={id}
                 data-bundled-plugin={id}
-                className="flex gap-3 rounded-lg border bg-card p-4"
+                className="flex flex-wrap gap-x-3 gap-y-2 rounded-lg border bg-card p-4"
               >
-                {plugin.icon ? (
-                  <img
-                    src={plugin.icon}
-                    alt=""
-                    className="size-10 shrink-0 rounded-lg border object-cover"
-                  />
-                ) : (
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border text-muted-foreground">
-                    <Package className="size-5" />
-                  </span>
-                )}
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate font-medium">
-                      {extractI18nObject(plugin.label) || plugin.name}
+                <div className="flex min-w-0 flex-[1_1_16rem] gap-3">
+                  {plugin.icon ? (
+                    <img
+                      src={plugin.icon}
+                      alt=""
+                      className="size-10 shrink-0 rounded-lg border object-cover"
+                    />
+                  ) : (
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border text-muted-foreground">
+                      <Package className="size-5" />
                     </span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      v{plugin.latest_version}
-                    </span>
-                  </div>
-                  <p className="line-clamp-2 text-xs text-muted-foreground">
-                    {extractI18nObject(plugin.description)}
-                  </p>
-                  {updatable && (
-                    <p className="text-xs text-muted-foreground">
-                      {t('asbot.bundledPlugins.installedVersion', {
-                        version: current.version,
-                      })}
-                    </p>
                   )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate font-medium">
+                        {extractI18nObject(plugin.label) || plugin.name}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        v{plugin.latest_version}
+                      </span>
+                    </div>
+                    <p className="line-clamp-2 text-xs text-muted-foreground">
+                      {extractI18nObject(plugin.description)}
+                    </p>
+                    {updatable && (
+                      <p className="text-xs text-muted-foreground">
+                        {t('asbot.bundledPlugins.installedVersion', {
+                          version: current.version,
+                        })}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div className="shrink-0 self-center">
+                <div className="ml-auto shrink-0 self-center">
                   {updatable ? (
                     <Button
                       size="sm"

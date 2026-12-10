@@ -75,12 +75,14 @@ export default function EmployeeAvatarPicker({
   onChange,
   onUploadingChange,
   botUuid,
+  className,
 }: {
   value: string;
   onChange: (value: string) => void;
   onUploadingChange?: (uploading: boolean) => void;
   /** Picks the default preset shown while no avatar is chosen. */
   botUuid?: string;
+  className?: string;
 }) {
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -165,7 +167,7 @@ export default function EmployeeAvatarPicker({
     <div
       ref={rootRef}
       id={EMPLOYEE_AVATAR_ANCHOR}
-      className="scroll-mt-24 space-y-4 p-1"
+      className={cn('scroll-mt-24 space-y-4 p-1', className)}
     >
       <div className="flex items-center gap-4">
         <div className="relative shrink-0">
