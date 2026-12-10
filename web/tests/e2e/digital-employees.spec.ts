@@ -728,8 +728,10 @@ for (const destination of ['untouched', 'other', 'released']) {
     await open(page, '/home/digital-employees');
     const purchase = card(page, 'Purchase Helper');
     await purchase.getByRole('heading', { name: 'Purchase Helper' }).click();
+    // The card has a heading of the same name, so wait for the detail page.
+    await expect(page).toHaveURL(/id=emp-purchase/);
     await expect(
-      page.getByRole('heading', { name: 'Purchase Helper', exact: true }),
+      page.getByRole('heading', { level: 1, name: 'Purchase Helper' }),
     ).toBeVisible();
     let finish!: () => void;
     const held = new Promise<void>((resolve) => {
