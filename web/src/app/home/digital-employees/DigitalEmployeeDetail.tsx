@@ -532,8 +532,8 @@ export default function DigitalEmployeeDetail({ id }: { id: string }) {
     if (!bot || !processor || dirty) return;
     setBusy(true);
     try {
-      const shared = processor.ref.uuid;
-      const copied = await copyProcessor(processor.ref, bot.name);
+      const shared = processor.ref;
+      const copied = await copyProcessor(shared, bot.name);
       await rebind(
         retargetRoutes(bot.event_bindings ?? [], shared, copied),
         copied,

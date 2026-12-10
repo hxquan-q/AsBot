@@ -216,7 +216,7 @@ export async function copyDigitalEmployee(
     enable: bot.enable,
     event_bindings:
       processor && processorCopy
-        ? retargetRoutes(routes, processor.uuid, processorCopy)
+        ? retargetRoutes(routes, processor, processorCopy)
         : routes,
     plugin_processors: bot.plugin_processors,
     command_settings: bot.command_settings,

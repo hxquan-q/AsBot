@@ -372,11 +372,13 @@ export function routeMessagesTo(
 /** The routes with every target `from` pointed at `to`; ids and policies stay. */
 export function retargetRoutes(
   bindings: EventBinding[],
-  from: string,
+  from: ProcessorRef,
   to: string,
 ): EventBinding[] {
   return bindings.map((binding) =>
-    binding.target_uuid === from ? { ...binding, target_uuid: to } : binding,
+    binding.target_type === from.kind && binding.target_uuid === from.uuid
+      ? { ...binding, target_uuid: to }
+      : binding,
   );
 }
 

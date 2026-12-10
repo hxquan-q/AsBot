@@ -1060,10 +1060,14 @@ test('making its own copy moves only the channels chosen to the copy', async ({
     ...route,
     id: 'route-line-person',
   }));
+  const workflowRoute = {
+    ...eventRoute('workflow-join', 'group.member_joined', 'agent-shared'),
+    target_type: 'workflow',
+  };
   await open(page, '/home/digital-employees?id=emp-repair', {
     bots: [
       ...BOTS.slice(0, 2),
-      chatBot('bot-line', 'Line Bot', lineRoutes),
+      chatBot('bot-line', 'Line Bot', [...lineRoutes, workflowRoute]),
       chatBot('bot-floor', 'Floor Bot', [
         { ...routes('agent-shared')[0], id: 'route-floor-person' },
       ]),
@@ -1090,9 +1094,10 @@ test('making its own copy moves only the channels chosen to the copy', async ({
     '/api/v1/platform/bots/bot-line',
   );
   await dialog.getByRole('button', { name: 'Make its own copy' }).click();
-  expect(body(await moveRequest).event_bindings).toEqual(
-    lineRoutes.map((route) => ({ ...route, target_uuid: 'pipeline-1' })),
-  );
+  expect(body(await moveRequest).event_bindings).toEqual([
+    ...lineRoutes.map((route) => ({ ...route, target_uuid: 'pipeline-1' })),
+    workflowRoute,
+  ]);
   await expect(banner).toHaveCount(0);
   expect(
     updates.filter((path) => path.startsWith('/api/v1/platform/bots/')),
@@ -2119,7 +2124,18 @@ test.describe('deleting a digital employee', () => {
 test('duplicating a digital employee copies its Agent but none of its channels', async ({
   page,
 }) => {
-  await open(page, '/home/digital-employees?id=emp-purchase');
+  const workflowRoute = { ...CHAT_JOIN, target_type: 'workflow' };
+  await open(page, '/home/digital-employees?id=emp-purchase', {
+    bots: BOTS.map((bot) =>
+      bot.uuid === 'emp-purchase'
+        ? {
+            ...bot,
+            event_bindings: [...routes('agent-own'), workflowRoute],
+          }
+        : bot,
+    ),
+    workflows: [{ uuid: 'agent-own', name: 'Warehouse intake' }],
+  });
   const botPosts = recordRequests(page, 'POST');
   const agentRequest = nextRequest(page, 'POST', '/api/v1/agents');
   const botRequest = nextRequest(page, 'POST', '/api/v1/platform/bots');
@@ -2138,13 +2154,46 @@ test('duplicating a digital employee copies its Agent but none of its channels',
     name: 'Purchase Helper (copy)',
     adapter: 'bizsystem',
     adapter_config: BOTS[2].adapter_config,
-    event_bindings: [{ ...route, target_uuid: 'pipeline-1' }],
+    event_bindings: [
+      { ...route, target_uuid: 'pipeline-1' },
+      {
+        target_type: 'workflow',
+        target_uuid: 'agent-own',
+        event_pattern: CHAT_JOIN.event_pattern,
+      },
+    ],
   });
   expect(copiedBot.event_bindings[0].id).toBeUndefined();
   await expect(page).toHaveURL(/\/home\/digital-employees\?id=bot-1/);
   expect(
     botPosts.filter((path) => path === '/api/v1/platform/bots'),
   ).toHaveLength(1);
+});
+
+test('a rejected employee copy reports the failure and removes only the copied processor', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees?id=emp-purchase');
+  const deletes = recordRequests(page, 'DELETE');
+  await page.route('**/api/v1/platform/bots', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({
+          status: 503,
+          json: { code: 'unavailable', msg: 'Copy unavailable' },
+        })
+      : route.fallback(),
+  );
+  await pageMenu(page, 'Duplicate');
+  await expect(
+    page.getByText('Could not duplicate the digital employee', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Copy unavailable', { exact: true }),
+  ).toBeVisible();
+  expect(deletes).toEqual(['/api/v1/agents/pipeline-1']);
+  await expect(
+    page.getByRole('heading', { name: 'Purchase Helper', level: 1 }),
+  ).toBeVisible();
 });
 
 test('a Chat-bound digital employee copies its Chat and saves only the AI section', async ({

@@ -117,6 +117,8 @@ In **Triggers**, select a linked workflow to edit its starts. On a workflow-owne
 
 **Run logs** in the header switches to the runs of its processor (status, duration and tokens of each run) and the sessions of each channel; choose the channel above the sessions. Refresh the session list beside the user search to keep the selected channel and applied filters. If the current page disappears, the list opens the last available page. The conversation detail closes if the selected session is no longer on the page. Use browser Back and Forward to revisit the configuration and run logs in order.
 
+When you duplicate a digital employee or give it its own processor, rules targeting that processor point to its copy. Rules targeting a workflow keep their original destination.
+
 The more menu duplicates or deletes it, and opens its bot or processor settings within the digital employee. Duplicating copies the processor and the bot; its channels, triggers and role grants are not copied. When it is deleted:
 
 - Its channels are deleted with it by default (**Also delete its channels (N)**). Unchecked, they stay and keep answering with its settings. When another digital employee shares its settings, its channels are always kept, since they may answer for that one too. Channels that also work for something else (a route or plugin to another processor or workflow, or a scheduled task running another processor through them) are kept as well and listed in the dialog.
