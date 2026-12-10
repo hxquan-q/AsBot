@@ -12,6 +12,7 @@ import type {
 } from '@/app/infra/entities/api';
 import type { ScheduledTask } from '@/app/infra/entities/schedule';
 import { showBotError } from '@/app/home/bots/bot-error';
+import { routeConditionSummary } from '@/app/home/bots/components/bot-form/message-policy';
 import { BEHAVIOR_PRESETS } from '@/app/home/components/event-patterns/behavior-presets';
 import EventSelectOptionContent from '@/app/home/components/event-patterns/EventSelectOptionContent';
 import {
@@ -588,7 +589,10 @@ function EventsSection({
           {rows.map(({ channel, binding }) => {
             const label = eventPatternLabel(binding.event_pattern, t);
             const note = binding.description?.trim();
-            const actionName = [label, channel.name, note]
+            const conditions = binding.filters?.length
+              ? routeConditionSummary(binding, t)
+              : '';
+            const actionName = [label, channel.name, note, conditions]
               .filter(Boolean)
               .join(' · ');
             return (
@@ -606,6 +610,11 @@ function EventsSection({
                   </div>
                   {note && (
                     <p className="text-sm [overflow-wrap:anywhere]">{note}</p>
+                  )}
+                  {conditions && (
+                    <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                      {conditions}
+                    </p>
                   )}
                   <div className="text-xs text-muted-foreground">
                     <BotOption bot={channel} />

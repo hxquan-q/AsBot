@@ -3611,6 +3611,55 @@ test.describe('triggers', () => {
     ).toBeInViewport();
   });
 
+  test('distinguishes unnamed rules for the same channel event by their conditions', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    const groups = ['purchasing', 'receiving'];
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=triggers',
+      {
+        bots: BOTS.map((bot) =>
+          bot.uuid === 'bot-chat'
+            ? {
+                ...bot,
+                event_bindings: [
+                  ...routes('agent-own'),
+                  ...groups.map((group) => ({
+                    ...CHAT_JOIN,
+                    id: group,
+                    filters: [
+                      { field: 'chat_id', operator: 'eq', value: group },
+                    ],
+                  })),
+                ],
+              }
+            : bot,
+        ),
+      },
+    );
+    for (const group of groups) {
+      const row = page
+        .getByTestId('event-trigger-row')
+        .filter({ hasText: group });
+      await expect(
+        row.getByRole('switch', { name: new RegExp(group) }),
+      ).toBeVisible();
+    }
+    await page.getByRole('button', { name: /Edit trigger.*receiving/ }).click();
+    await expect(
+      page
+        .locator('[data-binding-id="receiving"]')
+        .getByTestId('route-summary'),
+    ).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      page
+        .locator('[data-binding-id="purchasing"]')
+        .getByTestId('route-summary'),
+    ).toHaveAttribute('aria-expanded', 'false');
+  });
+
   test('discarding rule edits returns to the original trigger', async ({
     page,
   }) => {
