@@ -300,6 +300,7 @@ export default {
       'Some scheduled tasks could not be deleted, so what they use was kept',
     connectionLoadFailed: 'Could not load connection settings.',
     noWorkflowSubscriptions: 'This channel has no workflow subscriptions.',
+    createWorkflow: 'New workflow',
     guide: {
       title: 'Set up digital employees',
       description:

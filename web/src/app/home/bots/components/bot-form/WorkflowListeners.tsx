@@ -183,7 +183,10 @@ export default function WorkflowListeners({
         !listeners.length &&
         !routed.length &&
         (readOnly || !free.length) && (
-          <p className="text-sm text-muted-foreground">
+          <p
+            role="status"
+            className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground"
+          >
             {t('asbot.digitalEmployees.noWorkflowSubscriptions')}
           </p>
         )}
@@ -218,6 +221,20 @@ export default function WorkflowListeners({
                 }
               />
             </div>
+          )}
+          {status !== 'failed' && !readOnly && free.length === 0 && (
+            // Workflows are created with the other processors; once one
+            // exists, refreshing offers it here.
+            <Button asChild variant="outline" size="sm">
+              <Link
+                to="/home/agents?id=new"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                {t('asbot.digitalEmployees.createWorkflow')}
+              </Link>
+            </Button>
           )}
           <Button
             type="button"

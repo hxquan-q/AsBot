@@ -300,6 +300,7 @@ export default {
       'Không xóa được một số tác vụ định kỳ, nên những gì chúng dùng được giữ lại',
     connectionLoadFailed: 'Không thể tải cài đặt kết nối.',
     noWorkflowSubscriptions: 'Kênh này chưa đăng ký quy trình nào.',
+    createWorkflow: 'Tạo quy trình',
     guide: {
       title: 'Thiết lập nhân viên số',
       description:

@@ -272,6 +272,7 @@ export default {
     schedulesNotDeleted: '部分定时任务未能删除，它们用到的内容已保留',
     connectionLoadFailed: '接入设置加载失败。',
     noWorkflowSubscriptions: '当前渠道没有已订阅的工作流。',
+    createWorkflow: '新建工作流',
     guide: {
       title: '设置数字员工',
       description:

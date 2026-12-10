@@ -304,6 +304,7 @@ export default {
     connectionLoadFailed: '接続設定を読み込めませんでした。',
     noWorkflowSubscriptions:
       'このチャネルには購読中のワークフローがありません。',
+    createWorkflow: 'ワークフローを作成',
     guide: {
       title: 'デジタル社員を設定',
       description:

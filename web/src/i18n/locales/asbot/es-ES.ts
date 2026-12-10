@@ -307,6 +307,7 @@ export default {
     connectionLoadFailed: 'No se pudo cargar la configuración de conexión.',
     noWorkflowSubscriptions:
       'Este canal no tiene suscripciones a flujos de trabajo.',
+    createWorkflow: 'Nuevo flujo de trabajo',
     guide: {
       title: 'Configurar empleados digitales',
       description:
