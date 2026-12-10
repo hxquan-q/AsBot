@@ -72,11 +72,11 @@ import {
 import { cn } from '@/lib/utils';
 import { parseUTCTimestamp } from '@/app/home/monitoring/utils/dateUtils';
 
-// The actions column stays in view while the eight columns scroll sideways
-// (from a 640px window; on a phone the whole row scrolls). Opaque, so the
-// cells passing under it do not show through; a hovered row keeps its tint.
+// The actions column stays in view while the eight columns scroll sideways;
+// on a phone its buttons show only their icons so it stays narrow. Opaque, so
+// the cells passing under it do not show through; a hovered row keeps its tint.
 const STICKY_ACTIONS =
-  'sm:sticky sm:right-0 sm:bg-background sm:shadow-[inset_1px_0_0_var(--border)] sm:[tr:hover>&]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))]';
+  'sticky right-0 bg-background shadow-[inset_1px_0_0_var(--border)] [tr:hover>&]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))]';
 
 // Select values for "no department" and, in the filter, "every department";
 // department IDs are numbers, so neither collides with one.
@@ -505,15 +505,19 @@ export default function EmployeesTab({
                     <Button
                       variant="ghost"
                       size="sm"
+                      className="max-sm:px-2"
                       onClick={() => onViewTasks(employee)}
                     >
                       <ListChecks />
-                      {t('employeesAdmin.tasks.view')}
+                      <span className="max-sm:sr-only">
+                        {t('employeesAdmin.tasks.view')}
+                      </span>
                     </Button>
                     {employee.account === null ? (
                       <Button
                         variant="outline"
                         size="sm"
+                        className="max-sm:px-2"
                         data-account-control
                         onClick={(event) => {
                           rememberAccountControl(event.currentTarget);
@@ -521,7 +525,9 @@ export default function EmployeesTab({
                         }}
                       >
                         <UserPlus />
-                        {t('employeesAdmin.createAccount')}
+                        <span className="max-sm:sr-only">
+                          {t('employeesAdmin.createAccount')}
+                        </span>
                       </Button>
                     ) : (
                       <AccountMenu

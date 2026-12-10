@@ -218,3 +218,17 @@ test('occasional account actions sit in a menu, and account dialogs return focus
     }),
   ).toBeFocused();
 });
+
+test('on a phone the row actions stay in view as icons', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installLangBotApiMocks(page, {
+    authenticated: true,
+    bots: BOTS,
+    workbenchEmployees: EMPLOYEES,
+  });
+  await page.goto('/home/employees');
+  const row = page.getByRole('row', { name: /Demo Employee A/ });
+  await expect(
+    row.getByRole('button', { name: 'View tasks', exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+});
