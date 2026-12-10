@@ -249,7 +249,11 @@ export default function UpgradeChecksBanner({
     item: UpgradeCheckItem;
     action: string;
   } | null>(null);
-  const [bots, setBots] = useState<Record<string, string>>({});
+  const [botDirectory, setBotDirectory] = useState<{
+    workspace: string;
+    account: string;
+    names: Record<string, string>;
+  } | null>(null);
 
   const items = useMemo(() => data?.items ?? [], [data]);
   const openItems = items.filter((item) => !item.confirmed);
@@ -298,25 +302,27 @@ export default function UpgradeChecksBanner({
   }, [open, submitted, waitingForList]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !workspace || !account) return;
     let active = true;
     backendClient
       .getBots()
       .then((response) => {
         if (!active) return;
-        setBots(
-          Object.fromEntries(
+        setBotDirectory({
+          workspace,
+          account,
+          names: Object.fromEntries(
             (response.bots ?? [])
               .filter((bot) => bot.uuid)
               .map((bot) => [bot.uuid as string, bot.name]),
           ),
-        );
+        });
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [open]);
+  }, [open, workspace, account]);
 
   const loadError = (inSheet: boolean) =>
     failed && (
@@ -366,7 +372,16 @@ export default function UpgradeChecksBanner({
       </p>
     ) : null;
 
-  const botName = (uuid?: string) => (uuid && bots[uuid]) || t(k('unknownBot'));
+  const botName = (uuid?: string) => {
+    if (!uuid) return t(k('unknownBot'));
+    if (
+      botDirectory &&
+      botDirectory.workspace === workspace &&
+      botDirectory.account === account
+    )
+      return botDirectory.names[uuid] || uuid;
+    return uuid;
+  };
 
   const run = async (key: string, work: () => Promise<unknown>) => {
     setBusy(key);

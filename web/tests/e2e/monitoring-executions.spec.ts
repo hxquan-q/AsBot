@@ -3093,6 +3093,14 @@ test('long plugin and bot names wrap in mobile upgrade checks and confirmation',
     authenticated: true,
     bots: [{ uuid: 'bot-long', name: botName, adapter: 'aiocqhttp' }],
   });
+  let releaseNames!: () => void;
+  const namesReady = new Promise<void>((resolve) => {
+    releaseNames = resolve;
+  });
+  await page.route('**/api/v1/platform/bots', async (route) => {
+    await namesReady;
+    await route.fallback();
+  });
   await page.route('**/api/v1/platform/bots/_/upgrade-checks', (route) =>
     route.fulfill({
       json: {
@@ -3124,6 +3132,15 @@ test('long plugin and bot names wrap in mobile upgrade checks and confirmation',
   const sheet = page.getByRole('dialog', { name: 'Upgrade check' });
   const row = sheet.getByTestId('upgrade-check-command_plugin_enabled');
   const description = row.locator('p').filter({ hasText: pluginName });
+  try {
+    await expect(description).toContainText('bot-long');
+    await row.getByRole('button', { name: 'Remove from bot' }).click();
+    const confirmation = page.getByRole('alertdialog');
+    await expect(confirmation).toContainText('bot-long');
+    await confirmation.getByRole('button', { name: 'Cancel' }).click();
+  } finally {
+    releaseNames();
+  }
   await expect(description).toContainText(botName);
   await expect
     .poll(() => description.evaluate((el) => el.getBoundingClientRect().right))
