@@ -55,6 +55,7 @@ function byRecent(a: EntityListItem, b: EntityListItem) {
 export default function EntityListPage<T extends EntityListItem>({
   title,
   description,
+  headerActions,
   icon,
   items,
   refresh,
@@ -73,7 +74,8 @@ export default function EntityListPage<T extends EntityListItem>({
   banner,
 }: {
   title: string;
-  description: string;
+  description?: string;
+  headerActions?: ReactNode;
   /** Stands for the kind of item where one has no icon of its own. */
   icon: LucideIcon;
   items: T[];
@@ -251,7 +253,11 @@ export default function EntityListPage<T extends EntityListItem>({
       className="mx-auto flex h-full min-h-0 w-full max-w-[848px] flex-col gap-5"
     >
       {banner}
-      <PageHeader title={title} description={description} />
+      <PageHeader
+        title={title}
+        description={description}
+        actions={headerActions}
+      />
       <div
         role="toolbar"
         aria-label={title}

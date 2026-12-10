@@ -3,7 +3,7 @@ kind: Plugin
 metadata:
   author: asbot
   name: WeKnoraConnector
-  version: 0.2.0
+  version: 0.3.0
   label: {en_US: Xiaoai Knowledge Base, zh_Hans: 小爱知识库, zh_Hant: 小愛知識庫}
   description: {en_US: Connect existing libraries so digital employees can search their documents., zh_Hans: 连接已有知识库，供数字员工检索文档。}
   icon: assets/icon.svg
@@ -21,7 +21,7 @@ spec:
       label: {en_US: Retrieval API key, zh_Hans: 检索密钥}
       description: {en_US: Use a key with read access to the libraries you want to connect., zh_Hans: 使用对目标知识库有检索权限的 API 密钥。}
       type: secret
-      required: true
+      required: false
   components:
     Page:
       fromFiles: [components/pages/libraries.yaml]

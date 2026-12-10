@@ -38,7 +38,11 @@ import {
 } from '@/app/home/components/dynamic-form/DynamicFormItemConfig';
 import { UUID } from 'uuidjs';
 import { useSearchParams } from 'react-router-dom';
-import { XiaoaiLibrarySelect, xiaoaiEngine } from './XiaoaiLibrarySelect';
+import {
+  XiaoaiLibrarySelect,
+  xiaoaiEngine,
+  type Library,
+} from './XiaoaiLibrarySelect';
 import KnowledgeEngineSelect from './KnowledgeEngineSelect';
 import GuidedTour, {
   GuidedTourStep,
@@ -144,6 +148,18 @@ export default function KBForm({
     (e) => e.plugin_id === selectedEngineId,
   );
 
+  const selectedLibraries: Library[] = Array.isArray(configSettings.libraries)
+    ? configSettings.libraries
+    : typeof configSettings.knowledge_base_id === 'string' &&
+        configSettings.knowledge_base_id
+      ? [
+          {
+            account_id: 'default',
+            id: configSettings.knowledge_base_id,
+            name: form.getValues('name') || configSettings.knowledge_base_id,
+          },
+        ]
+      : [];
   const draftRef = useRef({
     config: configSettings,
     retrieval: retrievalSettings,
@@ -320,7 +336,7 @@ export default function KBForm({
   }, []);
 
   const onSubmit = async (data: z.infer<typeof formSchema>) => {
-    if (isXiaoai && !configSettings.knowledge_base_id) {
+    if (isXiaoai && !selectedLibraries.length) {
       toast.error(t('knowledge.selectKnowledgeBase'));
       return;
     }
@@ -463,12 +479,19 @@ export default function KBForm({
 
   const libraryPicker = (
     <XiaoaiLibrarySelect
-      value={String(configSettings.knowledge_base_id || '')}
-      onSelect={(library) => {
+      value={selectedLibraries}
+      readOnly={isEditing && engineInitialized}
+      onChange={(libraries) => {
         initialSettings.current.delete('config');
-        updateSettings('config', { knowledge_base_id: library.id });
+        updateSettings('config', { libraries });
         if (!isEditing)
-          form.setValue('name', library.name, { shouldValidate: true });
+          form.setValue(
+            'name',
+            libraries.length > 1
+              ? libraries[0].name + ' +' + (libraries.length - 1)
+              : (libraries[0]?.name ?? ''),
+            { shouldValidate: true },
+          );
       }}
     />
   );
@@ -477,7 +500,7 @@ export default function KBForm({
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(onSubmit, () => {
-          if (isXiaoai && !configSettings.knowledge_base_id)
+          if (isXiaoai && !selectedLibraries.length)
             toast.error(t('knowledge.selectKnowledgeBase'));
         })}
         id="kb-form"
@@ -596,7 +619,7 @@ export default function KBForm({
                 )}
               />
 
-              {isXiaoai && (!isEditing || !engineInitialized) && libraryPicker}
+              {isXiaoai && libraryPicker}
               {!isXiaoai && isEditing && configFormItems.length > 0 && (
                 <div
                   data-guide="knowledge-engine-parameters"
@@ -647,7 +670,7 @@ export default function KBForm({
         )}
       </form>
       <GuidedTour
-        enabled={isEditing && guideEnabled}
+        enabled={isEditing && guideEnabled && !isXiaoai}
         storageKey="langbot_knowledge_detail_guide_v1"
         steps={guideSteps}
         testId="knowledge-detail-guide"

@@ -109,6 +109,13 @@ export default function KBRetrieveGeneric({
                     {(result.distance ?? 0).toFixed(4)}
                   </span>
                 </CardTitle>
+                {typeof result.metadata.account_name === 'string' &&
+                  typeof result.metadata.knowledge_base_name === 'string' && (
+                    <p className="break-words text-xs text-muted-foreground">
+                      {result.metadata.account_name} /{' '}
+                      {result.metadata.knowledge_base_name}
+                    </p>
+                  )}
               </CardHeader>
               <CardContent>
                 <p className="text-sm whitespace-pre-wrap">

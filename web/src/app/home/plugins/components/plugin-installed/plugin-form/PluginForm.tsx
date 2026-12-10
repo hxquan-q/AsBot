@@ -1,10 +1,11 @@
+import { XiaoaiAccounts } from './XiaoaiAccounts';
 import EntityLoadState from '@/components/EntityLoadState';
 import { useState, useEffect, useRef } from 'react';
 import { ApiRespPluginConfig } from '@/app/infra/entities/api';
 import { Plugin } from '@/app/infra/entities/plugin';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import DynamicFormComponent from '@/app/home/components/dynamic-form/DynamicFormComponent';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   xiaoaiCreateUrl,
   xiaoaiEngine,
@@ -62,7 +63,6 @@ export default function PluginForm({
   const [pluginInfo, setPluginInfo] = useState<Plugin>();
   const [pluginConfig, setPluginConfig] = useState<ApiRespPluginConfig>();
   const [isSaving, setIsLoading] = useState(false);
-  const validateConfig = useRef<(() => Promise<boolean>) | null>(null);
   const currentFormValues = useRef<object>({});
   const uploadedFileKeys = useRef<Set<string>>(new Set());
   const initialFileKeys = useRef<Set<string>>(new Set());
@@ -102,8 +102,6 @@ export default function PluginForm({
   }, [pluginAuthor, pluginName, loadAttempt]);
 
   const handleSubmit = async () => {
-    if (isXiaoai && validateConfig.current && !(await validateConfig.current()))
-      return;
     setIsLoading(true);
 
     try {
@@ -147,7 +145,6 @@ export default function PluginForm({
 
       toast.success(t('plugins.saveConfigSuccessNormal'));
       onFormSubmit(1000);
-      if (isXiaoai) navigate(xiaoaiCreateUrl);
     } catch (error) {
       toast.error(t('plugins.saveConfigError') + (error as Error).message);
     } finally {
@@ -161,23 +158,32 @@ export default function PluginForm({
     );
   if (!pluginInfo || !pluginConfig) return <EntityLoadState />;
 
+  if (isXiaoai) {
+    return (
+      <XiaoaiAccounts
+        config={pluginConfig.config as Record<string, unknown>}
+        onSave={async (next) => {
+          await httpClient.updatePluginConfig(pluginAuthor, pluginName, next);
+          onFormSubmit(1000);
+          navigate(xiaoaiCreateUrl);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="min-w-0 max-w-full space-y-4">
       <Card className="min-w-0 overflow-x-hidden">
         <CardHeader>
           <CardTitle>{t('plugins.pluginConfig')}</CardTitle>
-          {!isXiaoai && (
-            <CardDescription>{t('plugins.saveConfig')}</CardDescription>
-          )}
+          <CardDescription>{t('plugins.saveConfig')}</CardDescription>
         </CardHeader>
         <CardContent className="min-w-0 overflow-x-hidden">
           {pluginInfo.manifest.manifest.spec.config.length > 0 ? (
             <DynamicFormComponent
               itemConfigList={pluginInfo.manifest.manifest.spec.config}
               initialValues={pluginConfig.config as Record<string, object>}
-              onValidate={(validate) => {
-                validateConfig.current = validate;
-              }}
+
               onSubmit={(values) => {
                 // 只保存表单值的引用,不触发状态更新
                 currentFormValues.current = values;
@@ -195,15 +201,6 @@ export default function PluginForm({
         </CardContent>
         {pluginInfo.manifest.manifest.spec.config.length > 0 && (
           <CardFooter className="flex flex-wrap justify-end gap-2">
-            {isXiaoai &&
-              'api_key' in pluginConfig.config &&
-              Boolean(pluginConfig.config.api_key) && (
-                <Button asChild variant="outline">
-                  <Link to={xiaoaiCreateUrl}>
-                    {t('knowledge.selectKnowledgeBase')}
-                  </Link>
-                </Button>
-              )}
             <Button
               type="submit"
               onClick={() => handleSubmit()}
