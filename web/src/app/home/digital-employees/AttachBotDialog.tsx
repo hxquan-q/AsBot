@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { AlertTriangle, Loader2 } from 'lucide-react';
@@ -58,6 +58,7 @@ export default function AttachBotDialog({
   open,
   onOpenChange,
   returnFocus,
+  onAddChannel,
   employee,
   adapters,
   bots,
@@ -67,6 +68,7 @@ export default function AttachBotDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   returnFocus: () => void;
+  onAddChannel: () => void;
   employee: Bot;
   adapters: Adapter[] | null;
   bots: Bot[];
@@ -78,6 +80,7 @@ export default function AttachBotDialog({
   const [selected, setSelected] = useState('');
   const [updatedBots, setUpdatedBots] = useState<Record<string, Bot>>({});
   const [reviewId, setReviewId] = useState('');
+  const openAddAfterClose = useRef(false);
   const [saving, setSaving] = useState(false);
   // Names of the processors and workflows its messages may go to now.
   const [processors, setProcessors] = useState<Agent[]>([]);
@@ -198,7 +201,8 @@ export default function AttachBotDialog({
       <DialogContent
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          returnFocus();
+          if (openAddAfterClose.current) onAddChannel();
+          else returnFocus();
         }}
         className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-lg"
       >
@@ -318,14 +322,27 @@ export default function AttachBotDialog({
           >
             {t('common.cancel')}
           </Button>
-          <Button
-            type="button"
-            disabled={!chosen || saving}
-            onClick={() => void attach()}
-          >
-            {saving && <Loader2 className="animate-spin" />}
-            {t('asbot.digitalEmployees.attachSubmit')}
-          </Button>
+          {candidates.length === 0 ? (
+            <Button
+              type="button"
+              disabled={adapters === null}
+              onClick={() => {
+                openAddAfterClose.current = true;
+                onOpenChange(false);
+              }}
+            >
+              {t('asbot.digitalEmployees.addChannel')}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              disabled={!chosen || saving}
+              onClick={() => void attach()}
+            >
+              {saving && <Loader2 className="animate-spin" />}
+              {t('asbot.digitalEmployees.attachSubmit')}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -2897,6 +2897,32 @@ test.describe('channels', () => {
     );
   });
 
+  test('opens the add channel wizard directly when there are no existing channels to connect', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 680 });
+    await open(
+      page,
+      '/home/digital-employees?id=emp-purchase&section=channels',
+    );
+    const connect = page.getByRole('button', {
+      name: 'Connect an existing channel',
+      exact: true,
+    });
+    const add = page.getByRole('button', { name: 'Add channel', exact: true });
+    await connect.click();
+    const chooser = page.getByRole('dialog', {
+      name: 'Connect an existing channel',
+    });
+    await expect(chooser.getByRole('radio')).toHaveCount(0);
+    await chooser.getByRole('button', { name: 'Add channel' }).press('Enter');
+    const wizard = page.getByRole('dialog', { name: 'Add channel' });
+    await expect(wizard.getByTestId('adapter-gallery')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await wizard.getByRole('button', { name: 'Cancel' }).click();
+    await expect(add).toBeFocused();
+  });
+
   test('using an existing bot moves only its message routes here', async ({
     page,
   }) => {

@@ -368,6 +368,7 @@ export default function ChannelsTab({
         <AttachBotDialog
           open
           onOpenChange={setAttachOpen}
+          onAddChannel={() => addTrigger.current?.click()}
           returnFocus={() => attachTrigger.current?.focus()}
           adapters={adapters}
           employee={bot}
