@@ -8,6 +8,8 @@ export default {
     empty: 'Không có plugin tích hợp sẵn nào.',
     installed: 'Đã cài đặt',
     install: 'Cài đặt',
+    update: 'Cập nhật lên v{{version}}',
+    installedVersion: 'Đã cài v{{version}}',
   },
   digitalEmployees: {
     workflowSubscriptionsCount: 'Số đăng ký: {{count}}',

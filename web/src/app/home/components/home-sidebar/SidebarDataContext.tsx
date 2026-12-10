@@ -262,6 +262,7 @@ export function SidebarDataProvider({
           installSource: plugin.install_source,
           installInfo: plugin.install_info,
           hasUpdate,
+          version: installedVersion,
           debug: plugin.debug,
         };
 

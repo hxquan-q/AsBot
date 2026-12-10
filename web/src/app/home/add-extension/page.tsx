@@ -459,7 +459,7 @@ function AddExtensionContent() {
   ]);
 
   const handleInstallPlugin = useCallback(
-    async (plugin: PluginV4) => {
+    async (plugin: PluginV4, replacesVersion?: string) => {
       if (extensionsReached) return;
       const isPlugin = (plugin.type || 'plugin') === 'plugin';
       const version = isPlugin
@@ -473,6 +473,7 @@ function AddExtensionContent() {
         plugin_description: extractI18nObject(plugin.description) || '',
         plugin_icon: plugin.icon || '',
         plugin_bundled: plugin.bundled ? 'true' : '',
+        plugin_replaces: replacesVersion ?? '',
       });
       setInstallExtensionType(plugin.type || 'plugin');
       setInstallVersionNotice(null);
@@ -1814,9 +1815,12 @@ function AddExtensionContent() {
             <DialogTitle className="flex items-center gap-4">
               <Download className="size-6" />
               <span>
-                {t('addExtension.installTitle', {
-                  type: extensionTypeLabel(installExtensionType),
-                })}
+                {t(
+                  installInfo.plugin_replaces
+                    ? 'addExtension.updateTitle'
+                    : 'addExtension.installTitle',
+                  { type: extensionTypeLabel(installExtensionType) },
+                )}
               </span>
             </DialogTitle>
           </DialogHeader>
@@ -1824,10 +1828,17 @@ function AddExtensionContent() {
           {pluginInstallStatus === PluginInstallStatus.ASK_CONFIRM && (
             <div className="mt-4 space-y-3">
               <p>
-                {t('addExtension.installConfirm', {
-                  type: extensionTypeLabel(installExtensionType),
-                  name: installInfo.plugin_label || installInfo.plugin_name,
-                })}
+                {installInfo.plugin_replaces
+                  ? t('addExtension.updateConfirm', {
+                      type: extensionTypeLabel(installExtensionType),
+                      name: installInfo.plugin_label || installInfo.plugin_name,
+                      from: installInfo.plugin_replaces,
+                      to: installInfo.plugin_version,
+                    })
+                  : t('addExtension.installConfirm', {
+                      type: extensionTypeLabel(installExtensionType),
+                      name: installInfo.plugin_label || installInfo.plugin_name,
+                    })}
               </p>
               <div className="flex gap-3 rounded-md bg-muted/40 p-3">
                 {installIconFailed ? (

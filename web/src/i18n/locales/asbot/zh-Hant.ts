@@ -7,6 +7,8 @@ export default {
     empty: '沒有可安裝的內建外掛。',
     installed: '已安裝',
     install: '安裝',
+    update: '更新到 v{{version}}',
+    installedVersion: '已安裝 v{{version}}',
   },
   digitalEmployees: {
     workflowSubscriptionsCount: '訂閱：{{count}}',

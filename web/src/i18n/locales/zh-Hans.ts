@@ -5298,6 +5298,9 @@ const zhHans = {
     description:
       '安装平台内置的插件，或上传扩展包、从 GitHub 安装、连接 MCP 服务器。',
     installTitle: '安装{{type}}',
+    updateTitle: '更新{{type}}',
+    updateConfirm:
+      '确定要将{{type}} "{{name}}" 从 v{{from}} 更新到 v{{to}} 吗？现有设置会保留。',
     installConfirm: '确定要安装{{type}} "{{name}}" 吗？',
     installInfoType: '类型',
     installInfoId: '标识',

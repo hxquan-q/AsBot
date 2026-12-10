@@ -5495,6 +5495,9 @@ const thTH = {
     description:
       'ติดตั้งปลั๊กอินในตัว หรืออัปโหลดแพ็กเกจ ติดตั้งจาก GitHub หรือเชื่อมต่อเซิร์ฟเวอร์ MCP',
     installTitle: 'ติดตั้ง {{type}}',
+    updateTitle: 'อัปเดต {{type}}',
+    updateConfirm:
+      'อัปเดต{{type}} "{{name}}" จาก v{{from}} เป็น v{{to}} หรือไม่ การตั้งค่าจะยังอยู่เหมือนเดิม',
     installConfirm: 'ติดตั้ง {{type}} "{{name}}" หรือไม่?',
     installInfoType: 'ประเภท',
     installInfoId: 'ID',

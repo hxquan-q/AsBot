@@ -5703,6 +5703,9 @@ const esES = {
     description:
       'Instala un plugin integrado, o sube un paquete, instala desde GitHub o conecta un servidor MCP.',
     installTitle: 'Instalar {{type}}',
+    updateTitle: 'Actualizar {{type}}',
+    updateConfirm:
+      '¿Actualizar {{type}} "{{name}}" de v{{from}} a v{{to}}? Se conserva su configuración.',
     installConfirm: '¿Instalar {{type}} "{{name}}"?',
     installInfoType: 'Tipo',
     installInfoId: 'ID',

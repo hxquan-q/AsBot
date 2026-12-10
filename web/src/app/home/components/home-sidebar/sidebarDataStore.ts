@@ -18,6 +18,7 @@ export interface SidebarEntityItem {
   installSource?: string;
   installInfo?: Record<string, unknown>;
   hasUpdate?: boolean;
+  version?: string;
   debug?: boolean;
   // Set when this item appears in the unified extensions list
   extensionType?: 'plugin' | 'mcp' | 'skill';

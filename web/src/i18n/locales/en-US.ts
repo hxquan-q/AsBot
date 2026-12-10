@@ -5605,6 +5605,9 @@ const enUS = {
     description:
       'Install a built-in plugin, or upload a package, install from GitHub or connect an MCP server.',
     installTitle: 'Install {{type}}',
+    updateTitle: 'Update {{type}}',
+    updateConfirm:
+      'Update {{type}} "{{name}}" from v{{from}} to v{{to}}? Its settings are kept.',
     installConfirm: 'Install {{type}} "{{name}}"?',
     installInfoType: 'Type',
     installInfoId: 'ID',

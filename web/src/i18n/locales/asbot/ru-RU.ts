@@ -8,6 +8,8 @@ export default {
     empty: 'Нет доступных встроенных плагинов.',
     installed: 'Установлен',
     install: 'Установить',
+    update: 'Обновить до v{{version}}',
+    installedVersion: 'Установлена v{{version}}',
   },
   digitalEmployees: {
     workflowSubscriptionsCount: 'Подписки: {{count}}',

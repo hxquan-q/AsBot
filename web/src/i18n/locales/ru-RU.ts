@@ -5645,6 +5645,9 @@ const ruRU = {
     description:
       'Установите встроенный плагин, загрузите пакет, установите с GitHub или подключите MCP-сервер.',
     installTitle: 'Установить {{type}}',
+    updateTitle: 'Обновить {{type}}',
+    updateConfirm:
+      'Обновить {{type}} «{{name}}» с v{{from}} до v{{to}}? Настройки сохранятся.',
     installConfirm: 'Установить {{type}} «{{name}}»?',
     installInfoType: 'Тип',
     installInfoId: 'ID',

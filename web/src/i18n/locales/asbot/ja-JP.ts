@@ -8,6 +8,8 @@ export default {
     empty: 'インストールできる同梱プラグインはありません。',
     installed: 'インストール済み',
     install: 'インストール',
+    update: 'v{{version}} に更新',
+    installedVersion: 'v{{version}} をインストール済み',
   },
   digitalEmployees: {
     workflowSubscriptionsCount: '購読数：{{count}}',

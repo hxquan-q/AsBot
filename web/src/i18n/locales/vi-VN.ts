@@ -5581,6 +5581,9 @@ const viVN = {
     description:
       'Cài plugin có sẵn, hoặc tải gói lên, cài từ GitHub hay kết nối máy chủ MCP.',
     installTitle: 'Cài đặt {{type}}',
+    updateTitle: 'Cập nhật {{type}}',
+    updateConfirm:
+      'Cập nhật {{type}} "{{name}}" từ v{{from}} lên v{{to}}? Cấu hình được giữ nguyên.',
     installConfirm: 'Cài đặt {{type}} "{{name}}"?',
     installInfoType: 'Loại',
     installInfoId: 'ID',

@@ -536,6 +536,92 @@ for (const source of ['bundled', 'local'] as const) {
   });
 }
 
+test('an older installed bundled plugin offers the bundled version as an update', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, { authenticated: true });
+  await page.route('**/api/v1/system/info', (r) =>
+    fulfill(r, {
+      edition: 'community',
+      enable_marketplace: false,
+      wizard_status: 'completed',
+    }),
+  );
+  const metadata = {
+    author: 'fixture',
+    name: 'demo',
+    label: { en_US: 'Demo' },
+    description: { en_US: 'Demo' },
+    version: '1.1.0',
+  };
+  const debugging = {
+    ...metadata,
+    name: 'debugging',
+    label: { en_US: 'Debugging' },
+  };
+  await page.route('**/api/v1/plugins/bundled', (r) =>
+    fulfill(r, {
+      plugins: [metadata, debugging].map((item) => ({
+        ...item,
+        components: {},
+        runner_usages: [],
+        icon: '',
+      })),
+    }),
+  );
+  const installed = (item: typeof metadata, debug: boolean) => ({
+    status: 'mounted',
+    priority: 0,
+    plugin_config: {},
+    debug,
+    enabled: true,
+    install_source: 'local',
+    install_info: {},
+    manifest: {
+      manifest: {
+        apiVersion: 'v1',
+        kind: 'Plugin',
+        metadata: { ...item, version: '1.0.0' },
+        spec: {},
+      },
+    },
+    components: [],
+  });
+  await page.route('**/api/v1/plugins', (r) =>
+    fulfill(r, {
+      plugins: [installed(metadata, false), installed(debugging, true)],
+    }),
+  );
+  let posts = 0;
+  await page.route('**/api/v1/plugins/install/bundled', (r) => {
+    posts++;
+    return fulfill(r, { task_id: 1 });
+  });
+  await page.goto('/home/add-extension');
+  const card = page.locator('[data-bundled-plugin="fixture/demo"]');
+  await expect(
+    card.getByText('v1.0.0 installed', { exact: true }),
+  ).toBeVisible();
+  // The runtime does not replace a debugging plugin, so none is offered.
+  const debuggingCard = page.locator(
+    '[data-bundled-plugin="fixture/debugging"]',
+  );
+  await expect(
+    debuggingCard.getByText('Installed', { exact: true }),
+  ).toBeVisible();
+  await expect(debuggingCard.getByRole('button')).toHaveCount(0);
+  await card
+    .getByRole('button', { name: 'Update to v1.1.0', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Update Plugin' });
+  await expect(
+    dialog.getByText(
+      'Update Plugin "Demo" from v1.0.0 to v1.1.0? Its settings are kept.',
+    ),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect.poll(() => posts).toBe(1);
+});
 for (const kind of ['plugin', 'skill'] as const) {
   test(`GitHub ${kind} confirmation rejects a failed quota check and can retry`, async ({
     page,

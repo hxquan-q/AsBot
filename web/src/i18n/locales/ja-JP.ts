@@ -5626,6 +5626,9 @@ const jaJP = {
     description:
       '組み込みプラグインをインストールするか、パッケージのアップロード、GitHub からのインストール、MCP サーバーの接続で追加します。',
     installTitle: '{{type}}をインストール',
+    updateTitle: '{{type}}を更新',
+    updateConfirm:
+      '{{type}}「{{name}}」を v{{from}} から v{{to}} に更新しますか？設定はそのまま残ります。',
     installConfirm: '{{type}}「{{name}}」をインストールしますか？',
     installInfoType: 'タイプ',
     installInfoId: 'ID',

@@ -8,6 +8,8 @@ export default {
     empty: 'No bundled plugins are available.',
     installed: 'Installed',
     install: 'Install',
+    update: 'Update to v{{version}}',
+    installedVersion: 'v{{version}} installed',
   },
   digitalEmployees: {
     workflowSubscriptionsCount: 'Subscriptions: {{count}}',

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, Download, Loader2, Package } from 'lucide-react';
+import { ArrowUpCircle, Check, Download, Loader2, Package } from 'lucide-react';
 
 import { httpClient } from '@/app/infra/http/HttpClient';
 import {
@@ -9,6 +9,7 @@ import {
 } from '@/app/infra/entities/plugin';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 import { extractI18nObject } from '@/i18n/I18nProvider';
+import { isNewerVersion } from '@/app/utils/versionCompare';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -20,7 +21,8 @@ export default function BundledPluginList({
   onInstall,
   installDisabled,
 }: {
-  onInstall: (plugin: PluginV4) => void;
+  /** `replacesVersion` is the older installed version an update replaces. */
+  onInstall: (plugin: PluginV4, replacesVersion?: string) => void;
   installDisabled: boolean;
 }) {
   const { t } = useTranslation();
@@ -37,7 +39,7 @@ export default function BundledPluginList({
       .catch(() => setLoadFailed(true));
   }, []);
 
-  const installedIds = new Set(installed.map((item) => item.id));
+  const installedById = new Map(installed.map((item) => [item.id, item]));
 
   return (
     <section className="space-y-3" data-testid="bundled-plugins">
@@ -66,7 +68,13 @@ export default function BundledPluginList({
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
           {bundled.map((plugin) => {
             const id = `${plugin.author}/${plugin.name}`;
-            const isInstalled = installedIds.has(id);
+            const current = installedById.get(id);
+            // Installing the bundled package replaces an older installed
+            // version; the runtime refuses to replace a debugging plugin.
+            const updatable =
+              current !== undefined &&
+              !current.debug &&
+              isNewerVersion(plugin.latest_version, current.version ?? '');
             return (
               <div
                 key={id}
@@ -96,9 +104,28 @@ export default function BundledPluginList({
                   <p className="line-clamp-2 text-xs text-muted-foreground">
                     {extractI18nObject(plugin.description)}
                   </p>
+                  {updatable && (
+                    <p className="text-xs text-muted-foreground">
+                      {t('asbot.bundledPlugins.installedVersion', {
+                        version: current.version,
+                      })}
+                    </p>
+                  )}
                 </div>
                 <div className="shrink-0 self-center">
-                  {isInstalled ? (
+                  {updatable ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={installDisabled}
+                      onClick={() => onInstall(plugin, current.version)}
+                    >
+                      <ArrowUpCircle className="size-4" />
+                      {t('asbot.bundledPlugins.update', {
+                        version: plugin.latest_version,
+                      })}
+                    </Button>
+                  ) : current ? (
                     <Badge variant="secondary" className="gap-1">
                       <Check className="size-3" />
                       {t('asbot.bundledPlugins.installed')}

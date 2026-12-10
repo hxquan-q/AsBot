@@ -7,6 +7,8 @@ export default {
     empty: '没有可安装的内置插件。',
     installed: '已安装',
     install: '安装',
+    update: '更新到 v{{version}}',
+    installedVersion: '已安装 v{{version}}',
   },
   digitalEmployees: {
     workflowSubscriptionsCount: '订阅：{{count}}',

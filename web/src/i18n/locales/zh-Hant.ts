@@ -5292,6 +5292,9 @@ const zhHant = {
     description:
       '安裝平台內建的插件，或上傳擴充套件、從 GitHub 安裝、連接 MCP 伺服器。',
     installTitle: '安裝{{type}}',
+    updateTitle: '更新{{type}}',
+    updateConfirm:
+      '確定要將{{type}} "{{name}}" 從 v{{from}} 更新到 v{{to}} 嗎？現有設定會保留。',
     installConfirm: '確定要安裝{{type}}「{{name}}」嗎？',
     installInfoType: '類型',
     installInfoId: 'ID',

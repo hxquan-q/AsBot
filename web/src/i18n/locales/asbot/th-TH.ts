@@ -8,6 +8,8 @@ export default {
     empty: 'ไม่มีปลั๊กอินในตัวให้ติดตั้ง',
     installed: 'ติดตั้งแล้ว',
     install: 'ติดตั้ง',
+    update: 'อัปเดตเป็น v{{version}}',
+    installedVersion: 'ติดตั้ง v{{version}} แล้ว',
   },
   digitalEmployees: {
     workflowSubscriptionsCount: 'การสมัครรับ: {{count}}',
