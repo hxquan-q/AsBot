@@ -121,6 +121,7 @@ export default function ScheduleEditor({
   const problem = draftProblem(draft, task);
 
   async function save() {
+    if (saving) return;
     if (problem) {
       setShowProblem(true);
       return;
@@ -144,8 +145,21 @@ export default function ScheduleEditor({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[92vh] flex-col gap-0 p-0 sm:max-w-2xl">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!saving) onOpenChange(next);
+      }}
+    >
+      <DialogContent
+        hideCloseButton={saving}
+        aria-busy={saving}
+        onEscapeKeyDown={saving ? (event) => event.preventDefault() : undefined}
+        onPointerDownOutside={
+          saving ? (event) => event.preventDefault() : undefined
+        }
+        className="flex max-h-[92vh] flex-col gap-0 p-0 sm:max-w-2xl"
+      >
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>
             {task ? t('schedules.edit') : t('schedules.create')}
@@ -157,7 +171,10 @@ export default function ScheduleEditor({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid min-h-0 flex-1 gap-8 overflow-y-auto px-6 py-5">
+        <div
+          inert={saving}
+          className="grid min-h-0 flex-1 gap-8 overflow-y-auto px-6 py-5"
+        >
           <Section title={t('schedules.sections.basic')}>
             <Field label={t('common.name')} htmlFor="schedule-name">
               <Input
@@ -286,12 +303,16 @@ export default function ScheduleEditor({
             {problem ? t(problem) : ''}
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              variant="outline"
+              disabled={saving}
+              onClick={() => onOpenChange(false)}
+            >
               {t('common.cancel')}
             </Button>
             <Button onClick={() => void save()} disabled={saving}>
               {saving && <Loader2 className="size-4 animate-spin" />}
-              {t('common.save')}
+              {t(saving ? 'common.saving' : 'common.save')}
             </Button>
           </div>
         </DialogFooter>

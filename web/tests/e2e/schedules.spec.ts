@@ -638,6 +638,76 @@ for (const kind of ['daily', 'interval', 'once'] as const) {
   });
 }
 
+test('keeps a pending schedule open and retries the selected Agent after a failed save', async ({
+  page,
+}) => {
+  const requests = await openSchedules(page);
+  await page.goto('/home');
+  const launch = page
+    .getByRole('region', { name: 'Common tasks' })
+    .getByRole('link', { name: 'New schedule' });
+  await launch.click();
+  const dialog = page.getByRole('dialog', { name: 'New schedule' });
+  const name = dialog.getByLabel('Name', { exact: true });
+  await name.fill('Shift handover');
+  await dialog.getByRole('radio', { name: /Run in the background/ }).click();
+  await choose(dialog, page, 'Agent', 'Summary writer');
+  const task = dialog.getByLabel('Task', { exact: true });
+  await task.fill('Summarize the shift');
+  const endpoint = '**' + api;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(endpoint, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    await held;
+    await route.fulfill({
+      status: 503,
+      json: { code: 503, msg: 'Schedule service unavailable' },
+    });
+  });
+  const save = dialog.getByRole('button', { name: 'Save', exact: true });
+  try {
+    await save.click();
+    await expect(
+      dialog.getByRole('button', { name: /Saving/i }),
+    ).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await page
+      .locator('[data-slot="dialog-overlay"]')
+      .click({ position: { x: 1, y: 1 } });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await name.focus();
+    await expect(name).not.toBeFocused();
+  } finally {
+    release();
+  }
+  await expect(
+    page.getByText('Schedule service unavailable', { exact: true }),
+  ).toBeVisible();
+  await expect(task).toHaveValue('Summarize the shift');
+  await expect(dialog.getByRole('combobox', { name: 'Agent' })).toContainText(
+    'Summary writer',
+  );
+  await page.unroute(endpoint);
+  await name.fill('Evening handover');
+  await save.click();
+  await expect(row(page, 'Evening handover')).toBeVisible();
+  expect(
+    callsTo(requests, 'POST', '').map((request) => request.postDataJSON()),
+  ).toMatchObject([
+    {
+      name: 'Evening handover',
+      action_spec: {
+        agent_uuid: 'writer',
+        prompt_template: 'Summarize the shift',
+      },
+    },
+  ]);
+});
+
 test('saving explains what is missing instead of sending an incomplete task', async ({
   page,
 }) => {
