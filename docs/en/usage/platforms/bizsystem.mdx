@@ -256,6 +256,8 @@ If your page does not answer within 10 seconds, the chat page says it could not 
 | `links=host` | Links in replies are handed to your page, for example to open a document inside your system. Without it they open in a new tab. |
 | `theme=dark` | Dark appearance. Light is the default. |
 
+A question can carry one image: click the image button left of the input, or paste a screenshot. PNG, JPEG and WebP are accepted, up to 4 MiB and 16 megapixels. The digital employee's model must accept image input to understand it. Images are kept in the media cache and removed after 30 days without a view by default; the history then stops showing them.
+
 The chat page does not show images in replies.
 
 To build your own chat UI instead, call the API below.
@@ -267,8 +269,8 @@ All routes are under the Chat API Address and take `Authorization: Bearer <token
 | Route | Purpose |
 |-------|---------|
 | `GET /session` | The bot name and the user the token names: `{bot: {name}, user: {id, name}}`. |
-| `POST /messages` | Body `{"text": "..."}`. The response is the reply stream (SSE). |
-| `GET /messages?limit=50` | History of the current conversation: `data.messages` lists `{id, role, text, time}` items, oldest first. `time` is in epoch milliseconds; `limit` is 1 to 100. |
+| `POST /messages` | Body `{"text": "...", "image": "data:image/png;base64,..."}`. The response is the reply stream (SSE). `image` is optional; with an image, `text` may be empty. |
+| `GET /messages?limit=50` | History of the current conversation: `data.messages` lists `{id, role, text, time}` items, oldest first, plus `image` (a path on the API host, readable without a token) where the user sent one. `time` is in epoch milliseconds; `limit` is 1 to 100. |
 | `POST /reset` | Starts a new conversation. Returns `{reset: false}` for a user who has not asked anything yet. |
 | `GET /available-bots` | The bots the user may open: `data.bots` lists `{uuid, name, description}` items. |
 
@@ -280,8 +282,9 @@ JSON responses have the form `{code, msg, data}`; `code` is `0` on success.
 |-------------|----------|---------|
 | 401 | `unauthorized` | The token is missing or expired, or its signature or issuer is wrong. |
 | 403 | `not_assigned` | The bot admits only employees whose role grants it, and no role of this user does. |
-| 400 | `bad_request` | The body is not valid JSON, `text` is missing, or `limit` is out of range. |
-| 413 | `too_large` | The body exceeds 64 KB or `text` exceeds 8000 characters. |
+| 400 | `bad_request` | The body is not valid JSON, has neither `text` nor `image`, or `limit` is out of range. |
+| 413 | `too_large` | The body exceeds 64 KB without an image, or `text` exceeds 8000 characters. |
+| 422 | `invalid_image` | `image` is not a PNG, JPEG or WebP data URL, or exceeds 4 MiB or 16 megapixels. |
 | 409 | `busy` | `/reset` was called while a reply was still being generated. |
 | 503 | `unavailable` | The bot is not ready yet. |
 
@@ -583,7 +586,7 @@ Runs in the employee workbench carry no business system token; see [Limits](#lim
 
 ## Limits
 
-- The embedded chat page and the chat API support text only for now. Images, files and interactive cards are not supported. The employee workbench can send files; see [Sending files](#sending-files).
+- The embedded chat page and the chat API take at most one image per message. Other files and interactive cards are not supported. The employee workbench can send files; see [Sending files](#sending-files).
 - The bot cannot write first to embedded chat page users: reminders and scheduled tasks are not delivered. [Scheduled tasks](#scheduled-tasks) in the employee workbench write their results into a task, which the employee reads in the workbench.
 - Runs in the employee workbench, scheduled ones included, carry no business system token for the employee. MCP servers with **Send caller identity** on receive anonymous calls, and tool steps that need the employee's identity show as failed. Use the embedded chat page to read or write business data as the employee.
 - The employee workbench is available in local deployments only.

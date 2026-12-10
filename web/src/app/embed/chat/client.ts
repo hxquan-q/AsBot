@@ -1,3 +1,4 @@
+import { getBackendBaseUrl } from '@/app/infra/http/backendUrl';
 import { TokenClient } from '../token-client';
 import {
   ChatMessage,
@@ -17,6 +18,7 @@ export class ChatError extends Error {
       | 'unavailable'
       | 'busy'
       | 'too_large'
+      | 'invalid_image'
       | 'network'
       | 'failed',
   ) {
@@ -31,6 +33,7 @@ const STATUS_CODES: Record<number, ChatError['code']> = {
   503: 'unavailable',
   409: 'busy',
   413: 'too_large',
+  422: 'invalid_image',
 };
 
 /**
@@ -74,7 +77,12 @@ export class ChatClient {
 
   async history(): Promise<ChatMessage[]> {
     const data = await this.json<{ messages: ChatMessage[] }>('messages');
-    return data.messages;
+    // Image paths are on the backend, which may not be this page's origin.
+    return data.messages.map((message) =>
+      message.image
+        ? { ...message, image: `${getBackendBaseUrl()}${message.image}` }
+        : message,
+    );
   }
 
   /** Start a new conversation. */
@@ -83,11 +91,11 @@ export class ChatClient {
   }
 
   /** Send a message and yield the events of its reply stream. */
-  async *send(text: string): AsyncGenerator<StreamEvent> {
+  async *send(text: string, image?: string): AsyncGenerator<StreamEvent> {
     const response = await this.request('messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify(image ? { text, image } : { text }),
     });
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();

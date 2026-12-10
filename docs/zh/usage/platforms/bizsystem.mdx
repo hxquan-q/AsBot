@@ -254,6 +254,8 @@ https://your-langbot/embed/chat/<bot_uuid>
 | `links=host` | 回复里的链接交给外层页面打开，例如在业务系统里直接打开一张单据。不带时在新标签页打开。 |
 | `theme=dark` | 深色外观。默认浅色。 |
 
+提问时可以附一张图片：点输入框左侧的图片按钮，或直接粘贴截图。支持 PNG、JPEG、WebP，单张不超过 4 MiB、1600 万像素。数字员工使用的模型要支持图像输入才能看懂图片。图片保存在媒体缓存里，默认 30 天没人查看后清理，之后历史里不再显示。
+
 对话页不显示回复里的图片。
 
 想自己做对话界面时，直接调用下面的接口。
@@ -265,8 +267,8 @@ https://your-langbot/embed/chat/<bot_uuid>
 | 接口 | 作用 |
 |------|------|
 | `GET /session` | 返回机器人名称和令牌对应的用户：`{bot: {name}, user: {id, name}}`。 |
-| `POST /messages` | 请求体 `{"text": "..."}`，响应是回复流（SSE）。 |
-| `GET /messages?limit=50` | 当前对话的历史：`data.messages` 是从旧到新的列表，每条 `{id, role, text, time}`；`time` 是毫秒时间戳，`limit` 取 1 到 100。 |
+| `POST /messages` | 请求体 `{"text": "...", "image": "data:image/png;base64,..."}`，响应是回复流（SSE）。`image` 可省略；带图片时 `text` 可以为空。 |
+| `GET /messages?limit=50` | 当前对话的历史：`data.messages` 是从旧到新的列表，每条 `{id, role, text, time}`，用户发过图片的再带 `image`（图片路径，相对接口所在的服务地址，无需令牌）；`time` 是毫秒时间戳，`limit` 取 1 到 100。 |
 | `POST /reset` | 开始新对话。还没提问过的用户返回 `{reset: false}`。 |
 | `GET /available-bots` | 当前用户可以打开的机器人：`data.bots` 是 `{uuid, name, description}` 的列表。 |
 
@@ -278,8 +280,9 @@ https://your-langbot/embed/chat/<bot_uuid>
 |-----------|----------|------|
 | 401 | `unauthorized` | 令牌缺失、过期、签名或签发方不对。 |
 | 403 | `not_assigned` | 机器人只允许角色授权的员工使用，而当前用户没有授权了它的角色。 |
-| 400 | `bad_request` | 请求体不是合法 JSON、缺少 `text`，或 `limit` 超出范围。 |
-| 413 | `too_large` | 请求体超过 64 KB，或 `text` 超过 8000 个字符。 |
+| 400 | `bad_request` | 请求体不是合法 JSON、`text` 和 `image` 都没有，或 `limit` 超出范围。 |
+| 413 | `too_large` | 不带图片的请求体超过 64 KB，或 `text` 超过 8000 个字符。 |
+| 422 | `invalid_image` | `image` 不是 PNG、JPEG 或 WebP 的 data URL，或超过 4 MiB、1600 万像素。 |
 | 409 | `busy` | 回复还在生成时调用了 `/reset`。 |
 | 503 | `unavailable` | 机器人尚未就绪。 |
 
@@ -581,7 +584,7 @@ Agent 通过 [MCP 服务器](/zh/usage/mcp/readme)读写业务数据时，业务
 
 ## 限制
 
-- 内嵌对话页和对话接口目前只支持文本，不支持图片、文件和交互卡片。员工工作台可以发送文件，见[发送文件](#发送文件)。
+- 内嵌对话页和对话接口每条消息最多带一张图片，不支持其他文件和交互卡片。员工工作台可以发送文件，见[发送文件](#发送文件)。
 - 机器人不能主动给内嵌对话页的用户发消息，提醒和定时任务无法送达。员工工作台的[定时任务](#定时任务)把结果写进任务，员工打开工作台后查看。
 - 员工工作台里的运行（包括定时任务）不带员工的业务系统令牌。打开了**传递调用者身份**的 MCP 服务器收到的是匿名调用，需要员工身份的工具步骤会显示为失败。需要以员工身份读写业务数据时，请使用内嵌对话页。
 - 员工工作台只在本地部署中可用。

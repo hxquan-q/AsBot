@@ -7092,6 +7092,11 @@ const thTH = {
     },
   },
   embedChat: {
+    image: 'รูปภาพ',
+    attachImage: 'แนบรูปภาพ',
+    removeImage: 'ลบรูปภาพ',
+    invalidImage:
+      'เลือกภาพ PNG, JPEG หรือ WebP ไม่เกิน 4 MiB และ 16 ล้านพิกเซล',
     connecting: 'กำลังเชื่อมต่อ…',
     notEmbedded: 'โปรดเปิดแชตนี้จากภายในระบบงานของคุณ',
     noToken: 'ระบบงานไม่ได้ส่งข้อมูลการเข้าสู่ระบบของคุณมา โปรดลองอีกครั้ง',

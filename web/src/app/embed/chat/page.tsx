@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ArrowUp, SquarePen } from 'lucide-react';
+import { ArrowUp, ImagePlus, SquarePen, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import '@/styles/github-markdown.css';
 import { ChatClient, ChatError } from './client';
@@ -32,7 +32,11 @@ const SEND_ERROR_TEXT: Record<string, string> = {
   no_token: 'embedChat.noToken',
   unavailable: 'embedChat.botUnavailable',
   too_large: 'embedChat.tooLong',
+  invalid_image: 'embedChat.invalidImage',
 };
+
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 const errorCode = (error: unknown) =>
   error instanceof ChatError ? error.code : 'failed';
@@ -60,6 +64,34 @@ export default function EmbedChatPage() {
   );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [image, setImage] = useState<string>();
+  const [reading, setReading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const fileVersion = useRef(0);
+  function clearImage() {
+    fileVersion.current++;
+    setImage(undefined);
+    setReading(false);
+  }
+  function chooseImage(file?: File) {
+    if (!file) return;
+    clearImage();
+    if (!IMAGE_TYPES.includes(file.type) || file.size > MAX_IMAGE_BYTES) {
+      setNotice({ text: 'embedChat.invalidImage' });
+      return;
+    }
+    const version = fileVersion.current;
+    setReading(true);
+    setNotice(null);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (version !== fileVersion.current) return;
+      setReading(false);
+      if (typeof reader.result === 'string') setImage(reader.result);
+      else setNotice({ text: 'embedChat.invalidImage' });
+    };
+    reader.readAsDataURL(file);
+  }
   const [replying, setReplying] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -110,19 +142,23 @@ export default function EmbedChatPage() {
 
   async function send() {
     const text = draft.trim();
-    if (!client || !text || replying) return;
+    if (!client || (!text && !image) || replying || reading) return;
     const localId = `local-${Date.now()}`;
     setDraft('');
+    clearImage();
     setNotice(null);
     setReplying(true);
     following.current = true;
-    setMessages((list) => [...list, { id: localId, role: 'user', text }]);
+    setMessages((list) => [
+      ...list,
+      { id: localId, role: 'user', text, image },
+    ]);
 
     let accepted = false;
     let replied = false;
     let ended = false;
     try {
-      for await (const { event, data } of client.send(text)) {
+      for await (const { event, data } of client.send(text, image)) {
         if (event === 'accepted') {
           accepted = true;
         } else if (event === 'reply') {
@@ -164,6 +200,7 @@ export default function EmbedChatPage() {
         // The message never reached the bot: give the text back.
         setMessages((list) => list.filter((message) => message.id !== localId));
         setDraft(text);
+        setImage(image);
         setNotice({
           text: SEND_ERROR_TEXT[errorCode(error)] ?? 'embedChat.requestFailed',
         });
@@ -276,9 +313,16 @@ export default function EmbedChatPage() {
             message.role === 'user' ? (
               <div
                 key={message.id}
-                className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-muted px-3.5 py-2 text-sm leading-relaxed [overflow-wrap:anywhere]"
+                className="ml-auto flex max-w-[85%] flex-col gap-1.5 whitespace-pre-wrap rounded-2xl bg-muted px-3.5 py-2 text-sm leading-relaxed [overflow-wrap:anywhere]"
               >
-                {message.text}
+                {message.image && (
+                  <img
+                    src={message.image}
+                    alt={t('embedChat.image')}
+                    className="max-h-52 max-w-full self-end rounded-md object-contain"
+                  />
+                )}
+                {message.text && <span>{message.text}</span>}
               </div>
             ) : (
               <div key={message.id} className={`markdown-body ${styles.reply}`}>
@@ -350,6 +394,24 @@ export default function EmbedChatPage() {
               )}
             </div>
           )}
+          {image && (
+            <div className="mb-2 flex items-start gap-1">
+              <img
+                src={image}
+                alt={t('embedChat.image')}
+                className="max-h-24 max-w-36 rounded-md object-contain"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={clearImage}
+                aria-label={t('embedChat.removeImage')}
+              >
+                <X />
+              </Button>
+            </div>
+          )}
           <form
             className={`flex items-end gap-2 rounded-2xl py-2 pl-4 pr-2 ${styles.composer}`}
             onSubmit={(event) => {
@@ -357,6 +419,26 @@ export default function EmbedChatPage() {
               send();
             }}
           >
+            <input
+              ref={fileInput}
+              type="file"
+              accept={IMAGE_TYPES.join(',')}
+              hidden
+              onChange={(event) => {
+                chooseImage(event.currentTarget.files?.[0]);
+                event.currentTarget.value = '';
+              }}
+            />
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="shrink-0"
+              aria-label={t('embedChat.attachImage')}
+              onClick={() => fileInput.current?.click()}
+            >
+              <ImagePlus />
+            </Button>
             <textarea
               ref={input}
               rows={1}
@@ -365,6 +447,18 @@ export default function EmbedChatPage() {
               placeholder={t('embedChat.placeholder')}
               className="min-h-8 flex-1 resize-none bg-transparent py-1 text-sm leading-6 outline-none placeholder:text-muted-foreground"
               onChange={(event) => setDraft(event.target.value)}
+              onPaste={(event) => {
+                // Cells copied from a spreadsheet also bring a picture of
+                // themselves: text on the clipboard wins.
+                const file = event.clipboardData.files[0];
+                if (
+                  !file?.type.startsWith('image/') ||
+                  event.clipboardData.getData('text/plain')
+                )
+                  return;
+                event.preventDefault();
+                chooseImage(file);
+              }}
               onKeyDown={(event) => {
                 if (
                   event.key === 'Enter' &&
@@ -380,7 +474,7 @@ export default function EmbedChatPage() {
               type="submit"
               size="icon"
               className="size-8 shrink-0 rounded-full"
-              disabled={replying || !draft.trim()}
+              disabled={replying || reading || (!draft.trim() && !image)}
               aria-label={t('embedChat.send')}
             >
               <ArrowUp />

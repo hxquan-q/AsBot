@@ -7246,6 +7246,11 @@ const jaJP = {
     },
   },
   embedChat: {
+    image: '画像',
+    attachImage: '画像を添付',
+    removeImage: '画像を削除',
+    invalidImage:
+      '4 MiB・1600 万画素以内の PNG、JPEG、WebP 画像を選択してください。',
     connecting: '接続中…',
     notEmbedded: 'このチャットは業務システムの画面から開いてください。',
     noToken:

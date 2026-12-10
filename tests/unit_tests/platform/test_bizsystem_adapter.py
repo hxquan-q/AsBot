@@ -8,6 +8,7 @@ import contextlib
 import datetime
 import hashlib
 import hmac
+import io
 import json
 import pathlib
 import time
@@ -22,6 +23,7 @@ import sqlalchemy as sa
 import yaml
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from PIL import Image as PILImage
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from langbot.pkg.agent.runner.reply_stream import ReplyStreamRequest, ReplyStreamSession
@@ -335,6 +337,57 @@ async def test_invalid_messages_are_rejected_before_dispatch(body, status):
     response = await client_for(adapter).post(f'/bots/{BOT_UUID}/messages', headers=bearer(), data=body)
     assert response.status_code == status
     adapter.listeners[platform_events.EBAEvent].assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['', 'Describe the image'])
+async def test_image_reaches_runner_as_attachment(text):
+    buffer = io.BytesIO()
+    PILImage.new('RGB', (3, 2), 'blue').save(buffer, format='PNG')
+    data = 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode()
+    adapter = build_adapter()
+    save_media = AsyncMock(return_value=('a' * 32, f'media_cache/{"a" * 32}.png', 3))
+    adapter.runtime.ap.storage_mgr = SimpleNamespace(media_cache=SimpleNamespace(save_media=save_media))
+    received = []
+    adapter.register_listener(platform_events.EBAEvent, agent_listener('ok', received=received))
+    response = await client_for(adapter).post(
+        f'/bots/{BOT_UUID}/messages', headers=bearer(), json={'text': text, 'image': data}
+    )
+    assert response.status_code == 200
+    await response.get_data()
+    save_media.assert_awaited_once_with(buffer.getvalue(), 'image/png')
+    image = received[0].message_chain[-1]
+    assert isinstance(image, platform_message.Image)
+    assert image.image_id == f'{"a" * 32}.png'
+    assert await image.get_bytes() == (buffer.getvalue(), 'image/png')
+    agent_input = RuntimeBot._build_agent_input(received[0])
+    assert [attachment.id for attachment in agent_input.attachments] == [f'{"a" * 32}.png']
+    assert 'att-1' in agent_input.text
+    assert text in agent_input.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('image', ['https://example.invalid/image.png', 'data:image/png;base64,YWJj', {}])
+async def test_invalid_image_is_not_dispatched(image):
+    adapter = build_adapter()
+    listener = AsyncMock()
+    adapter.register_listener(platform_events.EBAEvent, listener)
+    response = await client_for(adapter).post(
+        f'/bots/{BOT_UUID}/messages', headers=bearer(), json={'text': 'Hi', 'image': image}
+    )
+    assert response.status_code == 422
+    listener.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_escaped_image_is_not_counted_as_text():
+    # PHP and .NET encoders escape '/' in base64 by default; the body grows but the image does not.
+    image = 'data:image/png;base64,' + '/' * 3_000_000
+    body = json.dumps({'text': 'Hi', 'image': image}).replace('/', '\\/').encode()
+    adapter = build_adapter()
+    adapter.register_listener(platform_events.EBAEvent, AsyncMock())
+    response = await client_for(adapter).post(f'/bots/{BOT_UUID}/messages', headers=bearer(), data=body)
+    assert response.status_code == 422
 
 
 @pytest.mark.asyncio
@@ -785,7 +838,9 @@ async def stored(tmp_path):
     await engine.dispose()
 
 
-async def record(store, role, content, *, user='1001', bot=BOT_UUID, workspace=WORKSPACE, **message):
+async def record(
+    store, role, content, *, user='1001', bot=BOT_UUID, workspace=WORKSPACE, attachment_refs=None, **message
+):
     """Write one record the way a run does: a text preview plus the whole provider message."""
     return await store.append_transcript(
         None,
@@ -796,6 +851,7 @@ async def record(store, role, content, *, user='1001', bot=BOT_UUID, workspace=W
         workspace_id=workspace,
         content=content if isinstance(content, str) else None,
         content_json={'role': role, 'content': content, **message},
+        attachment_refs=attachment_refs,
     )
 
 
@@ -828,6 +884,21 @@ async def test_history_is_the_token_users_conversation_oldest_first(stored):
 
 
 @pytest.mark.asyncio
+async def test_history_shows_the_image_a_user_sent(stored):
+    adapter, store, _ = stored
+    marker = {'type': 'text', 'text': '[attachment att-1: image]'}
+    for content in ([{'type': 'text', 'text': '这是什么缺陷'}, marker], [marker]):
+        await record(
+            store, 'user', content, attachment_refs=[{'ref': 'att-1', 'type': 'image', 'id': 'f' * 32 + '.png'}]
+        )
+    messages = await history(adapter)
+    assert [(m['text'], m['image']) for m in messages] == [
+        ('这是什么缺陷', '/api/v1/files/media/' + 'f' * 32 + '.png'),
+        ('', '/api/v1/files/media/' + 'f' * 32 + '.png'),
+    ]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize('limit', ['0', '101', 'abc'])
 async def test_history_limit_is_validated(limit):
     response = await client_for(build_adapter()).get(f'/bots/{BOT_UUID}/messages?limit={limit}', headers=bearer())
@@ -842,10 +913,18 @@ async def test_history_limit_is_validated(limit):
             {'content_json': {'content': [{'type': 'text', 'text': 'a'}, {'type': 'image_url'}, {'type': 'text'}]}},
             'a',
         ),
+        (
+            {
+                'content_json': {
+                    'content': [{'type': 'text', 'text': 'a'}, {'type': 'text', 'text': '[attachment att-1: image]'}]
+                }
+            },
+            'a',
+        ),
         ({'content_json': None, 'content': 'preview'}, 'preview'),
         ({'content_json': {'content': None}, 'content': None}, ''),
     ],
-    ids=['whole-message', 'text-parts', 'preview-only', 'no-text'],
+    ids=['whole-message', 'text-parts', 'attachment-marker', 'preview-only', 'no-text'],
 )
 def test_transcript_text(item, text):
     assert transcript_text(item) == text

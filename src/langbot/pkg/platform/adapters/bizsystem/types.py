@@ -4,11 +4,14 @@ import pydantic
 
 ADAPTER_NAME = 'bizsystem'
 
-# One inbound request body; a chat question never needs more than this.
+# One inbound request body without an image; a chat question never needs more than this.
 MAX_BODY_BYTES = 64 * 1024
 
 # A single user message is capped so one request cannot flood the model context.
 MAX_TEXT_LENGTH = 8000
+# An image sent with a question: its size and the most pixels it may decode to.
+MAX_IMAGE_BYTES = 4 * 1024 * 1024
+MAX_IMAGE_PIXELS = 16_000_000
 
 # SSE comment interval that keeps reverse proxies from closing a quiet reply stream.
 KEEPALIVE_SECONDS = 15
@@ -43,5 +46,8 @@ class BizSystemMessage(pydantic.BaseModel):
 
     message_id: str
     text: str
+    # An image sent with the question, as a ``data:`` URL, and its file name in the media cache.
+    image: str | None = pydantic.Field(default=None, exclude=True, repr=False)
+    image_id: str | None = None
     caller: Caller
     timestamp: float

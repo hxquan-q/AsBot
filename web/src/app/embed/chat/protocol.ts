@@ -22,6 +22,8 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  /** The image the user sent: a `data:` URL on this page, its backend address in history. */
+  image?: string;
 }
 
 export type StreamEvent =

@@ -6868,6 +6868,11 @@ const zhHant = {
     },
   },
   embedChat: {
+    image: '圖片',
+    attachImage: '加入圖片',
+    removeImage: '移除圖片',
+    invalidImage:
+      '請選擇 4 MiB 以內、最多 1600 萬像素的 PNG、JPEG 或 WebP 圖片。',
     connecting: '正在連線…',
     notEmbedded: '請從業務系統中開啟這個對話頁面。',
     noToken: '沒有從業務系統取得你的登入資訊，請重試。',

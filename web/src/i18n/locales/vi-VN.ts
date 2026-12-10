@@ -7202,6 +7202,10 @@ const viVN = {
     },
   },
   embedChat: {
+    image: 'Hình ảnh',
+    attachImage: 'Đính kèm ảnh',
+    removeImage: 'Gỡ ảnh',
+    invalidImage: 'Chọn ảnh PNG, JPEG hoặc WebP tối đa 4 MiB và 16 megapixel.',
     connecting: 'Đang kết nối…',
     notEmbedded:
       'Hãy mở cuộc trò chuyện này từ bên trong hệ thống nghiệp vụ của bạn.',

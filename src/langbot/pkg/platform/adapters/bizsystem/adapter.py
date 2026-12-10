@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import contextvars
 import dataclasses
+import io
 import json
+import os
 import time
 import traceback
 import typing
@@ -12,6 +15,7 @@ import uuid
 
 import pydantic
 import quart
+from PIL import Image
 
 import langbot_plugin.api.definition.abstract.platform.adapter as abstract_platform_adapter
 import langbot_plugin.api.definition.abstract.platform.event_logger as abstract_platform_logger
@@ -30,12 +34,18 @@ from langbot.pkg.platform.adapters.bizsystem.types import (
     HISTORY_DEFAULT_LIMIT,
     HISTORY_MAX_LIMIT,
     MAX_BODY_BYTES,
+    MAX_IMAGE_BYTES,
+    MAX_IMAGE_PIXELS,
     MAX_TEXT_LENGTH,
     BizSystemMessage,
     Caller,
 )
 
 PRIVATE_TARGET_TYPES = ('person', 'private', 'friend')
+
+IMAGE_FORMATS = {'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/webp': 'WEBP'}
+# Base64 length of the largest image a question may carry.
+MAX_IMAGE_BASE64_CHARS = 4 * ((MAX_IMAGE_BYTES + 2) // 3)
 
 # Set in the task that runs the event listener for a message. A processor that starts inside that
 # call answers the message directly; one that starts anywhere else is the Pipeline lane of a
@@ -51,7 +61,7 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
     under ``/bots/<bot_uuid>/`` with that token as a bearer credential:
 
     * ``GET  session``         who the token names and which bot answers
-    * ``POST messages``        send a message; the response is the SSE reply stream
+    * ``POST messages``        send a question, with an image if any; the response is the SSE reply stream
     * ``GET  messages``        the user's current conversation, oldest first
     * ``POST reset``           start a new conversation
     * ``GET  available-bots``  the Business System bots of this Workspace the user may open
@@ -247,19 +257,36 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         )
 
     async def _post_message(self, request, caller: Caller):
-        data, failure = await _read_json(request)
+        data, failure = await _read_json(request, with_image=True)
         if failure is not None:
             return failure
-        text = data.get('text') if isinstance(data, dict) else None
-        if not isinstance(text, str) or not text.strip():
-            return _error(400, 'bad_request', 'text is required')
+        text = data.get('text', '') if isinstance(data, dict) else None
+        image = data.get('image') if isinstance(data, dict) else None
+        if not isinstance(text, str) or not (text.strip() or image):
+            return _error(400, 'bad_request', 'text or an image is required')
         if len(text) > MAX_TEXT_LENGTH:
             return _error(413, 'too_large', f'text exceeds {MAX_TEXT_LENGTH} characters')
+        decoded = None if image is None else await asyncio.to_thread(_decode_image, image)
+        if image is not None and decoded is None:
+            return _error(422, 'invalid_image', 'image must be a PNG, JPEG or WebP data URL of at most 4 MiB')
+
         listener = self.listeners.get(platform_events.EBAEvent)
         if listener is None:
             return _error(503, 'unavailable', 'the bot is not ready')
 
-        message = BizSystemMessage(message_id=f'in_{uuid.uuid4().hex}', text=text, caller=caller, timestamp=time.time())
+        image_id = None
+        if decoded is not None:
+            # The media cache serves the image again when the user reopens the conversation.
+            _, storage_key, _ = await self.runtime.ap.storage_mgr.media_cache.save_media(*decoded)
+            image_id = os.path.basename(storage_key)
+        message = BizSystemMessage(
+            message_id=f'in_{uuid.uuid4().hex}',
+            text=text,
+            image=image,
+            image_id=image_id,
+            caller=caller,
+            timestamp=time.time(),
+        )
         event = await self.event_converter.target2yiri(message)
         # Core sets this when it dispatches the event; a binding filter may already read it here.
         event.bot_uuid = self.runtime.bot_entity.uuid
@@ -311,17 +338,24 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
             limit=limit,
             bot_id=self.runtime.bot_entity.uuid,
             workspace_id=self.runtime.execution_context.workspace_uuid,
+            include_attachments=True,
         )
         messages = []
         # Records arrive newest first; the chat reads oldest first. Tool calls and their results are not shown.
         for item in reversed(items):
             text = transcript_text(item)
-            if item['item_type'] == 'message' and item['role'] in ('user', 'assistant') and text:
+            # The image a user sent keeps the media cache file name the adapter gave it.
+            image = next(
+                (ref['id'] for ref in item['attachment_refs'] if ref.get('type') == 'image' and ref.get('id')), None
+            )
+            if item['item_type'] == 'message' and item['role'] in ('user', 'assistant') and (text or image):
                 messages.append(
                     {
                         'id': item['transcript_id'],
                         'role': item['role'],
                         'text': text,
+                        # The files route serves every cached image without credentials.
+                        **({'image': f'/api/v1/files/media/{image}'} if image else {}),
                         'time': item['created_at'] * 1000,
                     }
                 )
@@ -474,15 +508,42 @@ def _error(status: int, code: str, message: str):
     return quart.jsonify({'code': code, 'msg': message, 'data': None}), status
 
 
-async def _read_json(request) -> tuple[typing.Any, typing.Any]:
-    """The request's JSON body and None, or None and the error response."""
-    body = await request.get_data()
-    if len(body) > MAX_BODY_BYTES:
-        return None, _error(413, 'too_large', f'request body exceeds {MAX_BODY_BYTES} bytes')
+def _decode_image(value: object) -> tuple[bytes, str] | None:
+    """The bytes and MIME type of an image sent as a ``data:`` URL, or None if the chat does not accept it."""
+    if not isinstance(value, str) or not value.startswith('data:'):
+        return None
+    mime_type, _, encoded = value.removeprefix('data:').partition(';base64,')
+    if mime_type not in IMAGE_FORMATS or len(encoded) > MAX_IMAGE_BASE64_CHARS:
+        return None
     try:
-        return json.loads(body), None
+        raw = base64.b64decode(encoded, validate=True)
+        with Image.open(io.BytesIO(raw), formats=[IMAGE_FORMATS[mime_type]]) as image:
+            # Decoding the whole image proves a model can read it; the pixel cap bounds that work.
+            if image.width * image.height > MAX_IMAGE_PIXELS:
+                return None
+            image.load()
+    except (ValueError, OSError, SyntaxError, Image.DecompressionBombError):
+        return None
+    return raw, mime_type
+
+
+async def _read_json(request, *, with_image: bool = False) -> tuple[typing.Any, typing.Any]:
+    """The request's JSON body and None, or None and the error response.
+
+    With ``with_image`` a body that carries an ``image`` may exceed the usual limit by that image.
+    """
+    body = await request.get_data()
+    # JSON encoders may escape the image's '/' as '\/', so allow twice its base64 length.
+    if len(body) > MAX_BODY_BYTES + (2 * MAX_IMAGE_BASE64_CHARS if with_image else 0):
+        return None, _error(413, 'too_large', 'request body is too large')
+    try:
+        data = await asyncio.to_thread(json.loads, body)
     except ValueError:
         return None, _error(400, 'bad_request', 'body is not valid JSON')
+    carries_image = with_image and isinstance(data, dict) and isinstance(data.get('image'), str)
+    if len(body) > MAX_BODY_BYTES and not carries_image:
+        return None, _error(413, 'too_large', f'request body exceeds {MAX_BODY_BYTES} bytes')
+    return data, None
 
 
 def _sse(event: str, data: dict) -> str:

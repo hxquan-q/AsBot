@@ -6873,6 +6873,11 @@ const zhHans = {
     },
   },
   embedChat: {
+    image: '图片',
+    attachImage: '添加图片',
+    removeImage: '移除图片',
+    invalidImage:
+      '请选择 4 MiB 以内、最多 1600 万像素的 PNG、JPEG 或 WebP 图片。',
     connecting: '正在连接…',
     notEmbedded: '请从业务系统中打开这个对话页面。',
     noToken: '没有从业务系统拿到你的登录信息，请重试。',

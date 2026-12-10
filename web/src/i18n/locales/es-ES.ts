@@ -7343,6 +7343,11 @@ const esES = {
     },
   },
   embedChat: {
+    image: 'Imagen',
+    attachImage: 'Adjuntar imagen',
+    removeImage: 'Quitar imagen',
+    invalidImage:
+      'Elige una imagen PNG, JPEG o WebP de hasta 4 MiB y 16 megapíxeles.',
     connecting: 'Conectando…',
     notEmbedded: 'Abre este chat desde tu sistema de gestión.',
     noToken:

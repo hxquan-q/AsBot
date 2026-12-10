@@ -17,7 +17,7 @@ It is a new adapter with no legacy source. The two existing web entries do not c
 - `auth.py` verifies the host system's RS256 token and extracts the caller.
 - `turns.py` holds the reply stream of each user (`Channel`, `Turn`).
 - `event_converter.py` maps one inbound question to `message.received` (always a private chat).
-- `message_converter.py` maps text to and from `MessageChain`, and reads conversation records.
+- `message_converter.py` maps a question (text and an optional image) to `MessageChain` and replies back to text, and reads conversation records.
 - `types.py` holds limits and the native `Caller` / `BizSystemMessage` objects.
 - `manifest.yaml` declares `bizsystem`.
 
@@ -44,12 +44,12 @@ All routes are under `/bots/<bot_uuid>/` and take `Authorization: Bearer <token>
 | Route | Result |
 |-------|--------|
 | `GET session` | `{bot: {name}, user: {id, name}}` |
-| `POST messages` | Body `{"text": "..."}`. The response is the reply stream (SSE). |
-| `GET messages?limit=` | The user's current conversation: `data.messages` lists `{id, role, text, time}` items, oldest first. `limit` 1 to 100, default 50. |
+| `POST messages` | Body `{"text": "...", "image": "data:image/...;base64,..."}`; `image` is optional and `text` may then be empty. The response is the reply stream (SSE). |
+| `GET messages?limit=` | The user's current conversation: `data.messages` lists `{id, role, text, time}` items, oldest first, plus `image` (`/api/v1/files/media/<file>`) on a user message that carried one. `limit` 1 to 100, default 50. |
 | `POST reset` | Starts a new conversation. `{reset: true}`, or `{reset: false}` when the user has not written yet. |
 | `GET available-bots` | `data.bots` lists `{uuid, name, description}` of the bots the user may open (see below). |
 
-JSON responses use `{code, msg, data}`. Errors: `unauthorized` 401, `not_assigned` 403, `bad_request` 400, `too_large` 413 (body over 64 KB or text over 8000 characters), `not_found` 404, `busy` 409 (reset while a run is working), `unavailable` 503.
+JSON responses use `{code, msg, data}`. Errors: `unauthorized` 401, `not_assigned` 403, `bad_request` 400, `too_large` 413 (body over 64 KB without an image, or text over 8000 characters), `invalid_image` 422, `not_found` 404, `busy` 409 (reset while a run is working), `unavailable` 503.
 
 ### Reply stream
 
@@ -107,7 +107,7 @@ Wire constants and the stream parser are in `protocol.ts`, covered by `web/tests
 
 | Event | Notes |
 |-------|-------|
-| `message.received` | Text only. `chat_type` is private; `chat_id` and `sender.id` are the host user ID, so access-control entries read `person_<id>`. |
+| `message.received` | `Plain` text and at most one `Image` (inline `base64`, `image_id` = media cache file name). `chat_type` is private; `chat_id` and `sender.id` are the host user ID, so access-control entries read `person_<id>`. |
 
 ## Common APIs
 
@@ -137,11 +137,13 @@ A workflow's standalone tool step and an Agent step that only collects its answe
 
 `GET messages` reads the `TranscriptStore`, the conversation the model works from (`conversation_id = person_<user id>`, scoped by bot and workspace). `POST reset` calls `MonitoringService.reset_session_context`; the store then hides records older than the reset. Tool calls and tool results are not returned.
 
+An image is decoded and checked with Pillow (PNG/JPEG/WebP, 4 MiB, 16 MP), saved with `MediaCache.save_media`, and sent as `Image(base64, image_id=<cache file name>)`. The Runner sees it as attachment `att-1`; `prepare_input_files` drops the inline payload before the transcript is written, but the attachment ref keeps `id`. History reads it with `include_attachments=True` and returns `/api/v1/files/media/<id>`, the public, content-addressed route every cached image uses. `transcript_text` drops the `[attachment att-N: ...]` markers the run put in the text. Media cache retention (default 30 days without access) also bounds how long history can show the image.
+
 The monitoring message projection (`MonitoringService.get_messages`) is not used: for an Agent route it holds the inbound events but not the Agent's replies.
 
 ## Known Limits
 
-- Text only in both directions. No images, files or interactive cards.
+- Inbound: text and at most one image. Outbound: text only. No files or interactive cards.
 - No proactive messages: reminders and scheduled sends reach nobody (`proactive.py` lists the adapter as `limited`).
 - One open reply stream per user per bot. A second browser tab supersedes the first.
 - Turn state is in process memory. Several Core instances behind one address need sticky routing per user.

@@ -7245,6 +7245,11 @@ const enUS = {
     },
   },
   embedChat: {
+    image: 'Image',
+    attachImage: 'Attach image',
+    removeImage: 'Remove image',
+    invalidImage:
+      'Choose a PNG, JPEG or WebP image up to 4 MiB and 16 megapixels.',
     connecting: 'Connecting…',
     notEmbedded: 'Open this chat from inside your business system.',
     noToken: 'Your business system did not provide your sign-in. Try again.',
