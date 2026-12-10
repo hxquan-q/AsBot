@@ -417,6 +417,45 @@ test('the list shows the business system bots with their access, channels and tr
   await expect(repair).toBeVisible();
 });
 
+test('only flags shared settings when another employee uses the same processor', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees', {
+    bots: BOTS.map((bot) =>
+      bot.uuid === 'emp-quality'
+        ? {
+            ...bot,
+            event_bindings: [
+              ...bot.event_bindings,
+              { ...CHAT_JOIN, target_type: 'workflow' },
+            ],
+            plugin_processors: [
+              { kind: 'workflow', processor_uuid: 'agent-own', enabled: true },
+            ],
+          }
+        : bot,
+    ),
+  });
+  const purchase = card(page, 'Purchase Helper');
+  await expect(purchase).toBeVisible();
+  await expect(purchase.getByTestId('digital-employee-shared')).toHaveCount(0);
+  await expect(
+    card(page, 'Quality Inspector').getByTestId('digital-employee-shared'),
+  ).toBeVisible();
+  await purchase.getByRole('heading', { name: 'Purchase Helper' }).click();
+  await expect(page.getByTestId('digital-employee-prompt')).toBeVisible();
+  await expect(page.getByTestId('digital-employee-shared-banner')).toHaveCount(
+    0,
+  );
+  await pageMenu(page, 'Delete');
+  const preview = page.getByRole('dialog', {
+    name: 'Delete "Purchase Helper"?',
+  });
+  await expect(preview.locator('#delete-channels')).toBeVisible();
+  await expect(preview.locator('#delete-processor')).toHaveCount(0);
+  await preview.getByRole('button', { name: 'Cancel' }).click();
+});
+
 test('employee list opens while role names load and retries the roles without losing its search', async ({
   page,
 }) => {
@@ -2931,6 +2970,101 @@ test.describe('channels', () => {
       dialog.getByRole('button', { name: 'Delete channel' }),
     ).toHaveCount(0);
   });
+
+  for (const via of [
+    'route',
+    'listener',
+    'workflow schedule',
+    'pipeline schedule',
+  ] as const) {
+    test(`keeps a shared workflow channel when its ${via} uses the employee processor ID`, async ({
+      page,
+    }) => {
+      const workflowRoute = {
+        ...CHAT_JOIN,
+        id: 'workflow-event',
+        target_type: 'workflow',
+      };
+      const retained = via === 'route' ? [workflowRoute] : [];
+      const schedule =
+        via === 'workflow schedule'
+          ? {
+              ...CHANNEL_SCHEDULE,
+              owner_type: 'workflow',
+              owner_ref: 'agent-own',
+              action_type: 'workflow',
+              action_spec: {
+                type: 'workflow',
+                workflow_uuid: 'agent-own',
+                start_step_id: 'start',
+                bot_uuid: 'bot-chat',
+              },
+            }
+          : {
+              ...CHANNEL_SCHEDULE,
+              action_spec: {
+                ...CHANNEL_SCHEDULE.action_spec,
+                processor: { mode: 'pipeline', pipeline_uuid: 'agent-own' },
+              },
+            };
+      await open(
+        page,
+        '/home/digital-employees?id=emp-purchase&section=channels',
+        {
+          schedules: via.endsWith('schedule') ? [schedule] : [],
+          bots: BOTS.map((bot) =>
+            bot.uuid === 'bot-chat'
+              ? {
+                  ...bot,
+                  event_bindings: [
+                    ...routes('agent-own'),
+                    CHAT_JOIN,
+                    ...retained,
+                  ],
+                  plugin_processors:
+                    via === 'listener'
+                      ? [
+                          {
+                            kind: 'workflow',
+                            processor_uuid: 'agent-own',
+                            enabled: true,
+                          },
+                        ]
+                      : [],
+                }
+              : bot,
+          ),
+        },
+      );
+      const more = channelRow(page, 'Chat Bot').getByRole('button', {
+        name: 'More actions for Chat Bot',
+      });
+      await pageMenu(page, 'Delete');
+      const employeeDelete = page.getByRole('dialog', {
+        name: 'Delete "Purchase Helper"?',
+      });
+      await expect(
+        employeeDelete.getByTestId('delete-keeps-busy-channels'),
+      ).toContainText('Chat Bot');
+      await expect(employeeDelete.getByTestId('delete-schedules')).toHaveCount(
+        0,
+      );
+      await employeeDelete.getByRole('button', { name: 'Cancel' }).click();
+      await more.click();
+      await page.getByRole('menuitem', { name: 'Delete channel' }).click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toContainText('It also works for something else');
+      await expect(
+        dialog.getByRole('button', { name: 'Delete channel' }),
+      ).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await more.click();
+      await page.getByRole('menuitem', { name: 'Remove' }).click();
+      const update = nextRequest(page, 'PUT', '/api/v1/platform/bots/bot-chat');
+      await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+      expect(body(await update)).toEqual({ event_bindings: retained });
+    });
+  }
 
   test('adding a channel creates the bot switched off, then switches it on', async ({
     page,

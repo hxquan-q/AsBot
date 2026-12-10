@@ -173,7 +173,7 @@ export default function ChannelsTab({
     setDetaching(null);
     await run(channel, () =>
       changeRoutes(channel.uuid!, (bindings) =>
-        withoutRoutesTo(bindings, processor.uuid),
+        withoutRoutesTo(bindings, processor),
       ),
     );
   }
@@ -449,7 +449,7 @@ function DeleteChannelDialog({
   const [deleting, setDeleting] = useState(false);
   const { tasks, failed, reload } = useEmployeeSchedules(true);
   // Routes and plugins are known at once; schedules only once they are read.
-  const busy = servesOthers(channel, processor.uuid, tasks ?? []);
+  const busy = servesOthers(channel, processor, tasks ?? []);
   const doomed = (tasks ?? []).filter((task) =>
     scheduleUses(task).bots.includes(channel.uuid!),
   );

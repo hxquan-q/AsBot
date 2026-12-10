@@ -126,7 +126,7 @@ export function unsupportedTarget(
  * Whether a bot sends events to the processor, counted as the backend does
  * before it lets a processor be deleted (`require_processor_unbound`).
  */
-export function routesTo(bot: Bot, processorUuid: string) {
+export function referencesProcessorId(bot: Bot, processorUuid: string) {
   return (
     (bot.event_bindings ?? []).some(
       (binding) => binding.target_uuid === processorUuid,
@@ -137,13 +137,19 @@ export function routesTo(bot: Bot, processorUuid: string) {
   );
 }
 
+function targetsProcessor(binding: EventBinding, processor: ProcessorRef) {
+  return (
+    binding.target_type === processor.kind &&
+    binding.target_uuid === processor.uuid
+  );
+}
+
 /** Whether some of the bot's messages go to the processor. */
 export function sendsMessagesTo(bot: Bot, processor: ProcessorRef) {
   return (bot.event_bindings ?? []).some(
     (binding) =>
       binding.event_pattern === MESSAGE_EVENT &&
-      binding.target_type === processor.kind &&
-      binding.target_uuid === processor.uuid,
+      targetsProcessor(binding, processor),
   );
 }
 
@@ -158,7 +164,9 @@ export function sharingBots(bots: Bot[], bot: Bot): Bot[] {
     (other) =>
       other.uuid !== bot.uuid &&
       isDigitalEmployee(other) &&
-      routesTo(other, processor.uuid),
+      (other.event_bindings ?? []).some((binding) =>
+        targetsProcessor(binding, processor),
+      ),
   );
 }
 
@@ -182,8 +190,7 @@ export function eventTriggers(
   return (bot.event_bindings ?? []).filter(
     (binding) =>
       binding.event_pattern !== MESSAGE_EVENT &&
-      binding.target_type === processor.kind &&
-      binding.target_uuid === processor.uuid,
+      targetsProcessor(binding, processor),
   );
 }
 
@@ -207,7 +214,7 @@ export function triggerBots(bots: Bot[], processor: ProcessorRef): Bot[] {
  */
 export function servesOthers(
   bot: Bot,
-  processorUuid: string,
+  processor: ProcessorRef,
   tasks: ScheduledTask[],
 ) {
   return (
@@ -215,16 +222,19 @@ export function servesOthers(
       (binding) =>
         binding.target_type !== 'discard' &&
         Boolean(binding.target_uuid) &&
-        binding.target_uuid !== processorUuid,
+        !targetsProcessor(binding, processor),
     ) ||
-    (bot.plugin_processors ?? []).some(
-      (subscription) => subscription.processor_uuid !== processorUuid,
-    ) ||
+    (bot.plugin_processors ?? []).length > 0 ||
     tasks.some((task) => {
       const uses = scheduleUses(task);
       return (
         uses.bots.includes(bot.uuid ?? '') &&
-        uses.processors.some((uuid) => uuid !== processorUuid)
+        (task.owner_type === 'workflow' ||
+          task.action_type === 'workflow' ||
+          uses.processors.some(
+            (target) =>
+              target.kind !== processor.kind || target.uuid !== processor.uuid,
+          ))
       );
     })
   );
@@ -233,9 +243,9 @@ export function servesOthers(
 /** The bot's routes without those that lead to the processor. */
 export function withoutRoutesTo(
   bindings: EventBinding[],
-  processorUuid: string,
+  processor: ProcessorRef,
 ): EventBinding[] {
-  return bindings.filter((binding) => binding.target_uuid !== processorUuid);
+  return bindings.filter((binding) => !targetsProcessor(binding, processor));
 }
 
 /** Workflows explicitly routed to, or listening on, one of these bots. */
@@ -260,7 +270,7 @@ export function linkedWorkflowIds(bots: Bot[]) {
  */
 export function isEmployeeSchedule(
   task: ScheduledTask,
-  processorUuid: string | null,
+  processor: ProcessorRef | null,
   channelUuids: string[],
   workflows: Set<string>,
 ) {
@@ -272,8 +282,10 @@ export function isEmployeeSchedule(
     return true;
   const uses = scheduleUses(task);
   return (
-    (processorUuid !== null && uses.processors.includes(processorUuid)) ||
-    uses.bots.some((uuid) => channelUuids.includes(uuid))
+    uses.processors.some(
+      (target) =>
+        target.kind === processor?.kind && target.uuid === processor.uuid,
+    ) || uses.bots.some((uuid) => channelUuids.includes(uuid))
   );
 }
 
@@ -285,11 +297,16 @@ export function scheduleUses(task: ScheduledTask) {
   const ids = (...values: unknown[]) =>
     values.filter((value): value is string => typeof value === 'string');
   return {
-    processors: ids(
-      spec.agent_uuid,
-      processor.agent_uuid,
-      processor.pipeline_uuid,
-    ),
+    processors: [
+      ...ids(spec.agent_uuid, processor.agent_uuid).map((uuid) => ({
+        kind: 'agent' as const,
+        uuid,
+      })),
+      ...ids(processor.pipeline_uuid).map((uuid) => ({
+        kind: 'pipeline' as const,
+        uuid,
+      })),
+    ],
     bots: ids(spec.bot_uuid, delivery.bot_uuid),
   };
 }
@@ -376,9 +393,7 @@ export function retargetRoutes(
   to: string,
 ): EventBinding[] {
   return bindings.map((binding) =>
-    binding.target_type === from.kind && binding.target_uuid === from.uuid
-      ? { ...binding, target_uuid: to }
-      : binding,
+    targetsProcessor(binding, from) ? { ...binding, target_uuid: to } : binding,
   );
 }
 

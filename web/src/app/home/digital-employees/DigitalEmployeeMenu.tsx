@@ -46,7 +46,7 @@ import {
   errorMessage,
   primaryProcessor,
   quoteNames,
-  routesTo,
+  referencesProcessorId,
   scheduleUses,
   servesOthers,
   sharingBots,
@@ -184,9 +184,7 @@ function DeleteDigitalEmployeeDialog({
   // only when it works for nothing else; the rest are kept.
   const removable =
     processor && sharers.length === 0 && tasks !== null
-      ? channels.filter(
-          (channel) => !servesOthers(channel, processor.uuid, tasks),
-        )
+      ? channels.filter((channel) => !servesOthers(channel, processor, tasks))
       : [];
   const busyChannels =
     sharers.length === 0 && tasks !== null
@@ -199,7 +197,7 @@ function DeleteDigitalEmployeeDialog({
         (other) =>
           other.uuid !== bot.uuid &&
           !channels.includes(other) &&
-          routesTo(other, processor.uuid),
+          referencesProcessorId(other, processor.uuid),
       )
     : [];
   // Only an Agent no other bot uses may go with it, and only when its
@@ -221,7 +219,10 @@ function DeleteDigitalEmployeeDialog({
     const uses = scheduleUses(task);
     return (
       (deletedProcessor !== null &&
-        uses.processors.includes(deletedProcessor)) ||
+        uses.processors.some(
+          (target) =>
+            target.kind === 'agent' && target.uuid === deletedProcessor,
+        )) ||
       uses.bots.some((uuid) => deletedChannels.includes(uuid))
     );
   });
@@ -248,7 +249,10 @@ function DeleteDigitalEmployeeDialog({
         stillUsed.some(
           (uses) =>
             deletedProcessor !== null &&
-            uses.processors.includes(deletedProcessor),
+            uses.processors.some(
+              (target) =>
+                target.kind === 'agent' && target.uuid === deletedProcessor,
+            ),
         );
       const result = await deleteDigitalEmployee(
         bot.uuid!,
