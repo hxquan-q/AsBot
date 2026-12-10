@@ -234,6 +234,7 @@ export default {
       '它使用的是聊天（旧版处理器），定时任务只能发到渠道。请先添加接入渠道；业务系统工作台不能主动发消息。',
     noSchedules: '还没有定时任务。',
     channelDisabled: '渠道已停用',
+    searchEvents: '搜索事件触发规则',
     eventsTitle: '事件触发',
     eventsHint: '让它处理渠道上消息以外的事件，例如有人入群。',
     addEventTrigger: '添加事件触发',

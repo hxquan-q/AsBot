@@ -255,6 +255,7 @@ export default {
       'Nó dùng Chat nên tác vụ chỉ có thể nói trong kênh. Hãy thêm kênh trước; bàn làm việc của hệ thống nghiệp vụ không nhận tin nhắn do bot gửi trước.',
     noSchedules: 'Chưa có tác vụ định kỳ.',
     channelDisabled: 'Kênh đã tắt',
+    searchEvents: 'Tìm trình kích hoạt sự kiện',
     eventsTitle: 'Kích hoạt theo sự kiện',
     eventsHint:
       'Các sự kiện ngoài tin nhắn trên kênh, như có người vào nhóm, để nó xử lý.',

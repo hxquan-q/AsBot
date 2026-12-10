@@ -255,6 +255,7 @@ export default {
       'It uses a Chat, so its tasks can only speak in a channel. Add a channel first; the business system workbench cannot be written to first.',
     noSchedules: 'No scheduled tasks.',
     channelDisabled: 'Channel disabled',
+    searchEvents: 'Search event triggers',
     eventsTitle: 'Event triggers',
     eventsHint:
       'Events of its channels other than messages, such as someone joining a group, that it handles.',

@@ -3586,6 +3586,14 @@ test.describe('triggers', () => {
     const row = page
       .getByTestId('event-trigger-row')
       .filter({ hasText: 'Night shift handoff' });
+    const search = page.getByRole('searchbox', {
+      name: 'Search event triggers',
+    });
+    await search.fill('  NIGHT shift  ');
+    await expect(page.getByTestId('event-trigger-row')).toHaveCount(1);
+    await expect(row).toBeVisible();
+    await search.fill('Chat Bot');
+    await expect(page.getByTestId('event-trigger-row')).toHaveCount(2);
     await expect(
       row.getByRole('switch', { name: /Chat Bot.*Night shift handoff/ }),
     ).not.toBeChecked();
@@ -3632,6 +3640,7 @@ test.describe('triggers', () => {
     const updated = page
       .getByTestId('event-trigger-row')
       .filter({ hasText: 'New join rule note' });
+    await expect(search).toHaveValue('Chat Bot');
     await expect(
       updated.getByRole('switch', { name: /New join rule note/ }),
     ).not.toBeChecked();
@@ -3679,6 +3688,17 @@ test.describe('triggers', () => {
         row.getByRole('switch', { name: new RegExp(group) }),
       ).toBeVisible();
     }
+    const search = page.getByRole('searchbox', {
+      name: 'Search event triggers',
+    });
+    await search.fill('no such event');
+    await expect(
+      page.getByText('No matching results', { exact: true }),
+    ).toBeVisible();
+    await search.fill('group.member_joined');
+    await expect(page.getByTestId('event-trigger-row')).toHaveCount(2);
+    await search.fill('receiving');
+    await expect(page.getByTestId('event-trigger-row')).toHaveCount(1);
     await page.getByRole('button', { name: /Edit trigger.*receiving/ }).click();
     await expect(
       page

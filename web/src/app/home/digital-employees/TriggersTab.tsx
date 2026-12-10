@@ -232,6 +232,25 @@ export default function TriggersTab({
   );
 }
 
+function useListSearch(key: 'scheduleSearch' | 'eventSearch') {
+  const [params, setParams] = useSearchParams();
+  const [usedSearch, setUsedSearch] = useState(false);
+  const query = params.get(key) ?? '';
+  function setQuery(value: string) {
+    setUsedSearch(true);
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true, preventScrollReset: true, flushSync: true },
+    );
+  }
+  return { query, setQuery, usedSearch };
+}
+
 function SchedulesSection({
   workflowIds,
   onOpenWorkflow,
@@ -314,9 +333,7 @@ function SchedulesSection({
         workflowIds,
       ),
   );
-  const [params, setParams] = useSearchParams();
-  const query = params.get('scheduleSearch') ?? '';
-  const [usedSearch, setUsedSearch] = useState(false);
+  const { query, setQuery, usedSearch } = useListSearch('scheduleSearch');
   const needle = query.trim().toLowerCase();
   const visible = related.filter((task) => matchesScheduleSearch(task, needle));
   const openTask = related.find((task) => task.uuid === openId) ?? null;
@@ -379,19 +396,7 @@ function SchedulesSection({
             value={query}
             aria-label={t('schedules.searchPlaceholder')}
             placeholder={t('schedules.searchPlaceholder')}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              setUsedSearch(true);
-              setParams(
-                (previous) => {
-                  const next = new URLSearchParams(previous);
-                  if (value) next.set('scheduleSearch', value);
-                  else next.delete('scheduleSearch');
-                  return next;
-                },
-                { replace: true, preventScrollReset: true, flushSync: true },
-              );
-            }}
+            onChange={(event) => setQuery(event.currentTarget.value)}
           />
         )}
       {loadFailed ? (
@@ -488,6 +493,8 @@ function EventsSection({
   const addTrigger = useRef<HTMLButtonElement>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [pending, setPending] = useState<EventBinding | null>(null);
+  const { query, setQuery, usedSearch } = useListSearch('eventSearch');
+  const needle = query.trim().toLowerCase();
   // Only an Agent takes events other than messages.
   const agent = processor?.ref.kind === 'agent' ? processor : null;
   // Also triggers on a bot whose messages went to another employee since.
@@ -496,9 +503,19 @@ function EventsSection({
         eventTriggers(channel, agent.ref).map((binding) => ({
           channel,
           binding,
+          label: eventPatternLabel(binding.event_pattern, t),
+          note: binding.description?.trim(),
+          conditions: binding.filters?.length
+            ? routeConditionSummary(binding, t)
+            : '',
         })),
       )
     : [];
+  const visible = rows.filter(({ channel, binding, label, note, conditions }) =>
+    [channel.name, binding.event_pattern, label, note, conditions].some(
+      (value) => value?.toLowerCase().includes(needle),
+    ),
+  );
 
   async function change(
     channel: Bot,
@@ -581,6 +598,15 @@ function EventsSection({
           </div>
         }
       />
+      {agent && (rows.length > 1 || query !== '' || usedSearch) && (
+        <ClearableInput
+          type="search"
+          value={query}
+          aria-label={t('asbot.digitalEmployees.searchEvents')}
+          placeholder={t('asbot.digitalEmployees.searchEvents')}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+        />
+      )}
       {!agent ? (
         <Alert>
           <Info />
@@ -592,12 +618,17 @@ function EventsSection({
             )}
           </AlertDescription>
         </Alert>
-      ) : rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+      ) : visible.length === 0 ? (
+        <p
+          role="status"
+          className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground"
+        >
           {t(
-            channels.length === 0
-              ? 'asbot.digitalEmployees.eventsNeedChannel'
-              : 'asbot.digitalEmployees.noEventTriggers',
+            rows.length
+              ? 'sidebar.searchEmpty'
+              : channels.length === 0
+                ? 'asbot.digitalEmployees.eventsNeedChannel'
+                : 'asbot.digitalEmployees.noEventTriggers',
           )}
         </p>
       ) : (
@@ -605,12 +636,7 @@ function EventsSection({
           className="divide-y overflow-hidden rounded-lg border bg-card"
           aria-label={t('asbot.digitalEmployees.eventsTitle')}
         >
-          {rows.map(({ channel, binding }) => {
-            const label = eventPatternLabel(binding.event_pattern, t);
-            const note = binding.description?.trim();
-            const conditions = binding.filters?.length
-              ? routeConditionSummary(binding, t)
-              : '';
+          {visible.map(({ channel, binding, label, note, conditions }) => {
             const actionName = [label, channel.name, note, conditions]
               .filter(Boolean)
               .join(' · ');
