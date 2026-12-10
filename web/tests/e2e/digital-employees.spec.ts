@@ -3283,23 +3283,23 @@ test.describe('channels', () => {
       page,
       '/home/digital-employees?id=emp-purchase&section=channels',
     );
-    const notApplied = (uuid: string) => ({
+    const notApplied = (msg: string) => ({
       status: 400,
       contentType: 'application/json',
       body: JSON.stringify({
         code: 'bot_apply_failed',
-        msg: 'Demo Chat rejected the credentials.',
-        data: { uuid },
+        msg,
+        data: { uuid: 'bot-pending' },
       }),
     });
     await page.route('**/api/v1/platform/bots', (route) =>
       route.request().method() === 'POST'
-        ? route.fulfill(notApplied('bot-pending'))
+        ? route.fulfill(notApplied('Demo Chat rejected the credentials.'))
         : route.fallback(),
     );
     await page.route('**/api/v1/platform/bots/bot-pending', (route) =>
       route.request().method() === 'PUT'
-        ? route.fulfill(notApplied('bot-pending'))
+        ? route.fulfill(notApplied('Platform activation timed out.'))
         : route.fallback(),
     );
     await page
@@ -3325,7 +3325,10 @@ test.describe('channels', () => {
     await dialog.getByRole('button', { name: 'Enable', exact: true }).click();
     expect(body(await enable)).toMatchObject({ enable: true });
     await expect(
-      page.getByText('Configuration saved, but could not be applied'),
+      page
+        .locator('[data-sonner-toast]')
+        .filter({ hasText: 'Platform activation timed out.' })
+        .getByText('Configuration saved, but could not be applied'),
     ).toBeVisible();
     await expect(dialog).toHaveCount(0);
   });
