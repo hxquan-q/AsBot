@@ -126,7 +126,7 @@ export function unsupportedTarget(
  * Whether a bot sends events to the processor, counted as the backend does
  * before it lets a processor be deleted (`require_processor_unbound`).
  */
-export function routesTo(bot: Bot, processorUuid: string) {
+export function referencesProcessorId(bot: Bot, processorUuid: string) {
   return (
     (bot.event_bindings ?? []).some(
       (binding) => binding.target_uuid === processorUuid,
@@ -164,7 +164,9 @@ export function sharingBots(bots: Bot[], bot: Bot): Bot[] {
     (other) =>
       other.uuid !== bot.uuid &&
       isDigitalEmployee(other) &&
-      routesTo(other, processor.uuid),
+      (other.event_bindings ?? []).some((binding) =>
+        targetsProcessor(binding, processor),
+      ),
   );
 }
 

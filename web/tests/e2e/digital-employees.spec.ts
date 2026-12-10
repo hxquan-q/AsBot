@@ -417,6 +417,45 @@ test('the list shows the business system bots with their access, channels and tr
   await expect(repair).toBeVisible();
 });
 
+test('only flags shared settings when another employee uses the same processor', async ({
+  page,
+}) => {
+  await open(page, '/home/digital-employees', {
+    bots: BOTS.map((bot) =>
+      bot.uuid === 'emp-quality'
+        ? {
+            ...bot,
+            event_bindings: [
+              ...bot.event_bindings,
+              { ...CHAT_JOIN, target_type: 'workflow' },
+            ],
+            plugin_processors: [
+              { kind: 'workflow', processor_uuid: 'agent-own', enabled: true },
+            ],
+          }
+        : bot,
+    ),
+  });
+  const purchase = card(page, 'Purchase Helper');
+  await expect(purchase).toBeVisible();
+  await expect(purchase.getByTestId('digital-employee-shared')).toHaveCount(0);
+  await expect(
+    card(page, 'Quality Inspector').getByTestId('digital-employee-shared'),
+  ).toBeVisible();
+  await purchase.getByRole('heading', { name: 'Purchase Helper' }).click();
+  await expect(page.getByTestId('digital-employee-prompt')).toBeVisible();
+  await expect(page.getByTestId('digital-employee-shared-banner')).toHaveCount(
+    0,
+  );
+  await pageMenu(page, 'Delete');
+  const preview = page.getByRole('dialog', {
+    name: 'Delete "Purchase Helper"?',
+  });
+  await expect(preview.locator('#delete-channels')).toBeVisible();
+  await expect(preview.locator('#delete-processor')).toHaveCount(0);
+  await preview.getByRole('button', { name: 'Cancel' }).click();
+});
+
 test('employee list opens while role names load and retries the roles without losing its search', async ({
   page,
 }) => {

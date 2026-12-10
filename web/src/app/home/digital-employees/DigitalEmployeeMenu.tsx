@@ -46,7 +46,7 @@ import {
   errorMessage,
   primaryProcessor,
   quoteNames,
-  routesTo,
+  referencesProcessorId,
   scheduleUses,
   servesOthers,
   sharingBots,
@@ -197,7 +197,7 @@ function DeleteDigitalEmployeeDialog({
         (other) =>
           other.uuid !== bot.uuid &&
           !channels.includes(other) &&
-          routesTo(other, processor.uuid),
+          referencesProcessorId(other, processor.uuid),
       )
     : [];
   // Only an Agent no other bot uses may go with it, and only when its
