@@ -1324,6 +1324,41 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
     return fulfillJson(route, { invitations: [] });
   }
 
+  // The accept page inspects the token before rendering. On a single-admin
+  // instance the service refuses the inspection itself (the guard runs before
+  // the token lookup), so any token comes back as `single_admin`.
+  if (path === '/api/v1/invitations/inspect' && method === 'POST') {
+    if (state.singleAdmin) {
+      return fulfillError(
+        route,
+        403,
+        'single_admin',
+        'This instance has one administrator; invite no second member',
+      );
+    }
+    return fulfillJson(route, {
+      invitation: {
+        uuid: 'invitation-playwright',
+        workspace_uuid:
+          state.workspaces[0]?.workspace.uuid ?? 'workspace-playwright',
+        normalized_email: 'invited@example.com',
+        role: 'viewer',
+        status: 'pending',
+        expires_at: now(),
+        created_at: now(),
+      },
+      workspace: state.workspaces[0]?.workspace ?? {
+        uuid: 'workspace-playwright',
+        instance_uuid: 'instance-playwright',
+        name: 'Playwright Workspace',
+        slug: 'workspace-playwright',
+        type: 'team',
+        status: 'active',
+        source: 'local',
+      },
+    });
+  }
+
   if (path === '/api/v1/schedules' || path.startsWith('/api/v1/schedules/')) {
     return handleSchedules(
       route,

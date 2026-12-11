@@ -4452,7 +4452,7 @@ const thTH = {
     registerAndAccept: 'สร้างบัญชีและยอมรับ',
     // AsBot: a single-admin instance has no invitation flow to register.
     adminIssuedAccounts:
-      'อินสแตนซ์นี้ cấpบัญชีผ่านผู้ดูแลระบบ โปรดติดต่อบุคคลเพื่อรับบัญชีของคุณ',
+      'อินสแตนซ์นี้ให้ผู้ดูแลระบบออกบัญชีให้ โปรดติดต่อผู้ดูแลระบบเพื่อรับบัญชีของคุณ',
     alreadyHaveAccount: 'ฉันมีบัญชีอยู่แล้ว',
     confirmPassword: 'ยืนยันรหัสผ่าน',
     passwordMinimum: 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร',

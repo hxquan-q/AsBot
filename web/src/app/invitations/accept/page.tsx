@@ -99,6 +99,9 @@ export default function AcceptInvitationPage() {
     authenticatedInvitationAcceptanceEnabled,
     setAuthenticatedInvitationAcceptanceEnabled,
   ] = useState(false);
+  // AsBot: the service refuses the inspection itself on a single-admin
+  // instance, so the refusal arrives as an error code, not a ready view.
+  const [adminIssued, setAdminIssued] = useState(false);
 
   useEffect(() => {
     const handleHashChange = () => setInvitationHash(window.location.hash);
@@ -110,6 +113,7 @@ export default function AcceptInvitationPage() {
     setStatus('loading');
     setView(null);
     setErrorMessage('');
+    setAdminIssued(false);
     const invitationToken = captureInvitationTokenFromFragment();
     const deferredErrorCode = new URLSearchParams(window.location.search).get(
       'error',
@@ -157,6 +161,13 @@ export default function AcceptInvitationPage() {
       .catch((error: { code?: string; msg?: string }) => {
         if (cancelled) return;
         clearPendingInvitationToken();
+        if (error.code === 'single_admin') {
+          // A single-admin instance issues every account itself; the page has
+          // nothing to register, so this is not an invitation failure.
+          setAdminIssued(true);
+          setStatus('error');
+          return;
+        }
         setErrorMessage(
           t(invitationErrorKey(error.code, 'workspace.invitationInvalid')),
         );
@@ -288,7 +299,20 @@ export default function AcceptInvitationPage() {
             </div>
           )}
 
-          {status === 'error' && (
+          {status === 'error' && adminIssued && (
+            // AsBot: a single-admin instance creates no invitations, so this
+            // page has nothing to register; say who issues the accounts.
+            <div className="flex flex-col items-center gap-3 py-4 text-center">
+              <p className="text-sm text-muted-foreground">
+                {t('workspace.adminIssuedAccounts')}
+              </p>
+              <Button variant="outline" onClick={returnToLogin}>
+                {t('workspace.backToLogin')}
+              </Button>
+            </div>
+          )}
+
+          {status === 'error' && !adminIssued && (
             <div className="space-y-4">
               <div className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
@@ -303,24 +327,6 @@ export default function AcceptInvitationPage() {
               </Button>
             </div>
           )}
-
-          {(status === 'ready' || status === 'submitting') &&
-            view &&
-            invitationCapabilitiesLoaded &&
-            !invitationRegistrationEnabled &&
-            !authenticatedInvitationAcceptanceEnabled &&
-            !hasLoginToken && (
-              // AsBot: a single-admin instance creates no invitations, so this
-              // page has nothing to register; say who issues the accounts.
-              <div className="flex flex-col items-center gap-3 py-4 text-center">
-                <p className="text-sm text-muted-foreground">
-                  {t('workspace.adminIssuedAccounts')}
-                </p>
-                <Button variant="outline" onClick={returnToLogin}>
-                  {t('workspace.backToLogin')}
-                </Button>
-              </div>
-            )}
 
           {(status === 'ready' || status === 'submitting') &&
             view &&

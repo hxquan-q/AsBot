@@ -47,6 +47,55 @@ test('the upstream multi-member Workspace keeps its Members settings', async ({
   ).toHaveText('Members');
 });
 
+test('an invitation link on a single-admin instance says the administrator issues the accounts', async ({
+  page,
+}) => {
+  // The service refuses the inspection before looking the token up, so any
+  // token (here: an old link) comes back as the single_admin refusal.
+  await installLangBotApiMocks(page, { authenticated: false });
+
+  await page.goto('/invitations/accept#token=lbi_historical-link');
+
+  await expect(
+    page.getByText(
+      'This instance issues accounts through its administrator. Ask the administrator for your account.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByTestId('invitation-error')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Back to sign in' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Back to sign in' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('an invitation link on a multi-member Workspace keeps the upstream error path', async ({
+  page,
+}) => {
+  await installLangBotApiMocks(page, {
+    authenticated: false,
+    singleAdmin: false,
+  });
+  await page.route('**/api/v1/invitations/inspect', async (route) => {
+    await route.fulfill({
+      status: 410,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 'invitation_expired', msg: 'expired' }),
+    });
+  });
+
+  await page.goto('/invitations/accept#token=lbi_expired-link');
+
+  await expect(page.getByTestId('invitation-error')).toContainText(
+    'This invitation has expired.',
+  );
+  await expect(
+    page.getByText(/issues accounts through its administrator/),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to sign in' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test('an administrator creates an employee and the employee sees only granted digital employees', async ({
   page,
 }) => {
