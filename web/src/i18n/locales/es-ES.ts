@@ -7361,9 +7361,12 @@ const esES = {
     removeImage: 'Quitar imagen',
     invalidImage:
       'Elige una imagen PNG, JPEG o WebP de hasta 4 MiB y 16 megapíxeles.',
-    runnerUpgrade: 'Solicita al administrador que actualice el Runner para usar la biblioteca personal.',
-    knowledgeHttps: 'Abre el chat mediante HTTPS para conectar una biblioteca personal.',
-    knowledgeModelConsent: 'Permitir que el modelo autorizado lea los fragmentos y responda',
+    runnerUpgrade:
+      'Solicita al administrador que actualice el Runner para usar la biblioteca personal.',
+    knowledgeHttps:
+      'Abre el chat mediante HTTPS para conectar una biblioteca personal.',
+    knowledgeModelConsent:
+      'Permitir que el modelo autorizado lea los fragmentos y responda',
     personalKnowledge: 'Conocimiento personal',
     knowledgeGrant: 'Credencial personal de WeKnora',
     knowledgeBind: 'Vincular',

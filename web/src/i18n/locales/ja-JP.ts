@@ -7264,9 +7264,11 @@ const jaJP = {
     removeImage: '画像を削除',
     invalidImage:
       '4 MiB・1600 万画素以内の PNG、JPEG、WebP 画像を選択してください。',
-    runnerUpgrade: '個人ライブラリを使うには、管理者にランナーの更新を依頼してください。',
+    runnerUpgrade:
+      '個人ライブラリを使うには、管理者にランナーの更新を依頼してください。',
     knowledgeHttps: '個人ナレッジの接続には HTTPS が必要です。',
-    knowledgeModelConsent: 'この担当者に許可されたモデルに該当箇所を送信して回答を生成',
+    knowledgeModelConsent:
+      'この担当者に許可されたモデルに該当箇所を送信して回答を生成',
     personalKnowledge: '個人ナレッジ',
     knowledgeGrant: 'WeKnora 個人トークン',
     knowledgeBind: '接続',

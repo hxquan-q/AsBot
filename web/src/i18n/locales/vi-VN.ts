@@ -7221,7 +7221,8 @@ const viVN = {
     invalidImage: 'Chọn ảnh PNG, JPEG hoặc WebP tối đa 4 MiB và 16 megapixel.',
     runnerUpgrade: 'Yêu cầu quản trị viên nâng cấp Runner để dùng kho cá nhân.',
     knowledgeHttps: 'Mở trò chuyện qua HTTPS để kết nối kho cá nhân.',
-    knowledgeModelConsent: 'Cho phép mô hình được duyệt đọc đoạn trích và trả lời',
+    knowledgeModelConsent:
+      'Cho phép mô hình được duyệt đọc đoạn trích và trả lời',
     personalKnowledge: 'Kho kiến thức cá nhân',
     knowledgeGrant: 'Mã ủy quyền WeKnora',
     knowledgeBind: 'Kết nối',

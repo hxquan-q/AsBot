@@ -7264,9 +7264,12 @@ const enUS = {
     removeImage: 'Remove image',
     invalidImage:
       'Choose a PNG, JPEG or WebP image up to 4 MiB and 16 megapixels.',
-    runnerUpgrade: 'Ask the administrator to upgrade the selected Runner for personal library retrieval.',
-    knowledgeHttps: 'Open embedded chat over HTTPS to connect a personal library.',
-    knowledgeModelConsent: 'Allow this employee’s approved model to read the matched excerpts and answer',
+    runnerUpgrade:
+      'Ask the administrator to upgrade the selected Runner for personal library retrieval.',
+    knowledgeHttps:
+      'Open embedded chat over HTTPS to connect a personal library.',
+    knowledgeModelConsent:
+      'Allow this employee’s approved model to read the matched excerpts and answer',
     personalKnowledge: 'Personal knowledge',
     knowledgeGrant: 'WeKnora grant',
     knowledgeBind: 'Connect',

@@ -7294,9 +7294,11 @@ const ruRU = {
     removeImage: 'Убрать изображение',
     invalidImage:
       'Выберите PNG, JPEG или WebP размером до 4 МиБ и 16 мегапикселей.',
-    runnerUpgrade: 'Попросите администратора обновить Runner для доступа к личной базе.',
+    runnerUpgrade:
+      'Попросите администратора обновить Runner для доступа к личной базе.',
     knowledgeHttps: 'Для подключения личной базы откройте чат по HTTPS.',
-    knowledgeModelConsent: 'Разрешить модели прочитать найденные фрагменты и ответить',
+    knowledgeModelConsent:
+      'Разрешить модели прочитать найденные фрагменты и ответить',
     personalKnowledge: 'Личная база знаний',
     knowledgeGrant: 'Личный токен WeKnora',
     knowledgeBind: 'Подключить',
