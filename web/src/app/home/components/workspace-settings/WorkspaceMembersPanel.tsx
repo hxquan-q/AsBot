@@ -293,7 +293,21 @@ export default function WorkspaceMembersPanel({
               </ItemContent>
               <ItemActions>
                 <Button size="sm" variant="outline" asChild>
-                  <Link to="/home/employees?tab=members" onClick={onLeave}>
+                  <Link
+                    to="/home/employees?tab=members"
+                    // In the dialog, closing it already pushed an entry; replacing that
+                    // one lets back return to the open dialog.
+                    replace={Boolean(onLeave)}
+                    onClick={(event) => {
+                      // A modified click opens a new tab and leaves this page as it is.
+                      const newTab =
+                        event.ctrlKey ||
+                        event.metaKey ||
+                        event.shiftKey ||
+                        event.altKey;
+                      if (!newTab) onLeave?.();
+                    }}
+                  >
                     {t('peopleAdmin.title')}
                     <ArrowRight className="size-3.5" />
                   </Link>

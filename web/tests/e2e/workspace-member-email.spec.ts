@@ -102,5 +102,10 @@ test('the admin member list shows each email beside the role on a phone', async 
     await expect(
       page.getByRole('row').filter({ has: longEmail }),
     ).toBeVisible();
+    // One step back returns to where the link was followed.
+    await page.goBack();
+    await expect(page).toHaveURL(
+      new RegExp(start.replace(/[?]/g, '\\?') + '$'),
+    );
   }
 });
