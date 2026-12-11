@@ -279,6 +279,13 @@ export default {
         '新建数字员工，给它身份、模型、知识和工具，再决定哪些员工可以使用。',
     },
   },
+  models: {
+    deleteProvider: '删除供应商',
+  },
+  alerts: {
+    windowMinutes: '{{rule}}：时间窗口（分钟）',
+    failureThreshold: '{{rule}}：失败次数',
+  },
   chatPreview: {
     empty: '发一条消息，看看它怎么回复。',
     starters: '开场建议',

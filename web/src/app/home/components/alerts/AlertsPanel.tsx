@@ -380,8 +380,12 @@ export default function AlertsPanel({ active }: AlertsPanelProps) {
             size="sm"
             onClick={() => void load()}
             disabled={loading}
+            aria-label={t('common.refresh')}
           >
-            <RefreshCw className={cn('size-4', loading && 'animate-spin')} />
+            <RefreshCw
+              className={cn('size-4', loading && 'animate-spin')}
+              aria-hidden="true"
+            />
           </Button>
           {canEdit && (
             <>
@@ -580,6 +584,7 @@ export default function AlertsPanel({ active }: AlertsPanelProps) {
                 >
                   <div className="flex min-w-0 items-start gap-3">
                     <Switch
+                      aria-label={t(`alerts.rule.${name}`)}
                       checked={rule.enabled}
                       disabled={!canEdit}
                       onCheckedChange={(checked) =>
@@ -602,6 +607,9 @@ export default function AlertsPanel({ active }: AlertsPanelProps) {
                         className="h-8 w-16"
                         min={spec.min_window_minutes}
                         max={spec.max_window_minutes}
+                        aria-label={t('asbot.alerts.windowMinutes', {
+                          rule: t(`alerts.rule.${name}`),
+                        })}
                         value={rule.window_minutes}
                         disabled={!canEdit || !rule.enabled}
                         onChange={(event) =>
@@ -616,6 +624,9 @@ export default function AlertsPanel({ active }: AlertsPanelProps) {
                         className="h-8 w-16"
                         min={spec.min_threshold}
                         max={spec.max_threshold}
+                        aria-label={t('asbot.alerts.failureThreshold', {
+                          rule: t(`alerts.rule.${name}`),
+                        })}
                         value={rule.threshold}
                         disabled={!canEdit || !rule.enabled}
                         onChange={(event) =>

@@ -307,6 +307,13 @@ export default {
         'Tạo nhân viên số, đặt danh tính, mô hình, tri thức và công cụ, rồi chọn ai được dùng.',
     },
   },
+  models: {
+    deleteProvider: 'Xóa nhà cung cấp',
+  },
+  alerts: {
+    windowMinutes: '{{rule}}: khoảng thời gian (phút)',
+    failureThreshold: '{{rule}}: số lần lỗi',
+  },
   chatPreview: {
     empty: 'Gửi một tin nhắn để xem nó trả lời thế nào.',
     starters: 'Gợi ý mở đầu',

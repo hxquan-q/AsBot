@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { DialogContent } from '@/components/ui/dialog';
@@ -154,6 +154,7 @@ export default function DebugDialog({
     new Set(),
   );
   const [streamOutput, setStreamOutput] = useState(true);
+  const streamOutputId = useId();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -1098,10 +1099,14 @@ export default function DebugDialog({
         >
           <div className="mb-2 flex items-center gap-2">
             <div className="flex items-center gap-1">
-              <span className="text-xs text-muted-foreground">
+              <label
+                htmlFor={streamOutputId}
+                className="text-xs text-muted-foreground"
+              >
                 {t('pipelines.debugDialog.streamOutput')}
-              </span>
+              </label>
               <Switch
+                id={streamOutputId}
                 checked={streamOutput}
                 onCheckedChange={setStreamOutput}
                 disabled={!isConnected}

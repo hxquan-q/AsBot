@@ -307,6 +307,13 @@ export default {
         'Create digital employees, give each an identity, a model, knowledge and tools, and choose who may use it.',
     },
   },
+  models: {
+    deleteProvider: 'Delete provider',
+  },
+  alerts: {
+    windowMinutes: '{{rule}}: time window (minutes)',
+    failureThreshold: '{{rule}}: failure count',
+  },
   chatPreview: {
     empty: 'Send a message to see how it replies.',
     starters: 'Starter prompts',

@@ -311,6 +311,13 @@ export default {
         'デジタル社員を作成し、役割、モデル、ナレッジ、ツールを設定して、利用できる従業員を決めます。',
     },
   },
+  models: {
+    deleteProvider: 'プロバイダーを削除',
+  },
+  alerts: {
+    windowMinutes: '{{rule}}：時間枠（分）',
+    failureThreshold: '{{rule}}：失敗回数',
+  },
   chatPreview: {
     empty: 'メッセージを送って、どう応答するか確かめましょう。',
     starters: '依頼の例',

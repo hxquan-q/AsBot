@@ -314,6 +314,13 @@ export default {
         'Cree empleados digitales, deles una identidad, un modelo, conocimiento y herramientas, y elija quién puede usarlos.',
     },
   },
+  models: {
+    deleteProvider: 'Eliminar proveedor',
+  },
+  alerts: {
+    windowMinutes: '{{rule}}: ventana de tiempo (minutos)',
+    failureThreshold: '{{rule}}: número de fallos',
+  },
   chatPreview: {
     empty: 'Envíe un mensaje para ver cómo responde.',
     starters: 'Sugerencias iniciales',

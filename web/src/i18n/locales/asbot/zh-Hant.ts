@@ -279,6 +279,13 @@ export default {
         '新建數位員工，給它身分、模型、知識和工具，再決定哪些員工可以使用。',
     },
   },
+  models: {
+    deleteProvider: '刪除供應商',
+  },
+  alerts: {
+    windowMinutes: '{{rule}}：時間區間（分鐘）',
+    failureThreshold: '{{rule}}：失敗次數',
+  },
   chatPreview: {
     empty: '傳一則訊息，看看它怎麼回覆。',
     starters: '開場建議',

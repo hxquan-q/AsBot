@@ -137,8 +137,9 @@ export default function SystemStatusCard({
             size="icon"
             className="h-7 w-7 text-muted-foreground hover:text-foreground"
             onClick={handleOpenDialog}
+            aria-label={t('monitoring.systemStatus')}
           >
-            <Info className="w-4 h-4" />
+            <Info className="w-4 h-4" aria-hidden="true" />
           </Button>
         }
       >

@@ -280,8 +280,9 @@ export default function ProviderCard({
                       e.stopPropagation();
                       onEditProvider();
                     }}
+                    aria-label={t('models.editProvider')}
                   >
-                    <Settings className="h-4 w-4" />
+                    <Settings className="h-4 w-4" aria-hidden="true" />
                   </Button>
                   {canDelete && (
                     <Popover
@@ -296,8 +297,12 @@ export default function ProviderCard({
                           onClick={(e) => {
                             e.stopPropagation();
                           }}
+                          aria-label={t('asbot.models.deleteProvider')}
                         >
-                          <Trash2 className="h-4 w-4 text-destructive" />
+                          <Trash2
+                            className="h-4 w-4 text-destructive"
+                            aria-hidden="true"
+                          />
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent

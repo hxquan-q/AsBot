@@ -852,8 +852,12 @@ export default function DynamicFormItemComponent({
                   setSettingsSection('models');
                   setModelsDialogOpen(true);
                 }}
+                aria-label={t('models.title')}
               >
-                <Settings className="h-4 w-4 text-muted-foreground" />
+                <Settings
+                  className="h-4 w-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="right">{t('models.title')}</TooltipContent>
@@ -1044,8 +1048,12 @@ export default function DynamicFormItemComponent({
                   setSettingsSection('models');
                   setModelsDialogOpen(true);
                 }}
+                aria-label={t('models.title')}
               >
-                <Settings className="h-4 w-4 text-muted-foreground" />
+                <Settings
+                  className="h-4 w-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="right">{t('models.title')}</TooltipContent>
@@ -1560,8 +1568,12 @@ export default function DynamicFormItemComponent({
                     size="icon"
                     className="h-9 w-9 shrink-0"
                     onClick={() => setModelsDialogOpen(true)}
+                    aria-label={t('models.title')}
                   >
-                    <Settings className="h-4 w-4 text-muted-foreground" />
+                    <Settings
+                      className="h-4 w-4 text-muted-foreground"
+                      aria-hidden="true"
+                    />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="right">
