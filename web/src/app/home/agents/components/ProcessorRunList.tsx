@@ -23,7 +23,7 @@ export default function ProcessorRunList({
   footer?: ReactNode;
   runLabel?: (run: ProcessorRun) => string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <ListDetailRows role="group" aria-label={t('agents.eventProcessor.runs')}>
       {runs.map((run) => {
@@ -48,7 +48,9 @@ export default function ProcessorRunList({
                 className="block text-xs text-muted-foreground"
                 dateTime={new Date(run.created_at * 1000).toISOString()}
               >
-                {new Date(run.created_at * 1000).toLocaleString()}
+                {new Date(run.created_at * 1000).toLocaleString(
+                  i18n.resolvedLanguage,
+                )}
               </time>
             </span>
             <span className="flex shrink-0 flex-col items-end gap-1">

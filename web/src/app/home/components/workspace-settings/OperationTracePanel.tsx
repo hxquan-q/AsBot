@@ -252,7 +252,7 @@ function pageWindow(
 }
 
 /** Compact timestamp: time-only for today, date+time otherwise. */
-function formatTimestamp(value: string | null): string {
+function formatTimestamp(value: string | null, locale?: string): string {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
@@ -261,12 +261,12 @@ function formatTimestamp(value: string | null): string {
     date.getFullYear() === now.getFullYear() &&
     date.getMonth() === now.getMonth() &&
     date.getDate() === now.getDate();
-  const time = date.toLocaleTimeString([], {
+  const time = date.toLocaleTimeString(locale, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
   });
-  return sameDay ? time : `${date.toLocaleDateString()} ${time}`;
+  return sameDay ? time : `${date.toLocaleDateString(locale)} ${time}`;
 }
 
 /**
@@ -329,7 +329,7 @@ function groupByDay(records: GroupedRecord[]): DayGroup[] {
 export default function OperationTracePanel({
   active,
 }: OperationTracePanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const currentWorkspace = useCurrentWorkspace();
 
   const [governance, setGovernance] = useState<OperationGovernance | null>(
@@ -817,7 +817,10 @@ export default function OperationTracePanel({
                           <span className="text-muted-foreground">{role}</span>
                           <span className="text-muted-foreground">·</span>
                           <span className="text-muted-foreground">
-                            {formatTimestamp(record.created_at)}
+                            {formatTimestamp(
+                              record.created_at,
+                              i18n.resolvedLanguage,
+                            )}
                           </span>
                         </div>
                         {/* What happened, to which resource — always present,

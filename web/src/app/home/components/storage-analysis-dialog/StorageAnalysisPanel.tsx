@@ -111,7 +111,7 @@ function formatBytes(bytes: number | null | undefined): string {
 export default function StorageAnalysisPanel({
   active,
 }: StorageAnalysisPanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [analysis, setAnalysis] = useState<StorageAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -169,7 +169,9 @@ export default function StorageAnalysisPanel({
         <div className="text-sm text-muted-foreground">
           {analysis
             ? t('storageAnalysis.generatedAt', {
-                time: new Date(analysis.generated_at).toLocaleString(),
+                time: new Date(analysis.generated_at).toLocaleString(
+                  i18n.resolvedLanguage,
+                ),
               })
             : t('storageAnalysis.loading')}
         </div>
@@ -520,6 +522,15 @@ function CandidatePanel({
   emptyText: string;
   candidates: CleanupCandidate[];
 }) {
+  const { i18n } = useTranslation();
+  // A stored object's time arrives as an ISO timestamp; a log carries only its date.
+  const modifiedText = (candidate: CleanupCandidate) => {
+    if (!candidate.modified_at) return candidate.date ?? '-';
+    const modified = new Date(candidate.modified_at);
+    return Number.isNaN(modified.getTime())
+      ? candidate.modified_at
+      : modified.toLocaleString(i18n.resolvedLanguage);
+  };
   return (
     <SettingsGroup title={title}>
       {candidates.length === 0 ? (
@@ -535,7 +546,7 @@ function CandidatePanel({
                 {candidate.key ?? candidate.name}
               </div>
               <div className="text-xs text-muted-foreground">
-                {candidate.modified_at ?? candidate.date ?? '-'}
+                {modifiedText(candidate)}
               </div>
             </div>
             <div className="self-center tabular-nums">

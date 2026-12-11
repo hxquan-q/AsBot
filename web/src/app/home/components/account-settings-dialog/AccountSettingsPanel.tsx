@@ -67,7 +67,7 @@ export default function AccountSettingsPanel({
   active,
   onEmailResolved,
 }: AccountSettingsPanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [accountType, setAccountType] = useState<'local' | 'space'>('local');
   const [hasPassword, setHasPassword] = useState(false);
   const [userEmail, setUserEmail] = useState('');
@@ -405,15 +405,15 @@ export default function AccountSettingsPanel({
                         {[
                           pk.created_at &&
                             t('account.passkeyCreated', {
-                              date: new Date(
-                                pk.created_at,
-                              ).toLocaleDateString(),
+                              date: new Date(pk.created_at).toLocaleDateString(
+                                i18n.resolvedLanguage,
+                              ),
                             }),
                           pk.last_used_at &&
                             t('account.passkeyLastUsed', {
                               date: new Date(
                                 pk.last_used_at,
-                              ).toLocaleDateString(),
+                              ).toLocaleDateString(i18n.resolvedLanguage),
                             }),
                         ]
                           .filter(Boolean)
@@ -507,7 +507,7 @@ export default function AccountSettingsPanel({
                             t('account.totpLastUsed', {
                               date: new Date(
                                 row.last_used_at,
-                              ).toLocaleDateString(),
+                              ).toLocaleDateString(i18n.resolvedLanguage),
                             }),
                         ]
                           .filter(Boolean)

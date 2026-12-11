@@ -56,7 +56,7 @@ function initial(member: WorkspaceMembership) {
 
 /** Who is in the Workspace, what they may do, and who is invited. */
 export default function WorkspaceMembersPanel({ active }: { active: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     workspaceInfo,
     reload,
@@ -419,7 +419,9 @@ export default function WorkspaceMembersPanel({ active }: { active: boolean }) {
                   <ItemDescription>
                     {t(`workspace.roles.${invitation.role}`)} ·{' '}
                     {t('workspace.expiresAt', {
-                      date: new Date(invitation.expires_at).toLocaleString(),
+                      date: new Date(invitation.expires_at).toLocaleString(
+                        i18n.resolvedLanguage,
+                      ),
                     })}
                   </ItemDescription>
                 </ItemContent>

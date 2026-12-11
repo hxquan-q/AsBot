@@ -82,7 +82,7 @@ export default function CommandProcessorDetailContent({
   onEdit: () => void;
   onSaved: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [components, setComponents] = useState<CommandProcessorDescriptor[]>(
     [],
   );
@@ -295,7 +295,9 @@ export default function CommandProcessorDetailContent({
                     {runInputText(selected)}
                   </code>
                   <p className="text-xs text-muted-foreground">
-                    {new Date(selected.created_at * 1000).toLocaleString()}
+                    {new Date(selected.created_at * 1000).toLocaleString(
+                      i18n.resolvedLanguage,
+                    )}
                     {' · '}
                     {t(
                       selected.metadata.source === 'debug'

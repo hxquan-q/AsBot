@@ -33,6 +33,7 @@ import type {
 } from '@/app/infra/entities/workspace';
 import { backendClient } from '@/app/infra/http';
 import { PanelBody } from '@/app/home/components/settings-dialog/panel-layout';
+import { BoxUnavailableNotice } from '@/app/home/components/BoxUnavailableNotice';
 
 interface ExecutionEnvironmentPanelProps {
   active: boolean;
@@ -404,6 +405,16 @@ export default function ExecutionEnvironmentPanel({
       <div className="flex flex-1 items-center justify-center">
         <Loader2 className="size-6 animate-spin" />
       </div>
+    );
+  }
+
+  // With the Box runtime switched off in the deployment there is nothing to
+  // choose or limit; say so instead of an empty selector and a save bar.
+  if (sandbox && !sandbox.enabled) {
+    return (
+      <PanelBody>
+        <BoxUnavailableNotice hint="boxDisabled" />
+      </PanelBody>
     );
   }
 

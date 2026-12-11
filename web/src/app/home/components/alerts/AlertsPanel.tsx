@@ -148,14 +148,14 @@ function SignInCta() {
   );
 }
 
-function formatTime(value: string | null): string {
+function formatTime(value: string | null, locale?: string): string {
   if (!value) return '—';
   const date = new Date(value.endsWith('Z') ? value : `${value}Z`);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(locale);
 }
 
 export default function AlertsPanel({ active }: AlertsPanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const currentWorkspace = useCurrentWorkspace();
   const canEdit = (currentWorkspace?.permissions ?? []).includes(
     'workspace.update',
@@ -718,7 +718,10 @@ export default function AlertsPanel({ active }: AlertsPanelProps) {
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {t('alerts.incidentMeta', {
                       count: incident.event_count,
-                      time: formatTime(incident.opened_at),
+                      time: formatTime(
+                        incident.opened_at,
+                        i18n.resolvedLanguage,
+                      ),
                     })}
                   </p>
                   {incident.error_summary && (
@@ -745,7 +748,7 @@ export default function AlertsPanel({ active }: AlertsPanelProps) {
                   className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5"
                 >
                   <span className="w-36 shrink-0 text-muted-foreground">
-                    {formatTime(delivery.created_at)}
+                    {formatTime(delivery.created_at, i18n.resolvedLanguage)}
                   </span>
                   <span className="w-20 shrink-0">
                     {t(`alerts.kind.${delivery.kind}`)}

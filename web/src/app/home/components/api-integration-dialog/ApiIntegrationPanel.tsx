@@ -86,7 +86,7 @@ interface ApiIntegrationPanelProps {
 export default function ApiIntegrationPanel({
   active,
 }: ApiIntegrationPanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [activeTab, setActiveTab] = useState('apikeys');
   const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
@@ -358,7 +358,9 @@ lbctl --endpoint ${cliEndpoint} bot list`;
                       </TableCell>
                       <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
                         {item.created_at
-                          ? new Date(item.created_at).toLocaleDateString()
+                          ? new Date(item.created_at).toLocaleDateString(
+                              i18n.resolvedLanguage,
+                            )
                           : '—'}
                       </TableCell>
                       <TableCell className="pr-4 text-right">
@@ -385,23 +387,16 @@ lbctl --endpoint ${cliEndpoint} bot list`;
             description={t('common.cliHint')}
           >
             <div className="space-y-2 px-4 py-3.5">
+              {/* The copy button sits on the title row, clear of the commands on a narrow screen. */}
               <div className="flex items-center gap-2">
                 <SquareTerminal className="size-4 text-muted-foreground" />
                 <p className="text-sm font-medium">
                   {t('common.cliQuickStartTitle')}
                 </p>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {t('common.cliQuickStartDesc')}
-              </p>
-              <div className="relative">
-                <pre className="overflow-auto rounded-md bg-muted py-2 pl-3 pr-11 text-xs">
-                  {cliQuickStart}
-                </pre>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="absolute right-1 top-1 size-7"
+                  className="ml-auto size-7"
                   type="button"
                   onClick={() => handleCopyKey(cliQuickStart)}
                   title={t('common.copy')}
@@ -414,6 +409,12 @@ lbctl --endpoint ${cliEndpoint} bot list`;
                   )}
                 </Button>
               </div>
+              <p className="text-xs text-muted-foreground">
+                {t('common.cliQuickStartDesc')}
+              </p>
+              <pre className="overflow-auto rounded-md bg-muted px-3 py-2 text-xs">
+                {cliQuickStart}
+              </pre>
             </div>
           </SettingsGroup>
         </TabsContent>

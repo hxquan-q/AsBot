@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { TFunction } from 'i18next';
+import i18n, { type TFunction } from 'i18next';
 import { useCurrentWorkspace } from '@/app/infra/http';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import type { MessageQuota } from '@/app/infra/entities/workspace';
@@ -101,7 +101,7 @@ export function quotaLevel(quota: MessageQuota): QuotaLevel {
 export function formatQuotaReset(t: TFunction, resetsAt: string): string {
   const reset = new Date(resetsAt);
   if (Number.isNaN(reset.getTime())) return '';
-  const time = reset.toLocaleTimeString([], {
+  const time = reset.toLocaleTimeString(i18n.resolvedLanguage, {
     hour: '2-digit',
     minute: '2-digit',
   });

@@ -57,7 +57,7 @@ export default function PluginProcessorDetailContent({
   onEdit: () => void;
   onSaved: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [, setSearchParams] = useSearchParams();
   const setActiveTab = useCallback(
     (tab: string) => {
@@ -448,7 +448,9 @@ export default function PluginProcessorDetailContent({
                     {eventPatternLabel(selected.metadata.event_type ?? '', t)}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {new Date(selected.created_at * 1000).toLocaleString()}
+                    {new Date(selected.created_at * 1000).toLocaleString(
+                      i18n.resolvedLanguage,
+                    )}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">

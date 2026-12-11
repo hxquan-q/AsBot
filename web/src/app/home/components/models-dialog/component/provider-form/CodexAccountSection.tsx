@@ -13,7 +13,7 @@ export default function CodexAccountSection({
   login: ReturnType<typeof useCodexLogin>;
   providerId?: string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -109,7 +109,9 @@ export default function CodexAccountSection({
           </a>
           <p className="text-xs text-muted-foreground">
             {t('models.codex.expiresAt', {
-              time: new Date(device.expires_at * 1000).toLocaleTimeString(),
+              time: new Date(device.expires_at * 1000).toLocaleTimeString(
+                i18n.resolvedLanguage,
+              ),
             })}
           </p>
           {login.retrying && (
