@@ -271,8 +271,8 @@ export default {
     deleteSchedulesUnchecked: '無法確認哪些排程任務用到了它。',
     schedulesNotDeleted: '部分排程任務未能刪除，它們用到的內容已保留',
     connectionLoadFailed: '接入設定載入失敗。',
-    noWorkflowSubscriptions: '目前渠道沒有已訂閱的工作流程。',
-    createWorkflow: '新增工作流程',
+    noWorkflowSubscriptions: '目前渠道沒有已訂閱的工作流。',
+    createWorkflow: '新增工作流',
     guide: {
       title: '設定數位員工',
       description:
