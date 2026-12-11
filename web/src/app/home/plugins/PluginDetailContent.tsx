@@ -29,7 +29,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { httpClient } from '@/app/infra/http/HttpClient';
-import { installableVersion, Plugin } from '@/app/infra/entities/plugin';
+import { installedBundle } from './components/bundled/bundled-upgrade';
+import {
+  installableVersion,
+  Plugin,
+  type BundledPlugin,
+} from '@/app/infra/entities/plugin';
 import { PluginCompatibilityWarning } from '@/app/home/plugins/components/plugin-compatibility/PluginCompatibilityNotice';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import { useAsyncTask, AsyncTaskStatus } from '@/hooks/useAsyncTask';
@@ -108,7 +113,7 @@ export default function PluginDetailContent({ id }: { id: string }) {
   const [panelsKey, setPanelsKey] = useState(0);
   // AsBot: the bundled plugins ship upstream developer READMEs, so their
   // detail page shows no docs panel. null while the list is loading.
-  const [bundledIds, setBundledIds] = useState<Set<string> | null>(null);
+  const [bundled, setBundled] = useState<BundledPlugin[] | null>(null);
   const {
     addTask,
     setSelectedTaskId,
@@ -126,14 +131,11 @@ export default function PluginDetailContent({ id }: { id: string }) {
     httpClient
       .getBundledPlugins()
       .then((result) => {
-        if (!cancelled)
-          setBundledIds(
-            new Set(result.plugins.map((p) => `${p.author}/${p.name}`)),
-          );
+        if (!cancelled) setBundled(result.plugins);
       })
       // Without the list the page behaves as for any other plugin.
       .catch(() => {
-        if (!cancelled) setBundledIds(new Set());
+        if (!cancelled) setBundled([]);
       });
     return () => {
       cancelled = true;
@@ -244,10 +246,25 @@ export default function PluginDetailContent({ id }: { id: string }) {
     systemInfo.enable_marketplace &&
     !pluginInfo?.debug &&
     installSource === 'marketplace';
+  const catalogEntry = bundled?.find(
+    (p) => p.author === pluginAuthor && p.name === pluginName,
+  );
+  const currentBundle = installedBundle(
+    catalogEntry,
+    installSource,
+    installedVersion,
+    pluginInfo?.debug,
+  );
+  const bundledVersion =
+    currentBundle && isNewerVersion(currentBundle.version, installedVersion)
+      ? currentBundle.version
+      : null;
+  const updateVersion = bundledVersion || latestVersion;
   const hasUpdate =
-    isMarketplaceInstall &&
-    !!latestVersion &&
-    isNewerVersion(latestVersion, installedVersion);
+    !!bundledVersion ||
+    (isMarketplaceInstall &&
+      !!latestVersion &&
+      isNewerVersion(latestVersion, installedVersion));
 
   // Ask the marketplace for this plugin's latest version directly, so update
   // detection does not depend on the plugin appearing in a paged list.
@@ -293,17 +310,24 @@ export default function PluginDetailContent({ id }: { id: string }) {
 
   function executeUpdate() {
     setUpdateSubmitting(true);
-    httpClient
-      .upgradePlugin(pluginAuthor, pluginName)
+    const source = bundledVersion ? 'local' : 'marketplace';
+    const update = bundledVersion
+      ? httpClient.upgradeBundledPlugin(
+          pluginAuthor,
+          pluginName,
+          installedVersion,
+        )
+      : httpClient.upgradePlugin(pluginAuthor, pluginName);
+    update
       .then((res) => {
         addTask({
           taskId: res.task_id,
           pluginName: `${pluginAuthor}/${pluginName}`,
-          source: 'marketplace',
+          source,
           extensionType: 'plugin',
           operation: 'upgrade',
         });
-        setSelectedTaskId(pluginTaskKey(res.task_id, 'marketplace', 'upgrade'));
+        setSelectedTaskId(pluginTaskKey(res.task_id, source, 'upgrade'));
         setShowUpdateConfirm(false);
       })
       .catch((error) => {
@@ -353,7 +377,7 @@ export default function PluginDetailContent({ id }: { id: string }) {
       variant="outline"
       className="shrink-0 border-green-400 text-[0.7rem] text-green-700 dark:text-green-400"
     >
-      {t('plugins.fromLocal')}
+      {t(currentBundle ? 'asbot.bundledPlugins.title' : 'plugins.fromLocal')}
     </Badge>
   ) : plugin?.installSource === 'marketplace' ? (
     <Badge
@@ -428,9 +452,9 @@ export default function PluginDetailContent({ id }: { id: string }) {
   const pluginReady = !awaitingPermission && pluginInfo.status !== 'unmounted';
   const logsSupported = logsSupportedByRuntime ?? !pluginInfo.debug;
 
-  const isBundled = bundledIds?.has(id) ?? false;
+  const isBundled = !!currentBundle;
   const docsPanel =
-    bundledIds === null ? null : pluginReady ? (
+    bundled === null ? null : pluginReady ? (
       <PluginReadme
         key={`readme-${panelsKey}`}
         pluginAuthor={pluginAuthor}
@@ -472,7 +496,7 @@ export default function PluginDetailContent({ id }: { id: string }) {
                 onClick={() => setShowUpdateConfirm(true)}
               >
                 <ArrowUp className="mr-1.5 size-4" />
-                {t('plugins.updateToVersion', { version: latestVersion })}
+                {t('plugins.updateToVersion', { version: updateVersion })}
               </Button>
             )}
             <Badge variant="outline" className="shrink-0 text-[0.7rem]">
@@ -653,7 +677,7 @@ export default function PluginDetailContent({ id }: { id: string }) {
                 author: pluginAuthor,
                 name: pluginName,
                 from: installedVersion,
-                to: latestVersion,
+                to: updateVersion,
               })}
             </DialogDescription>
           </DialogHeader>

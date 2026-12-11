@@ -10,6 +10,18 @@ The `Business System` adapter lets **users who are already signed in to your own
 For a chat widget that serves anonymous visitors, use [Page Bot](/en/usage/platforms/webpage). For backend-to-backend integration where replies go to a callback URL, use [HTTP Bot](/en/usage/platforms/http-bot).
 </Note>
 
+## Connect a personal WeKnora library
+
+Personal-library turns remain visible in the employee’s history. Later ordinary chats and their summaries exclude those turns.
+
+Both modes require personal grant support in WeKnora, AsBot, Plugin Runtime and the selected Runner (LocalAgent 0.2.21 or later). Excerpts and generated answers are saved to this employee’s conversation history. Configure the WeKnora HTTPS origin on the business-system adapter. To enable generated answers, approve a model for personal excerpts and select it as the digital employee’s primary LocalAgent model.
+
+1. Sign in to WeKnora, switch to the intended workspace, open its library list, choose **Authorize AsBot**, select readable libraries and issue a grant. A grant lasts 30 days. Issuing another for the same account and workspace replaces the old one.
+2. Open **Personal knowledge** in the employee’s embedded chat. Paste the grant into the credential field and connect. Load the libraries and select one for the question.
+3. The default response shows matching excerpts with their library, document and chunk IDs. To generate an answer with numbered citations, explicitly allow the approved model to read the excerpts. Choose **Regular chat** to leave library mode.
+
+Disconnecting removes this employee’s stored binding for this bot. Revoking the grant in WeKnora stops future retrieval across all copies of that grant and preserves the web login.
+
 ## How it works
 
 ```

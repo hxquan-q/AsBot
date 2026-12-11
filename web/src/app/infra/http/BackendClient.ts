@@ -1937,6 +1937,18 @@ export class BackendClient extends BaseHttpClient {
     return this.get('/api/v1/plugins/bundled');
   }
 
+  public upgradeBundledPlugin(
+    author: string,
+    name: string,
+    installedVersion: string,
+  ): Promise<AsyncTaskCreatedResp> {
+    return this.post('/api/v1/plugins/install/bundled', {
+      plugin_author: author,
+      plugin_name: name,
+      upgrade_from: installedVersion,
+    });
+  }
+
   public installBundledPlugin(
     author: string,
     name: string,

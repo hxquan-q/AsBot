@@ -14,6 +14,7 @@ export class ChatError extends Error {
       | 'no_token'
       | 'unauthorized'
       | 'not_assigned'
+      | 'grant_required'
       | 'unavailable'
       | 'busy'
       | 'too_large'
@@ -38,6 +39,7 @@ const STATUS_CODES: Record<number, ChatError['code']> = {
  * The chat holds no credential of its own: every token comes from that page.
  */
 export class ChatClient {
+  private employeeId = '';
   private readonly tokens: TokenClient;
 
   constructor(
@@ -48,6 +50,10 @@ export class ChatClient {
       botUuid,
       host,
       (reason) => new ChatError(reason),
+      () => {
+        if (this.employeeId)
+          void this.request('session', { method: 'GET' }).catch(() => {});
+      },
     );
   }
 
@@ -55,9 +61,48 @@ export class ChatClient {
     this.tokens.close();
   }
 
-  private async request(path: string, init: RequestInit): Promise<Response> {
-    const response = await this.tokens.request(path, init);
+  private async request(
+    path: string,
+    init: RequestInit,
+    confirmHost = false,
+  ): Promise<Response> {
+    const response = await this.tokens.request(
+      path,
+      {
+        ...init,
+        headers: {
+          ...init.headers,
+          ...(this.employeeId
+            ? { 'X-AsBot-Employee-ID': encodeURIComponent(this.employeeId) }
+            : {}),
+        },
+      },
+      confirmHost,
+    );
+    if (
+      response.status === 409 &&
+      (
+        await response
+          .clone()
+          .json()
+          .catch(() => null)
+      )?.code === 'identity_changed'
+    ) {
+      window.location.reload();
+      throw new ChatError('unauthorized');
+    }
     if (!response.ok) {
+      if (
+        response.status === 403 &&
+        (
+          await response
+            .clone()
+            .json()
+            .catch(() => null)
+        )?.code === 'grant_required'
+      ) {
+        throw new ChatError('grant_required');
+      }
       throw new ChatError(STATUS_CODES[response.status] ?? 'failed');
     }
     return response;
@@ -68,8 +113,10 @@ export class ChatClient {
     return (await response.json()).data as T;
   }
 
-  session(): Promise<Session> {
-    return this.json<Session>('session');
+  async session(): Promise<Session> {
+    const session = await this.json<Session>('session');
+    this.employeeId = session.user.id;
+    return session;
   }
 
   async history(): Promise<ChatMessage[]> {
@@ -83,12 +130,46 @@ export class ChatClient {
   }
 
   /** Send a message and yield the events of its reply stream. */
-  async *send(text: string): AsyncGenerator<StreamEvent> {
-    const response = await this.request('messages', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
-    });
+  async personalLibraries(
+    method: 'GET' | 'POST' | 'DELETE',
+    token?: string,
+  ): Promise<{ id: string; name: string }[]> {
+    const disconnect = method === 'DELETE';
+    const response = await this.request(
+      disconnect ? 'personal-knowledge/disconnect' : 'personal-knowledge',
+      {
+        method: disconnect ? 'POST' : method,
+        cache: 'no-store',
+        ...(method === 'POST'
+          ? {
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ token }),
+            }
+          : {}),
+      },
+      true,
+    );
+    return (await response.json()).data.libraries ?? [];
+  }
+
+  async *send(
+    text: string,
+    libraryId?: string,
+    modelAnswer = false,
+  ): AsyncGenerator<StreamEvent> {
+    const response = await this.request(
+      'messages',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          libraryId
+            ? { text, library_id: libraryId, model_answer: modelAnswer }
+            : { text },
+        ),
+      },
+      Boolean(libraryId),
+    );
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
     let buffer = '';

@@ -16,6 +16,7 @@ export interface SidebarEntityItem {
   runtimeStatus?: 'connecting' | 'connected' | 'error';
   // Plugin-specific fields
   installSource?: string;
+  installedVersion?: string;
   installInfo?: Record<string, unknown>;
   hasUpdate?: boolean;
   debug?: boolean;

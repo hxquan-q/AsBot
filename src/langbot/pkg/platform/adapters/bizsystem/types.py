@@ -45,3 +45,5 @@ class BizSystemMessage(pydantic.BaseModel):
     text: str
     caller: Caller
     timestamp: float
+    library_model_consent: bool = pydantic.Field(default=False, exclude=True, repr=False)
+    personal_library: str | None = pydantic.Field(default=None, exclude=True, repr=False)

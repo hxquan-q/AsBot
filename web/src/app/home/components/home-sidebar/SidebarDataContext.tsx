@@ -232,6 +232,7 @@ export function SidebarDataProvider({
           name: extractI18nObject(meta.label),
           iconURL: pluginIconURLs.get(compositeKey) || '',
           installSource: plugin.install_source,
+          installedVersion,
           installInfo: plugin.install_info,
           hasUpdate,
           debug: plugin.debug,

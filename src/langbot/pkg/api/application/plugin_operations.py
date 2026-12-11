@@ -728,6 +728,7 @@ class BundledPluginsResult(TypedDict):
 
 
 class BundledInstallInput(Input):
+    upgrade_from: str | None = None
     plugin_author: str = Field(min_length=1)
     plugin_name: str = Field(min_length=1)
     auto_confirm_permissions: bool = False
@@ -737,15 +738,33 @@ async def list_bundled(ap, context, payload):
     """AsBot: official plugins shipped with this instance, see ``plugin.bundled``."""
     from ...plugin.bundled import list_bundled as describe_bundled
 
-    await ap.plugin_connector.validate_workspace_context(context)
-    return {'plugins': await asyncio.to_thread(describe_bundled)}
+    execution = await _fence(ap, context)
+    catalog = await asyncio.to_thread(describe_bundled)
+    versions = await ap.plugin_connector.bundled_install_versions(execution, catalog)
+    for row in catalog:
+        row['bundled_update_base'] = versions.get((row['author'], row['name']))
+    return {'plugins': catalog}
 
 
 async def install_bundled(ap, context, payload):
     """Install a bundled plugin through the local-package install flow."""
     from ...plugin.bundled import BundledPluginNotFound, build_bundled
 
-    await _check_limit(ap, context)
+    if payload.upgrade_from:
+        from packaging.version import Version
+
+        catalog = (await list_bundled(ap, context, None))['plugins']
+        row = next(
+            (r for r in catalog if (r['author'], r['name']) == (payload.plugin_author, payload.plugin_name)), None
+        )
+        if (
+            not row
+            or row['bundled_update_base'] != payload.upgrade_from
+            or Version(row['version']) <= Version(payload.upgrade_from)
+        ):
+            _fail('bundled_upgrade_unavailable', 'Bundled upgrade unavailable', 409)
+    else:
+        await _check_limit(ap, context)
     try:
         content, filename = await asyncio.to_thread(build_bundled, payload.plugin_author, payload.plugin_name)
     except BundledPluginNotFound:
@@ -753,13 +772,21 @@ async def install_bundled(ap, context, payload):
     identity = f'{payload.plugin_author}/{payload.plugin_name}'
     task = taskmgr.TaskContext.new()
     task.metadata.update({'plugin_name': identity, 'install_source': PluginInstallSource.LOCAL.value})
+    if payload.upgrade_from:
+        task.metadata['operation'] = 'upgrade'
 
     async def run():
         from .plugin_permissions import auto_confirm_declared
 
         await ap.plugin_connector.install_plugin(
             PluginInstallSource.LOCAL,
-            {'plugin_file': content, 'administrator_force': False, 'allow_incompatible': False},
+            {
+                'plugin_file': content,
+                '_bundled': True,
+                '_bundled_upgrade_from': payload.upgrade_from,
+                'administrator_force': False,
+                'allow_incompatible': False,
+            },
             task_context=task,
         )
         if payload.auto_confirm_permissions:

@@ -259,6 +259,7 @@ export function supportsRunnerUsage(
 
 /** AsBot: an official plugin shipped with this instance (`GET /api/v1/plugins/bundled`). */
 export interface BundledPlugin {
+  bundled_update_base?: string | null;
   author: string;
   name: string;
   version: string;

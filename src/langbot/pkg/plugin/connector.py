@@ -125,6 +125,10 @@ _EVENT_INLINE_MEDIA_BUDGET_BYTES = base_connection.MAX_MESSAGE_BYTES - 4 * 1024 
 _INLINE_MEDIA_KEYS = ('base64', 'file_base64')
 
 
+class _ArtifactDigestMismatch(ValueError):
+    """The persisted package bytes do not match their expected digest."""
+
+
 @dataclasses.dataclass(frozen=True)
 class _PluginInstallationSnapshot:
     """The durable installation state needed to recover a failed upgrade."""
@@ -772,7 +776,7 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
                 return None
             artifact_package = bytes(stored_value)
             if hashlib.sha256(artifact_package).hexdigest() != artifact_digest:
-                raise ValueError('Persisted plugin package failed digest verification')
+                raise _ArtifactDigestMismatch('Persisted plugin package failed digest verification')
             return artifact_package
 
         tenant_uow = getattr(self.ap.persistence_mgr, 'tenant_uow', None)
@@ -1955,10 +1959,11 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
         install_info: dict[str, Any],
         artifact_digest: str,
     ) -> tuple[InstallationBinding, _PluginInstallationSnapshot | None, bool]:
+        upgrade_from = install_info.get('_bundled_upgrade_from')
         safe_install_info = {
             key: value
             for key, value in install_info.items()
-            if key not in {'plugin_file', 'plugin_file_key'}
+            if key not in {'plugin_file', 'plugin_file_key', '_bundled_upgrade_from'}
             and key != '_artifact_storage'
             and isinstance(value, (str, int, float, bool, list, dict, type(None)))
         }
@@ -1987,6 +1992,15 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
             declaration = read_declaration(safe_install_info.get('_manifest', {}))
             result = await execute(statement)
             setting = result.first()
+            if upgrade_from:
+                current = (setting.install_info or {}) if setting else {}
+                if (
+                    setting is None
+                    or setting.install_source != PluginInstallSource.LOCAL.value
+                    or current.get('_bundled') is False
+                    or current.get('_manifest', {}).get('metadata', {}).get('version') != upgrade_from
+                ):
+                    raise ValueError('Bundled installation changed before upgrade')
             if setting is None:
                 installation_uuid = str(uuid.uuid4())
                 runtime_revision = 1
@@ -2689,6 +2703,7 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
                 return
             install_info = {**install_info, 'plugin_version': version}
         elif install_source == PluginInstallSource.LOCAL:
+            install_info = {'_bundled': False, **install_info}
             candidate = install_info.get('plugin_file')
             if not isinstance(candidate, bytes):
                 raise ValueError('Local plugin package is missing')
@@ -2966,6 +2981,28 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
             task_context.set_current_action('plugin removed')
         await self._refresh_runner_registry()
         return {}
+
+    async def bundled_install_versions(self, execution_context, catalog):
+        from .bundled import matches_legacy_local_agent
+
+        ids = {(row['author'], row['name']) for row in catalog}
+        versions = {}
+        for setting in await self._load_workspace_settings(execution_context):
+            identity = (setting.plugin_author, setting.plugin_name)
+            if identity not in ids or setting.install_source != PluginInstallSource.LOCAL.value:
+                continue
+            info = setting.install_info or {}
+            version = info.get('_manifest', {}).get('metadata', {}).get('version')
+            bundled = info.get('_bundled')
+            if bundled is None and identity == ('langbot-team', 'LocalAgent') and version == '0.2.20':
+                try:
+                    package = await self._load_artifact_package(execution_context, setting.artifact_digest)
+                except _ArtifactDigestMismatch:
+                    continue
+                bundled = bool(package) and await asyncio.to_thread(matches_legacy_local_agent, package)
+            if bundled is True and version:
+                versions[identity] = version
+        return versions
 
     async def list_plugins(self, component_kinds: list[str] | None = None) -> list[dict[str, Any]]:
         """List plugins, optionally filtered by component kinds.

@@ -321,9 +321,11 @@ class AgentRunJournal:
         self,
         event: AgentEventEnvelope,
         event_log_id: str,
+        *,
+        personal_library: bool = False,
     ) -> None:
         """Write user message to Transcript."""
-        from .transcript_store import TranscriptStore
+        from .transcript_store import PERSONAL_LIBRARY_MESSAGE, TranscriptStore
 
         store = TranscriptStore(self.ap.persistence_mgr.get_db_engine())
 
@@ -351,7 +353,7 @@ class AgentRunJournal:
             content_json=content_json,
             attachment_refs=attachment_refs if attachment_refs else None,
             thread_id=event.thread_id,
-            item_type='message',
+            item_type=PERSONAL_LIBRARY_MESSAGE if personal_library else 'message',
             metadata={
                 'actor_type': event.actor.actor_type if event.actor else None,
                 'actor_id': event.actor.actor_id if event.actor else None,
@@ -435,11 +437,13 @@ class AgentRunJournal:
         event: AgentEventEnvelope,
         run_id: str,
         runner_id: str,
+        *,
+        personal_library: bool = False,
     ) -> None:
         """Write assistant message to Transcript."""
         import uuid
 
-        from .transcript_store import TranscriptStore
+        from .transcript_store import PERSONAL_LIBRARY_MESSAGE, TranscriptStore
 
         store = TranscriptStore(self.ap.persistence_mgr.get_db_engine())
 
@@ -475,7 +479,7 @@ class AgentRunJournal:
             content=content,
             content_json=content_json,
             thread_id=event.thread_id,
-            item_type='message',
+            item_type=PERSONAL_LIBRARY_MESSAGE if personal_library else 'message',
             run_id=run_id,
             runner_id=runner_id,
             metadata={

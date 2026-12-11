@@ -27,9 +27,10 @@ class Turn:
     the user and no message of the user still waits for its Pipeline lane.
     """
 
-    def __init__(self, channel: Channel, message_id: str):
+    def __init__(self, channel: Channel, message_id: str, private_library: bool = False):
         self.channel = channel
         self.message_id = message_id
+        self.private_library = private_library
         self.closed = False
         self._pending: dict[str, dict] = {}
         self._error: dict | None = None
@@ -116,14 +117,14 @@ class Channel:
         """Time left before a lane that has not started is given up."""
         return max(0.0, QUEUED_START_TIMEOUT_SECONDS - (time.monotonic() - self.idle_since))
 
-    def open(self, message_id: str, queued: bool) -> Turn:
+    def open(self, message_id: str, queued: bool, private_library: bool = False) -> Turn:
         """Start the turn of a new message; an older open turn ends and hands over."""
         if self.turn is not None:
             self.turn.close()
         if queued:
             self._awaiting_lane += 1
             self.idle_since = time.monotonic()
-        self.turn = Turn(self, message_id)
+        self.turn = Turn(self, message_id, private_library)
         return self.turn
 
     def release(self, turn: Turn) -> None:

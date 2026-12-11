@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Download, Loader2, Package } from 'lucide-react';
 
+import { useNavigate } from 'react-router-dom';
+import { bundledUpgrade } from './bundled-upgrade';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import {
   bundledPluginAsCatalogEntry,
   type PluginV4,
+  type BundledPlugin,
 } from '@/app/infra/entities/plugin';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 import { extractI18nObject } from '@/i18n/I18nProvider';
@@ -24,20 +27,19 @@ export default function BundledPluginList({
   installDisabled: boolean;
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { plugins: installed } = useSidebarData();
-  const [bundled, setBundled] = useState<PluginV4[] | null>(null);
+  const [bundled, setBundled] = useState<BundledPlugin[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     httpClient
       .getBundledPlugins()
-      .then((result) =>
-        setBundled(result.plugins.map(bundledPluginAsCatalogEntry)),
-      )
+      .then((result) => setBundled(result.plugins))
       .catch(() => setLoadFailed(true));
   }, []);
 
-  const installedIds = new Set(installed.map((item) => item.id));
+  const installedById = new Map(installed.map((item) => [item.id, item]));
 
   return (
     <section className="space-y-3" data-testid="bundled-plugins">
@@ -66,7 +68,13 @@ export default function BundledPluginList({
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
           {bundled.map((plugin) => {
             const id = `${plugin.author}/${plugin.name}`;
-            const isInstalled = installedIds.has(id);
+            const installation = installedById.get(id);
+            const update = bundledUpgrade(
+              plugin,
+              installation?.installSource,
+              installation?.installedVersion,
+              installation?.debug,
+            );
             return (
               <div
                 key={id}
@@ -90,7 +98,7 @@ export default function BundledPluginList({
                       {extractI18nObject(plugin.label) || plugin.name}
                     </span>
                     <span className="shrink-0 text-xs text-muted-foreground">
-                      v{plugin.latest_version}
+                      v{plugin.version}
                     </span>
                   </div>
                   <p className="line-clamp-2 text-xs text-muted-foreground">
@@ -98,7 +106,19 @@ export default function BundledPluginList({
                   </p>
                 </div>
                 <div className="shrink-0 self-center">
-                  {isInstalled ? (
+                  {update ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        navigate(
+                          '/home/extensions?id=' + encodeURIComponent(id),
+                        )
+                      }
+                    >
+                      {t('plugins.updateToVersion', { version: update })}
+                    </Button>
+                  ) : installation ? (
                     <Badge variant="secondary" className="gap-1">
                       <Check className="size-3" />
                       {t('asbot.bundledPlugins.installed')}
@@ -108,7 +128,9 @@ export default function BundledPluginList({
                       size="sm"
                       variant="outline"
                       disabled={installDisabled}
-                      onClick={() => onInstall(plugin)}
+                      onClick={() =>
+                        onInstall(bundledPluginAsCatalogEntry(plugin))
+                      }
                     >
                       <Download className="size-4" />
                       {t('asbot.bundledPlugins.install')}

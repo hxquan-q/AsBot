@@ -147,6 +147,66 @@ def client_for(adapter: BizSystemAdapter):
     return app.test_client()
 
 
+def test_private_library_reply_only_reaches_its_original_turn():
+    from langbot.pkg.platform.adapters.bizsystem.turns import Channel
+
+    adapter = build_adapter()
+    channel = adapter.channels['employee'] = Channel()
+
+    def event(message_id, library=None):
+        return SimpleNamespace(
+            message_id=message_id,
+            sender=SimpleNamespace(id='employee'),
+            source_platform_object=SimpleNamespace(message_id=message_id, personal_library=library),
+        )
+
+    private = channel.open('private', queued=False, private_library=True)
+    assert adapter._reply_turn(event('private', 'A')) is private
+    assert adapter._reply_turn(event('previous')) is None
+    normal = channel.open('next', queued=False)
+    assert adapter._reply_turn(event('private', 'A')) is None
+    assert adapter._reply_turn(event('next')) is normal
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('supports', [True, False])
+async def test_personal_routing_uses_capability_and_records_failures(supports):
+    from langbot.pkg.platform.botmgr import RuntimeBot
+
+    # The configured Runner has a different publisher/name; its capability alone
+    # decides eligibility after resolving the authorized adapter event.
+    binding = SimpleNamespace(runner_id='plugin:fixture/IndependentReader/default')
+    event = SimpleNamespace(type='message.received', source_platform_object=SimpleNamespace(personal_library='A'))
+    read = AsyncMock(return_value={'sources': [], 'model': None})
+    adapter = SimpleNamespace(personal_answer_context=read)
+    metadata = {'personal_library_answers': True} if supports else {}
+    registry = SimpleNamespace(get=AsyncMock(return_value=SimpleNamespace(raw_manifest={'metadata': metadata})))
+    delivered = []
+
+    async def run(envelope, selected, adapter_context):
+        delivered.append((selected.runner_id, adapter_context['_personal_library_answer']))
+        yield None
+
+    runtime = SimpleNamespace(
+        _eba_event_to_agent_envelope=lambda *_: SimpleNamespace(input=SimpleNamespace(text='fixture')),
+        _route_ref=RuntimeBot._route_ref,
+        _record_event_route_trace=AsyncMock(),
+        execution_context=object(),
+        ap=SimpleNamespace(agent_run_orchestrator=SimpleNamespace(registry=registry, run=run)),
+    )
+    await RuntimeBot._deliver_runner_event(
+        runtime, event, adapter, 'run', {'target_type': 'agent', 'target_uuid': 'agent'}, binding, None
+    )
+    trace = runtime._record_event_route_trace.await_args.kwargs
+    if supports:
+        assert delivered == [(binding.runner_id, {'sources': [], 'model': None})]
+        assert trace['status'] == 'delivered'
+    else:
+        read.assert_not_awaited()
+        assert not delivered and trace['status'] == 'failed' and trace['failure_code'] == 'runner_failed'
+        assert 'upgrade the Runner' in trace['text']
+
+
 class ReplyStream:
     """Reads the SSE response of POST /messages event by event."""
 

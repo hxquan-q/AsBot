@@ -193,6 +193,13 @@ class AgentRunOrchestrator:
         adapter_context: dict[str, typing.Any] | None = None,
     ) -> typing.AsyncGenerator[provider_message.Message | provider_message.MessageChunk, None]:
         """Run an Runner from an event-first envelope."""
+        personal_answer = (adapter_context or {}).get('_personal_library_answer')
+        if personal_answer is not None:
+            binding = binding.model_copy(
+                update={
+                    'state_policy': binding.state_policy.model_copy(update={'enable_state': False, 'state_scopes': []})
+                }
+            )
         runner_id = binding.runner_id
         execution_query = adapter_context.get('_query') if adapter_context else None
         execution_context = adapter_context.get('_execution_context') if adapter_context else None
@@ -263,6 +270,19 @@ class AgentRunOrchestrator:
             descriptor=descriptor,
             tool_catalog=getattr(execution_query, '_host_tool_catalog', None),
         )
+        if personal_answer is not None:
+            approved = personal_answer['model']
+            resources['models'] = [m for m in resources.get('models', []) if m['model_id'] == approved]
+            if approved and not resources['models']:
+                raise PermissionError('The approved model is unavailable for this run')
+            resources.update(
+                tools=[],
+                skills=[],
+                knowledge_bases=[],
+                workspace_operations=[],
+                platform_capabilities={},
+                storage={'plugin_storage': False, 'workspace_storage': False},
+            )
         # Telemetry: report what this run was granted (never what it used). The
         # materialized resource list is authoritative for tools/skills/models;
         # the Runner's own config form is authoritative for its selectors.
@@ -315,6 +335,8 @@ class AgentRunOrchestrator:
                 context['context']['available_apis']['prompt_get'] = True
             if 'params' in adapter_context:
                 context['adapter']['extra']['params'] = adapter_context['params']
+            if '_personal_library_answer' in adapter_context:
+                context['adapter']['extra']['personal_library_answer'] = adapter_context['_personal_library_answer']
 
         context['variables'] = {
             key: value
@@ -354,6 +376,12 @@ class AgentRunOrchestrator:
             agent_hooks=binding.processor_type == 'agent',
         )
         available_apis = context.get('context', {}).get('available_apis')
+        if personal_answer is not None:
+            # Terminal results are delivered by the Host. This turn needs no other
+            # plugin action beyond the single permitted model and cancellation status.
+            for capability in available_apis:
+                if capability not in ('run_get', 'run_cancel_ack'):
+                    available_apis[capability] = False
         run_authorization = {
             'runner_id': descriptor.id,
             'binding_id': binding.binding_id,
@@ -507,6 +535,7 @@ class AgentRunOrchestrator:
                     await self.journal.write_user_transcript(
                         event=event,
                         event_log_id=event_log_id,
+                        personal_library=personal_answer is not None,
                     )
 
             async def timed_runner_results():
@@ -671,6 +700,7 @@ class AgentRunOrchestrator:
                                     event=event,
                                     run_id=run_id,
                                     runner_id=descriptor.id,
+                                    personal_library=personal_answer is not None,
                                 )
                             assistant_transcript_written = True
 
