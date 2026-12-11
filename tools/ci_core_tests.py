@@ -101,6 +101,14 @@ def select_core_tests(paths, full, root):
         if path.is_absolute() or '..' in path.parts:
             return FULL
         name = path.as_posix()
+        if name.startswith(
+            ('src/langbot/pkg/platform/adapters/bizsystem/', 'src/langbot/libs/weknora_api/')
+        ) or name in {
+            'src/langbot/pkg/api/http/service/personal_knowledge.py',
+            'plugins/Runner/LocalAgent/pkg/personal_knowledge.py',
+        }:
+            unit.add('tests/unit_tests/rag/test_weknora_personal_retrieval.py')
+            unit.add('tests/unit_tests/platform/test_bizsystem_adapter.py')
         if name.startswith('src/langbot/'):
             if path.suffix not in ('.pyc', '.md'):
                 if len(path.parts) < 5 or path.parts[2] != 'pkg' or path.parts[3] not in UNIT_AREAS:
@@ -160,6 +168,7 @@ def build_plan():
     full_unit = unit and targets == FULL[0]
     full_e2e = any(flags[flag] for flag in ('core_full', 'sdk', 'compatibility', 'permissions', 'box'))
     full_e2e = full_e2e or any(path.startswith('tests/e2e/') for path in paths)
+    full_e2e = full_e2e or 'plugins/Runner/LocalAgent/pkg/personal_knowledge.py' in paths
     box = flags['box'] or flags['sdk'] or flags['compatibility']
     box = box or any(path.startswith('tests/integration/box/') for path in paths)
     scheduled_tasks_prefixes = (

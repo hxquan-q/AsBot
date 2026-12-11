@@ -14,6 +14,8 @@ export const OPEN_LINK = 'bizsystem.open_link';
 const TOKEN_MARGIN_SECONDS = 300;
 
 export interface Session {
+  personal_knowledge?: boolean;
+  knowledge_answer?: boolean;
   bot: { name: string };
   user: { id: string; name: string };
 }
@@ -21,6 +23,7 @@ export interface Session {
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
+  excerpt?: boolean;
   text: string;
   /** The image the user sent: a `data:` URL on this page, its backend address in history. */
   image?: string;

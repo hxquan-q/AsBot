@@ -2225,6 +2225,7 @@ class RuntimeBot:
         target_uuid = event_binding.get('target_uuid')
         event_type = event.type
         envelope = self._eba_event_to_agent_envelope(event, adapter, execution_id)
+        personal_answer = None
         if altered is not None:
             if isinstance(altered, str):
                 envelope.input = AgentInput(text=altered, contents=[{'type': 'text', 'text': altered}])
@@ -2245,8 +2246,27 @@ class RuntimeBot:
         with trace_mod.stage_scope() as route_node:
             try:
                 with trace_mod.scope(route_ref=self._route_ref(event_binding, target_type, target_uuid)):
-                    if target_type == 'agent' and await self.ap.agent_run_orchestrator.try_claim_steering_from_event(
-                        envelope, binding, self.execution_context
+                    library = getattr(getattr(event, 'source_platform_object', None), 'personal_library', None)
+                    if isinstance(library, str) and library:
+                        if target_type != 'agent' or not callable(getattr(adapter, 'personal_answer_context', None)):
+                            raise ValueError('Personal library requests require an authorized adapter and Agent')
+                        descriptor = await self.ap.agent_run_orchestrator.registry.get(
+                            self.execution_context, binding.runner_id
+                        )
+                        if descriptor.raw_manifest.get('metadata', {}).get('personal_library_answers') is not True:
+                            report = getattr(adapter, 'fail_personal_request', None)
+                            if callable(report):
+                                report(event, 'runner_upgrade', 'The selected Runner must be upgraded')
+                            raise ValueError(
+                                'The installed Runner does not support personal library retrieval; upgrade the Runner'
+                            )
+                        personal_answer = await adapter.personal_answer_context(event, envelope.input.text)
+                    if (
+                        personal_answer is None
+                        and target_type == 'agent'
+                        and await self.ap.agent_run_orchestrator.try_claim_steering_from_event(
+                            envelope, binding, self.execution_context
+                        )
                     ):
                         return await self._record_event_route_trace(
                             event_type=event_type,
@@ -2269,6 +2289,9 @@ class RuntimeBot:
                             adapter_context={
                                 '_delivery_adapter': adapter,
                                 '_platform_event': event,
+                                **(
+                                    {'_personal_library_answer': personal_answer} if personal_answer is not None else {}
+                                ),
                                 '_execution_context': self.execution_context,
                                 **(
                                     {'_entry_query': event._entry_query}

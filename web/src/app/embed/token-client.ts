@@ -23,6 +23,7 @@ export class TokenClient {
     botUuid: string,
     private readonly host: Window,
     private readonly fail: (reason: SendFailure) => Error,
+    private readonly onHostSessionUpdate?: () => void,
   ) {
     this.base = `${getBackendBaseUrl()}/bots/${botUuid}`;
     window.addEventListener('message', this.onMessage);
@@ -41,9 +42,12 @@ export class TokenClient {
     // Only the page that embeds this one may name the user.
     if (event.source !== this.host || event.data?.type !== TOKEN_REPLY) return;
     if (typeof event.data.token !== 'string') return;
+    const unsolicitedUpdate =
+      this.waiting.length === 0 && this.token !== event.data.token;
     this.token = event.data.token;
     this.origin = event.origin;
     this.waiting.splice(0).forEach((resolve) => resolve(this.token));
+    if (unsolicitedUpdate) this.onHostSessionUpdate?.();
   };
 
   private freshToken(renew: boolean): Promise<string> {
@@ -70,19 +74,33 @@ export class TokenClient {
    * Send a request with the user's token and resolve with the response,
    * whatever its status.
    */
-  async request(path: string, init: RequestInit): Promise<Response> {
+  async request(
+    path: string,
+    init: RequestInit,
+    confirmHost = false,
+  ): Promise<Response> {
     const send = async (renew: boolean) => {
       const token = await this.freshToken(renew);
       try {
+        const headers = { ...init.headers, Authorization: `Bearer ${token}` };
+        if (confirmHost) {
+          // Validate the displayed employee with this exact token before sending
+          // either a grant or a private question, including after a 401 retry.
+          const checked = await fetch(`${this.base}/session`, {
+            headers,
+            cache: 'no-store',
+          });
+          if (!checked.ok) return checked;
+        }
         return await fetch(`${this.base}/${path}`, {
           ...init,
-          headers: { ...init.headers, Authorization: `Bearer ${token}` },
+          headers,
         });
       } catch {
         throw this.fail('network');
       }
     };
-    const response = await send(false);
+    const response = await send(confirmHost);
     // The token may have been revoked or rotated early: ask once for another.
     return response.status === 401 ? send(true) : response;
   }

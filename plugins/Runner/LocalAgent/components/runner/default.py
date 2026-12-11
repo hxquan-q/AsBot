@@ -31,6 +31,7 @@ from pkg.agent_core import (
 )
 from pkg.box import LocalAgentBox
 from pkg.config import get_run_timeout_seconds, model_reasoning_levels
+from pkg.personal_knowledge import answer as personal_knowledge_answer
 from pkg.run_assembly import NO_AUTHORIZED_MODEL_MESSAGE, AgentRunAssembler, AgentRunAssembly, NoAuthorizedModelError
 
 logger = logging.getLogger(__name__)
@@ -245,6 +246,22 @@ class DefaultRunner(Runner):
 
         box = LocalAgentBox(ctx, api)
         try:
+            personal = ctx.adapter.extra.get("personal_library_answer") if ctx.adapter is not None else None
+            if personal is not None:
+                try:
+                    message, usage = await interrupt_checker.wait_for(
+                        personal_knowledge_answer(api, ctx, personal), deadline=deadline
+                    )
+                except (RunCancelledError, asyncio.TimeoutError):
+                    raise
+                except Exception:
+                    yield RunnerResult.run_failed(
+                        ctx.run_id, error="Personal library answer unavailable", code="runner.personal_knowledge"
+                    )
+                    return
+                yield RunnerResult.message_completed(ctx.run_id, message)
+                yield RunnerResult.run_completed(ctx.run_id, usage=usage)
+                return
             needs_box = box.needed()
             if needs_box and ctx.input.attachments:
                 await interrupt_checker.wait_for(box.prepare(), deadline=deadline)

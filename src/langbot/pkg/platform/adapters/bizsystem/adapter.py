@@ -11,6 +11,8 @@ import os
 import time
 import traceback
 import typing
+from urllib.parse import unquote
+import httpx
 import uuid
 
 import pydantic
@@ -24,8 +26,10 @@ from langbot_plugin.api.entities.builtin.platform import message as platform_mes
 from langbot_plugin.api.entities.builtin.platform.errors import NotSupportedError
 
 from langbot.pkg.agent.runner.run_ledger_store import RunLedgerStore
-from langbot.pkg.agent.runner.transcript_store import TranscriptStore
+from langbot.pkg.agent.runner.transcript_store import PERSONAL_LIBRARY_MESSAGE, TranscriptStore
 from langbot.pkg.api.http.service.bizsystem_assistant import AssistantError, admits_everyone
+from langbot.pkg.api.http.service.personal_knowledge import PersonalKnowledge
+from langbot.libs.weknora_api.errors import WeKnoraAPIError
 from langbot.pkg.platform.adapters.bizsystem.auth import TokenError, TokenVerifier
 from langbot.pkg.platform.adapters.bizsystem.event_converter import BizSystemEventConverter
 from langbot.pkg.platform.adapters.bizsystem.message_converter import BizSystemMessageConverter, transcript_text
@@ -139,6 +143,9 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         route = (request.method, path.strip('/'))
         handler = {
             ('GET', 'session'): self._get_session,
+            ('GET', 'personal-knowledge'): self._personal_knowledge,
+            ('POST', 'personal-knowledge'): self._personal_knowledge,
+            ('POST', 'personal-knowledge/disconnect'): self._personal_knowledge,
             ('POST', 'messages'): self._post_message,
             ('GET', 'messages'): self._get_messages,
             ('POST', 'reset'): self._post_reset,
@@ -159,6 +166,9 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         except TokenError as exc:
             await self.logger.warning(f'bizsystem request rejected: {exc}')
             return _error(401, 'unauthorized', str(exc))
+        expected_employee = request.headers.get('X-AsBot-Employee-ID')
+        if expected_employee is not None and unquote(expected_employee) != caller.user_id:
+            return _error(409, 'identity_changed', 'Reload the employee session')
         await self.runtime.ap.bot_service.register_bizsystem_employee(
             self.runtime.execution_context, caller.user_id, caller.user_name
         )
@@ -168,6 +178,32 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         ):
             return _error(403, 'not_assigned', 'this bot is not assigned to the user')
         return await handler(request, caller)
+
+    async def _personal_knowledge(self, request, caller: Caller):
+        if not request.headers.get('X-AsBot-Employee-ID'):
+            return _error(409, 'identity_changed', 'Reload the employee session')
+        endpoint = self.config.get('weknora_origin')
+        if not endpoint:
+            return _error(404, 'unavailable', 'Personal knowledge is unavailable')
+        try:
+            service = PersonalKnowledge(self.runtime, endpoint, caller.user_id)
+            if request.path.rstrip('/').endswith('/personal-knowledge/disconnect'):
+                await service.disconnect()
+                return _ok({})
+            if request.method == 'POST':
+                data, failure = await _read_json(request)
+                if failure is not None:
+                    return failure
+                libraries = await service.bind(data.get('token') if isinstance(data, dict) else None)
+            else:
+                libraries = await service.libraries()
+            return _ok({'libraries': [lib.model_dump() for lib in libraries]})
+        except ValueError:
+            return _error(400, 'bad_request', 'Invalid personal connection')
+        except PermissionError:
+            return _error(403, 'grant_required', 'Personal authorization is required')
+        except (httpx.HTTPError, WeKnoraAPIError):
+            return _error(502, 'unavailable', 'Knowledge service unavailable')
 
     async def _admits(self, bot_uuid: str, config: dict, user_id: str) -> bool:
         """Whether the bot with this adapter config answers the user."""
@@ -254,6 +290,12 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
             {
                 'bot': {'name': self.runtime.bot_entity.name},
                 'user': {'id': caller.user_id, 'name': caller.user_name},
+                **({'personal_knowledge': True} if self.config.get('weknora_origin') else {}),
+                **(
+                    {'knowledge_answer': True}
+                    if self.config.get('weknora_origin') and self.config.get('weknora_answer_model')
+                    else {}
+                ),
             }
         )
 
@@ -270,7 +312,21 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         decoded = None if image is None else await asyncio.to_thread(_decode_image, image)
         if image is not None and decoded is None:
             return _error(422, 'invalid_image', 'image must be a PNG, JPEG or WebP data URL of at most 4 MiB')
-
+        model_answer = data.get('model_answer') is True
+        if model_answer and not (
+            isinstance(data.get('library_id'), str)
+            and data['library_id']
+            and self.config.get('weknora_answer_model')
+            and self.config.get('weknora_origin')
+        ):
+            return _error(400, 'bad_request', 'Personal library model answers are unavailable')
+        library = data.get('library_id')
+        if 'library_id' in data and (
+            not isinstance(library, str) or not library or not self.config.get('weknora_origin')
+        ):
+            return _error(400, 'bad_request', 'Select a personal library')
+        if library and not request.headers.get('X-AsBot-Employee-ID'):
+            return _error(409, 'identity_changed', 'Reload the employee session')
         listener = self.listeners.get(platform_events.EBAEvent)
         if listener is None:
             return _error(503, 'unavailable', 'the bot is not ready')
@@ -289,13 +345,21 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
             image_id=image_id,
             caller=caller,
             timestamp=time.time(),
+            personal_library=library,
+            library_model_consent=model_answer,
         )
         event = await self.event_converter.target2yiri(message)
         # Core sets this when it dispatches the event; a binding filter may already read it here.
         event.bot_uuid = self.runtime.bot_entity.uuid
         route, _ = self.runtime.diagnose_eba_event_binding(event, event.type)
+        if library and (not route or route.get('target_type') != 'agent'):
+            return _error(409, 'unavailable', 'Select a LocalAgent digital employee for model answers')
         channel = self.channels.setdefault(caller.user_id, Channel())
-        turn = channel.open(message.message_id, queued=bool(route) and route.get('target_type') == 'pipeline')
+        turn = channel.open(
+            message.message_id,
+            queued=bool(route) and route.get('target_type') == 'pipeline',
+            private_library=bool(library),
+        )
         task = asyncio.create_task(self._run_listener(listener, event, turn))
         self.listener_tasks.add(task)
         task.add_done_callback(self.listener_tasks.discard)
@@ -317,6 +381,28 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         finally:
             turn.listener_finished()
 
+    def fail_personal_request(self, event, code: str, message: str):
+        request = event.source_platform_object
+        turn = self._open_turn(request.caller.user_id)
+        if turn is not None and turn.message_id == request.message_id:
+            turn.fail(code, message)
+
+    async def personal_answer_context(self, event, question: str):
+        request = event.source_platform_object
+        service = PersonalKnowledge(self.runtime, self.config['weknora_origin'], request.caller.user_id)
+        try:
+            results = await service.search(request.personal_library, question)
+        except PermissionError:
+            self.fail_personal_request(event, 'grant_required', 'Personal library unavailable')
+            raise
+        return {
+            'model': self.config.get('weknora_answer_model') if request.library_model_consent else None,
+            'question': question,
+            'sources': [
+                dict(entry.metadata['weknora_source'], content=entry.content[0].text) for entry in results.results
+            ],
+        }
+
     async def _stream(self, user_id: str, channel: Channel, turn: Turn) -> typing.AsyncIterator[str]:
         try:
             yield _sse('accepted', {'message_id': turn.message_id})
@@ -335,10 +421,11 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         if not 1 <= limit <= HISTORY_MAX_LIMIT:
             return _error(400, 'bad_request', f'limit must be between 1 and {HISTORY_MAX_LIMIT}')
         engine = self.runtime.ap.persistence_mgr.get_db_engine()
-        # The conversation the model works from; a reset hides what came before it.
+        # Employee-visible history also includes personal turns withheld from future model requests.
         items, *_ = await TranscriptStore(engine).page_transcript(
             _conversation_id(caller),
             limit=limit,
+            include_personal_library=True,
             bot_id=self.runtime.bot_entity.uuid,
             workspace_id=self.runtime.execution_context.workspace_uuid,
             include_attachments=True,
@@ -347,7 +434,7 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         messages = []
         # Records arrive newest first; the chat reads oldest first. Tool calls and their results are not shown.
         for item in reversed(items):
-            if item['item_type'] != 'message' or item['role'] not in ('user', 'assistant'):
+            if item['item_type'] not in ('message', PERSONAL_LIBRARY_MESSAGE) or item['role'] not in ('user', 'assistant'):
                 continue
             run_id = item['metadata'].get('run_id') if item['role'] == 'assistant' else None
             replies = await _sent_replies(ledger, run_id) if run_id else []
@@ -379,6 +466,7 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
                         'text': text,
                         # The files route serves every cached image without credentials.
                         **({'image': f'/api/v1/files/media/{image}'} if image else {}),
+                        **({'excerpt': True} if item['item_type'] == PERSONAL_LIBRARY_MESSAGE else {}),
                         'time': item['created_at'] * 1000,
                     }
                 )
@@ -416,6 +504,15 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
             # (the Pipeline was deleted, the message was dropped): look again when that wait is over.
             asyncio.get_running_loop().call_later(channel.lane_wait_seconds, self._drop_idle_channel, user_id)
 
+    def _reply_turn(self, event: platform_events.MessageEvent) -> Turn | None:
+        turn = self._open_turn(event.sender.id)
+        if turn is not None and (
+            turn.private_library or getattr(event.source_platform_object, 'personal_library', None)
+        ):
+            if getattr(event.source_platform_object, 'message_id', None) != turn.message_id:
+                return None
+        return turn
+
     async def reply_message(
         self,
         message_source: platform_events.MessageEvent,
@@ -424,7 +521,7 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
     ) -> platform_events.MessageResult:
         reply_id = f'out_{uuid.uuid4().hex}'
         text = await self.message_converter.yiri2target(message)
-        turn = self._open_turn(message_source.sender.id)
+        turn = self._reply_turn(message_source)
         # A user who left the page finds this reply in the conversation history (GET messages)
         # when they return, so the run that produced it goes on instead of failing.
         if turn is not None:
@@ -448,7 +545,7 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
     ) -> None:
         field = bot_message.get if isinstance(bot_message, dict) else lambda name: getattr(bot_message, name, None)
         text = await self.message_converter.yiri2target(message)
-        turn = self._open_turn(message_source.sender.id)
+        turn = self._reply_turn(message_source)
         if turn is not None:
             # A chunk that ends with tool calls is followed by more text for the same reply.
             turn.reply(str(field('resp_message_id')), text, final=is_final and not field('tool_calls'))
@@ -468,7 +565,7 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
             raise NotSupportedError(f'send_message:{target_type}')
         text = await self.message_converter.yiri2target(message)
         turn = self._open_turn(target_id)
-        if turn is None:
+        if turn is None or turn.private_library:
             raise NotSupportedError('send_message: the user has no open reply stream')
         reply_id = f'out_{uuid.uuid4().hex}'
         turn.reply(reply_id, text, final=True)

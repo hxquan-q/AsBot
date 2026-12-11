@@ -228,6 +228,7 @@ class RunnerRuntimeService:
                     "plugin_name": plugin.manifest.metadata.name,
                     "runner_name": runner_name,
                     "supports_resume": spec.get("resume", False) is True,
+                    **({"personal_library_answers": True} if spec.get("personal_library_answers") is True else {}),
                 },
             )
         except Exception as exc:
