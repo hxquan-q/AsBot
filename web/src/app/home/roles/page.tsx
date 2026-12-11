@@ -138,8 +138,12 @@ export default function RolesPage() {
   const holdersOf = (role: string) =>
     members.members?.filter((member) => member.role === role).length;
 
+  // The header scrolls with the tables, so both keep the same scrollbar gutter.
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
+    <div
+      ref={list.scroller}
+      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto pb-6"
+    >
       <PageHeader
         title={t('peopleAdmin.roles.title')}
         description={t('peopleAdmin.roles.description')}
@@ -152,10 +156,7 @@ export default function RolesPage() {
           )
         }
       />
-      <div
-        ref={list.scroller}
-        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-6"
-      >
+      <div className="flex flex-col gap-6">
         {access.manageEmployees && (
           <section className="flex min-w-0 flex-col gap-2">
             <h2 className="text-sm font-semibold">

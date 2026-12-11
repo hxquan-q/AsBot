@@ -19,7 +19,7 @@ export default {
   },
   list: {
     roles: 'Roles',
-    bots: 'Empleados digitales',
+    bots: 'Concedidos por roles',
     open: 'Abrir el detalle de {{name}}',
   },
   person: {

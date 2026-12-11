@@ -18,7 +18,7 @@ export default {
   },
   list: {
     roles: 'ロール',
-    bots: '利用できるデジタル社員',
+    bots: 'ロールで許可されたデジタル社員',
     open: '{{name}} の詳細を開く',
   },
   person: {

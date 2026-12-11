@@ -30,7 +30,7 @@ export function PageHeader({
         className,
       )}
     >
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0 flex-1 basis-64 space-y-1">
         <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
         {description ? (
           <p className="text-sm text-muted-foreground">{description}</p>

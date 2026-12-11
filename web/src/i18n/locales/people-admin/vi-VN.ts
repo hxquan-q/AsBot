@@ -19,7 +19,7 @@ export default {
   },
   list: {
     roles: 'Vai trò',
-    bots: 'Nhân viên số dùng được',
+    bots: 'Nhân viên số được cấp qua vai trò',
     open: 'Mở chi tiết của {{name}}',
   },
   person: {

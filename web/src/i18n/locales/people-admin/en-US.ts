@@ -19,7 +19,7 @@ export default {
   },
   list: {
     roles: 'Roles',
-    bots: 'Digital employees',
+    bots: 'Granted by roles',
     open: 'Open the details of {{name}}',
   },
   person: {

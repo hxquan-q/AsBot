@@ -42,7 +42,7 @@ export function DetailHeader({
         {backLabel}
       </Button>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 flex-1 basis-56 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">
               {title}
@@ -97,7 +97,7 @@ export function DetailSection({
       className="min-w-0 rounded-xl border bg-card"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b px-5 py-4">
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 flex-1 basis-56 space-y-1">
           <h2 id={titleId} className="text-sm font-semibold">
             {title}
           </h2>

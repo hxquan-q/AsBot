@@ -18,7 +18,7 @@ export default {
   },
   list: {
     roles: '角色',
-    bots: '可用数字员工',
+    bots: '角色授权的数字员工',
     open: '查看 {{name}} 的详情',
   },
   person: {

@@ -19,7 +19,7 @@ export default {
   },
   list: {
     roles: 'Роли',
-    bots: 'Цифровые сотрудники',
+    bots: 'Доступ по ролям',
     open: 'Открыть карточку: {{name}}',
   },
   person: {
