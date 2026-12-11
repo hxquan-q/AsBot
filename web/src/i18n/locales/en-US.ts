@@ -7414,7 +7414,7 @@ const enUS = {
   },
   employeesAdmin: {
     newEmployee: 'New employee',
-    search: 'Search by name or employee ID',
+    search: 'Search name or employee ID',
     name: 'Name',
     userId: 'Employee ID',
     account: 'Account',

@@ -776,7 +776,7 @@ test('employee search finds linked channels beyond the card preview and keeps ca
   );
   await open(page, '/home/digital-employees', { bots: [...BOTS, ...extra] });
   const search = page.getByRole('searchbox', {
-    name: 'Search by employee name, description or channel',
+    name: 'Search employees or channels',
   });
   await expect(
     card(page, 'Purchase Helper').getByTestId('digital-employee-channels'),

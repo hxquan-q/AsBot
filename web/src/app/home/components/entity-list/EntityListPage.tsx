@@ -223,7 +223,12 @@ export default function EntityListPage<T extends EntityListItem>({
 
   let createButton: ReactNode = null;
   if (create) {
-    const label = t('sidebar.createItem', { name: create.label });
+    // On a phone the button keeps only its icon, so the search box stays usable.
+    const label = (
+      <span className="max-sm:sr-only">
+        {t('sidebar.createItem', { name: create.label })}
+      </span>
+    );
     createButton = create.quota?.disabled ? (
       <Button size="sm" className="rounded-lg" disabled>
         <Plus />

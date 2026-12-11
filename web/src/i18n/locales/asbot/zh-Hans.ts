@@ -12,7 +12,7 @@ export default {
   },
   digitalEmployees: {
     workflowSubscriptionsCount: '订阅：{{count}}',
-    searchEmployees: '按员工名称、描述或渠道名称搜索',
+    searchEmployees: '搜索员工名称、描述或渠道',
     title: '数字员工',
     description:
       '每个数字员工有自己的身份、模型、知识和工具，员工在业务系统和工作台里使用。',
