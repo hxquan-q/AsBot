@@ -160,7 +160,7 @@ export default function WorkbenchBotPage() {
               </p>
               <dl
                 data-testid="workbench-bot-counts"
-                className="mt-1.5 flex max-w-xl items-stretch"
+                className="mt-1.5 grid max-w-xl grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-1.5 sm:flex sm:items-stretch sm:gap-0"
               >
                 {[
                   [botTasks?.length, t('workbench.bots.detail.tasksTab')],
@@ -196,7 +196,7 @@ export default function WorkbenchBotPage() {
                 ].map(([value, label]) => (
                   <div
                     key={label}
-                    className="border-border bg-muted/40 flex min-w-0 flex-1 flex-col-reverse justify-center gap-1 border-[0.5px] px-2 py-2 first:rounded-l-[14px] last:rounded-r-[14px] sm:px-4 [&:not(:first-child)]:ml-[-0.5px]"
+                    className="border-border bg-muted/40 flex min-w-0 flex-1 flex-col-reverse justify-center gap-1 rounded-xl border-[0.5px] px-3 py-2 sm:rounded-none sm:px-4 sm:first:rounded-l-[14px] sm:last:rounded-r-[14px] sm:[&:not(:first-child)]:ml-[-0.5px]"
                   >
                     <dt className="text-muted-foreground text-caption truncate leading-none sm:text-xs">
                       {label}

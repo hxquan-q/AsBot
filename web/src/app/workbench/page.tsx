@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpenIcon } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 import {
   Tooltip,
   TooltipContent,
@@ -135,6 +136,10 @@ export default function WorkbenchHomePage() {
     );
   };
 
+  // The paste and Shift+Enter hint is for a keyboard. A touch screen leaves it
+  // out unless the line says there is no employee to ask.
+  const touchHidesHint = bots?.length !== 0;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center px-4">
@@ -154,7 +159,12 @@ export default function WorkbenchHomePage() {
           <p className="text-muted-foreground mt-2.5 max-w-[640px] text-center text-lead leading-relaxed">
             {t('workbench.home.subtitle')}
           </p>
-          <div className="bg-muted mt-7 w-full rounded-[26px] p-2.5 pb-0">
+          <div
+            className={cn(
+              'bg-muted mt-7 w-full rounded-[26px] p-2.5 pb-0',
+              touchHidesHint && 'pointer-coarse:pb-2.5',
+            )}
+          >
             <ChatComposer
               ref={composer}
               value={text}
@@ -220,7 +230,12 @@ export default function WorkbenchHomePage() {
                 ) : null
               }
             />
-            <p className="text-muted-foreground px-3 py-2.5 text-center text-xs">
+            <p
+              className={cn(
+                'text-muted-foreground px-3 py-2.5 text-center text-xs',
+                touchHidesHint && 'pointer-coarse:hidden',
+              )}
+            >
               {t(
                 bots?.length === 0
                   ? 'workbench.home.noBots'

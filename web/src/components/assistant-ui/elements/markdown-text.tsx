@@ -5,10 +5,12 @@
 // @assistant-ui/react-markdown 0.14.26; https://github.com/assistant-ui/assistant-ui,
 // MIT License, see ../LICENSE).
 // Modified for AsBot: the code block's copy button label is translated
-// (`workbench.thread.copy`); table headers do not wrap; images are not loaded
-// and links open in a new tab without a referrer, since the text is written by
-// a model that read business data; code takes the WebUI's 13px `text-note`
-// size, and the copy icon's entrance its easing and reduced motion.
+// (`workbench.thread.copy`); table headers and short cells do not wrap, and a
+// table too wide for the reply scrolls sideways on a card with edge shades;
+// images are not loaded and links open in a new tab without a referrer, since
+// the text is written by a model that read business data; code takes the
+// WebUI's 13px `text-note` size, and the copy icon's entrance its easing and
+// reduced motion.
 
 import '@assistant-ui/react-markdown/styles/dot.css';
 
@@ -20,7 +22,14 @@ import {
   useIsMarkdownCodeBlock,
 } from '@assistant-ui/react-markdown';
 import remarkGfm from 'remark-gfm';
-import { type FC, memo, useMemo, useState } from 'react';
+import {
+  type FC,
+  isValidElement,
+  memo,
+  type ReactNode,
+  useMemo,
+  useState,
+} from 'react';
 import type { TextMessagePartProps } from '@assistant-ui/react';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +41,33 @@ import { cn } from '@/lib/utils';
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
   components?: Parameters<typeof memoizeMarkdownComponents>[0];
   componentsByLanguage?: MarkdownTextPrimitiveProps['componentsByLanguage'];
+};
+
+// Cells at most this wide stay on one line: a state or name of up to six
+// Chinese characters, a quantity or a date. Width counts Latin letters, with
+// an East Asian character (U+2E80 on) as two.
+const SHORT_CELL_WIDTH = 12;
+// A single code without spaces or East Asian characters, such as an order or
+// part number, stays on one line up to this width. Longer ones (addresses,
+// paths) still wrap at their slashes and hyphens.
+const CODE_CELL_WIDTH = 24;
+
+const cellText = (node: ReactNode): string => {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(cellText).join('');
+  if (isValidElement<{ children?: ReactNode }>(node))
+    return cellText(node.props.children);
+  return '';
+};
+
+const keepsOnOneLine = (node: ReactNode): boolean => {
+  const text = cellText(node).trim();
+  const width = [...text].reduce(
+    (sum, char) => sum + ((char.codePointAt(0) ?? 0) >= 0x2e80 ? 2 : 1),
+    0,
+  );
+  if (width <= SHORT_CELL_WIDTH) return true;
+  return width <= CODE_CELL_WIDTH && !/[\s\u2e80-\uffff]/.test(text);
 };
 
 const isShallowEqual = (
@@ -226,7 +262,7 @@ const defaultComponents = memoizeMarkdownComponents({
   // A bordered, rounded table with a filled header row, row hover and
   // aligned digits, as the reference replies' tables.
   table: ({ className, ...props }) => (
-    <div className="aui-md-table-wrapper border-border/70 my-3 overflow-x-auto rounded-xl border">
+    <div className="aui-md-table-wrapper border-border/70 scroll-shadow-x my-3 overflow-x-auto rounded-xl border">
       <table
         className={cn(
           'aui-md-table w-full border-collapse text-sm tabular-nums',
@@ -245,14 +281,20 @@ const defaultComponents = memoizeMarkdownComponents({
       {...props}
     />
   ),
-  td: ({ className, ...props }) => (
+  // Codes, dates, quantities and states stay on one line; other text wraps in
+  // a column at least 6rem wide, and the wrapper scrolls when the table no
+  // longer fits.
+  td: ({ className, children, ...props }) => (
     <td
       className={cn(
         'aui-md-td px-3.5 py-2.5 text-start align-top [[align=center]]:text-center [[align=right]]:text-right',
+        keepsOnOneLine(children) ? 'whitespace-nowrap' : 'min-w-24',
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </td>
   ),
   tr: ({ className, ...props }) => (
     <tr
