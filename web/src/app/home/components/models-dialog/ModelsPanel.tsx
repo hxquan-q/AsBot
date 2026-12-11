@@ -162,13 +162,27 @@ export default function ModelsPanel({
     onBlockingChange?.(providerFormOpen);
   }, [providerFormOpen, onBlockingChange]);
 
-  // Auto-expand LangBot Models when no external providers exist
+  // Auto-expand the provider when it is the only one on the page and has
+  // models to list (an empty custom provider has no expand control).
   useEffect(() => {
-    if (providersLoaded && langbotProvider && otherProviders.length === 0) {
-      if (!expandedProviders.has(langbotProvider.uuid)) {
-        setExpandedProviders(new Set([langbotProvider.uuid]));
-        if (!providerModels[langbotProvider.uuid]) {
-          loadProviderModels(langbotProvider.uuid);
+    const visibleProviders = langbotProvider
+      ? [langbotProvider, ...otherProviders]
+      : otherProviders;
+    const onlyProvider =
+      visibleProviders.length === 1 ? visibleProviders[0] : undefined;
+    const hasModels =
+      onlyProvider === langbotProvider ||
+      (onlyProvider?.llm_count || 0) +
+        (onlyProvider?.embedding_count || 0) +
+        (onlyProvider?.rerank_count || 0) +
+        (onlyProvider?.asr_count || 0) +
+        (onlyProvider?.tts_count || 0) >
+        0;
+    if (providersLoaded && onlyProvider && hasModels) {
+      if (!expandedProviders.has(onlyProvider.uuid)) {
+        setExpandedProviders(new Set([onlyProvider.uuid]));
+        if (!providerModels[onlyProvider.uuid]) {
+          loadProviderModels(onlyProvider.uuid);
         }
       }
     }

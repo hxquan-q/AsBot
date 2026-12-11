@@ -103,7 +103,10 @@ async function edit(page: Page) {
   const card = page
     .locator('[data-slot="card"]')
     .filter({ hasText: 'Delete fixture provider' });
-  await card.getByRole('button', { name: 'Expand', exact: true }).click();
+  // A lone provider opens with its models already listed.
+  await expect(
+    card.getByRole('button', { name: 'Collapse', exact: true }),
+  ).toBeVisible();
   await expect(
     card.getByText('Fixture llm model', { exact: true }),
   ).toBeVisible();

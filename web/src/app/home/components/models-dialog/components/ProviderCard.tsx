@@ -345,7 +345,7 @@ export default function ProviderCard({
           </div>
           <div className="flex items-center justify-between mt-2">
             {totalModels > 0 ? (
-              <CollapsibleTrigger className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
+              <CollapsibleTrigger className="-my-1.5 flex items-center gap-1 py-1.5 pr-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
                 {isExpanded ? (
                   <ChevronDown className="h-3 w-3" />
                 ) : (
