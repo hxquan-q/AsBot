@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import json
 import logging
@@ -13,6 +14,8 @@ from quart import Quart
 from langbot_plugin.box.models import BoxSpec
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from langbot.pkg.api.authz import Permission, permissions_for_role
+from langbot.pkg.api.http.controller.group import RouterGroup
 from langbot.pkg.api.http.controller.groups.workspaces import (
     InvitationsRouterGroup,
     WorkspacesRouterGroup,
@@ -593,6 +596,76 @@ async def test_workspace_member_list_returns_display_name_and_email(workspace_ap
     assert len(members) == 1
     assert members[0]['display_name'] == 'Owner Display Name'
     assert members[0]['email'] == 'owner@example.com'
+
+
+async def test_workspace_role_matrix_matches_the_fixed_role_permissions(workspace_api, monkeypatch):
+    _, client, _, owner_token = workspace_api
+    current_response = await client.get('/api/v1/workspaces/current', headers=_auth(owner_token))
+    workspace_uuid = (await current_response.get_json())['data']['workspace']['uuid']
+
+    invite_response = await client.post(
+        f'/api/v1/workspaces/{workspace_uuid}/invitations',
+        headers=_auth(owner_token, workspace_uuid),
+        json={'email': 'viewer@example.com', 'role': 'viewer'},
+    )
+    invitation_token = (await invite_response.get_json())['data']['token']
+    accept_response = await client.post(
+        '/api/v1/invitations/accept',
+        json={
+            'token': invitation_token,
+            'registration': {'email': 'viewer@example.com', 'password': 'viewer-password'},
+        },
+    )
+    assert accept_response.status_code == 200
+    login_response = await client.post(
+        '/api/v1/user/auth',
+        json={'user': 'viewer@example.com', 'password': 'viewer-password'},
+    )
+    viewer_token = (await login_response.get_json())['data']['token']
+
+    # Every member, the least privileged included, reads the same matrix.
+    for token in (owner_token, viewer_token):
+        response = await client.get(
+            f'/api/v1/workspaces/{workspace_uuid}/roles',
+            headers=_auth(token, workspace_uuid),
+        )
+        assert response.status_code == 200
+        roles = (await response.get_json())['data']['roles']
+        assert [item['role'] for item in roles] == ['owner', 'admin', 'developer', 'operator', 'viewer']
+        for item in roles:
+            assert item['assignable'] is (item['role'] != 'owner')
+            granted = permissions_for_role(item['role'])
+            assert item['permissions'] == [permission.value for permission in Permission if permission.value in granted]
+            assert set(item['permissions']) == granted
+
+    unauthenticated = await client.get(f'/api/v1/workspaces/{workspace_uuid}/roles')
+    assert unauthenticated.status_code == 401
+
+    # Every Workspace role carries member.view; a principal without it, such
+    # as a support admin session, is refused by the route's permission check.
+    resolve = RouterGroup._resolve_account_context
+
+    async def without_member_view(self, *args, **kwargs):
+        context = await resolve(self, *args, **kwargs)
+        workspace = dataclasses.replace(
+            context.workspace,
+            permissions=context.workspace.permissions - {Permission.MEMBER_VIEW.value},
+        )
+        return dataclasses.replace(context, workspace=workspace)
+
+    monkeypatch.setattr(RouterGroup, '_resolve_account_context', without_member_view)
+    denied = await client.get(
+        f'/api/v1/workspaces/{workspace_uuid}/roles',
+        headers=_auth(owner_token, workspace_uuid),
+    )
+    assert denied.status_code == 403
+    assert (await denied.get_json())['code'] == 'permission_denied'
+    monkeypatch.undo()
+
+    unknown_uuid = '00000000-0000-0000-0000-000000000099'
+    escaped = await client.get(f'/api/v1/workspaces/{unknown_uuid}/roles', headers=_auth(owner_token))
+    assert escaped.status_code == 404
+    assert (await escaped.get_json())['code'] == 'resource_not_found'
 
 
 async def test_oss_invitation_accept_requires_logout_before_registration(workspace_api):

@@ -6,7 +6,7 @@ import quart
 
 from .....cloud.message_quota import message_quota_display, message_quota_status
 
-from ...authz import Permission, permissions_for_role
+from ...authz import Permission, WorkspaceRole, permissions_for_role
 from ...context import PrincipalType, RequestContext
 from ...service.user import AccountExistsLoginRequiredError, ControlPlaneDirectoryRequiredError
 from .....entity.persistence.workspace import Workspace, WorkspaceInvitation, WorkspaceMembership
@@ -54,6 +54,16 @@ def _membership_payload(
         'status': membership.status,
         'joined_at': membership.joined_at.isoformat() if membership.joined_at else None,
         'created_at': membership.created_at.isoformat() if membership.created_at else None,
+    }
+
+
+def _role_payload(role: WorkspaceRole) -> dict[str, typing.Any]:
+    granted = permissions_for_role(role)
+    return {
+        'role': role.value,
+        # Ownership is never handed out by a role change or an invitation.
+        'assignable': role is not WorkspaceRole.OWNER,
+        'permissions': [permission.value for permission in Permission if permission.value in granted],
     }
 
 
@@ -333,6 +343,12 @@ class WorkspacesRouterGroup(group.RouterGroup):
 
             members = await self._run_in_workspace_uow(workspace_uuid, list_members)
             return self.success(data={'members': [self._member_view_payload(item) for item in members]})
+
+        @self.route('/<workspace_uuid>/roles', methods=['GET'], permission=Permission.MEMBER_VIEW)
+        async def _(workspace_uuid: str, request_context: RequestContext) -> typing.Any:
+            """List the fixed Workspace roles and the permissions each one grants."""
+            self._require_current_workspace(workspace_uuid, request_context)
+            return self.success(data={'roles': [_role_payload(role) for role in WorkspaceRole]})
 
         @self.route(
             '/<workspace_uuid>/invitations',
