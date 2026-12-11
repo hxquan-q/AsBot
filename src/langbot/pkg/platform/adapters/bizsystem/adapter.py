@@ -434,7 +434,10 @@ class BizSystemAdapter(abstract_platform_adapter.AbstractPlatformAdapter):
         messages = []
         # Records arrive newest first; the chat reads oldest first. Tool calls and their results are not shown.
         for item in reversed(items):
-            if item['item_type'] not in ('message', PERSONAL_LIBRARY_MESSAGE) or item['role'] not in ('user', 'assistant'):
+            if item['item_type'] not in ('message', PERSONAL_LIBRARY_MESSAGE) or item['role'] not in (
+                'user',
+                'assistant',
+            ):
                 continue
             run_id = item['metadata'].get('run_id') if item['role'] == 'assistant' else None
             replies = await _sent_replies(ledger, run_id) if run_id else []
