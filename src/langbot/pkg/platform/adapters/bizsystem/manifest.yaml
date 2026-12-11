@@ -65,6 +65,24 @@ spec:
       type: string
       required: false
       default: ""
+    - name: weknora_origin
+      label:
+        en_US: Personal WeKnora HTTPS origin
+        zh_Hans: 个人知识库 WeKnora HTTPS 来源地址
+        zh_Hant: 個人知識庫 WeKnora HTTPS 來源位址
+        ja_JP: 個人 WeKnora の HTTPS オリジン
+      type: string
+      required: false
+      default: ""
+    - name: weknora_answer_model
+      label:
+        en_US: Model approved to receive personal excerpts
+        zh_Hans: 获准读取个人知识库片段的模型
+        zh_Hant: 獲准讀取個人知識庫片段的模型
+        ja_JP: 個人資料の送信を許可するモデル
+      type: llm-model-selector
+      required: false
+      default: ""
     - name: jwt_audience
       label:
         en_US: Token Audience

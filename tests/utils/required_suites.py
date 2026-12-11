@@ -71,6 +71,7 @@ REQUIRED_CONTRACTS = {
         'shared_provider_concurrency',
     },
     'shared_provider_concurrency': {'shared_provider_concurrency'},
+    'personal_weknora': {'weknora_personal_binding', 'weknora_chat_retrieval'},
     'security': {'debug_exec_absent', 'debug_route_absent'},
     'compiled_cli': {'cli_http'},
     'plugin_identity': {'dify_identity', 'n8n_identity', 'coze_identity', 'tbox_identity'},
@@ -84,6 +85,14 @@ def pytest_addoption(parser):
 
 def pytest_configure(config):
     suite = config.getoption('--required-suite')
+    if suite == 'personal_weknora':
+        import os
+        from pathlib import Path
+
+        binary = os.getenv('ASBOT_WEKNORA_TEST_BINARY')
+        if not binary or not Path(binary).is_file() or not os.access(binary, os.X_OK):
+            raise pytest.UsageError('personal_weknora requires an executable ASBOT_WEKNORA_TEST_BINARY')
+        config.args = [str(config.rootpath / 'tests/contracts/personal_weknora.py')]
     if suite:
         if config.option.markexpr or config.option.keyword or config.option.deselect:
             raise pytest.UsageError('--required-suite cannot be combined with -m, -k or --deselect')

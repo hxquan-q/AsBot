@@ -9,6 +9,7 @@ import '@/styles/github-markdown.css';
 import { ChatClient, ChatError } from './client';
 import type { ChatMessage, Session } from './protocol';
 import styles from './embed-chat.module.css';
+import { PersonalKnowledgePanel } from './personal-knowledge';
 
 type Phase =
   | { name: 'connecting' }
@@ -27,6 +28,7 @@ const BLOCKED_TEXT: Record<string, string> = {
 };
 
 const SEND_ERROR_TEXT: Record<string, string> = {
+  grant_required: 'embedChat.knowledgeError',
   unauthorized: 'embedChat.signedOut',
   not_assigned: 'embedChat.notAssigned',
   no_token: 'embedChat.noToken',
@@ -92,6 +94,16 @@ export default function EmbedChatPage() {
     };
     reader.readAsDataURL(file);
   }
+  const [library, setLibrary] = useState('');
+  const [modelAnswer, setModelAnswer] = useState(false);
+  useEffect(() => {
+    setModelAnswer(false);
+    if (!library) return;
+    // A personal library question carries no image.
+    fileVersion.current++;
+    setImage(undefined);
+    setReading(false);
+  }, [library, client]);
   const [replying, setReplying] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -142,7 +154,8 @@ export default function EmbedChatPage() {
 
   async function send() {
     const text = draft.trim();
-    if (!client || (!text && !image) || replying || reading) return;
+    if (!client || (library ? !text : !text && !image) || replying || reading)
+      return;
     const localId = `local-${Date.now()}`;
     setDraft('');
     clearImage();
@@ -158,7 +171,12 @@ export default function EmbedChatPage() {
     let replied = false;
     let ended = false;
     try {
-      for await (const { event, data } of client.send(text, image)) {
+      for await (const { event, data } of client.send(
+        text,
+        library ? undefined : image,
+        library,
+        modelAnswer,
+      )) {
         if (event === 'accepted') {
           accepted = true;
         } else if (event === 'reply') {
@@ -169,6 +187,7 @@ export default function EmbedChatPage() {
               id: data.reply_id,
               role: 'assistant',
               text: data.text,
+              excerpt: Boolean(library),
             };
             return list.some((message) => message.id === reply.id)
               ? list.map((message) =>
@@ -181,9 +200,13 @@ export default function EmbedChatPage() {
           if (event === 'error') {
             setNotice({
               text:
-                data.code === 'timeout'
-                  ? 'embedChat.replyTimeout'
-                  : 'embedChat.replyFailed',
+                data.code === 'runner_upgrade'
+                  ? 'embedChat.runnerUpgrade'
+                  : data.code === 'grant_required'
+                    ? 'embedChat.knowledgeError'
+                    : data.code === 'timeout'
+                      ? 'embedChat.replyTimeout'
+                      : 'embedChat.replyFailed',
             });
           } else if (!replied) {
             setNotice({ text: 'embedChat.noReply' });
@@ -324,6 +347,10 @@ export default function EmbedChatPage() {
                 )}
                 {message.text && <span>{message.text}</span>}
               </div>
+            ) : message.excerpt ? (
+              <div key={message.id} className="whitespace-pre-wrap break-words">
+                {message.text}
+              </div>
             ) : (
               <div key={message.id} className={`markdown-body ${styles.reply}`}>
                 <ReactMarkdown
@@ -376,6 +403,24 @@ export default function EmbedChatPage() {
 
       <footer className="shrink-0 px-4 pb-4">
         <div className="mx-auto max-w-3xl">
+          {client && session.personal_knowledge && (
+            <PersonalKnowledgePanel
+              key={session.user.id + botUuid}
+              client={client}
+              selected={library}
+              onSelect={setLibrary}
+            />
+          )}
+          {session.knowledge_answer && library && (
+            <label className="mb-2 flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={modelAnswer}
+                onChange={(e) => setModelAnswer(e.target.checked)}
+              />
+              {t('embedChat.knowledgeModelConsent')}
+            </label>
+          )}
           {notice && (
             <div
               className="mb-2 flex items-center justify-between gap-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"

@@ -39,6 +39,46 @@ E2E_TOOL_NAME = 'e2e_lookup'
 E2E_KB_UUID = 'e2e-kb-local-agent'
 
 
+def test_local_runner_grounded_answer(local_agent_e2e_tmpdir, local_agent_runtime_process):
+    """Keep the Host/SDK/LocalAgent contract executable without a private companion binary."""
+
+    async def probe(ap):
+        provider = await _inject_llm_model(ap)
+        provider.queue_llm_responses('{"statements":[{"text":"Synthetic answer.","sources":[1]}]}')
+        context = await ap.plugin_connector._current_execution_context()
+        request = {
+            'model': FAKE_MODEL_UUID,
+            'question': 'What is in the test document?',
+            'sources': [
+                {
+                    'content': 'Synthetic excerpt.',
+                    'title': 'Fixture',
+                    'knowledge_base_id': 'A',
+                    'document_id': 'doc',
+                    'chunk_id': 'chunk',
+                }
+            ],
+        }
+        event = _event(event_id='grounded-answer', conversation_id='private-fixture', text=request['question'])
+        messages = [
+            m
+            async for m in ap.agent_run_orchestrator.run(
+                event,
+                _binding(),
+                adapter_context={
+                    '_execution_context': context,
+                    '_personal_library_answer': request,
+                },
+            )
+        ]
+        assert provider._invoke_count == 1 and not provider._last_funcs
+        assert 'Synthetic excerpt.' in str(_invoke_payload_texts(provider))
+        return _content_text(messages[-1].content)
+
+    answer = _run_local_agent_probe(local_agent_e2e_tmpdir, probe)
+    assert 'Synthetic answer. [1]' in answer and 'A / doc / chunk' in answer
+
+
 def _free_port() -> int:
     """Reserve a currently-free localhost TCP port for this E2E process."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
@@ -1074,7 +1114,7 @@ def test_local_runner_compacts_history_and_persists_checkpoint(
     del local_agent_e2e_config_path, local_agent_runtime_process
 
     async def _run_probe(ap):
-        from langbot.pkg.agent.runner.transcript_store import TranscriptStore
+        from langbot.pkg.agent.runner.transcript_store import PERSONAL_LIBRARY_MESSAGE, TranscriptStore
 
         fake_requester = await _inject_llm_model(ap)
         fake_requester.queue_llm_responses(
@@ -1084,6 +1124,16 @@ def test_local_runner_compacts_history_and_persists_checkpoint(
 
         store = TranscriptStore(ap.persistence_mgr.get_db_engine())
         execution_context = await ap.plugin_connector._current_execution_context()
+        await store.append_transcript(
+            transcript_id=None,
+            event_id='private-history-fixture',
+            conversation_id='e2e-local-agent-compaction-conversation',
+            workspace_id=execution_context.workspace_uuid,
+            role='assistant',
+            content='PERSONAL_EXCERPT_DO_NOT_SEND',
+            thread_id='e2e-local-agent-thread',
+            item_type=PERSONAL_LIBRARY_MESSAGE,
+        )
         for index in range(12):
             await store.append_transcript(
                 transcript_id=None,
@@ -1120,6 +1170,7 @@ def test_local_runner_compacts_history_and_persists_checkpoint(
 
     assert len(messages) == 1
     assert _content_text(messages[0].content) == 'Compaction final answer'
+    assert all('PERSONAL_EXCERPT_DO_NOT_SEND' not in text for call in invoke_payload_texts for text in call)
     assert invoke_count == 2
     assert any('HIST_SENTINEL' in text for text in invoke_payload_texts[0])
     assert any('SUMMARY_SENTINEL compacted older history' in text for text in invoke_payload_texts[-1])

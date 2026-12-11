@@ -18,6 +18,7 @@ from ...entity.persistence.transcript import Transcript
 from langbot_plugin.api.entities.builtin.provider import message as provider_message
 
 
+PERSONAL_LIBRARY_MESSAGE = 'personal_library_message'
 UTC = datetime.timezone.utc
 
 
@@ -137,6 +138,8 @@ class TranscriptStore:
         workspace_id: str | None = None,
         thread_id: str | None = None,
         strict_thread: bool = False,
+        *,
+        include_personal_library: bool = False,
     ) -> tuple[list[dict[str, typing.Any]], int | None, int | None, bool]:
         """Page through transcript items.
 
@@ -160,6 +163,9 @@ class TranscriptStore:
         async with self._session_factory() as session:
             query = sqlalchemy.select(Transcript).where(Transcript.conversation_id == conversation_id)
             query = self._apply_scope_filters(query, bot_id, workspace_id, thread_id, strict_thread)
+
+            if not include_personal_library:
+                query = query.where(Transcript.item_type != PERSONAL_LIBRARY_MESSAGE)
 
             if direction == 'backward' and before_seq is not None:
                 query = query.where(Transcript.seq < before_seq)
@@ -227,6 +233,7 @@ class TranscriptStore:
         async with self._session_factory() as session:
             query = sqlalchemy.select(Transcript).where(
                 Transcript.conversation_id == conversation_id,
+                Transcript.item_type != PERSONAL_LIBRARY_MESSAGE,
                 Transcript.content.ilike(f'%{query_text}%'),
             )
             query = self._apply_scope_filters(query, bot_id, workspace_id, thread_id, strict_thread)
@@ -366,7 +373,11 @@ class TranscriptStore:
             query = (
                 sqlalchemy.select(sqlalchemy.func.count())
                 .select_from(Transcript)
-                .where(Transcript.conversation_id == conversation_id, Transcript.seq < seq)
+                .where(
+                    Transcript.conversation_id == conversation_id,
+                    Transcript.seq < seq,
+                    Transcript.item_type != PERSONAL_LIBRARY_MESSAGE,
+                )
             )
             query = self._apply_scope_filters(query, bot_id, workspace_id, thread_id, strict_thread)
             result = await session.execute(query)

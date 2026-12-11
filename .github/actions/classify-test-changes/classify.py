@@ -83,6 +83,11 @@ def _is_valid_sha(value):
 def classify(paths):
     lanes = set()
     for path in paths:
+        if path in {
+            'src/langbot/pkg/api/http/service/personal_knowledge.py',
+            'plugins/Runner/LocalAgent/pkg/personal_knowledge.py',
+        } or path.startswith('src/langbot/libs/weknora_api/'):
+            lanes |= {'core', 'permissions', 'sdk'}
         if under(path, 'sdk/', 'docker/', 'packaging/') or path in {
             'Dockerfile',
             '.dockerignore',

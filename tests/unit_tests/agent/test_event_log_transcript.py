@@ -428,6 +428,24 @@ class TestTranscriptStoreRealSQLite:
         assert has_more is False
 
     @pytest.mark.asyncio
+    async def test_personal_turn_is_available_only_to_employee_history(self, db_engine):
+        from langbot.pkg.agent.runner.transcript_store import PERSONAL_LIBRARY_MESSAGE
+
+        store = TranscriptStore(db_engine)
+        scope = {'bot_id': 'bot', 'workspace_id': 'workspace'}
+        for event_id, kind in [('first', 'message'), ('hidden', PERSONAL_LIBRARY_MESSAGE), ('last', 'message')]:
+            await store.append_transcript(
+                None, event_id, 'person_alice', 'assistant', **scope, item_type=kind, content=event_id
+            )
+        rows, *_ = await store.page_transcript('person_alice', limit=2, **scope)
+        assert [row['content'] for row in rows] == ['last', 'first']
+        assert not await store.search_transcript('person_alice', 'hidden', **scope)
+        rows, *_ = await store.page_transcript('person_alice', include_personal_library=True, **scope)
+        assert [row['content'] for row in rows] == ['last', 'hidden', 'first']
+        rows, *_ = await store.page_transcript('person_bob', include_personal_library=True, **scope)
+        assert not rows
+
+    @pytest.mark.asyncio
     async def test_page_transcript_caps_results_at_100(self, db_engine):
         store = TranscriptStore(db_engine)
         for i in range(101):
