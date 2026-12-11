@@ -136,13 +136,8 @@ test('an administrator creates an employee and the employee sees only granted di
     page.getByRole('row', { name: /Demo Employee C/ }),
   ).toContainText('Inspector');
   await expect(
-    page
-      .getByRole('row', { name: /Demo Employee C/ })
-      .getByRole('link', { name: 'Quality Assistant' }),
-  ).toHaveAttribute(
-    'href',
-    '/home/digital-employees?id=bot-quality&section=access',
-  );
+    page.getByRole('row', { name: /Demo Employee C/ }),
+  ).toContainText('Quality Assistant');
 
   // The employee signs in to the workbench and sees only the granted digital employee.
   // mockWorkbench is registered before the navigation so its route wins over the

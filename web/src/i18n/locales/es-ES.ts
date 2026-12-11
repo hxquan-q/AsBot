@@ -3,6 +3,7 @@ import slackSetup from './slack-setup/es-ES';
 import pipelineMigration from './pipeline-migration/es-ES';
 import workbench from './workbench/es-ES';
 import adminNav from './admin-nav/es-ES';
+import peopleAdmin from './people-admin/es-ES';
 import asbot from './asbot/es-ES';
 import pluginPermissions from './plugin-permissions/es-ES';
 import pluginCompat from './plugin-compat/es-ES';
@@ -869,6 +870,7 @@ const esES = {
   pipelineMigration,
   workbench,
   adminNav,
+  peopleAdmin,
   asbot,
   schedules: {
     title: 'Tareas programadas',
@@ -4638,7 +4640,6 @@ const esES = {
     memberUpdated: 'Rol del miembro actualizado',
     memberUpdateFailed: 'Error al actualizar el rol del miembro',
     removeMember: 'Quitar miembro',
-    removeMemberConfirm: '¿Quitar a este miembro del espacio de trabajo?',
     memberRemoved: 'Miembro eliminado',
     memberRemoveFailed: 'Error al quitar al miembro',
     transferOwnership: 'Transferir la propiedad',
@@ -7516,29 +7517,11 @@ const esES = {
     },
   },
   employeesAdmin: {
-    title: 'Empleados',
-    description:
-      'El administrador crea cuentas del panel, asigna roles y lee el uso de los empleados del sistema de negocio',
-    noPermission: 'Solo el administrador gestiona a los empleados.',
-    localOnly:
-      'Las cuentas del panel del empleado solo están disponibles en despliegues locales.',
-    tabs: {
-      employees: 'Empleados',
-      roles: 'Roles de empleado',
-      usage: 'Uso',
-      departments: 'Departamentos',
-      activity: 'Actividad',
-    },
-    intro:
-      'El administrador crea aquí la cuenta del panel de cada empleado y asigna su departamento y alcance. Los usuarios del sistema de negocio también se registran automáticamente la primera vez que abren un empleado digital, y después reciben una cuenta desde esta lista. Sus roles de empleado deciden qué empleados digitales pueden usar; crea los roles en la pestaña Roles de empleado.',
-    openToAllNote:
-      'Los empleados digitales abiertos a todos los usuarios con sesión iniciada atienden a todos, por lo que no aparecen en cada empleado.',
     newEmployee: 'Nuevo empleado',
     search: 'Buscar por nombre o número de empleado',
     name: 'Nombre',
     userId: 'Número de empleado',
     account: 'Cuenta',
-    bots: 'Empleados digitales mediante roles',
     lastActive: 'Última actividad',
     actions: 'Acciones',
     noAccount: 'Sin cuenta',
@@ -7609,11 +7592,8 @@ const esES = {
     departmentFilter: 'Filtrar por departamento',
     departmentOf: 'Departamento de {{name}}',
     departmentError: 'No se pudo cambiar el departamento',
-    employeeRoles: 'Roles de empleado',
     employeeRolesOf: 'Roles de empleado de {{name}}',
     noRoles: 'Sin roles',
-    noRolesYet:
-      'Todavía no hay roles de empleado. Créalos en la pestaña Roles de empleado.',
     employeeRolesError: 'No se pudieron cambiar los roles de empleado',
     departments: {
       intro:
@@ -7642,14 +7622,9 @@ const esES = {
       notFound: 'Este departamento ya no existe.',
     },
     roles: {
-      intro:
-        'Un rol de empleado decide qué empleados digitales pueden usar sus empleados. Un empleado puede tener varios roles y usar los empleados digitales de todos ellos. Los empleados digitales abiertos a todos los usuarios con sesión iniciada no necesitan rol.',
       name: 'Nombre del rol',
       namePlaceholder: 'p. ej., Inspector de calidad',
-      bots: 'Empleados digitales',
       botsOf: 'Elegir los empleados digitales de {{name}}',
-      editBots: 'Elegir',
-      members: 'Empleados',
       noBizBots: 'Todavía no hay empleados digitales del sistema de negocio.',
       botsLoadError: 'No se pudieron cargar los empleados digitales',
       botsError: 'No se pudieron cambiar los empleados digitales del rol',
@@ -7663,8 +7638,6 @@ const esES = {
       deleteTitle: '¿Eliminar el rol de empleado «{{name}}»?',
       deleteDescription:
         'Sus empleados ya no podrán usar los empleados digitales que concede, salvo que otro de sus roles también los conceda.',
-      empty:
-        'Todavía no hay roles de empleado. Crea uno, elige sus empleados digitales y asígnalo a los empleados en la pestaña Empleados.',
       loadError: 'No se pudieron cargar los roles de empleado',
       createError: 'No se pudo crear el rol de empleado',
       renameError: 'No se pudo cambiar el nombre del rol de empleado',

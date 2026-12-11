@@ -196,7 +196,7 @@ export function NewEmployeeDialog({
             <Label>{t('employeesAdmin.new.rolesLabel')}</Label>
             {roles.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {t('employeesAdmin.noRolesYet')}
+                {t('peopleAdmin.person.noRolesYet')}
               </p>
             ) : (
               <div className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border p-1">

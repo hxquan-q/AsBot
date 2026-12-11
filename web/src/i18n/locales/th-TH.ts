@@ -3,6 +3,7 @@ import slackSetup from './slack-setup/th-TH';
 import pipelineMigration from './pipeline-migration/th-TH';
 import workbench from './workbench/th-TH';
 import adminNav from './admin-nav/th-TH';
+import peopleAdmin from './people-admin/th-TH';
 import asbot from './asbot/th-TH';
 import pluginPermissions from './plugin-permissions/th-TH';
 import pluginCompat from './plugin-compat/th-TH';
@@ -843,6 +844,7 @@ const thTH = {
   pipelineMigration,
   workbench,
   adminNav,
+  peopleAdmin,
   asbot,
   schedules: {
     title: 'ตารางเวลา',
@@ -4461,7 +4463,6 @@ const thTH = {
     memberUpdated: 'อัปเดตบทบาทสมาชิกแล้ว',
     memberUpdateFailed: 'อัปเดตบทบาทสมาชิกไม่สำเร็จ',
     removeMember: 'ลบสมาชิก',
-    removeMemberConfirm: 'ลบสมาชิกคนนี้ออกจากพื้นที่ทำงานหรือไม่?',
     memberRemoved: 'ลบสมาชิกแล้ว',
     memberRemoveFailed: 'ลบสมาชิกไม่สำเร็จ',
     transferOwnership: 'โอนความเป็นเจ้าของ',
@@ -7248,28 +7249,11 @@ const thTH = {
     },
   },
   employeesAdmin: {
-    title: 'พนักงาน',
-    description:
-      'ผู้ดูแลสร้างบัญชีพื้นที่ทำงาน กำหนดบทบาท และดูการใช้งานของพนักงานในระบบธุรกิจ',
-    noPermission: 'มีผู้ดูแลจัดการพนักงานเท่านั้น',
-    localOnly: 'บัญชีพื้นที่ทำงานพนักงานใช้ได้เฉพาะการติดตั้งแบบโลคัลเท่านั้น',
-    tabs: {
-      employees: 'พนักงาน',
-      roles: 'บทบาทพนักงาน',
-      usage: 'การใช้งาน',
-      departments: 'แผนก',
-      activity: 'ประวัติการใช้งาน',
-    },
-    intro:
-      'ผู้ดูแลสร้างบัญชีพื้นที่ทำงานของพนักงาน กำหนดแผนกและขอบเขตที่นี่ ผู้ใช้ระบบธุรกิจยังถูกลงทะเบียนโดยอัตโนมัติเมื่อเปิดพนักงานดิจิทัลครั้งแรก แล้วจึงได้รับบัญชีจากรายการนี้ บทบาทพนักงานของแต่ละคนเป็นตัวกำหนดว่าใช้พนักงานดิจิทัลใดได้ สร้างบทบาทได้ในแท็บ “บทบาทพนักงาน”',
-    openToAllNote:
-      'พนักงานดิจิทัลที่เปิดให้ผู้ใช้ที่เข้าสู่ระบบทุกคนใช้ได้จะให้บริการทุกคน จึงไม่แสดงไว้ใต้พนักงานแต่ละคน',
     newEmployee: 'พนักงานใหม่',
     search: 'ค้นหาตามชื่อหรือรหัสพนักงาน',
     name: 'ชื่อ',
     userId: 'รหัสพนักงาน',
     account: 'บัญชี',
-    bots: 'พนักงานดิจิทัลผ่านบทบาท',
     lastActive: 'ใช้งานล่าสุด',
     actions: 'การดำเนินการ',
     noAccount: 'ยังไม่มีบัญชี',
@@ -7337,10 +7321,8 @@ const thTH = {
     departmentFilter: 'กรองตามแผนก',
     departmentOf: 'แผนกของ {{name}}',
     departmentError: 'เปลี่ยนแผนกไม่สำเร็จ',
-    employeeRoles: 'บทบาทพนักงาน',
     employeeRolesOf: 'บทบาทพนักงานของ {{name}}',
     noRoles: 'ไม่มีบทบาท',
-    noRolesYet: 'ยังไม่มีบทบาทพนักงาน สร้างได้ในแท็บ “บทบาทพนักงาน”',
     employeeRolesError: 'เปลี่ยนบทบาทพนักงานไม่สำเร็จ',
     departments: {
       intro:
@@ -7368,14 +7350,9 @@ const thTH = {
       notFound: 'แผนกนี้ไม่มีอยู่แล้ว',
     },
     roles: {
-      intro:
-        'บทบาทพนักงานกำหนดว่าพนักงานที่มีบทบาทนั้นใช้พนักงานดิจิทัลใดได้ พนักงานหนึ่งคนมีได้หลายบทบาทและใช้พนักงานดิจิทัลของทุกบทบาทได้ พนักงานดิจิทัลที่เปิดให้ผู้ใช้ที่เข้าสู่ระบบทุกคนไม่ต้องใช้บทบาท',
       name: 'ชื่อบทบาท',
       namePlaceholder: 'เช่น ผู้ตรวจสอบคุณภาพ',
-      bots: 'พนักงานดิจิทัล',
       botsOf: 'เลือกพนักงานดิจิทัลของ {{name}}',
-      editBots: 'เลือก',
-      members: 'จำนวนคน',
       noBizBots: 'ยังไม่มีพนักงานดิจิทัลของระบบธุรกิจ',
       botsLoadError: 'โหลดพนักงานดิจิทัลไม่สำเร็จ',
       botsError: 'เปลี่ยนพนักงานดิจิทัลของบทบาทไม่สำเร็จ',
@@ -7389,8 +7366,6 @@ const thTH = {
       deleteTitle: 'ลบบทบาทพนักงาน “{{name}}” หรือไม่',
       deleteDescription:
         'พนักงานที่มีบทบาทนี้จะใช้พนักงานดิจิทัลที่บทบาทนี้ให้สิทธิ์ไม่ได้อีก เว้นแต่บทบาทอื่นของพวกเขาให้สิทธิ์ไว้ด้วย',
-      empty:
-        'ยังไม่มีบทบาทพนักงาน สร้างบทบาท เลือกพนักงานดิจิทัล แล้วมอบบทบาทให้พนักงานในแท็บ “พนักงาน”',
       loadError: 'โหลดบทบาทพนักงานไม่สำเร็จ',
       createError: 'สร้างบทบาทพนักงานไม่สำเร็จ',
       renameError: 'เปลี่ยนชื่อบทบาทพนักงานไม่สำเร็จ',

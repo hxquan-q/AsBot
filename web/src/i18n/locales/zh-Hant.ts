@@ -3,6 +3,7 @@ import wxoaMenu from './wxoa-menu/zh-Hant';
 import pipelineMigration from './pipeline-migration/zh-Hant';
 import workbench from './workbench/zh-Hant';
 import adminNav from './admin-nav/zh-Hant';
+import peopleAdmin from './people-admin/zh-Hant';
 import asbot from './asbot/zh-Hant';
 import pluginPermissions from './plugin-permissions/zh-Hant';
 import pluginCompat from './plugin-compat/zh-Hant';
@@ -805,6 +806,7 @@ const zhHant = {
   pipelineMigration,
   workbench,
   adminNav,
+  peopleAdmin,
   asbot,
   schedules: {
     title: '定時任務',
@@ -4285,7 +4287,6 @@ const zhHant = {
     memberUpdated: '成員角色已更新',
     memberUpdateFailed: '更新成員角色失敗',
     removeMember: '移除成員',
-    removeMemberConfirm: '確定要將此成員移出工作區嗎？',
     memberRemoved: '成員已移除',
     memberRemoveFailed: '移除成員失敗',
     transferOwnership: '轉讓擁有權',
@@ -7016,27 +7017,11 @@ const zhHant = {
     },
   },
   employeesAdmin: {
-    title: '員工',
-    description: '管理員為業務系統員工開通帳號、分配角色，並查看用量',
-    noPermission: '只有管理員可以管理員工。',
-    localOnly: '員工工作台帳號僅在本機部署中可用。',
-    tabs: {
-      employees: '員工',
-      roles: '員工角色',
-      usage: '用量',
-      departments: '部門',
-      activity: '使用紀錄',
-    },
-    intro:
-      '管理員在這裡為員工開通工作台帳號、分配部門和工作範圍。業務系統的使用者第一次開啟數位員工時也會自動登記，之後在列表裡為他們開通帳號。員工能使用哪些數位員工，由他們的員工角色決定；員工角色在「員工角色」分頁新增。',
-    openToAllNote:
-      '設為「所有登入使用者」可用的數位員工對所有人開放，不會列在每位員工名下。',
     newEmployee: '新建員工',
     search: '依姓名或工號搜尋',
     name: '姓名',
     userId: '工號',
     account: '帳號狀態',
-    bots: '經由角色可用的數位員工',
     lastActive: '最近活躍',
     actions: '操作',
     noAccount: '未開通',
@@ -7099,10 +7084,8 @@ const zhHant = {
     departmentFilter: '依部門篩選',
     departmentOf: '{{name}} 的部門',
     departmentError: '變更部門失敗',
-    employeeRoles: '員工角色',
     employeeRolesOf: '{{name}} 的員工角色',
     noRoles: '無角色',
-    noRolesYet: '還沒有員工角色。可以在「員工角色」分頁新增。',
     employeeRolesError: '變更員工角色失敗',
     departments: {
       intro:
@@ -7130,14 +7113,9 @@ const zhHant = {
       notFound: '這個部門已不存在。',
     },
     roles: {
-      intro:
-        '員工角色決定擁有它的員工可以使用哪些數位員工。一位員工可以有多個角色，能使用這些角色授予的全部數位員工。設為「所有登入使用者」可用的數位員工不需要角色。',
       name: '角色名稱',
       namePlaceholder: '例如：品檢員',
-      bots: '數位員工',
       botsOf: '選擇「{{name}}」的數位員工',
-      editBots: '選擇',
-      members: '人數',
       noBizBots: '還沒有業務系統數位員工。',
       botsLoadError: '載入數位員工失敗',
       botsError: '變更角色的數位員工失敗',
@@ -7151,8 +7129,6 @@ const zhHant = {
       deleteTitle: '刪除員工角色「{{name}}」？',
       deleteDescription:
         '擁有這個角色的員工將不能再使用它授予的數位員工，除非他們的其他角色也授予了這些數位員工。',
-      empty:
-        '還沒有員工角色。新增一個角色並選擇它的數位員工，再到「員工」分頁分給員工。',
       loadError: '載入員工角色失敗',
       createError: '新增員工角色失敗',
       renameError: '修改員工角色名稱失敗',

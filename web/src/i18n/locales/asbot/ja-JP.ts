@@ -143,7 +143,7 @@ export default {
     rolesChanged:
       'ロールが変更されました。最新の一覧を確認してから権限を変更してください。',
     rolesLoadFailed: 'ロールを読み込めませんでした。',
-    noRoles: 'ロールはまだありません。「従業員 > ロール」で作成してください。',
+    noRoles: 'ロールはまだありません。「ロールと権限」で作成してください。',
     roleGranted: '「{{role}}」が利用できるようになりました',
     roleRevoked: '「{{role}}」は利用できなくなりました',
     roleUpdateFailed: 'ロールを更新できませんでした',

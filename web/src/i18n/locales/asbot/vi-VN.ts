@@ -142,7 +142,7 @@ export default {
     rolesChanged:
       'Vai trò đã thay đổi. Hãy kiểm tra danh sách mới trước khi thay đổi quyền truy cập.',
     rolesLoadFailed: 'Không thể tải vai trò.',
-    noRoles: 'Chưa có vai trò. Hãy tạo trong Nhân viên > Vai trò.',
+    noRoles: 'Chưa có vai trò. Hãy tạo trong Vai trò và quyền.',
     roleGranted: '"{{role}}" giờ có thể dùng nó',
     roleRevoked: '"{{role}}" không còn dùng được nó',
     roleUpdateFailed: 'Không thể cập nhật vai trò',

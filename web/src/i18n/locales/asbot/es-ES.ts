@@ -146,7 +146,7 @@ export default {
     rolesChanged:
       'El rol ha cambiado. Revisa la lista actualizada antes de cambiar el acceso.',
     rolesLoadFailed: 'No se pudieron cargar los roles.',
-    noRoles: 'Aún no hay roles. Créelos en Empleados > Roles.',
+    noRoles: 'Aún no hay roles. Créelos en Roles y permisos.',
     roleGranted: '«{{role}}» ya puede usarlo',
     roleRevoked: '«{{role}}» ya no puede usarlo',
     roleUpdateFailed: 'No se pudo actualizar el rol',

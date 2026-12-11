@@ -156,9 +156,7 @@ export default function AccessTab({
               </div>
             ) : (
               <Button size="sm" variant="outline" asChild>
-                <Link to="/home/employees?tab=roles">
-                  {t('bots.employees.manageRoles')}
-                </Link>
+                <Link to="/home/roles">{t('bots.employees.manageRoles')}</Link>
               </Button>
             ))
           }

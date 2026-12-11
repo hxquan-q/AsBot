@@ -23,6 +23,14 @@ export interface WorkspaceMembership {
   created_at: string;
 }
 
+/** A fixed Workspace role and the permissions it grants, in the server's order. */
+export interface WorkspaceRoleGrant {
+  role: WorkspaceRole;
+  /** False for the owner: ownership is never handed out. */
+  assignable: boolean;
+  permissions: string[];
+}
+
 /** Cloud daily message quota for the current Workspace (UTC calendar day). */
 export interface MessageQuota {
   /** False when the plan does not cap messages (limit/remaining are -1). */

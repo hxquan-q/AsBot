@@ -3,6 +3,7 @@ import wxoaMenu from './wxoa-menu/zh-Hans';
 import pipelineMigration from './pipeline-migration/zh-Hans';
 import workbench from './workbench/zh-Hans';
 import adminNav from './admin-nav/zh-Hans';
+import peopleAdmin from './people-admin/zh-Hans';
 import asbot from './asbot/zh-Hans';
 import pluginPermissions from './plugin-permissions/zh-Hans';
 import pluginCompat from './plugin-compat/zh-Hans';
@@ -810,6 +811,7 @@ const zhHans = {
   pipelineMigration,
   workbench,
   adminNav,
+  peopleAdmin,
   asbot,
   schedules: {
     title: '定时任务',
@@ -4289,7 +4291,6 @@ const zhHans = {
     memberUpdated: '成员角色已更新',
     memberUpdateFailed: '更新成员角色失败',
     removeMember: '移除成员',
-    removeMemberConfirm: '确定将此成员移出工作区吗？',
     memberRemoved: '成员已移除',
     memberRemoveFailed: '移除成员失败',
     transferOwnership: '转让所有权',
@@ -7020,27 +7021,11 @@ const zhHans = {
     },
   },
   employeesAdmin: {
-    title: '员工',
-    description: '管理员为业务系统员工开号、分配角色，并查看用量',
-    noPermission: '只有管理员可以管理员工。',
-    localOnly: '员工工作台账号仅在本地部署中可用。',
-    tabs: {
-      employees: '员工',
-      roles: '员工角色',
-      usage: '用量',
-      departments: '部门',
-      activity: '使用记录',
-    },
-    intro:
-      '管理员在这里为员工开通工作台账号、分配部门和工作范围。业务系统的用户第一次打开数字员工时也会自动登记，之后在列表里给他们开号。员工能使用哪些数字员工，由他们的员工角色决定；员工角色在“员工角色”标签里新建。',
-    openToAllNote:
-      '设为“所有登录用户”可用的数字员工对所有人开放，不在每位员工名下列出。',
     newEmployee: '新建员工',
     search: '按姓名或工号搜索',
     name: '姓名',
     userId: '工号',
     account: '账号状态',
-    bots: '经由角色可用的数字员工',
     lastActive: '最近活跃',
     actions: '操作',
     noAccount: '未开号',
@@ -7103,10 +7088,8 @@ const zhHans = {
     departmentFilter: '按部门筛选',
     departmentOf: '{{name}} 的部门',
     departmentError: '修改部门失败',
-    employeeRoles: '员工角色',
     employeeRolesOf: '{{name}} 的员工角色',
     noRoles: '无角色',
-    noRolesYet: '还没有员工角色。可以在“员工角色”标签里新建。',
     employeeRolesError: '修改员工角色失败',
     departments: {
       intro:
@@ -7134,14 +7117,9 @@ const zhHans = {
       notFound: '这个部门已不存在。',
     },
     roles: {
-      intro:
-        '员工角色决定拥有它的员工可以使用哪些数字员工。一位员工可以有多个角色，能使用这些角色授予的全部数字员工。设为“所有登录用户”可用的数字员工不需要角色。',
       name: '角色名称',
       namePlaceholder: '例如：质检员',
-      bots: '数字员工',
       botsOf: '选择“{{name}}”的数字员工',
-      editBots: '选择',
-      members: '人数',
       noBizBots: '还没有业务系统数字员工。',
       botsLoadError: '加载数字员工失败',
       botsError: '修改角色的数字员工失败',
@@ -7155,8 +7133,6 @@ const zhHans = {
       deleteTitle: '删除员工角色“{{name}}”？',
       deleteDescription:
         '拥有这个角色的员工将不能再使用它授予的数字员工，除非他们的其他角色也授予了这些数字员工。',
-      empty:
-        '还没有员工角色。新建一个角色并选择它的数字员工，再到“员工”标签里分给员工。',
       loadError: '加载员工角色失败',
       createError: '新建员工角色失败',
       renameError: '修改员工角色名称失败',

@@ -10,6 +10,7 @@ import {
   PlusCircle,
   Server,
   Settings,
+  ShieldCheck,
   Sparkles,
   SquareUserRound,
   Users,
@@ -30,7 +31,7 @@ import {
 } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useCurrentWorkspace } from '@/app/infra/http';
-import { systemInfo } from '@/app/infra/http/HttpClient';
+import { usePeopleAccess } from '@/app/home/employees/access';
 import {
   useSidebarData,
   type SidebarEntityItem,
@@ -115,9 +116,8 @@ export default function GlobalSearchDialog({
   const { t } = useTranslation();
   const data = useSidebarData();
   const workspace = useCurrentWorkspace();
-  const canManageEmployees =
-    (workspace?.permissions.includes('member.invite') ?? false) &&
-    systemInfo.deployment_mode !== 'cloud';
+  const peopleAccess = usePeopleAccess();
+  const canSeePeople = peopleAccess.manageEmployees || peopleAccess.viewMembers;
   const { navItems: settingsItems } = useSettingsNavItems();
   const [query, setQuery] = useState('');
   const recentStorageKey = `${RECENT_KEY_PREFIX}:${workspace?.workspace.uuid ?? 'default'}`;
@@ -190,14 +190,23 @@ export default function GlobalSearchDialog({
       '/home/digital-employees',
       ['digital employees', 'employees', 'bizsystem'],
     ]);
-    if (canManageEmployees)
-      pages.push([
-        'employees',
-        t('employeesAdmin.title'),
-        <Users className={ICON} />,
-        '/home/employees',
-        ['employees', 'accounts', 'roles', 'departments'],
-      ]);
+    if (canSeePeople)
+      pages.push(
+        [
+          'employees',
+          t('peopleAdmin.title'),
+          <Users className={ICON} />,
+          '/home/employees',
+          ['employees', 'members', 'people', 'accounts', 'departments'],
+        ],
+        [
+          'roles',
+          t('peopleAdmin.roles.title'),
+          <ShieldCheck className={ICON} />,
+          '/home/roles',
+          ['roles', 'permissions'],
+        ],
+      );
     for (const [id, title, icon, route, keywords] of pages) {
       list.push({
         key: `page:${id}`,
@@ -395,7 +404,7 @@ export default function GlobalSearchDialog({
       });
     }
     return list;
-  }, [data, settingsItems, createOptions, canManageEmployees, t]);
+  }, [data, settingsItems, createOptions, canSeePeople, t]);
 
   const byKey = useMemo(
     () => new Map(entries.map((entry) => [entry.key, entry])),

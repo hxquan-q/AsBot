@@ -134,7 +134,7 @@ export default function BotEmployeesPanel({
             </h3>
             {canManageRoles && (
               <Button variant="outline" size="sm" className="ml-auto" asChild>
-                <Link to="/home/employees?tab=roles">
+                <Link to="/home/roles">
                   <ShieldCheck />
                   {t('bots.employees.manageRoles')}
                 </Link>

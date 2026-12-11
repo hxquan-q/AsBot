@@ -103,6 +103,8 @@ export interface WorkbenchEmployeeMock {
   user_id: string;
   user_name: string;
   role_ids?: number[];
+  /** The employee's department, by ID; none by default. */
+  department_id?: number | null;
 }
 
 export interface WorkbenchRoleMock {
@@ -118,7 +120,9 @@ interface LangBotApiMockState {
   bots: BotMock[];
   workbenchEmployees: Required<WorkbenchEmployeeMock>[];
   workbenchRoles: WorkbenchRoleMock[];
-  workbenchDepartments: { id: number; name: string; employee_count: number }[];
+  workbenchDepartments: { id: number; name: string }[];
+  /** Admin members the members routes list. */
+  workspaceMembers: WorkspaceEntryMock['membership'][];
   counters: Record<string, number>;
   knowledgeBases: KnowledgeBaseMock[];
   mcpServers: MCPServerMock[];
@@ -969,6 +973,63 @@ function workbenchRole(state: LangBotApiMockState, role: WorkbenchRoleMock) {
   };
 }
 
+function departmentOf(state: LangBotApiMockState, id: number | null) {
+  const department = state.workbenchDepartments.find((item) => item.id === id);
+  return department ? { id: department.id, name: department.name } : null;
+}
+
+// The fixed Workspace roles and their permissions, as the backend's
+// permissions_for_role() returns them, in Permission order.
+const PERMISSIONS = [
+  'workspace.view',
+  'workspace.update',
+  'workspace.delete',
+  'member.view',
+  'member.invite',
+  'member.update_role',
+  'member.remove',
+  'resource.view',
+  'resource.manage',
+  'runtime.operate',
+  'provider_secret.manage',
+  'api_key.manage',
+  'audit.view',
+  'data.export',
+  'billing_link.manage',
+];
+const VIEW_PERMISSIONS = ['workspace.view', 'member.view', 'resource.view'];
+function grantsOnly(granted: string[]) {
+  return PERMISSIONS.filter((permission) => granted.includes(permission));
+}
+const WORKSPACE_ROLE_GRANTS = [
+  { role: 'owner', assignable: false, permissions: PERMISSIONS },
+  {
+    role: 'admin',
+    assignable: true,
+    permissions: PERMISSIONS.filter(
+      (permission) =>
+        permission !== 'workspace.delete' &&
+        permission !== 'billing_link.manage',
+    ),
+  },
+  {
+    role: 'developer',
+    assignable: true,
+    permissions: grantsOnly([
+      ...VIEW_PERMISSIONS,
+      'resource.manage',
+      'runtime.operate',
+      'provider_secret.manage',
+    ]),
+  },
+  {
+    role: 'operator',
+    assignable: true,
+    permissions: grantsOnly([...VIEW_PERMISSIONS, 'runtime.operate']),
+  },
+  { role: 'viewer', assignable: true, permissions: VIEW_PERMISSIONS },
+];
+
 function rolesOf(
   state: LangBotApiMockState,
   employee: Required<WorkbenchEmployeeMock>,
@@ -998,7 +1059,7 @@ async function handleWorkbenchAdmin(
             user_name: employee.user_name,
             last_seen_at: seenAt,
             account: null,
-            department: null,
+            department: departmentOf(state, employee.department_id),
             roles: roles.map(({ id, name }) => ({ id, name })),
             bots: state.bots
               .filter(
@@ -1033,6 +1094,7 @@ async function handleWorkbenchAdmin(
       user_id: userId,
       user_name: String(body.user_name || ''),
       role_ids: [],
+      department_id: null,
     });
     await fulfillJson(route, {
       user_id: userId,
@@ -1054,7 +1116,11 @@ async function handleWorkbenchAdmin(
       await fulfillError(route, 404, 'employee_not_found', 'not found');
       return true;
     }
-    await fulfillJson(route, { department: null });
+    employee.department_id =
+      (parseJsonBody(route).department_id as number | null) ?? null;
+    await fulfillJson(route, {
+      department: departmentOf(state, employee.department_id),
+    });
     return true;
   }
 
@@ -1071,15 +1137,20 @@ async function handleWorkbenchAdmin(
         return true;
       }
       const id = Number(nextId(state, 'department').split('-')[1]);
-      const department = { id, name, employee_count: 0 };
+      const department = { id, name };
       state.workbenchDepartments.push(department);
-      await fulfillJson(route, department);
+      await fulfillJson(route, { ...department, employee_count: 0 });
       return true;
     }
     await fulfillJson(route, {
-      departments: [...state.workbenchDepartments].sort((a, b) =>
-        a.name.localeCompare(b.name),
-      ),
+      departments: [...state.workbenchDepartments]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((department) => ({
+          ...department,
+          employee_count: state.workbenchEmployees.filter(
+            (employee) => employee.department_id === department.id,
+          ).length,
+        })),
     });
     return true;
   }
@@ -1315,7 +1386,33 @@ async function handleBackendApi(route: Route, state: LangBotApiMockState) {
   // The members panel reads both lists for every Workspace it shows.
   const membersMatch = path.match(/^\/api\/v1\/workspaces\/([^/]+)\/members$/);
   if (membersMatch && method === 'GET') {
-    return fulfillJson(route, { members: [] });
+    return fulfillJson(route, { members: state.workspaceMembers });
+  }
+  const memberMatch = path.match(
+    /^\/api\/v1\/workspaces\/([^/]+)\/members\/([^/]+)$/,
+  );
+  if (memberMatch) {
+    const member = state.workspaceMembers.find(
+      (item) => item.account_uuid === decodeURIComponent(memberMatch[2]),
+    );
+    if (!member) {
+      return fulfillError(route, 404, 'member_not_found', 'not found');
+    }
+    if (method === 'PATCH') {
+      member.role = parseJsonBody(route)
+        .role as WorkspaceEntryMock['membership']['role'];
+      return fulfillJson(route, { member });
+    }
+    if (method === 'DELETE') {
+      state.workspaceMembers = state.workspaceMembers.filter(
+        (item) => item !== member,
+      );
+      return fulfillJson(route, {});
+    }
+  }
+  const rolesMatch = path.match(/^\/api\/v1\/workspaces\/([^/]+)\/roles$/);
+  if (rolesMatch && method === 'GET') {
+    return fulfillJson(route, { roles: WORKSPACE_ROLE_GRANTS });
   }
   const invitationsMatch = path.match(
     /^\/api\/v1\/workspaces\/([^/]+)\/invitations$/,
@@ -2163,6 +2260,10 @@ export async function installLangBotApiMocks(
     agents?: (JsonRecord & { uuid: string })[];
     workbenchEmployees?: WorkbenchEmployeeMock[];
     workbenchRoles?: WorkbenchRoleMock[];
+    /** Departments that exist from the start. */
+    workbenchDepartments?: { id: number; name: string }[];
+    /** Admin members besides nobody; listed when the instance is not single-admin. */
+    workspaceMembers?: WorkspaceEntryMock['membership'][];
     language?: string;
     monitoringData?: unknown;
     monitoringSessions?: unknown[];
@@ -2193,6 +2294,8 @@ export async function installLangBotApiMocks(
     agents = [],
     workbenchEmployees = [],
     workbenchRoles = [],
+    workbenchDepartments = [],
+    workspaceMembers = [],
     language = 'en-US',
     monitoringData,
     monitoringSessions,
@@ -2218,13 +2321,15 @@ export async function installLangBotApiMocks(
     workbenchEmployees: workbenchEmployees.map((employee) => ({
       ...employee,
       role_ids: employee.role_ids ?? [],
+      department_id: employee.department_id ?? null,
     })),
     workbenchRoles: workbenchRoles.map((role) => ({ ...role })),
-    workbenchDepartments: [],
+    workbenchDepartments: workbenchDepartments.map((item) => ({ ...item })),
+    workspaceMembers: workspaceMembers.map((member) => ({ ...member })),
     // Role IDs created by the page continue after the seeded ones.
     counters: {
       role: Math.max(0, ...workbenchRoles.map((role) => role.id)),
-      department: 0,
+      department: Math.max(0, ...workbenchDepartments.map((item) => item.id)),
     },
     knowledgeBases: [],
     mcpServers: [],

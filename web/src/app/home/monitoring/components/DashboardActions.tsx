@@ -187,7 +187,7 @@ export default function DashboardActions() {
         {canSeeRoles && (
           <li className="grid min-w-0 content-start">
             <Button asChild variant="outline" className={actionClass}>
-              <Link to="/home/employees?tab=roles">
+              <Link to="/home/roles">
                 <UsersRound />
                 <span>{t('adminNav.dashboard.employeeAccess')}</span>
               </Link>

@@ -129,7 +129,7 @@ export default {
     rolesNoPermission: '你沒有管理員工角色的權限。',
     rolesChanged: '角色已變更，請核對最新清單後再調整授權。',
     rolesLoadFailed: '角色載入失敗。',
-    noRoles: '還沒有角色，請先在「員工 > 角色」中建立。',
+    noRoles: '還沒有角色，請先在「角色與權限」中建立。',
     roleGranted: '「{{role}}」現在可以使用它',
     roleRevoked: '「{{role}}」不能再使用它',
     roleUpdateFailed: '更新角色失敗',

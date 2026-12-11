@@ -3,6 +3,7 @@ import wxoaMenu from './wxoa-menu/en-US';
 import pipelineMigration from './pipeline-migration/en-US';
 import workbench from './workbench/en-US';
 import adminNav from './admin-nav/en-US';
+import peopleAdmin from './people-admin/en-US';
 import asbot from './asbot/en-US';
 import pluginPermissions from './plugin-permissions/en-US';
 import pluginCompat from './plugin-compat/en-US';
@@ -863,6 +864,7 @@ const enUS = {
   pipelineMigration,
   workbench,
   adminNav,
+  peopleAdmin,
   asbot,
   schedules: {
     title: 'Schedules',
@@ -4561,7 +4563,6 @@ const enUS = {
     memberUpdated: 'Member role updated',
     memberUpdateFailed: 'Failed to update member role',
     removeMember: 'Remove member',
-    removeMemberConfirm: 'Remove this member from the Workspace?',
     memberRemoved: 'Member removed',
     memberRemoveFailed: 'Failed to remove member',
     transferOwnership: 'Transfer ownership',
@@ -7412,29 +7413,11 @@ const enUS = {
     },
   },
   employeesAdmin: {
-    title: 'Employees',
-    description:
-      'The administrator creates workbench accounts, assigns roles, and reads usage of business system employees',
-    noPermission: 'Only the administrator manages employees.',
-    localOnly:
-      'Employee workbench accounts are available in local deployments only.',
-    tabs: {
-      employees: 'Employees',
-      roles: 'Employee roles',
-      usage: 'Usage',
-      departments: 'Departments',
-      activity: 'Activity',
-    },
-    intro:
-      "The administrator creates each employee's workbench account and assigns the department and scope here. Business system users are also registered automatically the first time they open a digital employee, and are then given an account from this list. Their employee roles decide which digital employees they may use; create roles in the Employee roles tab.",
-    openToAllNote:
-      'Digital employees open to all signed-in users serve everyone, so they are not listed under each employee.',
     newEmployee: 'New employee',
     search: 'Search by name or employee ID',
     name: 'Name',
     userId: 'Employee ID',
     account: 'Account',
-    bots: 'Digital employees through roles',
     lastActive: 'Last active',
     actions: 'Actions',
     noAccount: 'No account',
@@ -7504,10 +7487,8 @@ const enUS = {
     departmentFilter: 'Filter by department',
     departmentOf: 'Department of {{name}}',
     departmentError: 'Failed to change the department',
-    employeeRoles: 'Employee roles',
     employeeRolesOf: 'Employee roles of {{name}}',
     noRoles: 'No roles',
-    noRolesYet: 'No employee roles yet. Create them in the Employee roles tab.',
     employeeRolesError: 'Failed to change the employee roles',
     departments: {
       intro:
@@ -7535,14 +7516,9 @@ const enUS = {
       notFound: 'This department no longer exists.',
     },
     roles: {
-      intro:
-        'An employee role decides which digital employees its employees may use. An employee can have several roles and may use the digital employees of all of them. Digital employees open to all signed-in users need no role.',
       name: 'Role name',
       namePlaceholder: 'e.g. Quality inspector',
-      bots: 'Digital employees',
       botsOf: 'Choose the digital employees of {{name}}',
-      editBots: 'Choose',
-      members: 'Employees',
       noBizBots: 'No business system digital employees yet.',
       botsLoadError: 'Failed to load digital employees',
       botsError: 'Failed to change the digital employees of the role',
@@ -7556,8 +7532,6 @@ const enUS = {
       deleteTitle: 'Delete the employee role "{{name}}"?',
       deleteDescription:
         'Its employees can no longer use the digital employees it grants, unless another of their roles grants them too.',
-      empty:
-        'No employee roles yet. Create one, choose its digital employees, then give it to employees in the Employees tab.',
       loadError: 'Failed to load employee roles',
       createError: 'Failed to create the employee role',
       renameError: 'Failed to rename the employee role',

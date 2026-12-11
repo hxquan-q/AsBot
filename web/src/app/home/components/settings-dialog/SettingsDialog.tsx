@@ -390,6 +390,7 @@ export default function SettingsDialog({
                 section={section}
                 active={open}
                 onBlockingChange={setBlocking}
+                onLeave={() => onOpenChange(false)}
               />
             </div>
           </main>
@@ -412,12 +413,15 @@ export function SettingsSectionPanel({
   section,
   active,
   onBlockingChange,
+  onLeave,
 }: {
   section: SettingsSection;
   /** Whether the section is on screen; panels load their data then. */
   active: boolean;
   /** Only the Models panel raises a nested modal that must block closing. */
   onBlockingChange?: (blocking: boolean) => void;
+  /** Closes the dialog showing the section, as a link to another page leaves it. */
+  onLeave?: () => void;
 }) {
   const {
     canManageApiKeys,
@@ -431,7 +435,7 @@ export function SettingsSectionPanel({
     case 'members':
       // Hidden on a single-admin instance; the page redirects there anyway.
       return systemInfo.single_admin ? null : (
-        <WorkspaceMembersPanel active={active} />
+        <WorkspaceMembersPanel active={active} onLeave={onLeave} />
       );
     case 'executionEnvironment':
       return <ExecutionEnvironmentPanel active={active} />;

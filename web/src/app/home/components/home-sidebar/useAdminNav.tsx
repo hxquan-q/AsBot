@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   PlusCircle,
   Puzzle,
+  ShieldCheck,
   SquareUserRound,
   Users,
   Workflow,
@@ -23,7 +24,8 @@ import {
   settingsSectionRoute,
   useSettingsNavItems,
 } from '@/app/home/components/settings-dialog/SettingsDialog';
-import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
+import { usePeopleAccess } from '@/app/home/employees/access';
+import { useCurrentWorkspace } from '@/app/infra/http';
 import { useSidebarData } from './SidebarDataContext';
 import { sidebarConfigList } from './sidbarConfigList';
 
@@ -98,10 +100,9 @@ export function useAdminNav({
     ];
   }
 
-  // Employee workbench accounts exist in local mode only.
-  const canManageEmployees =
-    permissions.includes('member.invite') &&
-    systemInfo.deployment_mode !== 'cloud';
+  // Business people exist in local mode only; admin members without a single administrator.
+  const peopleAccess = usePeopleAccess();
+  const canSeePeople = peopleAccess.manageEmployees || peopleAccess.viewMembers;
 
   const groups: NavGroupProps[] = [
     {
@@ -120,10 +121,9 @@ export function useAdminNav({
     },
     {
       title: t('adminNav.groups.people'),
-      items: [
-        ...(canManageEmployees ? [page('employees', <Users />)] : []),
-        ...section('members'),
-      ],
+      items: canSeePeople
+        ? [page('employees', <Users />), page('roles', <ShieldCheck />)]
+        : [],
     },
     {
       title: t('adminNav.groups.capabilities'),

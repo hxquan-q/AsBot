@@ -266,37 +266,11 @@ test('dashboard shortcuts open existing creation and employee access flows', asy
     actions.getByRole('link', { name: 'Digital employees', exact: true }),
   ).not.toBeFocused();
   await actions.getByRole('link', { name: 'Manage employee access' }).click();
-  await expect(
-    page.getByRole('tab', { name: 'Employee roles', exact: true }),
-  ).toHaveAttribute('aria-selected', 'true');
-  const roleTab = page.getByRole('tab', {
-    name: 'Employee roles',
-    exact: true,
-  });
-  const roles = page.getByRole('tabpanel', {
-    name: 'Employee roles',
-    exact: true,
-  });
-  await expect(roles).toBeVisible();
-  await expect(roles).toHaveAttribute(
-    'id',
-    (await roleTab.getAttribute('aria-controls'))!,
-  );
-  const newRole = page.getByRole('button', {
-    name: 'New role',
-    exact: true,
-    includeHidden: true,
-  });
+  await expect(page).toHaveURL(/\/home\/roles$/);
+  const newRole = page.getByRole('button', { name: 'New role', exact: true });
   await expect(newRole).toBeVisible();
   await page.reload();
-  await expect(roles).toBeVisible();
-  await roleTab.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(newRole).toHaveCount(0);
-  await expect(roles).toHaveCount(0);
-  await expect(page.getByRole('tabpanel')).toHaveCount(1);
-  await page.keyboard.press('ArrowLeft');
-  await expect(roles).toBeVisible();
+  await expect(newRole).toBeVisible();
   await page.goBack();
   await expect(
     actions.getByRole('link', { name: 'Manage employee access' }),

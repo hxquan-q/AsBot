@@ -142,7 +142,7 @@ export default {
     rolesChanged:
       'This role changed. Review the updated list before changing access.',
     rolesLoadFailed: 'Could not load the roles.',
-    noRoles: 'No roles yet. Create them under Employees > Roles.',
+    noRoles: 'No roles yet. Create them under Roles and permissions.',
     roleGranted: '"{{role}}" can now use it',
     roleRevoked: '"{{role}}" can no longer use it',
     roleUpdateFailed: 'Could not update the role',

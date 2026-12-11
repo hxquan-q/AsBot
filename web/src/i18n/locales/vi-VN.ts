@@ -3,6 +3,7 @@ import slackSetup from './slack-setup/vi-VN';
 import pipelineMigration from './pipeline-migration/vi-VN';
 import workbench from './workbench/vi-VN';
 import adminNav from './admin-nav/vi-VN';
+import peopleAdmin from './people-admin/vi-VN';
 import asbot from './asbot/vi-VN';
 import pluginPermissions from './plugin-permissions/vi-VN';
 import pluginCompat from './plugin-compat/vi-VN';
@@ -854,6 +855,7 @@ const viVN = {
   pipelineMigration,
   workbench,
   adminNav,
+  peopleAdmin,
   asbot,
   schedules: {
     title: 'Tác vụ theo lịch',
@@ -4535,7 +4537,6 @@ const viVN = {
     memberUpdated: 'Đã cập nhật vai trò thành viên',
     memberUpdateFailed: 'Không thể cập nhật vai trò thành viên',
     removeMember: 'Gỡ thành viên',
-    removeMemberConfirm: 'Gỡ thành viên này khỏi không gian làm việc?',
     memberRemoved: 'Đã gỡ thành viên',
     memberRemoveFailed: 'Không thể gỡ thành viên',
     transferOwnership: 'Chuyển quyền sở hữu',
@@ -7367,29 +7368,11 @@ const viVN = {
     },
   },
   employeesAdmin: {
-    title: 'Nhân viên',
-    description:
-      'Quản trị viên tạo tài khoản bàn làm việc, gán vai trò và xem mức sử dụng của nhân viên hệ thống nghiệp vụ',
-    noPermission: 'Chỉ quản trị viên quản lý nhân viên.',
-    localOnly:
-      'Tài khoản bàn làm việc nhân viên chỉ khả dụng trong triển khai cục bộ.',
-    tabs: {
-      employees: 'Nhân viên',
-      roles: 'Vai trò nhân viên',
-      usage: 'Mức sử dụng',
-      departments: 'Phòng ban',
-      activity: 'Lịch sử sử dụng',
-    },
-    intro:
-      'Quản trị viên tạo tài khoản bàn làm việc cho từng nhân viên và gán phòng ban cùng phạm vi tại đây. Người dùng hệ thống nghiệp vụ cũng được tự động đăng ký khi lần đầu mở một nhân viên số, sau đó nhận tài khoản từ danh sách này. Vai trò nhân viên của họ quyết định họ được dùng những nhân viên số nào; hãy tạo vai trò trong thẻ Vai trò nhân viên.',
-    openToAllNote:
-      'Nhân viên số mở cho mọi người dùng đã đăng nhập phục vụ tất cả mọi người, nên không được liệt kê dưới từng nhân viên.',
     newEmployee: 'Nhân viên mới',
     search: 'Tìm theo tên hoặc mã nhân viên',
     name: 'Tên',
     userId: 'Mã nhân viên',
     account: 'Tài khoản',
-    bots: 'Nhân viên số qua vai trò',
     lastActive: 'Hoạt động gần nhất',
     actions: 'Thao tác',
     noAccount: 'Chưa có tài khoản',
@@ -7457,11 +7440,8 @@ const viVN = {
     departmentFilter: 'Lọc theo phòng ban',
     departmentOf: 'Phòng ban của {{name}}',
     departmentError: 'Không đổi được phòng ban',
-    employeeRoles: 'Vai trò nhân viên',
     employeeRolesOf: 'Vai trò nhân viên của {{name}}',
     noRoles: 'Không có vai trò',
-    noRolesYet:
-      'Chưa có vai trò nhân viên nào. Hãy tạo trong thẻ Vai trò nhân viên.',
     employeeRolesError: 'Không đổi được vai trò nhân viên',
     departments: {
       intro:
@@ -7489,14 +7469,9 @@ const viVN = {
       notFound: 'Phòng ban này không còn tồn tại.',
     },
     roles: {
-      intro:
-        'Vai trò nhân viên quyết định những người có vai trò đó được dùng những nhân viên số nào. Một nhân viên có thể có nhiều vai trò và được dùng nhân viên số của tất cả các vai trò đó. Nhân viên số mở cho mọi người dùng đã đăng nhập không cần vai trò.',
       name: 'Tên vai trò',
       namePlaceholder: 'Ví dụ: Kiểm tra chất lượng',
-      bots: 'Nhân viên số',
       botsOf: 'Chọn nhân viên số của {{name}}',
-      editBots: 'Chọn',
-      members: 'Số người',
       noBizBots: 'Chưa có nhân viên số nào của hệ thống nghiệp vụ.',
       botsLoadError: 'Không tải được nhân viên số',
       botsError: 'Không đổi được nhân viên số của vai trò',
@@ -7510,8 +7485,6 @@ const viVN = {
       deleteTitle: 'Xóa vai trò nhân viên “{{name}}”?',
       deleteDescription:
         'Những nhân viên có vai trò này sẽ không dùng được các nhân viên số mà nó cấp quyền nữa, trừ khi một vai trò khác của họ cũng cấp quyền.',
-      empty:
-        'Chưa có vai trò nhân viên nào. Hãy tạo một vai trò, chọn nhân viên số cho nó, rồi gán cho nhân viên trong thẻ Nhân viên.',
       loadError: 'Không tải được vai trò nhân viên',
       createError: 'Không tạo được vai trò nhân viên',
       renameError: 'Không đổi tên được vai trò nhân viên',

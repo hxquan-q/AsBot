@@ -1165,8 +1165,9 @@ test('a member who manages roles can open them from a read-only employee', async
   await page
     .getByRole('link', { name: 'Manage employee roles', exact: true })
     .click();
+  await expect(page).toHaveURL(/\/home\/roles$/);
   await expect(
-    page.getByRole('tabpanel', { name: 'Employee roles', exact: true }),
+    page.getByRole('heading', { name: 'Digital employee roles' }),
   ).toBeVisible();
 });
 
@@ -1192,8 +1193,9 @@ test('saves employee configuration before navigating to role management', async 
     body(await update).config.runner_config[RUNNER].prompt[0].content,
   ).toBe('Keep this role management draft');
   await page.getByRole('link', { name: 'Manage employee roles' }).click();
+  await expect(page).toHaveURL(/\/home\/roles$/);
   await expect(
-    page.getByRole('tabpanel', { name: 'Employee roles' }),
+    page.getByRole('heading', { name: 'Digital employee roles' }),
   ).toBeVisible();
 });
 test('keeps similar long role names readable when retrying a grant on mobile', async ({
@@ -1273,15 +1275,16 @@ test('role access refreshes deleted or renamed roles before writing', async ({
   release();
   await expect(list).toHaveCount(0);
   await expect(
-    page.getByText('No roles yet. Create them under Employees > Roles.'),
+    page.getByText('No roles yet. Create them under Roles and permissions.'),
   ).toBeVisible();
   await expect(search).toBeFocused();
   await expect(search).toHaveValue('demo-0001');
   await page
     .getByRole('link', { name: 'Manage employee roles', exact: true })
     .click();
+  await expect(page).toHaveURL(/\/home\/roles$/);
   await expect(
-    page.getByRole('tabpanel', { name: 'Employee roles', exact: true }),
+    page.getByRole('heading', { name: 'Digital employee roles' }),
   ).toBeVisible();
   await page.goBack();
   await expect(
@@ -1303,7 +1306,7 @@ test('role access retries a failed inventory without publishing a grant', async 
     .filter({ hasText: 'Could not load the roles.' });
   await expect(notice).toBeVisible();
   await expect(
-    page.getByText('No roles yet. Create them under Employees > Roles.'),
+    page.getByText('No roles yet. Create them under Roles and permissions.'),
   ).toHaveCount(0);
   const writes = recordRequests(page, 'PUT');
   await page.unroute(endpoint);
@@ -1381,7 +1384,9 @@ for (const result of ['roles', 'empty', 'moved'] as const) {
     }
     if (result === 'empty') {
       await expect(
-        region.getByText('No roles yet. Create them under Employees > Roles.'),
+        region.getByText(
+          'No roles yet. Create them under Roles and permissions.',
+        ),
       ).toBeFocused();
     } else {
       const first = region.getByRole('checkbox').first();

@@ -24,6 +24,7 @@ const HomePage = React.lazy(() => import('@/app/home/page'));
 const MonitoringPage = React.lazy(() => import('@/app/home/monitoring/page'));
 const SchedulesPage = React.lazy(() => import('@/app/home/schedules/page'));
 const EmployeesPage = React.lazy(() => import('@/app/home/employees/page'));
+const RolesPage = React.lazy(() => import('@/app/home/roles/page'));
 const DigitalEmployeesPage = React.lazy(
   () => import('@/app/home/digital-employees/page'),
 );
@@ -206,6 +207,16 @@ export const router = createBrowserRouter([
           <Suspense fallback={<PageLoading />}>
             <HomeLayout>
               <EmployeesPage />
+            </HomeLayout>
+          </Suspense>
+        ),
+      },
+      {
+        path: '/home/roles',
+        element: (
+          <Suspense fallback={<PageLoading />}>
+            <HomeLayout>
+              <RolesPage />
             </HomeLayout>
           </Suspense>
         ),

@@ -1,55 +1,151 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
-import { systemInfo, useCurrentWorkspace } from '@/app/infra/http';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { useWorkspaceRoleGrants } from '@/app/home/roles/permissions';
 import { PageHeader } from '@/components/page/page-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ActivityTab from './ActivityTab';
-import DepartmentsTab from './DepartmentsTab';
 import EmployeeTasksSheet, { type EmployeeRef } from './EmployeeTasksSheet';
-import EmployeesTab from './EmployeesTab';
-import RolesTab from './RolesTab';
+import { MemberDetail, MembersView } from './MembersView';
+import PeopleView, { ALL_DEPARTMENTS } from './PeopleView';
+import PersonDetail from './PersonDetail';
 import UsageTab from './UsageTab';
+import { useListDetail, usePeopleAccess } from './access';
+import { useWorkbenchDirectory, useWorkspaceMembers } from './data';
 
-const VIEWS = [
-  'employees',
-  'roles',
-  'departments',
-  'usage',
-  'activity',
-] as const;
+const VIEWS = ['people', 'members', 'usage', 'activity'] as const;
 type View = (typeof VIEWS)[number];
 
-/** Employee workbench administration: accounts, roles, departments, usage and runs, one tab each. */
-export default function EmployeesPage() {
+// The URL parameters that open a business person's or an admin member's detail.
+const DETAIL_PARAMS = ['person', 'member'] as const;
+
+/**
+ * Members and people: the business people by department, the admin members,
+ * and the people's usage and runs. The tab, the department, the search and
+ * an open detail all live in the URL, so coming back from a detail returns
+ * to the same place in the list.
+ */
+export default function PeoplePage() {
   const { t } = useTranslation();
-  const workspace = useCurrentWorkspace();
-  const canManage = workspace?.permissions.includes('member.invite') ?? false;
-  // The tab lives in `?tab=` so other pages can link to it.
+  const access = usePeopleAccess();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  // A detail opened from a role's holders goes back to that role.
+  const backLabel = t(
+    (location.state as { backTo?: string } | null)?.backTo === 'roles'
+      ? 'peopleAdmin.roles.back'
+      : 'peopleAdmin.person.back',
+  );
+  const available = VIEWS.filter((item) =>
+    item === 'members' ? access.viewMembers : access.manageEmployees,
+  );
   const requested = searchParams.get('tab');
-  const view: View = VIEWS.includes(requested as View)
-    ? (requested as View)
-    : 'employees';
-  const setView = (tab: string) =>
+  // Earlier links named the people tab `employees`, and departments had a tab.
+  const aliased =
+    requested === 'employees' || requested === 'departments'
+      ? 'people'
+      : requested;
+  const view: View | undefined = available.includes(aliased as View)
+    ? (aliased as View)
+    : available[0];
+  const personId = view === 'people' ? searchParams.get('person') : null;
+  const memberId = view === 'members' ? searchParams.get('member') : null;
+
+  const directory = useWorkbenchDirectory(access.manageEmployees);
+  const members = useWorkspaceMembers(access.viewMembers);
+  const grants = useWorkspaceRoleGrants(access.viewMembers);
+  const [viewingTasks, setViewingTasks] = useState<EmployeeRef | null>(null);
+  const list = useListDetail({
+    params: DETAIL_PARAMS,
+    detailOpen: personId !== null || memberId !== null,
+    ready:
+      view === 'members'
+        ? members.members !== null
+        : directory.employees !== null,
+  });
+
+  if (requested === 'roles') return <Navigate to="/home/roles" replace />;
+  if (!view) {
+    return (
+      <div className="p-6 text-sm text-muted-foreground">
+        {t('peopleAdmin.noPermission')}
+      </div>
+    );
+  }
+
+  function setParam(key: string, value: string, fallback = '') {
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
-        next.set('tab', tab);
+        if (value === fallback) next.delete(key);
+        else next.set(key, value);
         return next;
       },
       { replace: true },
     );
-  const [viewing, setViewing] = useState<EmployeeRef | null>(null);
+  }
 
-  if (!canManage || systemInfo.deployment_mode === 'cloud') {
+  function setView(tab: string) {
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set('tab', tab);
+        // Each tab searches its own records.
+        next.delete('q');
+        for (const param of DETAIL_PARAMS) next.delete(param);
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  const tasksSheet = (
+    <EmployeeTasksSheet
+      employee={viewingTasks}
+      onClose={() => setViewingTasks(null)}
+    />
+  );
+
+  if (personId !== null || memberId !== null) {
     return (
-      <div className="p-6 text-sm text-muted-foreground">
-        {t(
-          canManage
-            ? 'employeesAdmin.localOnly'
-            : 'employeesAdmin.noPermission',
-        )}
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {personId !== null ? (
+            <PersonDetail
+              employee={directory.employees?.find(
+                (employee) => employee.user_id === personId,
+              )}
+              loaded={directory.employees !== null}
+              departments={directory.departments}
+              roles={directory.roles}
+              rolesFailed={directory.rolesFailed}
+              backLabel={backLabel}
+              onBack={list.close}
+              onSaved={(employee) => {
+                if (employee) directory.updateEmployee(employee);
+                return directory.reload();
+              }}
+              onViewTasks={setViewingTasks}
+            />
+          ) : (
+            <MemberDetail
+              member={members.members?.find(
+                (member) => member.account_uuid === memberId,
+              )}
+              loaded={members.members !== null}
+              grants={grants.grants}
+              grantsFailed={grants.failed}
+              backLabel={backLabel}
+              onBack={list.close}
+              onSaved={members.reload}
+              onRemoved={() => {
+                members.reload();
+                list.close();
+              }}
+            />
+          )}
+        </div>
+        {tasksSheet}
       </div>
     );
   }
@@ -57,8 +153,8 @@ export default function EmployeesPage() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       <PageHeader
-        title={t('employeesAdmin.title')}
-        description={t('employeesAdmin.description')}
+        title={t('peopleAdmin.title')}
+        description={t('peopleAdmin.description')}
       />
       <Tabs
         value={view}
@@ -67,36 +163,54 @@ export default function EmployeesPage() {
       >
         <TabsList
           variant="line"
-          aria-label={t('employeesAdmin.title')}
+          aria-label={t('peopleAdmin.title')}
           className="max-w-full shrink-0 justify-start overflow-x-auto"
         >
-          {VIEWS.map((tab) => (
+          {available.map((tab) => (
             <TabsTrigger key={tab} value={tab}>
-              {t(`employeesAdmin.tabs.${tab}`)}
+              {t(`peopleAdmin.tabs.${tab}`)}
             </TabsTrigger>
           ))}
         </TabsList>
-        {VIEWS.map((tab) => (
+        {available.map((tab) => (
           <TabsContent
             key={tab}
             value={tab}
+            ref={tab === view ? list.scroller : undefined}
             className="min-h-0 flex-1 overflow-y-auto"
           >
-            {tab === 'employees' ? (
-              <EmployeesTab onViewTasks={setViewing} />
-            ) : tab === 'roles' ? (
-              <RolesTab />
-            ) : tab === 'departments' ? (
-              <DepartmentsTab />
+            {tab === 'people' ? (
+              <PeopleView
+                employees={directory.employees}
+                departments={directory.departments}
+                roles={directory.roles}
+                department={searchParams.get('dept') ?? ALL_DEPARTMENTS}
+                query={searchParams.get('q') ?? ''}
+                onDepartmentChange={(value) =>
+                  setParam('dept', value, ALL_DEPARTMENTS)
+                }
+                onQueryChange={(value) => setParam('q', value)}
+                onOpen={(userId) => list.open('person', userId)}
+                onChanged={directory.reload}
+              />
+            ) : tab === 'members' ? (
+              <MembersView
+                members={members.members}
+                failed={members.failed}
+                query={searchParams.get('q') ?? ''}
+                onQueryChange={(value) => setParam('q', value)}
+                onRetry={members.reload}
+                onOpen={(accountUuid) => list.open('member', accountUuid)}
+              />
             ) : tab === 'usage' ? (
-              <UsageTab onViewTasks={setViewing} />
+              <UsageTab onViewTasks={setViewingTasks} />
             ) : (
-              <ActivityTab onViewTask={setViewing} />
+              <ActivityTab onViewTask={setViewingTasks} />
             )}
           </TabsContent>
         ))}
       </Tabs>
-      <EmployeeTasksSheet employee={viewing} onClose={() => setViewing(null)} />
+      {tasksSheet}
     </div>
   );
 }

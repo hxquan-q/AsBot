@@ -86,6 +86,22 @@ PostgreSQL 上迁移账号拥有这些表，但没有超级用户和 BYPASSRLS�
 
 各消费方：只有 HTTP 和管理端界面。MCP、工作区助手、插件和工作流都不开放（exposure `none`），插件可见的目录不变，不需要重新生成 SDK 代理；`lbctl` 不涉及。
 
+## 管理端页面
+
+左栏「人员」分组有两个入口，数据来自上面的接口和工作区成员接口，前端不保存权限点表：
+
+- `/home/employees`「成员与人员」：标签 `people`（业务人员）、`members`（后台成员）、`usage`、`activity`。业务人员左侧按部门筛选（全部、各部门、未分配，计数只算列表里已有的人），点一行进独立详情子页（URL 参数 `person`）；部门和角色分开保存，返回时保留 `dept`、`q`、滚动位置并聚焦原行。旧参数 `tab=employees`、`tab=departments` 映射到 `people`，`tab=roles` 跳到角色页。部门维护在「管理部门」侧栏里。
+- `/home/roles`「角色与权限」：业务角色（`member.invite`，非云）和后台管理角色（`member.view`，非 `single_admin`）两段，详情参数 `role`、`workspaceRole`。业务角色详情只编辑授权的数字员工，持有人只读，分配和撤销在人员详情里做；持有人数不等于撤权后净失去访问的人数。
+- 后台成员详情（参数 `member`）单选一个工作区角色，owner 和没有 `member.update_role` 的账号只读，不能移除自己和 owner。设置里的「成员」分区只负责邀请和撤销邀请，角色调整和移除链到成员页。
+
+后台管理角色的权限明细由只读接口 `GET /api/v1/workspaces/<workspace_uuid>/roles` 提供（权限 `member.view`，路径里的工作区必须是当前工作区，否则 404 `resource_not_found`），响应：
+
+```json
+{"roles": [{"role": "owner", "assignable": false, "permissions": ["workspace.view", "..."]}]}
+```
+
+角色按 owner、admin、developer、operator、viewer 排序；`permissions` 直接来自 `permissions_for_role()`，按 `Permission` 枚举顺序；只有 owner 的 `assignable` 为 false。界面按 `.` 前的前缀分模块，名称走前端文案。
+
 ## 适配器配置
 
 `employee_access` 的取值不变（`all`、`assigned`），四种语言的说明和 `assigned` 选项的名称改为“角色授权的员工”。403 的错误码仍是 `not_assigned`，内嵌对话页的提示不变。

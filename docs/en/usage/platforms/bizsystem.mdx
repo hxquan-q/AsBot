@@ -204,20 +204,20 @@ After you save and enable the bot, its page shows the **Chat API Address**, such
 
 The first time a user of your system calls any `Business System` bot with a valid token, they are registered as an employee of the Workspace, with no role. Every later call refreshes their name and last visit time.
 
-**Employee roles** decide which digital employees an employee may use. Roles are managed in the **Roles** tab of the **Employees** page (see [Roles](#roles)): each role grants some digital employees, and an employee can hold several roles. Roles matter only when the bot's **Who Can Use This Bot** is `Employees whose role grants it`:
+**Employee roles** decide which digital employees an employee may use. Roles are managed on the **Roles and permissions** page in the sidebar (see [Roles](#roles)): each role grants some digital employees, and an employee can hold several roles. Roles matter only when the bot's **Who Can Use This Bot** is `Employees whose role grants it`:
 
 - `All signed-in users` (default): every user with a valid token can chat; roles change nothing.
 - `Employees whose role grants it`: only employees holding a role that grants the bot can chat. Anyone else gets 403 `not_assigned` from `/session`, `/messages` and `/reset`, and the embedded chat page tells them the assistant is not assigned to them.
 
 An employee's usable digital employees are therefore the bots set to `All signed-in users` plus the bots their roles grant. Departments are for grouping, filtering and usage by department only; they grant nothing.
 
-The **Employees** tab on the bot's page is read-only. It lists every registered employee with their department, whether they may use the bot and through which roles, and, above the table, the roles that grant the bot with their head count. To change who may use the bot, change roles on the **Employees** page.
+The **Employees** tab on the bot's page is read-only. It lists every registered employee with their department, whether they may use the bot and through which roles, and, above the table, the roles that grant the bot with their head count. To change who may use the bot, change an employee's roles in their details on the **Members and people** page, or the digital employees a role grants on the **Roles and permissions** page.
 
 Employees appear in the list only after their first visit. When you roll out, you can keep `All signed-in users` until your employees are registered and have their roles, and switch afterwards.
 
 All `Business System` bots of a Workspace share one employee list, keyed by user ID. Connect them to the same business system and the same user ID claim: the same user ID coming from two systems counts as one employee.
 
-Viewing the bot's Employees tab requires the resource view permission; managing roles requires the member invite permission, as the **Employees** page does.
+Viewing the bot's Employees tab requires the resource view permission; managing roles requires the member invite permission, as the **Members and people** page does.
 
 ## Token requirements
 
@@ -423,19 +423,19 @@ https://your-langbot/workbench
 - **Digital employees**: the enabled `Business System` bots of the Workspace that the employee may use (see [Employees and roles](#employees-and-roles)). Their name and description come from the bot; the Chat or Agent the bot routes to answers.
 - **Personal assistant**: shown when the employee has saved settings on the [assistant page](#assistant-page), the bot is still enabled with **Personal Assistants** on, and the employee may still use the bot.
 
-Workbench tasks and embedded chat page conversations are separate; they do not share history. Each workbench reply is an agent run: it appears in the **Executions** list of monitoring (type Agents) and counts toward the token and tool call statistics, but not in the session and message lists. Administrators read employees' tasks and conversations on the **Employees** page; see [Viewing an employee's tasks](#viewing-an-employees-tasks).
+Workbench tasks and embedded chat page conversations are separate; they do not share history. Each workbench reply is an agent run: it appears in the **Executions** list of monitoring (type Agents) and counts toward the token and tool call statistics, but not in the session and message lists. Administrators read employees' tasks and conversations on the **Members and people** page; see [Viewing an employee's tasks](#viewing-an-employees-tasks).
 
 ### Accounts
 
-An employee is registered automatically the first time they call any `Business System` bot with a token (see [Employees and roles](#employees-and-roles)); they then appear in the employee list, where an administrator can create their workbench account. An administrator can also register and open the account at once with **New employee** in the Employees tab toolbar; employees who are not registered yet can be registered and given an account through bulk creation as well.
+An employee is registered automatically the first time they call any `Business System` bot with a token (see [Employees and roles](#employees-and-roles)); they then appear in the employee list, where an administrator can create their workbench account. An administrator can also register and open the account at once with **New employee** in the toolbar of the **Business people** tab; employees who are not registered yet can be registered and given an account through bulk creation as well.
 
-In the AsBot WebUI, open **Employees** in the sidebar. The **Employees** tab lists every registered employee of the Workspace with name, employee ID, department, roles, account status (`No account`, `Active`, `Disabled`), usable digital employees and last activity. Usable digital employees are those the employee's roles grant; bots set to `All signed-in users` serve everyone and are not listed under each employee. Set an employee's roles here; an employee can hold several. The department column is a drop-down that changes the employee's department directly, and the department filter next to the search box shows only the employees of one department or those without one.
+In the AsBot WebUI, open **Members and people** in the sidebar. On the left of the **Business people** tab, the department list offers **All people**, each department and **No department**, each with its head count; choosing one shows only those employees. The table on the right lists each employee with name, employee ID, department, roles, usable digital employees and account status. Usable digital employees are those the employee's roles grant; bots set to `All signed-in users` serve everyone and are not listed under each employee. The search box filters by name or employee ID. The department filter and the search stay in the address, so they survive a reload or a shared link.
 
-**Create account** is a button in the row. For an employee who already has an account, **Reset password** and **Disable** (or **Enable**) are in the more actions menu at the end of the row.
+Click an employee's name or row to open their details. The **Department** and **Roles** sections are edited and saved separately: changing only the department changes neither the roles nor the usable digital employees, and ticking roles shows, before saving, which digital employees become usable or are no longer granted by a role. **Effective permissions** lists the digital employees the saved roles grant and which roles grant each. Leaving the details with unsaved changes asks first. Back in the list, the department filter and the scroll position are unchanged and the focus returns to the employee's row. The details header has **View tasks**; an employee without an account has **Create account**, and for one with an account **Reset password** and **Disable** (or **Enable**) are in the **Account** menu.
 
 | Action | Description |
 |--------|-------------|
-| New employee | Click **New employee** in the Employees tab toolbar: enter the employee ID and the name (both required); the department and employee roles are optional. The employee signs in to the workbench with this ID and password. An employee without roles sees no digital employee; give them roles from the list afterwards. |
+| New employee | Click **New employee** in the toolbar of the **Business people** tab: enter the employee ID and the name (both required); the department and employee roles are optional. The employee signs in to the workbench with this ID and password. An employee without roles sees no digital employee; give them roles in their details afterwards. |
 | Create account | Open an account for a registered employee: enter a password of 8 to 128 characters, or leave it blank to generate one. A generated password is shown only once in the dialog; copy it and give it to the employee, who signs in with their employee ID and this password. |
 | Reset password | Same rules as creating an account. Sessions already signed in stay valid; disable the account to end them. |
 | Disable | From the employee's next action on, the workbench rejects the account and returns to the sign-in page; a disabled account cannot sign in. Replies already in progress are not interrupted. |
@@ -444,27 +444,27 @@ In the AsBot WebUI, open **Employees** in the sidebar. The **Employees** tab lis
 To create accounts for several employees at once, click **Create accounts in bulk** to the right of the search box and enter one employee per line: the employee ID, the name and the department, separated by commas or tabs, so rows can be pasted from a spreadsheet. A line that holds a tab is split at tabs only, so commas in a name stay. A registered employee needs only the ID, and their name is not changed; an employee who is not registered yet needs a name and is registered with the account. The department is optional; departments that do not exist yet are created first, and after each row's account is handled (including rows that already have one) the employee is moved to that department; the results give the reason for any row whose department could not be set. Up to 200 employees fit in one batch, and a repeated ID counts once. Every row to be created is listed below the input; check that the ID and name columns are not swapped and that any header row is deleted, otherwise the header is registered as an employee too. All passwords are generated. Leaving the page during the batch or before closing the results (reloading, closing the tab, going back or following a link) asks first; once you leave, the remaining rows are not created and the passwords shown cannot be viewed again, so reset those employees' passwords one by one in the employee list if needed. The dialog then lists the outcome of every row: created accounts show their password, existing accounts are left unchanged and failures show the reason. The passwords are shown only this once; **Copy IDs and passwords** copies every created row, only **Done** closes the results, and the passwords cannot be viewed again after that.
 
 - A workbench account serves only the employee workbench. It is not a Workspace member and has no access to the AsBot WebUI. AsBot local deployments have one administrator: the settings have no **Members** and invitations are unavailable; the administrator issues every employee account here.
-- The **Employees** page is visible to the administrator only (by default the Owner and Admin roles hold the permission) and is available in local deployments only.
+- The Business people, Usage and Activity tabs of the **Members and people** page and the employee roles on the **Roles and permissions** page are visible only to administrators with the member invite permission (by default the Owner and Admin roles) and are available in local deployments only.
 - Employees and administrators sign in on the same login page. A browser keeps one session at a time; to try the workbench as an employee, an administrator uses another browser or a private window.
 
 ### Roles
 
-The **Roles** tab of the **Employees** page lists the Workspace's employee roles with name, granted digital employees and head count. A role decides only which digital employees its holders may use; it switches no other feature on or off and sets no quota. Use the arrow keys to switch tabs. A screen reader identifies the active panel by its tab name.
+The **Digital employee roles** section of the **Roles and permissions** page lists the Workspace's employee roles with name, granted digital employees and the number of role holders. A role decides only which digital employees its holders may use; it switches no other feature on or off and sets no quota. Open a role to tick the digital employees it grants and save; a note shows how many role holders the change affects. That is the number of people holding the role, not the number who lose access, since a holder may still use the same digital employee through another role or `All signed-in users`. The details list the role holders; opening one shows their employee details, and going back returns to the role.
 
 - **New** and **Rename**: names follow the department rules: 1 to 100 characters, no line breaks, control or zero-width characters, unique within the Workspace.
 - **Granted digital employees**: chosen from the Workspace's `Business System` bots and saved as a whole set. Bots set to `All signed-in users` serve everyone whether a role grants them or not.
 - **Delete**: the role is taken from every employee, who then lose the digital employees no other role of theirs grants.
-- Set an employee's roles in the **Employees** tab; an employee can hold several.
+- Set an employee's roles in their details on the **Members and people** page; an employee can hold several.
 
 When you upgrade from an earlier version, the existing assignments become roles and every employee keeps the same digital employees: each department that had digital employees becomes a role of the same name held by its employees, and digital employees assigned individually beyond the department's become one role per identical set of digital employees, named after them joined with " + " (cut when too long, numbered when the name is taken). Rename or merge these roles afterwards as you need.
 
 ### Departments
 
-The **Departments** tab of the **Employees** page lists the Workspace's departments with name and head count. Departments have a single level, and an employee belongs to at most one department. Departments are for grouping, filtering and usage by department; they grant no digital employee.
+Click **Manage departments** under the department list of the **Business people** tab to open the Workspace's departments with name and head count. Departments have a single level, and an employee belongs to at most one department. Departments are for grouping, filtering and usage by department; they neither grant, pass on nor take away roles, so moving an employee to another department does not change the digital employees they may use.
 
 - **New** and **Rename**: a name has 1 to 100 characters, holds no line breaks, control or zero-width characters, and must be unique within the Workspace.
 - **Delete**: the department's employees are left without a department; their roles are not affected.
-- Set an employee's department in the department column of the **Employees** tab or in bulk account creation.
+- Set an employee's department in their details or in bulk account creation.
 
 Departments are maintained in AsBot only and are not read from the business system's token.
 
@@ -507,7 +507,7 @@ When a reply ends, a row of actions appears under it:
 - **Helpful** / **Not helpful**: rates the reply; clicking again takes the rating back. Ratings appear in the monitoring feedback list and in [Usage](#usage).
 - **Retry**: shown only on the newest turn when it failed or was stopped and carried no files. It sends the same text again.
 
-Deleting a task also deletes the scheduled tasks that send instructions to it and stops any reply in progress; the task's files can no longer be downloaded, and administrators no longer see the task on the **Employees** page. Its runs stay in the **Executions** list of monitoring.
+Deleting a task also deletes the scheduled tasks that send instructions to it and stops any reply in progress; the task's files can no longer be downloaded, and administrators no longer see the task on the **Members and people** page. Its runs stay in the **Executions** list of monitoring.
 
 ### Sending files
 
@@ -553,7 +553,7 @@ When an administrator fills in **Monthly Tokens per Employee** in the bot config
 
 ### Usage
 
-The **Usage** tab of the **Employees** page reports employee workbench usage over the **Last 7 days** or the **Last 30 days**.
+The **Usage** tab of the **Members and people** page reports employee workbench usage over the **Last 7 days** or the **Last 30 days**.
 
 - Totals at the top: employees, tasks, runs, failed runs, tokens and ratings (likes, dislikes).
 - **By employee**: tasks, runs, failed runs, tokens and last activity of each employee.
@@ -568,18 +568,18 @@ How it counts:
 
 ### Viewing an employee's tasks
 
-On the **Employees** page, click **View tasks** on an employee's row in the **Employees** tab or in the **By employee** table of the **Usage** tab. A side panel lists the employee's tasks with name, digital employee, last update and status. Open a task to read its conversation:
+Click **View tasks** in an employee's details header or on their row in the **By employee** table of the **Usage** tab of the **Members and people** page. A side panel lists the employee's tasks with name, digital employee, last update and status. Open a task to read its conversation:
 
 - The employee's messages and the names of the files sent with them.
 - The run progress (tool steps), the reply text and the employee's rating.
 - The files the run kept, under the reply. The same types as in the workbench can be previewed; every file can be downloaded.
 - Click **Load earlier messages** for older messages.
 
-Administrators cannot send messages, change ratings, or change or delete files here. Deleted tasks are not listed; their runs remain in the **Activity** tab and in the **Executions** list of monitoring. The permission required is the same as for the **Employees** page.
+Administrators cannot send messages, change ratings, or change or delete files here. Deleted tasks are not listed; their runs remain in the **Activity** tab and in the **Executions** list of monitoring. The permission required is the same as for the **Members and people** page.
 
 ### Activity
 
-The **Activity** tab of the **Employees** page lists every workbench run of the employees, newest first: time, employee (name and ID), department, bot, task, what the employee sent (files by name only), status and rating.
+The **Activity** tab of the **Members and people** page lists every workbench run of the employees, newest first: time, employee (name and ID), department, bot, task, what the employee sent (files by name only), status and rating.
 
 - Filters: period (last 24 hours, 7, 30 or 90 days), employee, department, bot and status. The department filter uses each employee's current department, not the one at the time of the run.
 - What was sent shows up to 300 characters. Click the task name for the whole text: the side panel opens that task's read-only conversation, and going back shows the employee's task list.
@@ -587,7 +587,7 @@ The **Activity** tab of the **Employees** page lists every workbench run of the 
 - 50 runs are shown at a time; click **Load more** for earlier ones. **Refresh** reads the first page again.
 - **Export CSV** exports the runs matching the current filters, up to the newest 5000; beyond that you are asked to narrow the filters and export in parts. The file is UTF-8 and opens directly in Excel. A cell starting with `=`, `+`, `-` or `@` gets a leading `'`, so spreadsheet programs do not run what an employee typed as a formula.
 
-Activity does not show tokens per run; see the **Usage** tab for tokens. The permission required is the same as for the **Employees** page.
+Activity does not show tokens per run; see the **Usage** tab for tokens. The permission required is the same as for the **Members and people** page.
 
 ## Letting tools reach the business system as the current user
 

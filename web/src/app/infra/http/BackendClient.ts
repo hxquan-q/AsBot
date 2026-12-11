@@ -170,6 +170,7 @@ import type {
   WorkspaceMembership,
   WorkspaceBootstrapResponse,
   WorkspaceRole,
+  WorkspaceRoleGrant,
   WorkspaceSpaceBilling,
 } from '@/app/infra/entities/workspace';
 import type {
@@ -2755,6 +2756,13 @@ export class BackendClient extends BaseHttpClient {
     workspaceUuid: string,
   ): Promise<{ members: WorkspaceMembership[] }> {
     return this.get(`/api/v1/workspaces/${workspaceUuid}/members`);
+  }
+
+  /** The fixed Workspace roles and the permissions each one grants. */
+  public getWorkspaceRoles(
+    workspaceUuid: string,
+  ): Promise<{ roles: WorkspaceRoleGrant[] }> {
+    return this.get(`/api/v1/workspaces/${workspaceUuid}/roles`);
   }
 
   public createWorkspaceInvitation(

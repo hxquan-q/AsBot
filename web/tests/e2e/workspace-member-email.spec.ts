@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import {
   installLangBotApiMocks,
   makeWorkspaceEntry,
+  type WorkspaceEntryMock,
 } from './fixtures/langbot-api';
 
 const members = [
@@ -32,7 +33,7 @@ const members = [
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-test('workspace member list displays each member email without overlapping controls', async ({
+test('the admin member list shows each email beside the role on a phone', async ({
   page,
 }, testInfo) => {
   const workspace = makeWorkspaceEntry(
@@ -42,66 +43,64 @@ test('workspace member list displays each member email without overlapping contr
   );
   workspace.membership.display_name = 'RockChinQ';
   workspace.membership.email = 'rock@example.com';
-
   await installLangBotApiMocks(page, {
     authenticated: true,
+    singleAdmin: false,
     workspaces: [workspace],
+    workspaceMembers: members as WorkspaceEntryMock['membership'][],
   });
-  await page.route(
-    '**/api/v1/workspaces/workspace-email-test/members',
-    (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ code: 0, message: 'ok', data: { members } }),
-      }),
-  );
-  await page.route(
-    '**/api/v1/workspaces/workspace-email-test/invitations',
-    (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          code: 0,
-          message: 'ok',
-          data: { invitations: [] },
-        }),
-      }),
-  );
 
-  await page.goto('/home?action=showWorkspaceMembers');
-
+  await page.goto('/home/employees?tab=members');
   await expect(page.getByText('RockChinQ')).toBeVisible();
   await expect(page.getByText('rock@example.com')).toBeVisible();
-  await expect(page.getByText('Junyan Qin')).toBeVisible();
-  const ownerRow = page
-    .locator('[data-slot="item"]')
-    .filter({ hasText: 'RockChinQ' });
+  const ownerRow = page.getByRole('row').filter({ hasText: 'RockChinQ' });
   await expect(ownerRow.getByText('Owner', { exact: true })).toBeVisible();
+
   const longEmail = page.getByText(
     'a.very.long.workspace.member.email.address@example-company.test',
   );
   await expect(longEmail).toBeVisible();
-  await longEmail.scrollIntoViewIfNeeded();
-
-  const roleSelect = page.getByRole('combobox').last();
-  await expect(roleSelect).toHaveText('Admin');
-  const [emailBox, selectBox] = await Promise.all([
+  const role = page
+    .getByRole('row')
+    .filter({ has: longEmail })
+    .getByText('Admin', { exact: true });
+  await expect(role).toBeInViewport();
+  const [emailBox, roleBox] = await Promise.all([
     longEmail.boundingBox(),
-    roleSelect.boundingBox(),
+    role.boundingBox(),
   ]);
   expect(emailBox).not.toBeNull();
-  expect(selectBox).not.toBeNull();
-  const overlaps =
-    emailBox!.x < selectBox!.x + selectBox!.width &&
-    emailBox!.x + emailBox!.width > selectBox!.x &&
-    emailBox!.y < selectBox!.y + selectBox!.height &&
-    emailBox!.y + emailBox!.height > selectBox!.y;
-  expect(overlaps).toBe(false);
-  expect(selectBox!.y).toBeGreaterThanOrEqual(emailBox!.y + emailBox!.height);
-  await roleSelect.scrollIntoViewIfNeeded();
-
+  expect(roleBox).not.toBeNull();
+  expect(emailBox!.x + emailBox!.width).toBeLessThanOrEqual(roleBox!.x);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
   await page.screenshot({
     path: testInfo.outputPath('workspace-member-emails-mobile.png'),
     fullPage: true,
   });
+
+  // Settings > Members keeps the invitations and leads here for the rest,
+  // from the settings page and from the settings dialog, which then closes.
+  for (const start of [
+    '/home/settings/members',
+    '/home/monitoring?action=showWorkspaceMembers',
+  ]) {
+    await page.goto(start);
+    await expect(page.getByRole('combobox', { name: /^Role of / })).toHaveCount(
+      0,
+    );
+    await page
+      .locator('[data-slot="item"]')
+      .filter({ hasText: 'Change the Workspace role of a member' })
+      .getByRole('link', { name: 'Members and people' })
+      .click();
+    await expect(page).toHaveURL(/\/home\/employees\?tab=members$/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+      page.getByRole('row').filter({ has: longEmail }),
+    ).toBeVisible();
+  }
 });

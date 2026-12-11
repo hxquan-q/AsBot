@@ -3,6 +3,7 @@ import wxoaMenu from './wxoa-menu/ja-JP';
 import pipelineMigration from './pipeline-migration/ja-JP';
 import workbench from './workbench/ja-JP';
 import adminNav from './admin-nav/ja-JP';
+import peopleAdmin from './people-admin/ja-JP';
 import asbot from './asbot/ja-JP';
 import pluginPermissions from './plugin-permissions/ja-JP';
 import pluginCompat from './plugin-compat/ja-JP';
@@ -866,6 +867,7 @@ const jaJP = {
   pipelineMigration,
   workbench,
   adminNav,
+  peopleAdmin,
   asbot,
   schedules: {
     title: 'スケジュール',
@@ -4579,7 +4581,6 @@ const jaJP = {
     memberUpdated: 'メンバーのロールを更新しました',
     memberUpdateFailed: 'メンバーのロール更新に失敗しました',
     removeMember: 'メンバーを削除',
-    removeMemberConfirm: 'このメンバーをワークスペースから削除しますか？',
     memberRemoved: 'メンバーを削除しました',
     memberRemoveFailed: 'メンバーの削除に失敗しました',
     transferOwnership: '所有権を移譲',
@@ -7419,29 +7420,11 @@ const jaJP = {
     },
   },
   employeesAdmin: {
-    title: '従業員',
-    description:
-      '管理者が業務システム従業員のアカウントを発行し、ロールを割り当て、利用状況を見る',
-    noPermission: '従業員を管理できるのは管理者だけです。',
-    localOnly:
-      '従業員ワークベンチのアカウントはローカルデプロイでのみ利用できます。',
-    tabs: {
-      employees: '従業員',
-      roles: '従業員ロール',
-      usage: '利用状況',
-      departments: '部署',
-      activity: '利用履歴',
-    },
-    intro:
-      '管理者はここで従業員のワークベンチアカウントを発行し、部署と範囲を割り当てます。業務システムのユーザーはデジタル社員を初めて開いたときにも自動登録され、その後この一覧からアカウントを発行します。利用できるデジタル社員は従業員ロールで決まります。ロールは「従業員ロール」タブで作成します。',
-    openToAllNote:
-      '「すべてのログインユーザー」に公開されているデジタル社員は全員が利用できるため、各従業員の欄には表示されません。',
     newEmployee: '従業員を新規作成',
     search: '氏名または社員番号で検索',
     name: '氏名',
     userId: '社員番号',
     account: 'アカウント',
-    bots: 'ロールで利用できるデジタル社員',
     lastActive: '最終アクティブ',
     actions: '操作',
     noAccount: '未作成',
@@ -7511,11 +7494,8 @@ const jaJP = {
     departmentFilter: '部署で絞り込む',
     departmentOf: '{{name}} の部署',
     departmentError: '部署の変更に失敗しました',
-    employeeRoles: '従業員ロール',
     employeeRolesOf: '{{name}} の従業員ロール',
     noRoles: 'ロールなし',
-    noRolesYet:
-      '従業員ロールはまだありません。「従業員ロール」タブで作成できます。',
     employeeRolesError: '従業員ロールの変更に失敗しました',
     departments: {
       intro:
@@ -7543,14 +7523,9 @@ const jaJP = {
       notFound: 'この部署はもう存在しません。',
     },
     roles: {
-      intro:
-        '従業員ロールは、そのロールを持つ従業員が利用できるデジタル社員を決めます。従業員は複数のロールを持つことができ、それらすべてのデジタル社員を利用できます。すべてのログインユーザーに公開されているデジタル社員にはロールは不要です。',
       name: 'ロール名',
       namePlaceholder: '例：品質検査員',
-      bots: 'デジタル社員',
       botsOf: '{{name}} のデジタル社員を選択',
-      editBots: '選択',
-      members: '人数',
       noBizBots: '業務システムのデジタル社員はまだありません。',
       botsLoadError: 'デジタル社員の読み込みに失敗しました',
       botsError: 'ロールのデジタル社員の変更に失敗しました',
@@ -7564,8 +7539,6 @@ const jaJP = {
       deleteTitle: '従業員ロール「{{name}}」を削除しますか？',
       deleteDescription:
         'このロールを持つ従業員は、ほかのロールでも付与されていない限り、このロールが付与するデジタル社員を利用できなくなります。',
-      empty:
-        '従業員ロールはまだありません。ロールを作成してデジタル社員を選び、「従業員」タブで従業員に割り当ててください。',
       loadError: '従業員ロールの読み込みに失敗しました',
       createError: '従業員ロールの作成に失敗しました',
       renameError: '従業員ロール名の変更に失敗しました',

@@ -10,6 +10,7 @@ import {
   PlusCircle,
   CalendarClock,
   Settings,
+  ShieldCheck,
   SquareUserRound,
   Users,
 } from 'lucide-react';
@@ -108,10 +109,22 @@ export const sidebarConfigList = [
   }),
   new SidebarChildVO({
     id: 'employees',
-    name: t('employeesAdmin.title'),
+    name: t('peopleAdmin.title'),
     icon: <Users />,
     route: '/home/employees',
-    description: t('employeesAdmin.description'),
+    description: t('peopleAdmin.description'),
+    helpLink: {
+      en_US: '',
+      zh_Hans: '',
+    },
+    section: 'home',
+  }),
+  new SidebarChildVO({
+    id: 'roles',
+    name: t('peopleAdmin.roles.title'),
+    icon: <ShieldCheck />,
+    route: '/home/roles',
+    description: t('peopleAdmin.roles.description'),
     helpLink: {
       en_US: '',
       zh_Hans: '',

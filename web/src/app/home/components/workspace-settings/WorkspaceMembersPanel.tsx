@@ -1,19 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, Copy, Loader2, Trash2, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -21,7 +11,6 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemMedia,
   ItemTitle,
 } from '@/components/ui/item';
 import {
@@ -50,12 +39,18 @@ const ASSIGNABLE_ROLES: Exclude<WorkspaceRole, 'owner'>[] = [
   'viewer',
 ];
 
-function initial(member: WorkspaceMembership) {
-  return (member.display_name || member.email || '?').trim().charAt(0);
-}
-
-/** Who is in the Workspace, what they may do, and who is invited. */
-export default function WorkspaceMembersPanel({ active }: { active: boolean }) {
+/**
+ * Invitations to the Workspace and how many members it has. A member's role
+ * changes, and a member leaves, in Members and people.
+ */
+export default function WorkspaceMembersPanel({
+  active,
+  onLeave,
+}: {
+  active: boolean;
+  /** Closes the settings dialog when the link to Members and people is followed. */
+  onLeave?: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const {
     workspaceInfo,
@@ -75,12 +70,9 @@ export default function WorkspaceMembersPanel({ active }: { active: boolean }) {
   const [oneTimeInviteLink, setOneTimeInviteLink] = useState<string | null>(
     null,
   );
-  const [removing, setRemoving] = useState<WorkspaceMembership | null>(null);
 
   const canViewMembers = permissions.has('member.view');
   const canInvite = permissions.has('member.invite');
-  const canUpdateMembers = permissions.has('member.update_role');
-  const canRemoveMembers = permissions.has('member.remove');
   // Cloud plans cap members; pending invitations reserve seats too, matching
   // the backend check. Self-hosted workspaces report no member limit.
   const maxMembers = isCloudProjection
@@ -140,38 +132,6 @@ export default function WorkspaceMembersPanel({ active }: { active: boolean }) {
     if (!oneTimeInviteLink) return;
     await navigator.clipboard.writeText(oneTimeInviteLink);
     toast.success(t('workspace.invitationCopied'));
-  }
-
-  async function updateMemberRole(
-    member: WorkspaceMembership,
-    role: WorkspaceRole,
-  ) {
-    if (!workspaceInfo || member.role === role) return;
-    try {
-      await backendClient.updateWorkspaceMemberRole(
-        workspaceInfo.workspace.uuid,
-        member.account_uuid,
-        role,
-      );
-      await loadMembers();
-      toast.success(t('workspace.memberUpdated'));
-    } catch {
-      toast.error(t('workspace.memberUpdateFailed'));
-    }
-  }
-
-  async function removeMember(member: WorkspaceMembership) {
-    if (!workspaceInfo) return;
-    try {
-      await backendClient.removeWorkspaceMember(
-        workspaceInfo.workspace.uuid,
-        member.account_uuid,
-      );
-      await loadMembers();
-      toast.success(t('workspace.memberRemoved'));
-    } catch {
-      toast.error(t('workspace.memberRemoveFailed'));
-    }
   }
 
   async function revokeInvitation(invitation: WorkspaceInvitation) {
@@ -325,82 +285,21 @@ export default function WorkspaceMembersPanel({ active }: { active: boolean }) {
               </span>
             }
           >
-            {members.map((member) => {
-              const isSelf =
-                member.account_uuid === workspaceInfo?.membership.account_uuid;
-              const editable = canUpdateMembers && member.role !== 'owner';
-              return (
-                <Item
-                  key={member.uuid}
-                  size="sm"
-                  className="rounded-none border-0 px-4"
-                >
-                  <ItemMedia>
-                    <div
-                      aria-hidden="true"
-                      className="flex size-8 items-center justify-center rounded-full bg-muted text-xs font-medium uppercase"
-                    >
-                      {initial(member)}
-                    </div>
-                  </ItemMedia>
-                  <ItemContent className="min-w-0">
-                    <ItemTitle>
-                      {member.display_name}
-                      {isSelf && (
-                        <Badge variant="outline">{t('workspace.you')}</Badge>
-                      )}
-                    </ItemTitle>
-                    {member.email !== member.display_name && (
-                      <ItemDescription className="break-all">
-                        {member.email}
-                      </ItemDescription>
-                    )}
-                  </ItemContent>
-                  <ItemActions className="max-sm:basis-full max-sm:justify-end max-sm:pl-11">
-                    {editable ? (
-                      <Select
-                        value={member.role}
-                        onValueChange={(role) =>
-                          void updateMemberRole(member, role as WorkspaceRole)
-                        }
-                      >
-                        <SelectTrigger
-                          size="sm"
-                          className="w-28"
-                          aria-label={t('workspace.memberRole', {
-                            name: member.display_name,
-                          })}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {ASSIGNABLE_ROLES.map((role) => (
-                            <SelectItem key={role} value={role}>
-                              {t(`workspace.roles.${role}`)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <span className="px-2 text-xs text-muted-foreground">
-                        {t(`workspace.roles.${member.role}`)}
-                      </span>
-                    )}
-                    {canRemoveMembers && !isSelf && member.role !== 'owner' && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-8 text-muted-foreground"
-                        onClick={() => setRemoving(member)}
-                        aria-label={t('workspace.removeMember')}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    )}
-                  </ItemActions>
-                </Item>
-              );
-            })}
+            <Item size="sm" className="rounded-none border-0 px-4">
+              <ItemContent className="min-w-0">
+                <ItemDescription>
+                  {t('peopleAdmin.members.manageHint')}
+                </ItemDescription>
+              </ItemContent>
+              <ItemActions>
+                <Button size="sm" variant="outline" asChild>
+                  <Link to="/home/employees?tab=members" onClick={onLeave}>
+                    {t('peopleAdmin.title')}
+                    <ArrowRight className="size-3.5" />
+                  </Link>
+                </Button>
+              </ItemActions>
+            </Item>
           </SettingsGroup>
         )}
 
@@ -441,30 +340,6 @@ export default function WorkspaceMembersPanel({ active }: { active: boolean }) {
           </SettingsGroup>
         )}
       </PanelBody>
-      <AlertDialog
-        open={removing !== null}
-        onOpenChange={(open) => !open && setRemoving(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('workspace.removeMember')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('workspace.removeMemberConfirm')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (removing) void removeMember(removing);
-                setRemoving(null);
-              }}
-            >
-              {t('common.confirm')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
       {plansDialog}
     </>
   );

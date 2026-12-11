@@ -129,7 +129,7 @@ export default {
     rolesNoPermission: '你没有管理员工角色的权限。',
     rolesChanged: '角色已变化，请核对最新列表后再调整授权。',
     rolesLoadFailed: '角色加载失败。',
-    noRoles: '还没有角色，请先在「员工 > 角色」中创建。',
+    noRoles: '还没有角色，请先在「角色与权限」中创建。',
     roleGranted: '「{{role}}」现在可以使用它',
     roleRevoked: '「{{role}}」不能再使用它',
     roleUpdateFailed: '更新角色失败',
