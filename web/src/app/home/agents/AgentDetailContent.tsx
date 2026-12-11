@@ -1,6 +1,6 @@
 import EntityLoadState from '@/components/EntityLoadState';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { AlertTriangle, Trash2 } from 'lucide-react';
@@ -49,6 +49,7 @@ export default function AgentDetailContent({
 }) {
   const isCreateMode = id === 'new';
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { t, i18n } = useTranslation();
   const currentWorkspace = useCurrentWorkspace();
   const canManage =
@@ -167,6 +168,10 @@ export default function AgentDetailContent({
   if (isCreateMode) {
     return (
       <AgentCreateContent
+        // Links that create a workflow ask for it with `kind=workflow`.
+        initialKind={
+          searchParams.get('kind') === 'workflow' ? 'workflow' : undefined
+        }
         onCreated={(newAgentId) => {
           refreshPipelines();
           navigate(`/home/agents?id=${encodeURIComponent(newAgentId)}`);

@@ -53,23 +53,44 @@ import {
   resumePendingRunnerInstall,
 } from '../runner-marketplace';
 
+/** The icon a new processor of this kind starts with. */
+function defaultEmoji(kind: AgentKind) {
+  switch (kind) {
+    case 'pipeline':
+      return '⚙️';
+    case 'command_processor':
+      return '⌨️';
+    case 'event_processor':
+      return '🧩';
+    case 'workflow':
+      return '🧭';
+    default:
+      return '🤖';
+  }
+}
+
 export default function AgentCreateContent({
   onCreated,
   allowedKinds,
+  initialKind,
   embedded = false,
 }: {
   onCreated: (agentId: string) => void;
   allowedKinds?: AgentKind[];
+  /** The kind chosen when the form opens, when the link that opened it asks for one. */
+  initialKind?: AgentKind;
   embedded?: boolean;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const quotas = useWorkspaceQuotaStatus();
-  const [kind, setKind] = useState<AgentKind>(
-    allowedKinds?.includes('pipeline') || !allowedKinds
+  const [kind, setKind] = useState<AgentKind>(() => {
+    if (initialKind && (!allowedKinds || allowedKinds.includes(initialKind)))
+      return initialKind;
+    return allowedKinds?.includes('pipeline') || !allowedKinds
       ? 'pipeline'
-      : allowedKinds[0],
-  );
+      : allowedKinds[0];
+  });
   const { refreshProcessorSource } = useSidebarData();
   const quotaSource = kind === 'workflow' ? 'workflows' : 'pipelines';
   const selectedQuota = quotas[quotaSource];
@@ -160,7 +181,7 @@ export default function AgentCreateContent({
     resolver: zodResolver(formSchema),
     defaultValues: {
       name: '',
-      emoji: '⚙️',
+      emoji: defaultEmoji(kind),
     },
   });
 
@@ -180,26 +201,8 @@ export default function AgentCreateContent({
   }
 
   function handleKindChange(nextKind: AgentKind) {
-    const previousDefaultEmoji =
-      kind === 'pipeline'
-        ? '⚙️'
-        : kind === 'command_processor'
-          ? '⌨️'
-          : kind === 'event_processor'
-            ? '🧩'
-            : kind === 'workflow'
-              ? '🧭'
-              : '🤖';
-    const nextDefaultEmoji =
-      nextKind === 'pipeline'
-        ? '⚙️'
-        : nextKind === 'command_processor'
-          ? '⌨️'
-          : nextKind === 'event_processor'
-            ? '🧩'
-            : nextKind === 'workflow'
-              ? '🧭'
-              : '🤖';
+    const previousDefaultEmoji = defaultEmoji(kind);
+    const nextDefaultEmoji = defaultEmoji(nextKind);
     if (kind !== nextKind) {
       setRunner('');
     }

@@ -227,7 +227,7 @@ export default function WorkflowListeners({
             // exists, refreshing offers it here.
             <Button asChild variant="outline" size="sm">
               <Link
-                to="/home/agents?id=new"
+                to="/home/agents?id=new&kind=workflow"
                 target="_blank"
                 rel="noopener noreferrer"
               >

@@ -114,6 +114,18 @@ test.describe('frontend CRUD smoke flows', () => {
     );
   });
 
+  test('a link that creates a workflow opens the form on the workflow type', async ({
+    page,
+  }) => {
+    await installLangBotApiMocks(page, { authenticated: true });
+    await page.goto('/home/agents?id=new&kind=workflow');
+    await expect(
+      page.locator('[data-processor-kind="workflow"]'),
+    ).toHaveAttribute('data-state', 'on');
+    await expect(
+      page.locator('[data-processor-kind="pipeline"]'),
+    ).toHaveAttribute('data-state', 'off');
+  });
   test('viewer keeps ordinary bot and pipeline monitoring access', async ({
     page,
   }) => {
