@@ -1,4 +1,10 @@
-import { useState, useEffect, forwardRef, useImperativeHandle } from 'react';
+import {
+  useState,
+  useEffect,
+  useRef,
+  forwardRef,
+  useImperativeHandle,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ExtensionCardVO, ExtensionType } from './ExtensionCardVO';
 import ExtensionCardComponent from './ExtensionCardComponent';
@@ -86,6 +92,11 @@ const PluginInstalledComponent = forwardRef<
   const { addTask, setSelectedTaskId } = usePluginInstallTasks();
   const { refreshPlugins, refreshMCPServers, refreshSkills } = useSidebarData();
   const [extensionList, setExtensionList] = useState<ExtensionCardVO[]>([]);
+  // What the last full load used to tell whether a plugin has an update.
+  const updateSources = useRef<{
+    marketplacePlugins: any[];
+    bundledVersions: Map<string, string>;
+  } | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [showOperationModal, setShowOperationModal] = useState(false);
   const [operationType, setOperationType] = useState<ExtensionOperationType>(
@@ -117,34 +128,45 @@ const PluginInstalledComponent = forwardRef<
     getExtensionList();
   }
 
-  async function getExtensionList(silent = false) {
+  /**
+   * Loads the installed extensions. `reuseUpdateSources` keeps the marketplace
+   * and bundled versions of the last load, for polls that only follow the MCP
+   * connection status.
+   */
+  async function getExtensionList(silent = false, reuseUpdateSources = false) {
     if (!silent) setLoading(true);
     try {
+      const reused = reuseUpdateSources ? updateSources.current : null;
       const [extensionsResp, marketplacePlugins, bundledVersions] =
         await Promise.all([
           httpClient.getExtensions().catch(() => ({ extensions: [] })),
           // AsBot: update checks need the upstream marketplace.
-          systemInfo.enable_marketplace
-            ? getCloudServiceClientSync()
-                .getAllMarketplacePlugins()
-                .catch(() => [])
-            : Promise.resolve([]),
+          reused
+            ? reused.marketplacePlugins
+            : systemInfo.enable_marketplace
+              ? getCloudServiceClientSync()
+                  .getAllMarketplacePlugins()
+                  .catch(() => [])
+              : Promise.resolve([]),
           // AsBot: the plugins shipped with this instance can update the
           // installed copies too. The list still loads when this check fails.
-          httpClient
-            .getBundledPlugins()
-            .then(
-              ({ plugins }) =>
-                new Map(
-                  plugins.map((plugin) => [
-                    `${plugin.author}/${plugin.name}`,
-                    plugin.version,
-                  ]),
-                ),
-            )
-            .catch(() => new Map<string, string>()),
+          reused
+            ? reused.bundledVersions
+            : httpClient
+                .getBundledPlugins()
+                .then(
+                  ({ plugins }) =>
+                    new Map(
+                      plugins.map((plugin) => [
+                        `${plugin.author}/${plugin.name}`,
+                        plugin.version,
+                      ]),
+                    ),
+                )
+                .catch(() => new Map<string, string>()),
         ]);
 
+      updateSources.current = { marketplacePlugins, bundledVersions };
       const marketplacePluginMap = new Map<string, any>();
       marketplacePlugins.forEach((plugin: any) => {
         const key = `${plugin.author}/${plugin.name}`;
@@ -255,13 +277,13 @@ const PluginInstalledComponent = forwardRef<
     );
     if (!hasConnecting) return;
     const timer = setInterval(() => {
-      getExtensionList(true);
+      getExtensionList(true, true);
     }, 3000);
     return () => clearInterval(timer);
   }, [extensionList]);
 
   useImperativeHandle(ref, () => ({
-    refreshPluginList: getExtensionList,
+    refreshPluginList: () => getExtensionList(),
   }));
 
   function handleExtensionClick(extension: ExtensionCardVO) {
